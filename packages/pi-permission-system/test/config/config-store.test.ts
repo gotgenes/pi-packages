@@ -412,6 +412,18 @@ describe("ConfigStore", () => {
         });
       });
 
+      it("writes only the knobs it is given, keeping the file's others", () => {
+        writeGlobalConfig(JSON.stringify({ permissionReviewLog: false }));
+        const { store } = makeStore();
+
+        store.save({ debugLog: true }, makeCommandCtx());
+
+        expect(readGlobalConfig(agentDir)).toEqual({
+          debugLog: true,
+          permissionReviewLog: false,
+        });
+      });
+
       it("writes the config.saved debug log", () => {
         const { store, logger } = makeStore();
         store.save({ ...DEFAULT_EXTENSION_CONFIG }, makeCommandCtx());
@@ -608,6 +620,23 @@ describe("ConfigStore", () => {
 
         expect(store.current().shellTools).toEqual({
           exec_command: { commandArgument: "cmd" },
+        });
+      });
+
+      it("copies no knob a trusted project set into the global file", () => {
+        const cwd = fixture.dir("config-store-project-");
+        fixture.file(
+          dirname(getProjectConfigPath(cwd)),
+          "config.json",
+          JSON.stringify({ debugLog: true }),
+        );
+        const { store } = makeStore();
+        store.refresh(cwd, true);
+
+        store.save({ doublePressToConfirm: false }, makeCommandCtx());
+
+        expect(readGlobalConfig(agentDir)).toEqual({
+          doublePressToConfirm: false,
         });
       });
 

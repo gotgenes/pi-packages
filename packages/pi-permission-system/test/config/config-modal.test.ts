@@ -109,7 +109,7 @@ function makeConfigStore(
   { saves = true }: { saves?: boolean } = {},
 ) {
   let config = { ...initial };
-  const save = vi.fn((knobs: RuntimeKnobValues): boolean => {
+  const save = vi.fn((knobs: Partial<RuntimeKnobValues>): boolean => {
     if (saves) config = { ...config, ...knobs };
     return saves;
   });
@@ -440,16 +440,30 @@ describe("/permission-system command", () => {
 
       list.onChange("debugLog", "on");
 
-      expect(save).toHaveBeenCalledWith(
-        { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
-        ctx,
-      );
+      expect(save).toHaveBeenCalledWith({ debugLog: true }, ctx);
       expect(list.updates).toEqual([
         ["autoApprove", "off"],
         ["permissionReviewLog", "on"],
         ["debugLog", "on"],
         ["doublePressToConfirm", "on"],
       ]);
+    });
+
+    it("saves none of the knobs it was not asked to change", async () => {
+      // The store's current config is merged: a trusted project may have set
+      // debugLog, and a toggle must not copy that into the global file.
+      const { store, save } = makeConfigStore({
+        ...DEFAULT_EXTENSION_CONFIG,
+        debugLog: true,
+      });
+      const { list, ctx } = await openModal(store);
+
+      list.onChange("doublePressToConfirm", "off");
+
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        { doublePressToConfirm: false },
+        ctx,
+      );
     });
   });
 });

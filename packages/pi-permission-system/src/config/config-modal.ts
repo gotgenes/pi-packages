@@ -142,15 +142,6 @@ function buildSettingItems(
   ];
 }
 
-function applySetting(
-  knobs: RuntimeKnobValues,
-  id: string,
-  value: string,
-): RuntimeKnobValues {
-  if (!isRuntimeKnob(id)) return knobs;
-  return { ...knobs, [id]: value === "on" };
-}
-
 function syncSettingValues(
   settingsList: SettingsList,
   knobs: RuntimeKnobValues,
@@ -213,7 +204,9 @@ async function openSettingsModal(
 
 /**
  * Carry out one modal toggle: this session's auto-approve stays in memory, and
- * a knob is saved to the global config file.
+ * a knob is saved to the global config file, alone. The store's current
+ * config is merged, so saving the other knobs from it would copy a trusted
+ * project's values into the global file.
  */
 function applyChange(
   controller: PermissionSystemConfigController,
@@ -225,10 +218,8 @@ function applyChange(
     controller.autoApprove.setAll(newValue === "on", ctx);
     return;
   }
-  controller.config.save(
-    applySetting(runtimeKnobValues(controller.config.current()), id, newValue),
-    ctx,
-  );
+  if (!isRuntimeKnob(id)) return;
+  controller.config.save({ [id]: newValue === "on" }, ctx);
 }
 
 function handleArgs(

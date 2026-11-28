@@ -20,8 +20,8 @@ import {
   DEFAULT_EXTENSION_CONFIG,
   normalizePermissionSystemConfig,
   type ReadonlyExtensionConfig,
+  RUNTIME_KNOB_KEYS,
   type RuntimeKnobValues,
-  runtimeKnobValues,
 } from "./extension-config";
 import type { ResolvedPolicyPaths } from "./policy-loader";
 
@@ -56,8 +56,11 @@ export interface SessionConfigStore extends ConfigReader {
  * coupling between the class and test doubles.
  */
 export interface CommandConfigStore extends ConfigReader {
-  /** Persist the runtime knobs; `true` when the file was written. */
-  save(knobs: RuntimeKnobValues, ctx: ExtensionCommandContext): boolean;
+  /** Persist the given runtime knobs, and only those; `true` when written. */
+  save(
+    knobs: Partial<RuntimeKnobValues>,
+    ctx: ExtensionCommandContext,
+  ): boolean;
 }
 
 /** Narrow view of the manager's resolved policy paths (for `logResolvedPaths`). */
@@ -212,16 +215,25 @@ export class ConfigStore
   }
 
   /**
-   * Save the runtime knobs to the global config file. The write changes the
+   * Save the given runtime knobs to the global config file, and no others:
+   * a knob another scope set is never copied there. The write changes the
    * file's stamp, so the next read reloads the config from it: a knob a
    * trusted project also sets keeps the project's value.
    *
    * Returns whether the file was written; a failure has already been
    * reported to the operator through `ctx`.
    */
-  save(knobs: RuntimeKnobValues, ctx: ExtensionCommandContext): boolean {
+  save(
+    knobs: Partial<RuntimeKnobValues>,
+    ctx: ExtensionCommandContext,
+  ): boolean {
     const globalPath = getGlobalConfigPath(this.deps.agentDir);
-    const written = runtimeKnobValues(knobs);
+    // An `undefined` value would delete its key from the file.
+    const written: Partial<RuntimeKnobValues> = {};
+    for (const key of RUNTIME_KNOB_KEYS) {
+      const value = knobs[key];
+      if (value !== undefined) written[key] = value;
+    }
 
     const result = writeConfigValues(globalPath, written);
     if (result.kind === "refused") {
