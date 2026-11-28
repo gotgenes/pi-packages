@@ -1,4 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   matchWrapper,
@@ -217,5 +227,50 @@ describe("SnapshotTracker", () => {
     tracker.before();
     expect(onWarn).toHaveBeenCalledTimes(1);
     expect(onWarn.mock.calls[0]?.[0]).toMatch(/truncated/);
+  });
+
+  describe("default glob resolution", () => {
+    let cwd: string;
+
+    beforeEach(() => {
+      cwd = mkdtempSync(join(tmpdir(), "pi-autoformat-tracker-"));
+    });
+
+    afterEach(() => {
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    function writeFile(relPath: string): void {
+      const absPath = join(cwd, relPath);
+      mkdirSync(dirname(absPath), { recursive: true });
+      writeFileSync(absPath, "export {};\n");
+    }
+
+    function advanceMtime(relPath: string): void {
+      const later = new Date(Date.now() + 60_000);
+      utimesSync(join(cwd, relPath), later, later);
+    }
+
+    it("resolves patterns against the tracker's cwd", () => {
+      writeFile("src/a.ts");
+      const tracker = new SnapshotTracker({ cwd, globs: ["src/**/*.ts"] });
+
+      tracker.before();
+      advanceMtime("src/a.ts");
+
+      expect(tracker.after()).toEqual([join(cwd, "src/a.ts")]);
+    });
+
+    it("does not descend into dot-directories under `**`", () => {
+      writeFile("src/a.ts");
+      writeFile(".hidden/b.ts");
+      const tracker = new SnapshotTracker({ cwd, globs: ["**/*.ts"] });
+
+      tracker.before();
+      advanceMtime("src/a.ts");
+      advanceMtime(".hidden/b.ts");
+
+      expect(tracker.after()).toEqual([join(cwd, "src/a.ts")]);
+    });
   });
 });

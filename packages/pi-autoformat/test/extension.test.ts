@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -1630,6 +1636,91 @@ describe("createAutoformatExtension", () => {
       // unfound global config degrades silently to the built-in defaults.
       expect(seenConfigs).toHaveLength(1);
       expect(seenConfigs[0]?.commandTimeoutMs).toBe(SCOPED_TIMEOUT_MS);
+    });
+  });
+
+  /**
+   * The production snapshot path: a real `SnapshotTracker` with its default
+   * glob resolver, over a real temp directory.
+   */
+  describe("snapshotGlobs", () => {
+    let cwd: string;
+
+    beforeEach(() => {
+      cwd = mkdtempSync(join(tmpdir(), "pi-autoformat-snapshot-"));
+      mkdirSync(join(cwd, "src"));
+      writeFileSync(join(cwd, "src", "a.ts"), "export {};\n");
+    });
+
+    afterEach(() => {
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    function startExtension(enabled: boolean) {
+      const pi = new TestPi();
+      const autoformatter = {
+        recordToolResult: vi.fn(),
+        flushPrompt: vi.fn().mockResolvedValue({ groups: [] }),
+        addTouchedPath: vi.fn(),
+      };
+      createAutoformatExtension(pi.asExtensionAPI(), {
+        loadConfig: vi.fn().mockReturnValue({
+          ...createLoadResult(),
+          config: createFormatterConfig({
+            shellMutationDetection: {
+              enabled,
+              argumentParsing: true,
+              snapshotGlobs: ["src/**/*.ts"],
+              wrappers: [],
+            },
+          }),
+        }),
+        createAutoformatter: vi.fn().mockReturnValue(autoformatter),
+        reportFlushResult: vi.fn(),
+      });
+      return { pi, autoformatter };
+    }
+
+    function bashCall(toolCallId: string) {
+      return {
+        toolName: "bash",
+        toolCallId,
+        input: { command: "python3 gen.py" },
+      };
+    }
+
+    function bashResult(toolCallId: string) {
+      return { ...bashCall(toolCallId), isError: false, content: [] };
+    }
+
+    function advanceMtime(relPath: string): void {
+      const later = new Date(Date.now() + 60_000);
+      utimesSync(join(cwd, relPath), later, later);
+    }
+
+    it("formats a file whose mtime a bash call advanced", async () => {
+      const { pi, autoformatter } = startExtension(true);
+      const ctx = createContext({ cwd });
+
+      await pi.emit("tool_call", bashCall("call-1"), ctx);
+      advanceMtime("src/a.ts");
+      await pi.emit("tool_result", bashResult("call-1"), ctx);
+
+      expect(autoformatter.addTouchedPath).toHaveBeenCalledTimes(1);
+      expect(autoformatter.addTouchedPath).toHaveBeenCalledWith(
+        join(cwd, "src/a.ts"),
+      );
+    });
+
+    it("builds no snapshot when shellMutationDetection is disabled", async () => {
+      const { pi, autoformatter } = startExtension(false);
+      const ctx = createContext({ cwd });
+
+      await pi.emit("tool_call", bashCall("call-1"), ctx);
+      advanceMtime("src/a.ts");
+      await pi.emit("tool_result", bashResult("call-1"), ctx);
+
+      expect(autoformatter.addTouchedPath).not.toHaveBeenCalled();
     });
   });
 });

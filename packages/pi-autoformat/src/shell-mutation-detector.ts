@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { globSync, statSync } from "node:fs";
 import path from "node:path";
 
 export type WrapperOutputFormat = "lines";
@@ -465,11 +465,8 @@ function defaultStat(absPath: string): { mtimeMs: number } | undefined {
   }
 }
 
-function defaultResolveGlobs(_cwd: string, _globs: string[]): string[] {
-  // Real glob resolution lives at the wiring layer (and may be deferred until
-  // we add a glob library). The default is a no-op so the tracker is testable
-  // in isolation via the injectable resolver.
-  return [];
+function defaultResolveGlobs(cwd: string, globs: string[]): string[] {
+  return globSync(globs, { cwd });
 }
 
 /**
