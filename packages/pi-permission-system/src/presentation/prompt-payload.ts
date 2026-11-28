@@ -184,14 +184,23 @@ const ATTRIBUTED_EFFECTS = [
   "unproven",
 ] as const satisfies readonly AttributedEffect[];
 
-const EFFECT_SOURCES = [
-  "syntax",
-  "core",
-  "declared-global",
-  "declared-project",
-  "retracted",
-  "unproven",
-] as const satisfies readonly EffectSource[];
+// A record, so a source added to `EffectSource` and missed here is a compile
+// error rather than a forwarded payload the guard silently rejects.
+const EFFECT_SOURCE_MEMBERS: Readonly<Record<EffectSource, true>> = {
+  syntax: true,
+  core: true,
+  "declared-global": true,
+  "declared-project": true,
+  retracted: true,
+  unproven: true,
+};
+const EFFECT_SOURCES = Object.keys(EFFECT_SOURCE_MEMBERS).filter(
+  isEffectSource,
+);
+
+function isEffectSource(value: string): value is EffectSource {
+  return Object.hasOwn(EFFECT_SOURCE_MEMBERS, value);
+}
 
 /**
  * Narrow an unknown value to a {@link PromptPayload}, or `undefined`.
