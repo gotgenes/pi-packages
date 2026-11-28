@@ -113,7 +113,7 @@ Several scenarios named in issue #10 are not in the default acceptance suite bec
 - **`bash` shell mutation.**
   Pi's RPC `bash` command stores a `BashExecutionMessage` for the next prompt's LLM context but does not emit `tool_call` or `tool_result` events.
   Our extension's snapshot tracker is wired to those events, so an RPC `bash` command does not drive the shell-mutation path.
-  Coverage today: `test/shell-mutation-detector.test.ts` (unit).
+  Coverage today: `test/shell-mutation-detector.test.ts` (unit) and the `snapshotGlobs` tests in `test/extension.test.ts` (integration over a real temp directory with a stubbed `ExtensionAPI`).
 - **`write` / `edit` payload-shape validation.**
   These tools are only invoked by the LLM; there is no documented non-LLM trigger.
   Coverage today: `test/extension.test.ts` (integration with a stubbed `ExtensionAPI`).

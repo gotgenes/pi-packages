@@ -113,8 +113,12 @@ Fields:
 - `argumentParsing` — parse a small whitelist of known mutating commands (`sed -i`, `mv`, `cp`, `touch`, `tee`, plus simple `>` / `>>` redirections).
   Bails on pipelines, command substitutions, sequencing, and unknown flags so the surface stays auditable.
 - `snapshotGlobs` — globs whose mtimes are sampled before and after each `bash` invocation.
-  Files whose mtime advanced are treated as touched.
-  Capped at 5,000 entries with a warning on overflow.
+  Files whose mtime advanced, or that appeared, are treated as touched.
+  Patterns are resolved with Node's `fs.globSync` against the session's working directory; absolute patterns are allowed.
+  `**` does not descend into dot-directories (name one explicitly, as in `.pi/**/*.md`) and does not follow symlinked directories, but it does descend into a real `node_modules/` directory, so scope globs to source directories (`src/**/*.ts`) rather than `**/*.ts`.
+  Every `bash` call globs and stats the matches twice, so narrow globs also keep each call cheap.
+  Each call is snapshotted separately, so parallel `bash` calls each report their own changes.
+  Capped at 5,000 entries; the overflow warning appears once per session.
   Defaults to `[]`.
 - `wrappers` — shell command prefixes that already print the files they touched on stdout.
   Each entry has a `prefix` (matched at the start of the bash command) and optional `outputFormat` (currently only `"lines"`).
