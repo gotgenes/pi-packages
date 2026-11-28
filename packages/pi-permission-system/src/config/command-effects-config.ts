@@ -1,3 +1,4 @@
+import type { DeepReadonly } from "#src/types";
 import type {
   CommandEffectsConfig,
   CommandEffectsEntry,
@@ -15,7 +16,8 @@ export type DeclarationScope = "global" | "project";
 /** One declared command, stamped with the scope that declared it. */
 export interface DeclaredCommandEffect {
   readonly scope: DeclarationScope;
-  readonly entry: CommandEffectsEntry;
+  /** The config file's entry, shared by reference with the cached parse. */
+  readonly entry: DeepReadonly<CommandEffectsEntry>;
 }
 
 /**
@@ -44,7 +46,7 @@ export const NO_DECLARED_COMMAND_EFFECTS: DeclaredCommandEffects = {};
  */
 export function foldDeclaredCommandEffects(
   base: DeclaredCommandEffects,
-  layer: CommandEffectsConfig | undefined,
+  layer: DeepReadonly<CommandEffectsConfig> | undefined,
   scope: DeclarationScope,
 ): DeclaredCommandEffects {
   if (layer === undefined) return base;

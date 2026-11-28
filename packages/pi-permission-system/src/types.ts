@@ -18,11 +18,26 @@ export type {
 };
 
 /**
+ * `T` with every property and array element read-only, all the way down.
+ *
+ * Types a value several holders share by reference, such as the config parse
+ * `ConfigFileReader` caches, so a write through it fails to compile. A
+ * read-only object still assigns to a mutable type of the same shape; only an
+ * array refuses at that boundary.
+ */
+export type DeepReadonly<T> = T extends readonly (infer E)[]
+  ? readonly DeepReadonly<E>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+/**
  * Per-scope permission config shape after loading and validation.
  * Holds only the flat permission map — all policy is expressed there.
  */
 export interface ScopeConfig {
-  permission?: FlatPermissionConfig;
+  /** The scope file's block, shared by reference with the cached parse. */
+  readonly permission?: DeepReadonly<FlatPermissionConfig>;
   /**
    * True when the scope's config file was present but failed to load or
    * validate (JSON parse error or schema rejection). Absent and valid files

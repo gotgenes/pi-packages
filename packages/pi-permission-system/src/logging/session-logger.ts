@@ -5,7 +5,7 @@ import {
 } from "#src/config/config-paths";
 import {
   ensurePermissionSystemLogsDirectory,
-  type PermissionSystemExtensionConfig,
+  type ReadonlyExtensionConfig,
 } from "#src/config/extension-config";
 import {
   createPermissionSystemLogger,
@@ -50,7 +50,7 @@ export interface SessionLoggerDeps {
   /** Root logs directory; the debug + review log file paths derive from it. */
   globalLogsDir: string;
   /** Reads current config for the debug/review write toggles (call-time). */
-  getConfig: () => PermissionSystemExtensionConfig;
+  getConfig: () => ReadonlyExtensionConfig;
   /** Surfaces a warning message to the user; called at warn/IO-failure time. */
   notify: (message: string) => void;
 }

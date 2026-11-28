@@ -1,7 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import type { ZodError } from "zod";
 import { mergeFlatPermissions } from "#src/policy/permission-merge";
-import type { FlatPermissionConfig, PatternValue } from "#src/types";
+import type {
+  DeepReadonly,
+  FlatPermissionConfig,
+  PatternValue,
+} from "#src/types";
 import { isDenyWithReason, isPermissionState } from "#src/types";
 import {
   type DeclaredCommandEffects,
@@ -27,9 +31,15 @@ import { type DialogKeysConfig, resolveDialogKeys } from "./dialog-keys";
 // defaults are applied downstream.
 export type { ShellToolsConfig, UnifiedPermissionConfig };
 
+/**
+ * A validated config as the loader hands it out: read-only all the way down,
+ * since `ConfigFileReader` shares one parse among every reader of a file.
+ */
+export type ReadonlyUnifiedConfig = DeepReadonly<UnifiedPermissionConfig>;
+
 export interface UnifiedConfigLoadResult {
-  config: UnifiedPermissionConfig;
-  issues: string[];
+  readonly config: ReadonlyUnifiedConfig;
+  readonly issues: readonly string[];
 }
 
 /** One config file's validated contents and the stamp of the file they were read from. */
@@ -247,10 +257,10 @@ const OVERRIDE_WINS_KEYS = [
  *   scope stamped (`MergedConfigResult.declaredCommandEffects`).
  */
 export function mergeUnifiedConfigs(
-  base: UnifiedPermissionConfig,
-  override: UnifiedPermissionConfig,
-): UnifiedPermissionConfig {
-  const merged: UnifiedPermissionConfig = {};
+  base: ReadonlyUnifiedConfig,
+  override: ReadonlyUnifiedConfig,
+): ReadonlyUnifiedConfig {
+  const merged: MergedConfigBuilder = {};
 
   for (const key of OVERRIDE_WINS_KEYS) {
     copyOverrideWins(merged, base, override, key);
@@ -283,11 +293,16 @@ export function mergeUnifiedConfigs(
   return merged;
 }
 
+/** A merge result under construction: its own keys are assigned, its values shared. */
+type MergedConfigBuilder = {
+  -readonly [K in keyof ReadonlyUnifiedConfig]: ReadonlyUnifiedConfig[K];
+};
+
 /** Copy `key` into `merged`, the override's value winning over the base's. */
-function copyOverrideWins<K extends keyof UnifiedPermissionConfig>(
-  merged: UnifiedPermissionConfig,
-  base: UnifiedPermissionConfig,
-  override: UnifiedPermissionConfig,
+function copyOverrideWins<K extends keyof ReadonlyUnifiedConfig>(
+  merged: MergedConfigBuilder,
+  base: ReadonlyUnifiedConfig,
+  override: ReadonlyUnifiedConfig,
   key: K,
 ): void {
   const value = override[key] ?? base[key];
@@ -295,9 +310,9 @@ function copyOverrideWins<K extends keyof UnifiedPermissionConfig>(
 }
 
 export interface MergedConfigResult {
-  global: UnifiedPermissionConfig;
-  project: UnifiedPermissionConfig;
-  merged: UnifiedPermissionConfig;
+  global: ReadonlyUnifiedConfig;
+  project: ReadonlyUnifiedConfig;
+  merged: ReadonlyUnifiedConfig;
   /** Every layer's `commandEffects`, shallow-merged by command, scope stamped. */
   declaredCommandEffects: DeclaredCommandEffects;
   issues: string[];
@@ -510,7 +525,7 @@ export function detectPermissiveBashFallback(
  * and returns a message; the caller owns pushing it onto the issue list.
  */
 export function detectDeprecatedPreviewCaps(
-  config: UnifiedPermissionConfig,
+  config: ReadonlyUnifiedConfig,
 ): string | undefined {
   const set = (
     ["toolInputPreviewMaxLength", "toolTextSummaryMaxLength"] as const
@@ -535,7 +550,7 @@ export function detectDeprecatedPreviewCaps(
  * config and returns a message; the caller owns pushing it onto the issue list.
  */
 export function detectRetiredYoloMode(
-  config: UnifiedPermissionConfig,
+  config: ReadonlyUnifiedConfig,
 ): string | undefined {
   if (config.yoloMode === undefined) return undefined;
   return (

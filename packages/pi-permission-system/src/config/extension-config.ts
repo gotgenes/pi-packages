@@ -3,10 +3,8 @@ import {
   OWNER_ONLY_DIRECTORY_MODE,
   restrictExistingPathToOwner,
 } from "#src/logging/log-file-permissions";
-import type {
-  ShellToolsConfig,
-  UnifiedPermissionConfig,
-} from "./config-loader";
+import type { DeepReadonly } from "#src/types";
+import type { ReadonlyUnifiedConfig, ShellToolsConfig } from "./config-loader";
 import type { PromptNotificationChannel } from "./config-schema";
 import type { DialogKeyOverrides } from "./dialog-keys";
 
@@ -38,6 +36,13 @@ export interface PermissionSystemExtensionConfig {
   /** Ordered names of registered live-authority chain links to consult before the terminal authorizer. */
   authorizerChain?: string[];
 }
+
+/**
+ * The runtime config as the store hands it out: read-only all the way down,
+ * since its nested values are the config parse every reader of a file shares.
+ */
+export type ReadonlyExtensionConfig =
+  DeepReadonly<PermissionSystemExtensionConfig>;
 
 export const DEFAULT_EXTENSION_CONFIG: PermissionSystemExtensionConfig = {
   debugLog: false,
@@ -91,9 +96,12 @@ export function detectMisplacedPermissionKeys(
 }
 
 export function normalizePermissionSystemConfig(
-  raw: UnifiedPermissionConfig,
-): PermissionSystemExtensionConfig {
-  const result: PermissionSystemExtensionConfig = {
+  raw: ReadonlyUnifiedConfig,
+): ReadonlyExtensionConfig {
+  // Its own keys are assigned below; its nested values stay the shared parse.
+  const result: {
+    -readonly [K in keyof ReadonlyExtensionConfig]: ReadonlyExtensionConfig[K];
+  } = {
     debugLog: raw.debugLog === true,
     permissionReviewLog: raw.permissionReviewLog !== false,
     doublePressToConfirm: raw.doublePressToConfirm !== false,

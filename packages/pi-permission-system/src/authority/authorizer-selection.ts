@@ -84,7 +84,7 @@ export type AuthorizerSelectionConstructorDeps = AuthorizerSelectionDeps & {
   /** Read-only lookup of registered links by name. */
   authorizerRegistry: AuthorizerLookup;
   /** The operator's configured link names, read live per ask. */
-  getAuthorizerChain: () => string[];
+  getAuthorizerChain: () => readonly string[];
   /** Told about each configured name the registry could not resolve. */
   chainAudit: UnregisteredLinkAuditor;
   /**

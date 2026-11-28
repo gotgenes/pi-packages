@@ -19,7 +19,7 @@ import { buildResolvedConfigLogEntry } from "./config-reporter";
 import {
   DEFAULT_EXTENSION_CONFIG,
   normalizePermissionSystemConfig,
-  type PermissionSystemExtensionConfig,
+  type ReadonlyExtensionConfig,
   type RuntimeKnobValues,
   runtimeKnobValues,
 } from "./extension-config";
@@ -33,7 +33,7 @@ interface LoadTarget {
 
 /** Read-only view of the current config — for consumers that only read. */
 export interface ConfigReader {
-  current(): PermissionSystemExtensionConfig;
+  current(): ReadonlyExtensionConfig;
 }
 
 /**
@@ -91,7 +91,7 @@ export interface ConfigStoreDeps {
 export class ConfigStore
   implements SessionConfigStore, CommandConfigStore, ConfigIssueSource
 {
-  private config: PermissionSystemExtensionConfig;
+  private config: ReadonlyExtensionConfig;
   private configIssues: readonly string[] = [];
   // Held beside the runtime config rather than on it: `refresh()` rebuilds the
   // config through `normalizePermissionSystemConfig`, which would drop it.
@@ -110,7 +110,7 @@ export class ConfigStore
    * the last load read has changed since, so an edit is in effect at the
    * next read (ADR 0016 K7), as the rules' per-check stamp already is.
    */
-  current(): PermissionSystemExtensionConfig {
+  current(): ReadonlyExtensionConfig {
     this.ensureFresh();
     return this.config;
   }

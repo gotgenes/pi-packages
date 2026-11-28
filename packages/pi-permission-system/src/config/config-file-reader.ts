@@ -19,8 +19,8 @@ export function fileStamp(path: string): string {
  *
  * One instance is shared by the extension settings (`ConfigStore`) and the
  * permission policy (`FilePolicyLoader`), so the two views of a file derive
- * from one parse. The cached result is shared by reference: no consumer may
- * mutate it.
+ * from one parse. The cached result is shared by reference and typed
+ * read-only all the way down, so a write into it fails to compile.
  */
 export class ConfigFileReader implements ConfigFileSource {
   private readonly cache = new Map<string, StampedConfigLoad>();

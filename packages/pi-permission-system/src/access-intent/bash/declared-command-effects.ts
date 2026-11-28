@@ -9,6 +9,7 @@ import type {
   DeclaredCommandEffects,
 } from "#src/config/command-effects-config";
 import type { CommandEffectsEntry } from "#src/config/config-schema";
+import type { DeepReadonly } from "#src/types";
 import type { ArgWord } from "./node-text";
 import { stemGuard } from "./option-guards";
 
@@ -73,12 +74,14 @@ const DECLARED_SOURCES: Readonly<Record<DeclarationScope, EffectSource>> = {
   project: "declared-project",
 };
 
-type DeclaredEffects = NonNullable<CommandEffectsEntry["effects"]>;
-type SubcommandValue = NonNullable<CommandEffectsEntry["subcommands"]>[string];
+/** A declared entry, shared by reference with the cached config parse. */
+type DeclaredEntry = DeepReadonly<CommandEffectsEntry>;
+type DeclaredEffects = NonNullable<DeclaredEntry["effects"]>;
+type SubcommandValue = NonNullable<DeclaredEntry["subcommands"]>[string];
 
 /** The entry a descent reached, with every guard met on the way down. */
 interface ReachedEntry {
-  readonly entry: CommandEffectsEntry;
+  readonly entry: DeclaredEntry;
   readonly guards: readonly string[];
 }
 
@@ -87,7 +90,7 @@ interface ReachedEntry {
  * `undefined` when a word where a subcommand belongs cannot be read.
  */
 function descend(
-  root: CommandEffectsEntry,
+  root: DeclaredEntry,
   argWords: readonly ArgWord[],
 ): ReachedEntry | undefined {
   let entry = root;
@@ -104,11 +107,13 @@ function descend(
 }
 
 /** A shorthand subcommand value is its entry's effects. */
-function asEntry(value: SubcommandValue): CommandEffectsEntry {
-  if (typeof value === "string" || Array.isArray(value)) {
-    return { effects: value };
-  }
-  return value;
+function asEntry(value: SubcommandValue): DeclaredEntry {
+  return isEffectsShorthand(value) ? { effects: value } : value;
+}
+
+/** A guard because `Array.isArray` does not narrow a read-only array out of a union. */
+function isEffectsShorthand(value: SubcommandValue): value is DeclaredEffects {
+  return typeof value === "string" || Array.isArray(value);
 }
 
 function attributionOf(

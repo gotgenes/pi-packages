@@ -93,4 +93,23 @@ describe("ConfigFileReader", () => {
       expect(reader.stamp(join(dir, "absent.json"))).toBe("missing");
     });
   });
+
+  describe("the shared parse", () => {
+    it("is typed read-only, so a write into it fails to compile", () => {
+      // Never called: the claims are the `@ts-expect-error` directives, which
+      // `tsc` reports as unused if a write here ever compiles.
+      const writeInto = (reader: ConfigFileReader, path: string): void => {
+        const { config, issues } = reader.read(path);
+        // @ts-expect-error the cached config is read-only
+        config.debugLog = true;
+        if (config.permission) {
+          // @ts-expect-error the cached permission block is read-only
+          config.permission.bash = "allow";
+        }
+        // @ts-expect-error the cached issue list is read-only
+        issues.push("added");
+      };
+      expect(writeInto).toBeTypeOf("function");
+    });
+  });
 });

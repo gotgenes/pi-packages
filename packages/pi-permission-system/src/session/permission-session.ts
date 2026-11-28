@@ -4,7 +4,7 @@ import type { ForwardingController } from "#src/authority/forwarding-manager";
 import type { DeclaredCommandEffects } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { SessionConfigStore } from "#src/config/config-store";
-import type { PermissionSystemExtensionConfig } from "#src/config/extension-config";
+import type { ReadonlyExtensionConfig } from "#src/config/extension-config";
 import type { ExtensionPaths } from "#src/config/extension-paths";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import {
@@ -225,7 +225,7 @@ export class PermissionSession implements ToolCallGateInputs {
   }
 
   /** Read current extension config. */
-  get config(): PermissionSystemExtensionConfig {
+  get config(): ReadonlyExtensionConfig {
     return this.configStore.current();
   }
 

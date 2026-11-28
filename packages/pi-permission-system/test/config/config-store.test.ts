@@ -150,6 +150,25 @@ describe("ConfigStore", () => {
       const { store } = makeStore();
       expect(store.current()).toEqual(DEFAULT_EXTENSION_CONFIG);
     });
+
+    it("is typed read-only, so a write into the shared parse fails to compile", () => {
+      // Never called: the claims are the `@ts-expect-error` directives, which
+      // `tsc` reports as unused if a write here ever compiles.
+      const writeInto = (store: ConfigStore): void => {
+        const config = store.current();
+        // @ts-expect-error the authorizer chain is the cached parse's array
+        config.authorizerChain?.push("judge");
+        if (config.shellTools) {
+          // @ts-expect-error a shellTools entry is the cached parse's object
+          config.shellTools.exec_command = { commandArgument: "cmd" };
+        }
+        for (const { entry } of Object.values(store.declaredCommandEffects())) {
+          // @ts-expect-error a commandEffects entry is the cached parse's object
+          entry.effects = "read";
+        }
+      };
+      expect(writeInto).toBeTypeOf("function");
+    });
   });
 
   // ── getConfigIssues() ─────────────────────────────────────────────────

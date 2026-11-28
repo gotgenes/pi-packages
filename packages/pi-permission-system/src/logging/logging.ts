@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 
 import {
   EXTENSION_ID,
-  type PermissionSystemExtensionConfig,
+  type ReadonlyExtensionConfig,
 } from "#src/config/extension-config";
 import { maskCommandFields } from "./command-redaction";
 import { capLogFieldWidths, resolveReviewLogFieldWidth } from "./log-field-cap";
@@ -24,7 +24,7 @@ export interface PermissionSystemLogger {
 }
 
 interface PermissionSystemLoggerOptions {
-  getConfig: () => PermissionSystemExtensionConfig;
+  getConfig: () => ReadonlyExtensionConfig;
   debugLogPath: string;
   reviewLogPath: string;
   ensureLogsDirectory: () => string | undefined;
