@@ -39,3 +39,27 @@ The plan is committed at `packages/pi-autoformat/docs/plans/1160-snapshotglobs-g
 #### Deferred tidyings
 
 - `packages/pi-autoformat/test/extension.test.ts`: 32 inline `flushPrompt: vi.fn()` autoformatter stubs could share a factory (assessor rejected as scope creep for this change).
+
+## Stage: Implementation — TDD (2026-11-28T21:58:23Z)
+
+### Session summary
+
+Completed all six plan steps, each as its own commit: the `scan()` refactor; real `globSync` resolution; per-`toolCallId` snapshots with `discardPending()` at `turn_end`; the once-per-session cap warning (`onWarn` removed); the `engines.node` bump to `>=22.19.0`; and the docs.
+The two touched test files went from 79 to 91 tests (+12, measured), and the package suite is at 333 tests.
+
+### Observations
+
+- There were no deviations from the plan.
+  `pnpm-lock.yaml` stayed unchanged after the `engines` bump, as predicted.
+- Every killing mutation the plan named turned its tests red, in a scripted battery (`/tmp/mutate.mjs`: assert one occurrence, apply, run, restore).
+  The single-slot mutation in step 3 also killed "returns nothing for an unknown call", one more red than the plan predicted.
+  I added one unplanned boundary mutation in step 4 (`truncated` when exactly at the cap), and it killed "returns nothing when the matches fit under the cap".
+- Several tests stayed green during their Red step by design: "builds no snapshot when shellMutationDetection is disabled" and the two "returns nothing" cap tests.
+  Each was confirmed as a pin by its own mutation.
+- I tried the fix once for real in a scratch project (`/tmp/snaptrial`) with the recorder formatter fixture.
+  `pi -p` with `--model anthropic/claude-sonnet-5-5` and the worktree's extension loaded through `-e` ran `python3 -c "open('src/a.ts','a')…"`, and the recorder logged `src/a.ts`.
+  The control, the same prompt against the plan commit's `src/` extracted with `git archive`, logged nothing.
+  The bare `--model sonnet` is ambiguous between the `anthropic` and `radius` providers, so name the provider.
+- The 5,001-file cap test runs in about 0.5 s (vitest reported 525 ms during Red).
+- Pre-completion reviewer: PASS.
+  It independently grepped for `onWarn` and zero-arg `before()`/`after()` callers and found none outside the plan and retro.
