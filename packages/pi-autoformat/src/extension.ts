@@ -657,7 +657,10 @@ export function createAutoformatExtension(
       return;
     }
     const sessionState = ensureState(ctx.cwd);
-    sessionState.snapshotTracker?.before(event.toolCallId);
+    const warning = sessionState.snapshotTracker?.before(event.toolCallId);
+    if (warning) {
+      reportMessage(ctx, warning, "warning");
+    }
   });
 
   pi.on("tool_result", (event: ToolResultEvent, ctx) => {

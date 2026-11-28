@@ -447,8 +447,6 @@ export type SnapshotTrackerOptions = {
   stat?: (absPath: string) => { mtimeMs: number } | undefined;
   /** Maximum entries to track before warning + truncating. */
   maxEntries?: number;
-  /** Receives a single message string when the cap is exceeded. */
-  onWarn?: (message: string) => void;
 };
 
 const DEFAULT_MAX_ENTRIES = 5000;
@@ -478,16 +476,11 @@ function defaultResolveGlobs(cwd: string, globs: string[]): string[] {
  * mtime advanced, including files that did not exist before.
  */
 export class SnapshotTracker {
-  private readonly options: Required<
-    Pick<SnapshotTrackerOptions, "cwd" | "globs">
-  > &
-    Required<
-      Pick<SnapshotTrackerOptions, "resolveGlobs" | "stat" | "maxEntries">
-    > & {
-      onWarn: (message: string) => void;
-    };
+  private readonly options: Required<SnapshotTrackerOptions>;
 
   private readonly pending = new Map<string, Map<string, number>>();
+
+  private truncationReported = false;
 
   constructor(options: SnapshotTrackerOptions) {
     this.options = {
@@ -496,18 +489,22 @@ export class SnapshotTracker {
       resolveGlobs: options.resolveGlobs ?? defaultResolveGlobs,
       stat: options.stat ?? defaultStat,
       maxEntries: options.maxEntries ?? DEFAULT_MAX_ENTRIES,
-      onWarn: options.onWarn ?? (() => {}),
     };
   }
 
-  before(toolCallId: string): void {
+  /**
+   * Snapshot the matched files for one tool call. Returns the overflow
+   * warning the first time the cap is exceeded in this tracker's lifetime,
+   * and `undefined` otherwise.
+   */
+  before(toolCallId: string): string | undefined {
     const { mtimes, truncated } = this.scan();
-    if (truncated) {
-      this.options.onWarn(
-        `pi-autoformat: snapshotGlobs matched more than ${this.options.maxEntries} files; tracking truncated.`,
-      );
-    }
     this.pending.set(toolCallId, mtimes);
+    if (!truncated || this.truncationReported) {
+      return undefined;
+    }
+    this.truncationReported = true;
+    return `snapshotGlobs matched more than ${this.options.maxEntries} files; tracking truncated.`;
   }
 
   after(toolCallId: string): string[] {

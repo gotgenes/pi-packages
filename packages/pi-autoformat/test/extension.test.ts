@@ -1750,6 +1750,27 @@ describe("createAutoformatExtension", () => {
 
       expect(autoformatter.addTouchedPath).not.toHaveBeenCalled();
     });
+
+    it("warns once per session when the globs exceed the tracking cap", async () => {
+      for (let i = 0; i < 5001; i += 1) {
+        writeFileSync(join(cwd, "src", `f${i}.ts`), "");
+      }
+      const { pi } = startExtension(true);
+      const notify = vi.fn();
+      const ctx = createContext({
+        cwd,
+        ui: { notify, setStatus: vi.fn(), theme: makeStubTheme() },
+      });
+
+      await pi.emit("tool_call", bashCall("call-1"), ctx);
+      await pi.emit("tool_call", bashCall("call-2"), ctx);
+
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith(
+        "snapshotGlobs matched more than 5000 files; tracking truncated.",
+        "warning",
+      );
+    });
   });
 });
 

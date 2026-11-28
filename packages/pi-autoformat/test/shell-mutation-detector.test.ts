@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   matchWrapper,
@@ -213,20 +213,41 @@ describe("SnapshotTracker", () => {
     expect(tracker.after("call-1")).toEqual(["/repo/new.ts"]);
   });
 
-  it("warns when the cap is exceeded", () => {
-    const onWarn = vi.fn();
-    const files = Array.from({ length: 10 }, (_, i) => `/repo/${i}.ts`);
-    const tracker = new SnapshotTracker({
-      cwd: "/repo",
-      globs: ["**/*.ts"],
-      resolveGlobs: () => files,
-      stat: () => ({ mtimeMs: 100 }),
-      maxEntries: 3,
-      onWarn,
+  describe("cap warning", () => {
+    function trackerCappedAtThree(fileCount: number): SnapshotTracker {
+      const files = Array.from(
+        { length: fileCount },
+        (_, i) => `/repo/${i}.ts`,
+      );
+      return new SnapshotTracker({
+        cwd: "/repo",
+        globs: ["**/*.ts"],
+        resolveGlobs: () => files,
+        stat: () => ({ mtimeMs: 100 }),
+        maxEntries: 3,
+      });
+    }
+
+    it("returns the warning the first time the cap is exceeded", () => {
+      const tracker = trackerCappedAtThree(10);
+
+      expect(tracker.before("call-1")).toBe(
+        "snapshotGlobs matched more than 3 files; tracking truncated.",
+      );
     });
-    tracker.before("call-1");
-    expect(onWarn).toHaveBeenCalledTimes(1);
-    expect(onWarn.mock.calls[0]?.[0]).toMatch(/truncated/);
+
+    it("returns nothing on a later truncating call", () => {
+      const tracker = trackerCappedAtThree(10);
+      tracker.before("call-1");
+
+      expect(tracker.before("call-2")).toBeUndefined();
+    });
+
+    it("returns nothing when the matches fit under the cap", () => {
+      const tracker = trackerCappedAtThree(3);
+
+      expect(tracker.before("call-1")).toBeUndefined();
+    });
   });
 
   describe("per-call snapshots", () => {
