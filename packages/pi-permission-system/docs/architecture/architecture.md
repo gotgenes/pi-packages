@@ -1275,6 +1275,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A relayed forwarded ask names the relaying node as its requester, a fidelity defect in the forwarding wire rather than a channel, and today's trees are depth-2.
 - [#1158] — filed by [#1028]'s sync; folds into [#1122] (operator decision).
   The shared `ConfigFileReader` parse is aliased into the runtime config by reference, and only a doc comment keeps code from mutating it; [#1122] adds two files to that reader and edits the config types, so it also types the shared parse deeply read-only.
+- [#1159] — filed by the #1122 retrospective; out of scope for the roadmap (operator decision).
+  A project-local `mutate` tool for `/tdd-plan`'s killing mutations is repo tooling under `.pi/extensions/`, unrelated to the channel cause, and touches no file in this package.
 
 #### Deferred tidyings swept
 
@@ -1896,3 +1898,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1149]: https://github.com/gotgenes/pi-packages/issues/1149
 [#1154]: https://github.com/gotgenes/pi-packages/issues/1154
 [#1158]: https://github.com/gotgenes/pi-packages/issues/1158
+[#1159]: https://github.com/gotgenes/pi-packages/issues/1159
