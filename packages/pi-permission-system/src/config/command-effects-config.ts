@@ -5,13 +5,18 @@ import type {
 } from "./config-schema";
 
 /**
- * Which user config scope a `commandEffects` declaration came from.
+ * Which user config file a `commandEffects` declaration came from: a scope's
+ * `config.json`, or the machine-local `config.local.json` beside it.
  *
- * Agent frontmatter is not a channel (ADR 0013 §7, §9), so there is no third
- * value: a subagent declaring its own tools read-only would be self-granted
- * relief.
+ * Agent frontmatter is not a `commandEffects` channel (ADR 0013 §7, §9), so
+ * there is no agent value: a subagent declaring its own tools read-only would
+ * be self-granted relief.
  */
-export type DeclarationScope = "global" | "project";
+export type DeclarationScope =
+  | "global"
+  | "global-local"
+  | "project"
+  | "project-local";
 
 /** One declared command, stamped with the scope that declared it. */
 export interface DeclaredCommandEffect {

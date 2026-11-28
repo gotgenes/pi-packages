@@ -15,9 +15,11 @@ import {
 } from "./command-effects-config";
 import {
   getGlobalConfigPath,
+  getGlobalLocalConfigPath,
   getLegacyGlobalPolicyPath,
   getLegacyProjectPolicyPath,
   getProjectConfigPath,
+  getProjectLocalConfigPath,
 } from "./config-paths";
 import {
   type ShellToolsConfig,
@@ -342,16 +344,17 @@ const LEGACY_FILES_GUIDE =
  * Load the config files through `files`, lowest precedence first, merge them,
  * and collect issues.
  *
- * Each file overrides the ones before it: the project config overrides the
- * global one. Each `commandEffects` block is folded with its scope stamped
- * into `MergedConfigResult.declaredCommandEffects`.
+ * Each file overrides the ones before it: global `config.json`, the global
+ * `config.local.json`, the project `config.json`, then the project
+ * `config.local.json`. Each `commandEffects` block is folded with its scope
+ * stamped into `MergedConfigResult.declaredCommandEffects`.
  *
  * The legacy policy files (`pi-permissions.jsonc` in the agent directory and
  * in `<cwd>/.pi/agent/`) are never read: each one present raises a notice
  * saying so and where its settings belong.
  *
  * When `options.includeProjectScope` is `false`, the project scope is skipped
- * entirely — neither the project config nor its legacy file is read or
+ * entirely — neither project file nor the project legacy file is read or
  * noticed. This gates project-local config on project trust: an untrusted
  * repository cannot loosen the operator's global policy (#644). It defaults to
  * `true`, preserving the trusted / caller-agnostic path.
@@ -378,12 +381,16 @@ export function loadAndMergeConfigs(
     allIssues.push(legacyFileNotice(legacy.project, newProjectPath));
   }
 
-  // Lowest precedence first; an untrusted project contributes nothing.
+  // Lowest precedence first, each machine-local file after its scope's
+  // config.json; an untrusted project contributes nothing.
+  const projectFiles: readonly ScopedConfigFile[] = [
+    { scope: "project", path: newProjectPath },
+    { scope: "project-local", path: getProjectLocalConfigPath(cwd) },
+  ];
   const configFiles: readonly ScopedConfigFile[] = [
     { scope: "global", path: newGlobalPath },
-    ...(includeProjectScope
-      ? [{ scope: "project", path: newProjectPath } as const]
-      : []),
+    { scope: "global-local", path: getGlobalLocalConfigPath(agentDir) },
+    ...(includeProjectScope ? projectFiles : []),
   ];
   const sources: ConfigFileStamp[] = [];
   let merged: ReadonlyUnifiedConfig = {};

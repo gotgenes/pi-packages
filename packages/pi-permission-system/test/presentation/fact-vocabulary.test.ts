@@ -154,6 +154,16 @@ describe("describeDecidingPath", () => {
     ["read", "declared-global", "read (declared in global commandEffects)"],
     ["write", "declared-project", "write (declared in project commandEffects)"],
     [
+      "read",
+      "declared-global-local",
+      "read (declared in global-local commandEffects)",
+    ],
+    [
+      "write",
+      "declared-project-local",
+      "write (declared in project-local commandEffects)",
+    ],
+    [
       "unproven",
       "declared-project",
       "unproven, consults both directions (declared in project commandEffects)",

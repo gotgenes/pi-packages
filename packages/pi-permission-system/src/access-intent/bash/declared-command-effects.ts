@@ -71,7 +71,9 @@ const UNPROVEN_ATTRIBUTION: OperandAttribution = {
 
 const DECLARED_SOURCES: Readonly<Record<DeclarationScope, EffectSource>> = {
   global: "declared-global",
+  "global-local": "declared-global-local",
   project: "declared-project",
+  "project-local": "declared-project-local",
 };
 
 /** A declared entry, shared by reference with the cached config parse. */

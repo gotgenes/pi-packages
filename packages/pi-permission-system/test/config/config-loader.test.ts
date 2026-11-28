@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import {
@@ -22,7 +22,9 @@ import {
 } from "#src/config/config-loader";
 import {
   getGlobalConfigPath,
+  getGlobalLocalConfigPath,
   getProjectConfigPath,
+  getProjectLocalConfigPath,
 } from "#src/config/config-paths";
 
 describe("stripJsonComments", () => {
@@ -1038,6 +1040,18 @@ describe("loadAndMergeConfigs", () => {
     writeFileSync(join(dir, "config.json"), JSON.stringify(content));
   }
 
+  function writeGlobalLocal(content: Record<string, unknown>): void {
+    const path = getGlobalLocalConfigPath(agentDir);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify(content));
+  }
+
+  function writeProjectLocal(content: Record<string, unknown>): void {
+    const path = getProjectLocalConfigPath(cwd);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify(content));
+  }
+
   function writeLegacyGlobalPolicy(content: Record<string, unknown>): void {
     mkdirSync(agentDir, { recursive: true });
     writeFileSync(
@@ -1054,22 +1068,31 @@ describe("loadAndMergeConfigs", () => {
 
   describe("sources", () => {
     const globalPath = () => getGlobalConfigPath(agentDir);
+    const globalLocalPath = () => getGlobalLocalConfigPath(agentDir);
     const projectPath = () => getProjectConfigPath(cwd);
+    const projectLocalPath = () => getProjectLocalConfigPath(cwd);
 
-    it("names both config files with the stamps they were read at when the project is trusted", () => {
+    it("names every config file with the stamp it was read at when the project is trusted", () => {
       writeGlobal({ debugLog: true });
+      writeGlobalLocal({ debugLog: false });
       writeProject({ debugLog: false });
+      writeProjectLocal({ debugLog: true });
       const files = new ConfigFileReader();
 
       const { sources } = loadAndMergeConfigs(files, agentDir, cwd);
 
       expect(sources).toStrictEqual([
         { path: globalPath(), stamp: files.stamp(globalPath()) },
+        { path: globalLocalPath(), stamp: files.stamp(globalLocalPath()) },
         { path: projectPath(), stamp: files.stamp(projectPath()) },
+        {
+          path: projectLocalPath(),
+          stamp: files.stamp(projectLocalPath()),
+        },
       ]);
     });
 
-    it("names only the global file when the project scope is withheld", () => {
+    it("names only the global files when the project scope is withheld", () => {
       writeGlobal({ debugLog: true });
       writeProject({ debugLog: false });
       const files = new ConfigFileReader();
@@ -1080,6 +1103,7 @@ describe("loadAndMergeConfigs", () => {
 
       expect(sources).toStrictEqual([
         { path: globalPath(), stamp: files.stamp(globalPath()) },
+        { path: globalLocalPath(), stamp: "missing" },
       ]);
     });
 
@@ -1092,8 +1116,94 @@ describe("loadAndMergeConfigs", () => {
 
       expect(sources).toStrictEqual([
         { path: globalPath(), stamp: "missing" },
+        { path: globalLocalPath(), stamp: "missing" },
         { path: projectPath(), stamp: "missing" },
+        { path: projectLocalPath(), stamp: "missing" },
       ]);
+    });
+  });
+
+  describe("machine-local files", () => {
+    it("applies the global local file over the global config.json", () => {
+      writeGlobal({ debugLog: false, permissionReviewLog: false });
+      writeGlobalLocal({ debugLog: true });
+
+      const { merged } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(merged).toEqual({ debugLog: true, permissionReviewLog: false });
+    });
+
+    it("applies the project config.json over the global local file", () => {
+      writeGlobalLocal({ debugLog: true });
+      writeProject({ debugLog: false });
+
+      const { merged } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(merged).toEqual({ debugLog: false });
+    });
+
+    it("merges the project local file's shellTools over the project's", () => {
+      writeProject({
+        shellTools: { exec_command: { commandArgument: "cmd" } },
+      });
+      writeProjectLocal({
+        shellTools: { run: { commandArgument: "script" } },
+      });
+
+      const { merged } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(merged).toEqual({
+        shellTools: {
+          exec_command: { commandArgument: "cmd" },
+          run: { commandArgument: "script" },
+        },
+      });
+    });
+
+    it("reads no project local file when the project scope is withheld", () => {
+      writeGlobalLocal({ debugLog: false });
+      writeProjectLocal({ debugLog: true });
+
+      const { merged } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+        { includeProjectScope: false },
+      );
+
+      expect(merged).toEqual({ debugLog: false });
+    });
+
+    it("stamps each local file's commandEffects with its own scope", () => {
+      writeGlobal({ commandEffects: { a: { effects: "read" } } });
+      writeGlobalLocal({ commandEffects: { b: { effects: "read" } } });
+      writeProject({ commandEffects: { c: { effects: "read" } } });
+      writeProjectLocal({ commandEffects: { d: { effects: "read" } } });
+
+      const { declaredCommandEffects } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(declaredCommandEffects).toEqual({
+        a: { scope: "global", entry: { effects: "read" } },
+        b: { scope: "global-local", entry: { effects: "read" } },
+        c: { scope: "project", entry: { effects: "read" } },
+        d: { scope: "project-local", entry: { effects: "read" } },
+      });
     });
   });
 

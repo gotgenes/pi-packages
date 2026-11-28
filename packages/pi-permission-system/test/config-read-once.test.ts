@@ -13,7 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SUBAGENT_ENV_HINT_KEYS } from "#src/authority/permission-forwarding";
-import { getGlobalConfigPath } from "#src/config/config-paths";
+import {
+  getGlobalConfigPath,
+  getGlobalLocalConfigPath,
+} from "#src/config/config-paths";
 import { makePromptOptions } from "#test/helpers/handler-fixtures";
 import { bootExtension, makeFakePi } from "#test/helpers/make-fake-pi";
 import { advanceStamp } from "#test/helpers/tmp-fixture";
@@ -84,7 +87,11 @@ function makeCtx(): unknown {
 
 /** How many times the global `config.json` has been read from disk. */
 function globalConfigReads(): number {
-  const path = getGlobalConfigPath(agentDir);
+  return readsOf(getGlobalConfigPath(agentDir));
+}
+
+/** How many times `path` has been read from disk. */
+function readsOf(path: string): number {
   return readFileSyncSpy.mock.calls.filter(([file]) => file === path).length;
 }
 
@@ -125,6 +132,39 @@ describe("each config file is parsed once per change", () => {
     );
 
     expect(globalConfigReads()).toBe(2);
+
+    await pi.fire("session_shutdown");
+  });
+
+  it("reads an unchanged global local file once, and applies an edit to it at the next tool call", async () => {
+    const path = getGlobalLocalConfigPath(agentDir);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify({ permission: { "*": "allow" } }));
+    readFileSyncSpy.mockClear();
+
+    const pi = makeFakePi({ toolNames: ["demo"] });
+    bootExtension(pi);
+    const ctx = makeCtx();
+    const fireDemo = (toolCallId: string) =>
+      pi.fire(
+        "tool_call",
+        { toolName: "demo", toolCallId, input: {} },
+        ctx,
+      ) as Promise<{ block?: true } | undefined>;
+    await pi.fire("session_start", { reason: "start" }, ctx);
+    await pi.fire(
+      "before_agent_start",
+      { systemPrompt: "", systemPromptOptions: makePromptOptions({ cwd }) },
+      ctx,
+    );
+
+    expect((await fireDemo("t-1"))?.block).toBeUndefined();
+    expect(readsOf(path)).toBe(1);
+
+    advanceStamp(path, JSON.stringify({ permission: { "*": "deny" } }));
+
+    expect((await fireDemo("t-2"))?.block).toBe(true);
+    expect(readsOf(path)).toBe(2);
 
     await pi.fire("session_shutdown");
   });

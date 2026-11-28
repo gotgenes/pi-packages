@@ -96,6 +96,22 @@ describe("proveDeclaredEffect", () => {
         effect: { effect: "read", source: "declared-project" },
       });
     });
+
+    it.each([
+      ["global-local", "declared-global-local"],
+      ["project-local", "declared-project-local"],
+    ] as const)(
+      "names the %s scope when a machine-local file declared the command",
+      (scope, source) => {
+        expect(
+          proveDeclaredEffect(
+            declare({ strings: { effects: "read" } }, scope),
+            "strings",
+            literalArgWords("x"),
+          ),
+        ).toEqual({ kind: "effect", effect: { effect: "read", source } });
+      },
+    );
   });
 
   describe("subcommand descent", () => {

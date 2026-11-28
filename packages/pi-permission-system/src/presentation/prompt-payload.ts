@@ -190,7 +190,9 @@ const EFFECT_SOURCE_MEMBERS: Readonly<Record<EffectSource, true>> = {
   syntax: true,
   core: true,
   "declared-global": true,
+  "declared-global-local": true,
   "declared-project": true,
+  "declared-project-local": true,
   retracted: true,
   unproven: true,
 };

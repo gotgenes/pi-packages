@@ -646,6 +646,20 @@ describe("ConfigStore", () => {
         expect(store.current().debugLog).toBe(false);
       });
 
+      it("is in current() at the next read when it lands in the global local file", () => {
+        const path = fixture.file(
+          getGlobalConfigDir(agentDir),
+          "config.local.json",
+          JSON.stringify({ debugLog: false }),
+        );
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        advanceStamp(path, JSON.stringify({ debugLog: true }));
+
+        expect(store.current().debugLog).toBe(true);
+      });
+
       it("is in declaredCommandEffects() at the next read", () => {
         const path = writeGlobalConfig("{}");
         const { store } = makeStore();

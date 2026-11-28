@@ -22,7 +22,8 @@ export type AttributedEffect = Effect | "unproven";
  * about `pnpm`" and "`find` is a core reader but `-delete` withdrew the claim"
  * are different diagnoses, and only the second names a line to read.
  *
- * `declared-global` and `declared-project` name the user config scope whose
+ * The `declared-*` sources name the user config file (a scope's
+ * `config.json`, or its machine-local `config.local.json`) whose
  * `commandEffects` entry classified the token, so an allow the declaration
  * produced is auditable to the file that granted it.
  */
@@ -30,7 +31,9 @@ export type EffectSource =
   | "syntax"
   | "core"
   | "declared-global"
+  | "declared-global-local"
   | "declared-project"
+  | "declared-project-local"
   | "retracted"
   | "unproven";
 

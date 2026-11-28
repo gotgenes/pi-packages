@@ -117,8 +117,12 @@ function provenanceClause({ effect, effectSource }: DecidingPath): string {
       return `${effectWords(effect)} (pure-reader command)`;
     case "declared-global":
       return `${effectWords(effect)} (declared in global commandEffects)`;
+    case "declared-global-local":
+      return `${effectWords(effect)} (declared in global-local commandEffects)`;
     case "declared-project":
       return `${effectWords(effect)} (declared in project commandEffects)`;
+    case "declared-project-local":
+      return `${effectWords(effect)} (declared in project-local commandEffects)`;
     case "retracted":
       return "unproven (an option withdrew the claim), consults both directions";
     case "unproven":
