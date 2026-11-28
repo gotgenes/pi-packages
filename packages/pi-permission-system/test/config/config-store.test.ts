@@ -29,6 +29,7 @@ import {
   foldDeclaredCommandEffects,
   NO_DECLARED_COMMAND_EFFECTS,
 } from "#src/config/command-effects-config";
+import type { MergedConfigResult } from "#src/config/config-loader";
 import {
   getGlobalConfigDir,
   getGlobalConfigPath,
@@ -75,6 +76,20 @@ function makeCommandCtx(
   } as unknown as ExtensionCommandContext;
 }
 
+/** What a mocked `loadAndMergeConfigs` returns: a clean, default load unless overridden. */
+function mergeResult(
+  overrides: Partial<MergedConfigResult> = {},
+): MergedConfigResult {
+  return {
+    global: {},
+    project: {},
+    merged: { ...DEFAULT_EXTENSION_CONFIG },
+    declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
+    issues: [],
+    ...overrides,
+  };
+}
+
 function readGlobalConfig(agentDir: string): unknown {
   return JSON.parse(readFileSync(getGlobalConfigPath(agentDir), "utf-8"));
 }
@@ -108,11 +123,7 @@ describe("ConfigStore", () => {
   beforeEach(() => {
     fixture = createTmpFixture();
     agentDir = fixture.dir("config-store-agent-");
-    mockLoadAndMergeConfigs.mockReset().mockReturnValue({
-      declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-      merged: { ...DEFAULT_EXTENSION_CONFIG },
-      issues: [],
-    });
+    mockLoadAndMergeConfigs.mockReset().mockReturnValue(mergeResult());
     mockBuildResolvedConfigLogEntry
       .mockReset()
       .mockReturnValue({ resolved: true });
@@ -141,47 +152,44 @@ describe("ConfigStore", () => {
 
     it("answers the issues the last load produced", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: ["first issue", "second issue"],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          issues: ["first issue", "second issue"],
+        }),
+      );
       store.refresh("/test/project", true);
       expect(store.getConfigIssues()).toEqual(["first issue", "second issue"]);
     });
 
     it("answers empty again once a reload finds the config clean", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: ["transient issue"],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          issues: ["transient issue"],
+        }),
+      );
       store.refresh("/test/project", true);
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: [],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(mergeResult());
       store.refresh("/test/project", true);
       expect(store.getConfigIssues()).toEqual([]);
     });
 
     it("appends a declaration the pure-reader core shadows", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: foldDeclaredCommandEffects(
-          NO_DECLARED_COMMAND_EFFECTS,
-          {
-            sed: { effects: "read" },
-            xargs: { effects: "read" },
-            git: { effects: "read" },
-          },
-          "global",
-        ),
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: ["first issue"],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          declaredCommandEffects: foldDeclaredCommandEffects(
+            NO_DECLARED_COMMAND_EFFECTS,
+            {
+              sed: { effects: "read" },
+              xargs: { effects: "read" },
+              git: { effects: "read" },
+            },
+            "global",
+          ),
+          issues: ["first issue"],
+        }),
+      );
       store.refresh("/test/project", true);
       expect(store.getConfigIssues()).toEqual([
         "first issue",
@@ -224,11 +232,15 @@ describe("ConfigStore", () => {
 
     it("updates current() with normalized merged result", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { debugLog: true, permissionReviewLog: false, yoloMode: false },
-        issues: [],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          merged: {
+            debugLog: true,
+            permissionReviewLog: false,
+            yoloMode: false,
+          },
+        }),
+      );
       store.refresh(undefined, true);
       expect(store.current().debugLog).toBe(true);
       expect(store.current().permissionReviewLog).toBe(false);
@@ -248,11 +260,11 @@ describe("ConfigStore", () => {
     // is `ConfigIssueReporter`'s job; this field is not.
     it("records the issues on config.loaded as one joined string", () => {
       const { store, logger } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: ["first issue", "second issue"],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          issues: ["first issue", "second issue"],
+        }),
+      );
       store.refresh(undefined, true);
       expect(logger.debug).toHaveBeenCalledWith(
         "config.loaded",
@@ -271,11 +283,11 @@ describe("ConfigStore", () => {
 
     it("carries piInfrastructureReadPaths from merged config into current()", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-        merged: { piInfrastructureReadPaths: ["/extra/path"] },
-        issues: [],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          merged: { piInfrastructureReadPaths: ["/extra/path"] },
+        }),
+      );
       store.refresh(undefined, true);
       expect(store.current().piInfrastructureReadPaths).toEqual([
         "/extra/path",
@@ -299,22 +311,22 @@ describe("ConfigStore", () => {
 
     it("answers what the last refresh loaded", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: declared,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: [],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          declaredCommandEffects: declared,
+        }),
+      );
       store.refresh("/test/project", true);
       expect(store.declaredCommandEffects()).toBe(declared);
     });
 
     it("survives a save", () => {
       const { store } = makeStore();
-      mockLoadAndMergeConfigs.mockReturnValue({
-        declaredCommandEffects: declared,
-        merged: { ...DEFAULT_EXTENSION_CONFIG },
-        issues: [],
-      });
+      mockLoadAndMergeConfigs.mockReturnValue(
+        mergeResult({
+          declaredCommandEffects: declared,
+        }),
+      );
       store.refresh("/test/project", true);
       store.save(
         { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
@@ -343,23 +355,6 @@ describe("ConfigStore", () => {
           permissionReviewLog: true,
           doublePressToConfirm: true,
         });
-      });
-
-      it("persists the double-press setting across the next refresh", async () => {
-        const { loadAndMergeConfigs } = await vi.importActual<
-          typeof import("#src/config/config-loader")
-        >("#src/config/config-loader");
-        mockLoadAndMergeConfigs.mockImplementation(loadAndMergeConfigs);
-        const { store } = makeStore();
-        store.refresh(undefined, true);
-
-        store.save(
-          { ...store.current(), doublePressToConfirm: false },
-          makeCommandCtx(),
-        );
-        store.refresh(undefined, true);
-
-        expect(store.current().doublePressToConfirm).toBe(false);
       });
 
       it("keeps the keys of a valid existing file that it does not set", () => {
@@ -395,14 +390,14 @@ describe("ConfigStore", () => {
       });
 
       it("keeps the loaded settings it does not write in current()", () => {
-        mockLoadAndMergeConfigs.mockReturnValue({
-          declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
-          merged: {
-            ...DEFAULT_EXTENSION_CONFIG,
-            shellTools: { exec_command: { commandArgument: "cmd" } },
-          },
-          issues: [],
-        });
+        mockLoadAndMergeConfigs.mockReturnValue(
+          mergeResult({
+            merged: {
+              ...DEFAULT_EXTENSION_CONFIG,
+              shellTools: { exec_command: { commandArgument: "cmd" } },
+            },
+          }),
+        );
         const { store } = makeStore();
         store.refresh(undefined, true);
 
@@ -557,6 +552,30 @@ describe("ConfigStore", () => {
         legacyGlobalPolicyDetected: false,
         legacyProjectPolicyDetected: false,
       });
+    });
+  });
+
+  // ── against real files ─────────────────────────────────────────────────
+
+  describe("against real files", () => {
+    beforeEach(async () => {
+      const { loadAndMergeConfigs } = await vi.importActual<
+        typeof import("#src/config/config-loader")
+      >("#src/config/config-loader");
+      mockLoadAndMergeConfigs.mockImplementation(loadAndMergeConfigs);
+    });
+
+    it("persists the double-press setting across the next refresh", () => {
+      const { store } = makeStore();
+      store.refresh(undefined, true);
+
+      store.save(
+        { ...store.current(), doublePressToConfirm: false },
+        makeCommandCtx(),
+      );
+      store.refresh(undefined, true);
+
+      expect(store.current().doublePressToConfirm).toBe(false);
     });
   });
 });
