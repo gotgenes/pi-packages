@@ -57,6 +57,7 @@ import {
 import { publishServingHeartbeat } from "#test/helpers/forwarding-fixtures";
 import { makePromptOptions } from "#test/helpers/handler-fixtures";
 import { bootExtension, makeFakePi } from "#test/helpers/make-fake-pi";
+import { advanceStamp } from "#test/helpers/tmp-fixture";
 
 const SUBAGENT_REGISTRY_KEY = Symbol.for(
   "@gotgenes/pi-permission-system:subagent-registry",
@@ -1383,6 +1384,60 @@ describe("service and chain share one authorizer registry", () => {
     expect(result.block).toBeUndefined();
     expect(capturedTitles).toHaveLength(1);
 
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
+describe("runtime knobs take effect at the next tool call", () => {
+  // ADR 0016 K7: a knob edit needs no new prompt. `authorizerChain` is read on
+  // every ask, so naming a link mid-turn routes the next tool call through it,
+  // and removing it again routes the one after back to the prompt.
+  it("follows an authorizerChain edit with no before_agent_start between", async () => {
+    writeGlobalConfig({ permission: { "*": "ask" } });
+
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-knob-cwd-"));
+    const pi = makeFakePi({ toolNames: ["demo"] });
+    bootExtension(pi);
+
+    const capturedTitles: string[] = [];
+    const { ctx } = makeUiCtx(cwd, capturedTitles);
+    await fireSessionStart(pi, ctx);
+    getPermissionsService("ui-session")!.registerAuthorizer("typo-judge", () =>
+      Promise.resolve({ kind: "deny", reason: "typo path" }),
+    );
+    const fireDemo = (toolCallId: string) =>
+      pi.fire(
+        "tool_call",
+        { toolName: "demo", toolCallId, input: {} },
+        ctx,
+      ) as Promise<{ block?: true }>;
+    const configPath = getGlobalConfigPath(agentDir);
+
+    expect((await fireDemo("k-1")).block).toBeUndefined();
+    expect(capturedTitles).toHaveLength(1);
+
+    advanceStamp(
+      configPath,
+      JSON.stringify({
+        ...DEFAULT_EXTENSION_CONFIG,
+        permission: { "*": "ask" },
+        authorizerChain: ["typo-judge"],
+      }),
+    );
+    expect((await fireDemo("k-2")).block).toBe(true);
+    expect(capturedTitles).toHaveLength(1);
+
+    advanceStamp(
+      configPath,
+      JSON.stringify({
+        ...DEFAULT_EXTENSION_CONFIG,
+        permission: { "*": "ask" },
+      }),
+    );
+    expect((await fireDemo("k-3")).block).toBeUndefined();
+    expect(capturedTitles).toHaveLength(2);
+
+    await pi.fire("session_shutdown");
     rmSync(cwd, { recursive: true, force: true });
   });
 });

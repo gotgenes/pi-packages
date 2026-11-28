@@ -10,6 +10,7 @@ import { writeConfigValues } from "./config-file-writer";
 import type { ConfigIssueSource } from "./config-issue-reporter";
 import {
   type ConfigFileSource,
+  type ConfigFileStamp,
   findLegacyPolicyFiles,
   loadAndMergeConfigs,
 } from "./config-loader";
@@ -23,6 +24,12 @@ import {
   runtimeKnobValues,
 } from "./extension-config";
 import type { ResolvedPolicyPaths } from "./policy-loader";
+
+/** Where a refresh points the store: the session's cwd and its trust decision. */
+interface LoadTarget {
+  readonly cwd: string | undefined;
+  readonly projectTrusted: boolean;
+}
 
 /** Read-only view of the current config — for consumers that only read. */
 export interface ConfigReader {
@@ -89,21 +96,31 @@ export class ConfigStore
   // Held beside the runtime config rather than on it: `refresh()` rebuilds the
   // config through `normalizePermissionSystemConfig`, which would drop it.
   private declared: DeclaredCommandEffects = NO_DECLARED_COMMAND_EFFECTS;
+  // Where the last refresh pointed the store, and the files that load read at
+  // the stamps it read them; empty until the first refresh.
+  private target: LoadTarget | null = null;
+  private sources: readonly ConfigFileStamp[] = [];
 
   constructor(private readonly deps: ConfigStoreDeps) {
     this.config = { ...DEFAULT_EXTENSION_CONFIG };
   }
 
-  /** Return the current extension config. */
+  /**
+   * Return the current extension config, reloaded first when a config file
+   * the last load read has changed since, so an edit is in effect at the
+   * next read (ADR 0016 K7), as the rules' per-check stamp already is.
+   */
   current(): PermissionSystemExtensionConfig {
+    this.ensureFresh();
     return this.config;
   }
 
   /**
-   * The user's `commandEffects` declarations as of the last {@link refresh},
-   * each stamped with the scope that declared it.
+   * The user's `commandEffects` declarations, each stamped with the scope
+   * that declared it; fresh as {@link current} is.
    */
   declaredCommandEffects(): DeclaredCommandEffects {
+    this.ensureFresh();
     return this.declared;
   }
 
@@ -120,6 +137,7 @@ export class ConfigStore
    * *policy* files rather than the extension config.
    */
   getConfigIssues(): readonly string[] {
+    this.ensureFresh();
     return this.configIssues;
   }
 
@@ -135,21 +153,36 @@ export class ConfigStore
    * Takes no `ExtensionContext` on purpose: a load that holds one acquires UI
    * side effects it cannot honor when there is no session yet, which is how a
    * config warning came to be recorded as delivered without being shown
-   * (#933). `PermissionSession.refreshConfig` syncs the status bar and
-   * `ConfigIssueReporter` tells the operator; this reads files and answers
-   * questions about them.
+   * (#933). `ConfigIssueReporter` tells the operator; this reads files and
+   * answers questions about them.
+   *
+   * Always loads, even over unchanged files, so a legacy-file notice and a
+   * trust change are seen at least once per prompt; between refreshes the
+   * reads follow the files' stamps.
    */
   refresh(cwd: string | undefined, projectTrusted: boolean): void {
-    this.derive(cwd, projectTrusted);
+    this.target = { cwd, projectTrusted };
+    this.derive(this.target);
+  }
+
+  /** Reload when a config file the last load read has changed since. */
+  private ensureFresh(): void {
+    if (this.target === null) return;
+    const { configFiles } = this.deps;
+    const changed = this.sources.some(
+      ({ path, stamp }) => configFiles.stamp(path) !== stamp,
+    );
+    if (changed) this.derive(this.target);
   }
 
   /**
-   * Load the config for `cwd` and the trust decision, and take it as current.
+   * Load the config for `target` and take it as current.
    *
    * Every field is assigned before the `config.loaded` debug write: the
-   * logger reads `current()` back while it writes.
+   * logger reads `current()` back while it writes, and must find the store
+   * fresh rather than load again.
    */
-  private derive(cwd: string | undefined, projectTrusted: boolean): void {
+  private derive({ cwd, projectTrusted }: LoadTarget): void {
     const mergeResult = loadAndMergeConfigs(
       this.deps.configFiles,
       this.deps.agentDir,
@@ -159,6 +192,7 @@ export class ConfigStore
     const runtimeConfig = normalizePermissionSystemConfig(mergeResult.merged);
     this.config = runtimeConfig;
     this.declared = mergeResult.declaredCommandEffects;
+    this.sources = mergeResult.sources;
 
     const ignoredDeclarations = [
       detectShadowedCommandEffects(this.declared, this.deps.coreCommandWords),
@@ -178,8 +212,9 @@ export class ConfigStore
   }
 
   /**
-   * Save the runtime knobs to the global config file, then merge them into
-   * the current config.
+   * Save the runtime knobs to the global config file. The write changes the
+   * file's stamp, so the next read reloads the config from it: a knob a
+   * trusted project also sets keeps the project's value.
    *
    * Returns whether the file was written; a failure has already been
    * reported to the operator through `ctx`.
@@ -200,8 +235,6 @@ export class ConfigStore
       );
       return false;
     }
-
-    this.config = { ...this.config, ...written };
 
     this.deps.logger.debug("config.saved", { ...written });
     return true;

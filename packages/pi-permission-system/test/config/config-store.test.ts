@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Module mocks (hoisted) ─────────────────────────────────────────────────
@@ -35,6 +35,7 @@ import {
   getGlobalConfigDir,
   getGlobalConfigPath,
   getLegacyGlobalPolicyPath,
+  getProjectConfigPath,
 } from "#src/config/config-paths";
 import {
   ConfigStore,
@@ -43,7 +44,11 @@ import {
 } from "#src/config/config-store";
 import { DEFAULT_EXTENSION_CONFIG } from "#src/config/extension-config";
 import type { ResolvedPolicyPaths } from "#src/config/policy-loader";
-import { createTmpFixture, type TmpFixture } from "#test/helpers/tmp-fixture";
+import {
+  advanceStamp,
+  createTmpFixture,
+  type TmpFixture,
+} from "#test/helpers/tmp-fixture";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -390,41 +395,6 @@ describe("ConfigStore", () => {
         });
       });
 
-      it("updates current()", () => {
-        const { store } = makeStore();
-        store.save(
-          { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
-          makeCommandCtx(),
-        );
-        expect(store.current().debugLog).toBe(true);
-      });
-
-      it("keeps the loaded settings it does not write in current()", () => {
-        mockLoadAndMergeConfigs.mockReturnValue(
-          mergeResult({
-            merged: {
-              ...DEFAULT_EXTENSION_CONFIG,
-              shellTools: { exec_command: { commandArgument: "cmd" } },
-            },
-          }),
-        );
-        const { store } = makeStore();
-        store.refresh(undefined, true);
-
-        store.save(
-          {
-            permissionReviewLog: true,
-            debugLog: false,
-            doublePressToConfirm: true,
-          },
-          makeCommandCtx(),
-        );
-
-        expect(store.current().shellTools).toEqual({
-          exec_command: { commandArgument: "cmd" },
-        });
-      });
-
       it("writes the config.saved debug log", () => {
         const { store, logger } = makeStore();
         store.save({ ...DEFAULT_EXTENSION_CONFIG }, makeCommandCtx());
@@ -587,5 +557,156 @@ describe("ConfigStore", () => {
 
       expect(store.current().doublePressToConfirm).toBe(false);
     });
+
+    describe("after a save", () => {
+      it("answers the saved knob, read back from the file", () => {
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        store.save(
+          { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
+          makeCommandCtx(),
+        );
+
+        expect(store.current().debugLog).toBe(true);
+      });
+
+      it("keeps the loaded settings it does not write", () => {
+        writeGlobalConfig(
+          JSON.stringify({
+            shellTools: { exec_command: { commandArgument: "cmd" } },
+          }),
+        );
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        store.save(
+          {
+            permissionReviewLog: true,
+            debugLog: false,
+            doublePressToConfirm: true,
+          },
+          makeCommandCtx(),
+        );
+
+        expect(store.current().shellTools).toEqual({
+          exec_command: { commandArgument: "cmd" },
+        });
+      });
+
+      it("answers a trusted project's value for a knob the project also sets", () => {
+        const cwd = fixture.dir("config-store-project-");
+        fixture.file(
+          dirname(getProjectConfigPath(cwd)),
+          "config.json",
+          JSON.stringify({ debugLog: true }),
+        );
+        const { store } = makeStore();
+        store.refresh(cwd, true);
+
+        store.save(
+          { ...DEFAULT_EXTENSION_CONFIG, debugLog: false },
+          makeCommandCtx(),
+        );
+
+        expect(readGlobalConfig(agentDir)).toEqual(
+          expect.objectContaining({ debugLog: false }),
+        );
+        expect(store.current().debugLog).toBe(true);
+      });
+    });
+
+    describe("an edit after the last refresh", () => {
+      it("is in current() at the next read, in both directions", () => {
+        const path = writeGlobalConfig(JSON.stringify({ debugLog: false }));
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        advanceStamp(path, JSON.stringify({ debugLog: true }));
+        expect(store.current().debugLog).toBe(true);
+
+        advanceStamp(path, JSON.stringify({ debugLog: false }));
+        expect(store.current().debugLog).toBe(false);
+      });
+
+      it("is in declaredCommandEffects() at the next read", () => {
+        const path = writeGlobalConfig("{}");
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        advanceStamp(
+          path,
+          JSON.stringify({ commandEffects: { mytool: { effects: "read" } } }),
+        );
+
+        expect(store.declaredCommandEffects()).toEqual(
+          foldDeclaredCommandEffects(
+            NO_DECLARED_COMMAND_EFFECTS,
+            { mytool: { effects: "read" } },
+            "global",
+          ),
+        );
+      });
+
+      it("is in getConfigIssues() at the next read", () => {
+        const path = writeGlobalConfig("{}");
+        const { store } = makeStore();
+        store.refresh(undefined, true);
+
+        advanceStamp(path, JSON.stringify({ debugLo: true }));
+
+        expect(store.getConfigIssues()).toEqual([
+          "Unrecognized config key 'debugLo'.",
+        ]);
+      });
+
+      it("to an untrusted project's file loads nothing", () => {
+        const cwd = fixture.dir("config-store-project-");
+        const projectPath = fixture.file(
+          dirname(getProjectConfigPath(cwd)),
+          "config.json",
+          "{}",
+        );
+        const { store, logger } = makeStore();
+        store.refresh(cwd, false);
+
+        advanceStamp(projectPath, JSON.stringify({ debugLog: true }));
+
+        expect(store.current().debugLog).toBe(false);
+        expect(loadedEntries(logger)).toBe(1);
+      });
+
+      it("is loaded once, though the logger reads current() while it records the load", () => {
+        const path = writeGlobalConfig(JSON.stringify({ debugLog: false }));
+        const { store, logger } = makeStore();
+        logger.debug.mockImplementation(() => {
+          store.current();
+        });
+        store.refresh(undefined, true);
+
+        advanceStamp(path, JSON.stringify({ debugLog: true }));
+        store.current();
+
+        expect(loadedEntries(logger)).toBe(2);
+      });
+    });
+
+    it("loads an unchanged file once however often it is read", () => {
+      writeGlobalConfig(JSON.stringify({ debugLog: true }));
+      const { store, logger } = makeStore();
+      store.refresh(undefined, true);
+
+      store.current();
+      store.declaredCommandEffects();
+      store.getConfigIssues();
+
+      expect(loadedEntries(logger)).toBe(1);
+    });
   });
 });
+
+/** How many `config.loaded` entries the store has written. */
+function loadedEntries(logger: ReturnType<typeof makeLogger>): number {
+  return logger.debug.mock.calls.filter(([event]) => event === "config.loaded")
+    .length;
+}
