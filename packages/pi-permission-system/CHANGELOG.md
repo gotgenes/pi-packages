@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [46.0.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.0.0...pi-permission-system-v46.0.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** apply runtime knob and commandEffects edits at the next tool call ([2574215](https://github.com/gotgenes/pi-packages/commit/257421539f584d2221a08b960e2467a2abb4d900)), closes [#1125](https://github.com/gotgenes/pi-packages/issues/1125)
+
+### Documentation
+
+* **pi-permission-system:** record one config read and next-tool-call knob propagation ([0ffbd73](https://github.com/gotgenes/pi-packages/commit/0ffbd73aeb2f1fb6ec3ddf6ef8670c42ae673ae2))
+
 ## [46.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v45.1.0...pi-permission-system-v46.0.0) (2026-11-28)
 
 
