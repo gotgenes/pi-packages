@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { ScopeName } from "#src/policy/rule";
 import type { ScopeConfig } from "#src/types";
 import { toRecord } from "#src/value-guards";
+import { fileStamp } from "./config-file-reader";
 import {
   loadUnifiedConfig,
   normalizeFlatPermissionValue,
@@ -11,18 +12,6 @@ import {
 } from "./config-loader";
 import { getGlobalConfigPath } from "./config-paths";
 import { extractFrontmatter, parseSimpleYamlMap } from "./yaml-frontmatter";
-
-// ---------------------------------------------------------------------------
-// File-stamp helper
-// ---------------------------------------------------------------------------
-
-function getFileStamp(path: string): string {
-  try {
-    return String(statSync(path).mtimeMs);
-  } catch {
-    return "missing";
-  }
-}
 
 // ---------------------------------------------------------------------------
 // MCP server-name reading helpers
@@ -227,9 +216,7 @@ export class FilePolicyLoader implements PolicyLoader {
     const paths = this.projectMcpConfigPath
       ? [this.globalMcpConfigPath, this.projectMcpConfigPath]
       : [this.globalMcpConfigPath];
-    const stamp = paths
-      .map((path) => `${path}:${getFileStamp(path)}`)
-      .join("|");
+    const stamp = paths.map((path) => `${path}:${fileStamp(path)}`).join("|");
     if (this.configuredMcpServerNamesCache?.stamp === stamp) {
       return this.configuredMcpServerNamesCache.value;
     }
@@ -295,7 +282,7 @@ class ConfigFileScopeSource implements ScopeSource {
       return {};
     }
 
-    const stamp = getFileStamp(this.path);
+    const stamp = fileStamp(this.path);
     if (this.cache?.stamp === stamp) {
       return this.cache.value;
     }
@@ -311,7 +298,7 @@ class ConfigFileScopeSource implements ScopeSource {
   }
 
   stamp(): string {
-    return this.path ? getFileStamp(this.path) : "none";
+    return this.path ? fileStamp(this.path) : "none";
   }
 
   resolvedPath(): ResolvedScopePath {
@@ -350,7 +337,7 @@ class AgentFileScopeSource implements ScopeSource {
     }
 
     const filePath = join(this.dir, `${agentName}.md`);
-    const stamp = getFileStamp(filePath);
+    const stamp = fileStamp(filePath);
     const cached = this.cache.get(agentName);
     if (cached?.stamp === stamp) {
       return cached.value;
@@ -392,7 +379,7 @@ class AgentFileScopeSource implements ScopeSource {
 
   stamp(agentName?: string): string {
     return this.dir && agentName
-      ? getFileStamp(join(this.dir, `${agentName}.md`))
+      ? fileStamp(join(this.dir, `${agentName}.md`))
       : "none";
   }
 
