@@ -503,35 +503,13 @@ export class SnapshotTracker {
   }
 
   before(): void {
-    if (this.options.globs.length === 0) {
-      this.snapshot = new Map();
-      return;
-    }
-    const files = this.options.resolveGlobs(
-      this.options.cwd,
-      this.options.globs,
-    );
-    const snapshot = new Map<string, number>();
-    let truncated = false;
-    for (const file of files) {
-      if (snapshot.size >= this.options.maxEntries) {
-        truncated = true;
-        break;
-      }
-      const abs = path.isAbsolute(file)
-        ? file
-        : path.resolve(this.options.cwd, file);
-      const s = this.options.stat(abs);
-      if (s) {
-        snapshot.set(abs, s.mtimeMs);
-      }
-    }
+    const { mtimes, truncated } = this.scan();
     if (truncated) {
       this.options.onWarn(
         `pi-autoformat: snapshotGlobs matched more than ${this.options.maxEntries} files; tracking truncated.`,
       );
     }
-    this.snapshot = snapshot;
+    this.snapshot = mtimes;
   }
 
   after(): string[] {
@@ -540,32 +518,41 @@ export class SnapshotTracker {
     if (!before) {
       return [];
     }
+    const touched: string[] = [];
+    for (const [abs, mtimeMs] of this.scan().mtimes) {
+      const prior = before.get(abs);
+      if (prior === undefined || mtimeMs > prior) {
+        touched.push(abs);
+      }
+    }
+    return touched;
+  }
+
+  /**
+   * Resolve the globs and stat each match, recording at most `maxEntries`
+   * files. `truncated` reports that matches remained past the cap.
+   */
+  private scan(): { mtimes: Map<string, number>; truncated: boolean } {
+    const mtimes = new Map<string, number>();
     if (this.options.globs.length === 0) {
-      return [];
+      return { mtimes, truncated: false };
     }
     const files = this.options.resolveGlobs(
       this.options.cwd,
       this.options.globs,
     );
-    const touched: string[] = [];
-    let count = 0;
     for (const file of files) {
-      if (count >= this.options.maxEntries) {
-        break;
+      if (mtimes.size >= this.options.maxEntries) {
+        return { mtimes, truncated: true };
       }
-      count += 1;
       const abs = path.isAbsolute(file)
         ? file
         : path.resolve(this.options.cwd, file);
       const s = this.options.stat(abs);
-      if (!s) {
-        continue;
-      }
-      const prior = before.get(abs);
-      if (prior === undefined || s.mtimeMs > prior) {
-        touched.push(abs);
+      if (s) {
+        mtimes.set(abs, s.mtimeMs);
       }
     }
-    return touched;
+    return { mtimes, truncated: false };
   }
 }
