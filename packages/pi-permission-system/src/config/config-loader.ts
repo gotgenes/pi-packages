@@ -308,7 +308,8 @@ const LEGACY_FILES_GUIDE =
   "https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/migration/legacy-to-flat.md#legacy-file-locations";
 
 /**
- * Load the global and project configs, merge them, and collect issues.
+ * Load the global and project configs through `files`, merge them, and
+ * collect issues.
  *
  * The project config overrides the global one. Each `commandEffects` block is
  * folded with its scope stamped into `MergedConfigResult.declaredCommandEffects`.
@@ -324,6 +325,7 @@ const LEGACY_FILES_GUIDE =
  * `true`, preserving the trusted / caller-agnostic path.
  */
 export function loadAndMergeConfigs(
+  files: ConfigFileSource,
   agentDir: string,
   cwd: string,
   options: { includeProjectScope?: boolean } = {},
@@ -344,13 +346,13 @@ export function loadAndMergeConfigs(
     allIssues.push(legacyFileNotice(legacy.project, newProjectPath));
   }
 
-  const globalResult = loadUnifiedConfig(newGlobalPath);
+  const globalResult = files.read(newGlobalPath);
   allIssues.push(...globalResult.issues);
   const globalConfig = globalResult.config;
 
   // An untrusted project contributes nothing, and `project` reports empty.
-  const projectResult = includeProjectScope
-    ? loadUnifiedConfig(newProjectPath)
+  const projectResult: UnifiedConfigLoadResult = includeProjectScope
+    ? files.read(newProjectPath)
     : { config: {}, issues: [] };
   allIssues.push(...projectResult.issues);
   const projectConfig = projectResult.config;

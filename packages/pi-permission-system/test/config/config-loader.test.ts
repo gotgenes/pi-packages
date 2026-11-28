@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-
+import { ConfigFileReader } from "#src/config/config-file-reader";
 import {
   detectDeprecatedPreviewCaps,
   detectPermissiveBashFallback,
@@ -1057,7 +1057,7 @@ describe("loadAndMergeConfigs", () => {
       permission: { "*": "allow", write: "deny" },
     });
 
-    const result = loadAndMergeConfigs(agentDir, cwd);
+    const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
     // The merged config leaves a permissive top-level '*' with no bash '*' policy,
     // so the bash-fallback footgun warning is expected.
     expect(result.issues).toHaveLength(1);
@@ -1071,7 +1071,7 @@ describe("loadAndMergeConfigs", () => {
   });
 
   it("emits no issues when no legacy files exist and no new files exist", () => {
-    const result = loadAndMergeConfigs(agentDir, cwd);
+    const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
     expect(result.issues).toEqual([]);
   });
 
@@ -1109,7 +1109,7 @@ describe("loadAndMergeConfigs", () => {
         permission: { "*": "ask" },
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([globalNotice()]);
       expect(result.merged).toStrictEqual({});
@@ -1123,7 +1123,7 @@ describe("loadAndMergeConfigs", () => {
         permission: { "*": "ask" },
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([projectNotice()]);
       expect(result.merged).toStrictEqual({});
@@ -1133,9 +1133,14 @@ describe("loadAndMergeConfigs", () => {
     it("says nothing about an untrusted project's legacy file", () => {
       writeLegacyProjectPolicy({ debugLog: true });
 
-      const result = loadAndMergeConfigs(agentDir, cwd, {
-        includeProjectScope: false,
-      });
+      const result = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+        {
+          includeProjectScope: false,
+        },
+      );
 
       expect(result.issues).toEqual([]);
       expect(result.merged).toStrictEqual({});
@@ -1147,7 +1152,7 @@ describe("loadAndMergeConfigs", () => {
         tools: { read: "allow" },
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([globalNotice()]);
     });
@@ -1156,7 +1161,7 @@ describe("loadAndMergeConfigs", () => {
       writeGlobal({ debugLog: false });
       writeLegacyGlobalPolicy({ debugLog: true });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.merged).toStrictEqual({ debugLog: false });
       expect(result.issues).toEqual([globalNotice()]);
@@ -1168,7 +1173,7 @@ describe("loadAndMergeConfigs", () => {
       permission: { "*": "allow", read: "allow" },
     });
 
-    const result = loadAndMergeConfigs(agentDir, cwd);
+    const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
     expect(result.issues.some((i) => i.includes("bash"))).toBe(true);
   });
 
@@ -1177,7 +1182,7 @@ describe("loadAndMergeConfigs", () => {
       permission: { "*": "allow", bash: { "*": "ask" } },
     });
 
-    const result = loadAndMergeConfigs(agentDir, cwd);
+    const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
     expect(result.issues).toEqual([]);
   });
 
@@ -1188,7 +1193,7 @@ describe("loadAndMergeConfigs", () => {
     it("warns, without rejecting the file, when the global config sets it", () => {
       writeGlobal({ permission: { "*": "ask" }, yoloMode: true });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([RETIRED]);
       expect(result.global.permission).toEqual({ "*": "ask" });
@@ -1197,13 +1202,17 @@ describe("loadAndMergeConfigs", () => {
     it("warns when a trusted project's config sets it", () => {
       writeProject({ permission: { "*": "ask" }, yoloMode: false });
 
-      expect(loadAndMergeConfigs(agentDir, cwd).issues).toEqual([RETIRED]);
+      expect(
+        loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd).issues,
+      ).toEqual([RETIRED]);
     });
 
     it("says nothing when no config sets it", () => {
       writeGlobal({ permission: { "*": "ask" } });
 
-      expect(loadAndMergeConfigs(agentDir, cwd).issues).toEqual([]);
+      expect(
+        loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd).issues,
+      ).toEqual([]);
     });
   });
 
@@ -1216,9 +1225,14 @@ describe("loadAndMergeConfigs", () => {
         permission: { bash: "allow" },
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd, {
-        includeProjectScope: false,
-      });
+      const result = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+        {
+          includeProjectScope: false,
+        },
+      );
 
       // The untrusted project's `bash: allow` must not override global `deny`.
       expect(result.merged.permission).toEqual({ "*": "ask", bash: "deny" });
@@ -1229,9 +1243,14 @@ describe("loadAndMergeConfigs", () => {
       writeGlobal({ permission: { "*": "ask", bash: "deny" } });
       writeProject({ permission: { bash: "allow" } });
 
-      const result = loadAndMergeConfigs(agentDir, cwd, {
-        includeProjectScope: true,
-      });
+      const result = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+        {
+          includeProjectScope: true,
+        },
+      );
 
       expect(result.merged.permission).toEqual({ "*": "ask", bash: "allow" });
     });
@@ -1240,7 +1259,7 @@ describe("loadAndMergeConfigs", () => {
       writeGlobal({ permission: { "*": "ask", bash: "deny" } });
       writeProject({ permission: { bash: "allow" } });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.merged.permission).toEqual({ "*": "ask", bash: "allow" });
     });
@@ -1258,7 +1277,7 @@ describe("loadAndMergeConfigs", () => {
         commandEffects: { git: { subcommands: { status: "read" } } },
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.declaredCommandEffects).toEqual({
         git: { scope: "project", entry: { subcommands: { status: "read" } } },
@@ -1272,9 +1291,14 @@ describe("loadAndMergeConfigs", () => {
       writeProject({ commandEffects: { rm: { effects: [] } } });
       writeLegacyProjectPolicy({ commandEffects: { mv: { effects: [] } } });
 
-      const result = loadAndMergeConfigs(agentDir, cwd, {
-        includeProjectScope: false,
-      });
+      const result = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+        {
+          includeProjectScope: false,
+        },
+      );
 
       expect(result.declaredCommandEffects).toEqual({
         strings: { scope: "global", entry: { effects: "read" } },
@@ -1284,7 +1308,7 @@ describe("loadAndMergeConfigs", () => {
     it("keeps declarations out of the merged config, which holds no scope", () => {
       writeGlobal({ commandEffects: { strings: { effects: "read" } } });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.merged).toEqual({});
     });
@@ -1297,7 +1321,7 @@ describe("loadAndMergeConfigs", () => {
         toolInputPreviewMaxLength: 400,
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toHaveLength(1);
       expect(result.issues[0]).toContain("toolInputPreviewMaxLength");
@@ -1309,7 +1333,7 @@ describe("loadAndMergeConfigs", () => {
         toolTextSummaryMaxLength: 120,
       });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.merged.permission).toEqual({ "*": "ask", bash: "deny" });
     });
@@ -1317,7 +1341,7 @@ describe("loadAndMergeConfigs", () => {
     it("stays silent when neither cap is set", () => {
       writeGlobal({ permission: { "*": "ask", bash: "deny" } });
 
-      const result = loadAndMergeConfigs(agentDir, cwd);
+      const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([]);
     });

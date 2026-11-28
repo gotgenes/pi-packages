@@ -29,6 +29,7 @@ import {
   foldDeclaredCommandEffects,
   NO_DECLARED_COMMAND_EFFECTS,
 } from "#src/config/command-effects-config";
+import { ConfigFileReader } from "#src/config/config-file-reader";
 import type { MergedConfigResult } from "#src/config/config-loader";
 import {
   getGlobalConfigDir,
@@ -103,17 +104,20 @@ describe("ConfigStore", () => {
   function makeStore(overrides: Partial<ConfigStoreDeps> = {}): {
     store: ConfigStore;
     logger: ReturnType<typeof makeLogger>;
+    configFiles: ConfigFileReader;
   } {
     const logger = makeLogger();
+    const configFiles = new ConfigFileReader();
     const deps: ConfigStoreDeps = {
       agentDir,
+      configFiles,
       policyPaths: makePolicyPathProvider(),
       coreCommandWords: new Set(["sed"]),
       wrapperCommandWords: new Set(["xargs"]),
       logger,
       ...overrides,
     };
-    return { store: new ConfigStore(deps), logger };
+    return { store: new ConfigStore(deps), logger, configFiles };
   }
 
   function writeGlobalConfig(content: string): string {
@@ -203,9 +207,10 @@ describe("ConfigStore", () => {
 
   describe("refresh()", () => {
     it("uses the passed cwd for loadAndMergeConfigs and includes the project scope when trusted", () => {
-      const { store } = makeStore();
+      const { store, configFiles } = makeStore();
       store.refresh("/my/project", true);
       expect(mockLoadAndMergeConfigs).toHaveBeenCalledWith(
+        configFiles,
         agentDir,
         "/my/project",
         { includeProjectScope: true },
@@ -213,9 +218,10 @@ describe("ConfigStore", () => {
     });
 
     it("withholds the project scope when the project is untrusted", () => {
-      const { store } = makeStore();
+      const { store, configFiles } = makeStore();
       store.refresh("/my/project", false);
       expect(mockLoadAndMergeConfigs).toHaveBeenCalledWith(
+        configFiles,
         agentDir,
         "/my/project",
         { includeProjectScope: false },
@@ -223,11 +229,14 @@ describe("ConfigStore", () => {
     });
 
     it("uses empty string cwd when no cwd is provided", () => {
-      const { store } = makeStore();
+      const { store, configFiles } = makeStore();
       store.refresh(undefined, true);
-      expect(mockLoadAndMergeConfigs).toHaveBeenCalledWith(agentDir, "", {
-        includeProjectScope: true,
-      });
+      expect(mockLoadAndMergeConfigs).toHaveBeenCalledWith(
+        configFiles,
+        agentDir,
+        "",
+        { includeProjectScope: true },
+      );
     });
 
     it("updates current() with normalized merged result", () => {

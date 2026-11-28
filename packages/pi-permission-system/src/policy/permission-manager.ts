@@ -6,6 +6,8 @@ import {
 } from "#src/access-intent/input-normalizer";
 import { surfaceFamilyOf } from "#src/access-intent/path-surfaces";
 import { classifyToolKind } from "#src/access-intent/tool-kind";
+import { ConfigFileReader } from "#src/config/config-file-reader";
+import type { ConfigFileSource } from "#src/config/config-loader";
 import {
   getGlobalConfigPath,
   getProjectAgentsDir,
@@ -99,11 +101,17 @@ export interface PermissionManagerOptions {
    * platform's flavor.
    */
   flavor?: PathFlavor;
+  /**
+   * Where the policy's config files are parsed, when the manager derives its
+   * loader from `agentDir`. Production passes the reader `ConfigStore` shares.
+   */
+  configFiles?: ConfigFileSource;
 }
 
 export class PermissionManager implements ScopedPermissionManager {
   private readonly agentDir: string | undefined;
   private readonly flavor: PathFlavor;
+  private readonly configFiles: ConfigFileSource;
   private loader: PolicyLoader;
   private readonly resolvedPermissionsCache = new Map<
     string,
@@ -113,12 +121,17 @@ export class PermissionManager implements ScopedPermissionManager {
   constructor(options: PermissionManagerOptions = {}) {
     this.agentDir = options.agentDir;
     this.flavor = options.flavor ?? posixPathFlavor;
+    this.configFiles = options.configFiles ?? new ConfigFileReader();
     this.loader =
       options.policyLoader ??
       new FilePolicyLoader(
         options.agentDir !== undefined
-          ? derivePolicyLoaderOptions(options.agentDir, undefined)
-          : {},
+          ? derivePolicyLoaderOptions(
+              options.agentDir,
+              undefined,
+              this.configFiles,
+            )
+          : { configFiles: this.configFiles },
       );
   }
 
@@ -132,7 +145,7 @@ export class PermissionManager implements ScopedPermissionManager {
   configureForCwd(cwd: string | undefined | null): void {
     if (this.agentDir !== undefined) {
       this.loader = new FilePolicyLoader(
-        derivePolicyLoaderOptions(this.agentDir, cwd),
+        derivePolicyLoaderOptions(this.agentDir, cwd, this.configFiles),
       );
     }
     this.resolvedPermissionsCache.clear();
@@ -452,8 +465,10 @@ function formatMcpToolKeyPortNotice(keys: readonly string[]): string {
 function derivePolicyLoaderOptions(
   agentDir: string,
   cwd: string | undefined | null,
+  configFiles: ConfigFileSource,
 ): PolicyLoaderOptions {
   return {
+    configFiles,
     globalConfigPath: getGlobalConfigPath(agentDir),
     agentsDir: join(agentDir, "agents"),
     projectGlobalConfigPath: cwd ? getProjectConfigPath(cwd) : undefined,

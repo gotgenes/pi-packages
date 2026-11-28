@@ -8,7 +8,11 @@ import {
 } from "./command-effects-config";
 import { writeConfigValues } from "./config-file-writer";
 import type { ConfigIssueSource } from "./config-issue-reporter";
-import { findLegacyPolicyFiles, loadAndMergeConfigs } from "./config-loader";
+import {
+  type ConfigFileSource,
+  findLegacyPolicyFiles,
+  loadAndMergeConfigs,
+} from "./config-loader";
 import { getGlobalConfigPath } from "./config-paths";
 import { buildResolvedConfigLogEntry } from "./config-reporter";
 import {
@@ -56,6 +60,8 @@ export interface ResolvedPolicyPathProvider {
 
 export interface ConfigStoreDeps {
   agentDir: string;
+  /** The reader `FilePolicyLoader` shares, so the settings and the policy derive from one parse. */
+  configFiles: ConfigFileSource;
   policyPaths: ResolvedPolicyPathProvider;
   logger: DebugReviewLogger;
   /** The pure-reader core's words, which a `commandEffects` declaration cannot override. */
@@ -144,9 +150,12 @@ export class ConfigStore
    * logger reads `current()` back while it writes.
    */
   private derive(cwd: string | undefined, projectTrusted: boolean): void {
-    const mergeResult = loadAndMergeConfigs(this.deps.agentDir, cwd ?? "", {
-      includeProjectScope: projectTrusted,
-    });
+    const mergeResult = loadAndMergeConfigs(
+      this.deps.configFiles,
+      this.deps.agentDir,
+      cwd ?? "",
+      { includeProjectScope: projectTrusted },
+    );
     const runtimeConfig = normalizePermissionSystemConfig(mergeResult.merged);
     this.config = runtimeConfig;
     this.declared = mergeResult.declaredCommandEffects;

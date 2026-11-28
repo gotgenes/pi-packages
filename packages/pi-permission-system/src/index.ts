@@ -34,6 +34,7 @@ import {
 import { SubagentDetection } from "#src/authority/subagent-detection";
 import { subscribeSubagentLifecycle } from "#src/authority/subagent-lifecycle-events";
 import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
+import { ConfigFileReader } from "#src/config/config-file-reader";
 import { ConfigIssueReporter } from "#src/config/config-issue-reporter";
 import { registerPermissionSystemCommand } from "#src/config/config-modal";
 import { getGlobalConfigPath } from "#src/config/config-paths";
@@ -117,9 +118,15 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // eslint-disable-next-line prefer-const -- forward-declared let; `const` requires an initializer
   let session: PermissionSession;
 
+  // One reader for the extension settings and the policy, so both derive from
+  // one parse of each config file. Built here, per factory run, so a session
+  // switch starts with an empty cache.
+  const configFiles = new ConfigFileReader();
+
   const permissionManager = new PermissionManager({
     agentDir,
     flavor: hostFlavor,
+    configFiles,
   });
 
   const logger = new PermissionSessionLogger({
@@ -130,6 +137,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
 
   configStore = new ConfigStore({
     agentDir,
+    configFiles,
     policyPaths: permissionManager,
     logger,
     coreCommandWords: PURE_READER_CORE,
