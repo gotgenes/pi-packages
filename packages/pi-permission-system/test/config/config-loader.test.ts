@@ -213,8 +213,10 @@ describe("loadUnifiedConfig", () => {
     writeFileSync(configPath, "not valid json {{{");
 
     const result = loadUnifiedConfig(configPath);
+    expect(result.config).toEqual({});
     expect(result.issues).toHaveLength(1);
-    expect(result.issues[0]).toContain(configPath);
+    // The parser's message follows; the merge prefixes the file's path.
+    expect(result.issues[0]).toMatch(/^Failed to read config: /);
   });
 
   it("rejects non-boolean runtime knobs with a clear issue", () => {
@@ -1222,8 +1224,8 @@ describe("loadAndMergeConfigs", () => {
       expect(issues).toHaveLength(3);
       expect(issues[0]).toContain("pi-permissions.jsonc' is no longer read");
       expect(issues.slice(1)).toEqual([
-        "Unrecognized config key 'globalTypo'.",
-        "Unrecognized config key 'projectTypo'.",
+        `'${getGlobalConfigPath(agentDir)}': Unrecognized config key 'globalTypo'.`,
+        `'${getProjectConfigPath(cwd)}': Unrecognized config key 'projectTypo'.`,
       ]);
     });
 
@@ -1238,8 +1240,60 @@ describe("loadAndMergeConfigs", () => {
       );
 
       expect(issues).toHaveLength(2);
-      expect(issues[0]).toBe("Unrecognized config key 'globalTypo'.");
+      expect(issues[0]).toBe(
+        `'${getGlobalConfigPath(agentDir)}': Unrecognized config key 'globalTypo'.`,
+      );
       expect(issues[1]).toContain("'yoloMode', which is no longer read");
+    });
+  });
+
+  describe("a file's issues", () => {
+    it("name the file they were found in", () => {
+      writeGlobalLocal({ debugLo: true });
+
+      const { issues } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(issues).toEqual([
+        `'${getGlobalLocalConfigPath(agentDir)}': Unrecognized config key 'debugLo'.`,
+      ]);
+    });
+
+    it("stay apart when two files share a mistake", () => {
+      writeGlobal({ debugLo: true });
+      writeGlobalLocal({ debugLo: true });
+
+      const { issues } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(issues).toEqual([
+        `'${getGlobalConfigPath(agentDir)}': Unrecognized config key 'debugLo'.`,
+        `'${getGlobalLocalConfigPath(agentDir)}': Unrecognized config key 'debugLo'.`,
+      ]);
+    });
+
+    it("name an unreadable file once", () => {
+      const path = getProjectLocalConfigPath(cwd);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, "{ not json");
+
+      const { issues } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.startsWith(`'${path}': Failed to read config: `)).toBe(
+        true,
+      );
+      expect(issues[0]?.split(path)).toHaveLength(2);
     });
   });
 

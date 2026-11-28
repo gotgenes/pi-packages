@@ -687,7 +687,7 @@ describe("ConfigStore", () => {
         advanceStamp(path, JSON.stringify({ debugLo: true }));
 
         expect(store.getConfigIssues()).toEqual([
-          "Unrecognized config key 'debugLo'.",
+          `'${path}': Unrecognized config key 'debugLo'.`,
         ]);
       });
 

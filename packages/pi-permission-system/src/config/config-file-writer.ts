@@ -20,6 +20,7 @@ import {
 import {
   parseUnifiedConfigText,
   type UnifiedConfigLoadResult,
+  unreadableConfig,
 } from "./config-loader";
 
 const EDIT_OPTIONS: ModificationOptions = {
@@ -60,12 +61,9 @@ export function writeConfigValues(
     try {
       existingText = readFileSync(path, "utf-8");
     } catch (error) {
-      return {
-        kind: "refused",
-        issues: [`Failed to read config at '${path}': ${messageOf(error)}`],
-      };
+      return { kind: "refused", issues: unreadableConfig(error).issues };
     }
-    existing = parseUnifiedConfigText(existingText, path);
+    existing = parseUnifiedConfigText(existingText);
   }
   if (existing.issues.length > 0) {
     return { kind: "refused", issues: existing.issues };
@@ -75,7 +73,7 @@ export function writeConfigValues(
     existingText === undefined
       ? `${setTopLevelValues("", values)}\n`
       : setTopLevelValues(existingText, values);
-  const result = parseUnifiedConfigText(candidate, path);
+  const result = parseUnifiedConfigText(candidate);
   if (result.issues.length > 0) {
     return { kind: "refused", issues: result.issues };
   }

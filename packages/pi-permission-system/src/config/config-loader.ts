@@ -398,7 +398,7 @@ export function loadAndMergeConfigs(
   for (const { scope, path } of configFiles) {
     const { config, issues, stamp } = files.read(path);
     sources.push({ path, stamp });
-    allIssues.push(...issues);
+    allIssues.push(...issues.map((issue) => `'${path}': ${issue}`));
     merged = mergeUnifiedConfigs(merged, config);
     declared = foldDeclaredCommandEffects(
       declared,
@@ -601,36 +601,31 @@ export function loadUnifiedConfig(path: string): UnifiedConfigLoadResult {
   try {
     raw = readFileSync(path, "utf-8");
   } catch (error) {
-    return unreadableConfig(path, error);
+    return unreadableConfig(error);
   }
-  return parseUnifiedConfigText(raw, path);
+  return parseUnifiedConfigText(raw);
 }
 
 /**
  * Parse and validate a config file's text, as {@link loadUnifiedConfig} does
- * for the file at `path`. A reader and a writer of the same file share this,
- * so they agree on which files are invalid.
+ * for a file. A reader and a writer of the same file share this, so they
+ * agree on which files are invalid.
  */
-export function parseUnifiedConfigText(
-  raw: string,
-  path: string,
-): UnifiedConfigLoadResult {
+export function parseUnifiedConfigText(raw: string): UnifiedConfigLoadResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stripJsonComments(raw));
   } catch (error) {
-    return unreadableConfig(path, error);
+    return unreadableConfig(error);
   }
   return validateUnifiedConfig(parsed);
 }
 
-function unreadableConfig(
-  path: string,
-  error: unknown,
-): UnifiedConfigLoadResult {
+/**
+ * A config file that could not be read or parsed: no config, one issue. The
+ * issue does not name the file; whoever reports it does.
+ */
+export function unreadableConfig(error: unknown): UnifiedConfigLoadResult {
   const message = error instanceof Error ? error.message : String(error);
-  return {
-    config: {},
-    issues: [`Failed to read config at '${path}': ${message}`],
-  };
+  return { config: {}, issues: [`Failed to read config: ${message}`] };
 }

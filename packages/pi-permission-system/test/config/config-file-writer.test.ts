@@ -130,8 +130,9 @@ describe("writeConfigValues", () => {
       const result = writeConfigValues(path, { debugLog: true });
 
       expect(result.kind).toBe("refused");
+      // The message comes from the JSON parser, so only its lead is ours.
       expect(result.kind === "refused" && result.issues).toEqual([
-        expect.stringContaining(`Failed to read config at '${path}'`),
+        expect.stringMatching(/^Failed to read config: /),
       ]);
       expect(readFileSync(path, "utf-8")).toBe("not valid json {{{");
     });
@@ -149,8 +150,9 @@ describe("writeConfigValues", () => {
       const result = writeConfigValues(path, { debugLog: true });
 
       expect(result.kind).toBe("refused");
+      // The message comes from `fs`, so only its lead is ours.
       expect(result.kind === "refused" && result.issues).toEqual([
-        expect.stringContaining(`Failed to read config at '${path}'`),
+        expect.stringMatching(/^Failed to read config: /),
       ]);
     });
   });
