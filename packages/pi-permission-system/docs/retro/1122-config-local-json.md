@@ -123,7 +123,11 @@ The change shipped as planned; the friction was all process, and one slip put a 
 1. `packages/pi-permission-system/docs/retro/1122-config-local-json.md` — the TDD stage's leak diagnosis corrected in place (the concurrent `cp`, not `pi-autoformat`), and this stage appended.
 2. Filed [#1159] (`enhancement`, `scope:repo`): a project-local `mutate` tool that applies, tests, and restores a killing mutation in one call, replacing `/tdd-plan`'s `cp`/`Edit`/`cp` sequence.
 3. `packages/pi-permission-system/docs/architecture/architecture.md` — Phase 16's sweep list records [#1159] as out of scope for the roadmap (operator decision), committed as `docs(pi-permission-system): disposition #1159 against Phase 16`.
+4. Filed [#1160] (`bug`, `pkg:pi-autoformat`) for the inert `snapshotGlobs`, at the operator's request after P2 was dropped; no open issue covered it (searched `snapshotGlobs`, `shellMutationDetection`, `shell mutation`, `resolveGlobs`), and the feature's origin, #12, is closed.
+   `pi-autoformat` has no architecture doc, so no phase disposition applies.
+5. Commented on [#1159] linking #973, whose close comment named a mutation-apply/run/restore tool as the candidate if the batched-`cp` race recurred; this retro's leak is that recurrence.
 
 [#1142]: https://github.com/gotgenes/pi-packages/issues/1142
 [#1158]: https://github.com/gotgenes/pi-packages/issues/1158
 [#1159]: https://github.com/gotgenes/pi-packages/issues/1159
+[#1160]: https://github.com/gotgenes/pi-packages/issues/1160
