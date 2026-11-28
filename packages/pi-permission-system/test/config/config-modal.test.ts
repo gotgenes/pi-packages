@@ -134,6 +134,7 @@ function captureCommand(options: {
   store: CommandConfigStore;
   rules?: Ruleset;
   configPath?: string;
+  localConfigPath?: string;
   autoApprove?: SessionAutoApproveToggle;
 }): { name: string; definition: CommandDefinition } {
   const registered: { name: string; definition: CommandDefinition }[] = [];
@@ -146,6 +147,7 @@ function captureCommand(options: {
     {
       config: options.store,
       configPath: options.configPath ?? "/fake/config.json",
+      localConfigPath: options.localConfigPath ?? "/fake/config.local.json",
       getActiveAgentConfigRules: () => options.rules ?? [],
       autoApprove: options.autoApprove ?? makeAutoApprove(),
     },
@@ -253,18 +255,20 @@ describe("/permission-system command", () => {
   });
 
   describe("path", () => {
-    it("names the global config file", async () => {
+    it("names the global config file and the file settings are saved to", async () => {
       const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
       const { definition } = captureCommand({
         store,
         configPath: "/agent/config.json",
+        localConfigPath: "/agent/config.local.json",
       });
       const { ctx, notifications } = createCommandContext(true);
 
       await definition.handler("path", ctx);
 
       expect(lastNotification(notifications)).toEqual({
-        message: "permission-system config: /agent/config.json",
+        message:
+          "permission-system config: /agent/config.json\nsettings saved to: /agent/config.local.json",
         level: "info",
       });
     });

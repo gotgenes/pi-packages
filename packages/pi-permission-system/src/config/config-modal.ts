@@ -31,6 +31,8 @@ interface PermissionSystemConfigController {
   config: CommandConfigStore;
   /** Precomputed global config file path. */
   configPath: string;
+  /** The global machine-local file the modal's settings are saved to. */
+  localConfigPath: string;
   /** Returns the composed config-layer ruleset for the active agent scope. */
   getActiveAgentConfigRules(): Ruleset;
   /** This session's auto-approve, shown and toggled beside the knobs. */
@@ -70,7 +72,8 @@ const COMMAND_ARGUMENTS = [
   {
     value: "path",
     label: "Show config path",
-    description: "Display the config.json path used by pi-permission-system",
+    description:
+      "Display the global config.json path and the config.local.json the settings are saved to",
   },
   {
     value: "reset",
@@ -204,7 +207,7 @@ async function openSettingsModal(
 
 /**
  * Carry out one modal toggle: this session's auto-approve stays in memory, and
- * a knob is saved to the global config file, alone. The store's current
+ * a knob is saved to the global `config.local.json`, alone. The store's current
  * config is merged, so saving the other knobs from it would copy a trusted
  * project's values into the global file.
  */
@@ -242,7 +245,10 @@ function handleArgs(
   }
 
   if (normalized === "path") {
-    ctx.ui.notify(`permission-system config: ${controller.configPath}`, "info");
+    ctx.ui.notify(
+      `permission-system config: ${controller.configPath}\nsettings saved to: ${controller.localConfigPath}`,
+      "info",
+    );
     return true;
   }
 

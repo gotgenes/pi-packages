@@ -33,7 +33,7 @@ import { ConfigFileReader } from "#src/config/config-file-reader";
 import type { MergedConfigResult } from "#src/config/config-loader";
 import {
   getGlobalConfigDir,
-  getGlobalConfigPath,
+  getGlobalLocalConfigPath,
   getLegacyGlobalPolicyPath,
   getProjectConfigPath,
 } from "#src/config/config-paths";
@@ -95,8 +95,9 @@ function mergeResult(
   };
 }
 
-function readGlobalConfig(agentDir: string): unknown {
-  return JSON.parse(readFileSync(getGlobalConfigPath(agentDir), "utf-8"));
+/** What a save wrote: the global machine-local file, parsed. */
+function readSavedConfig(agentDir: string): unknown {
+  return JSON.parse(readFileSync(getGlobalLocalConfigPath(agentDir), "utf-8"));
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -126,6 +127,15 @@ describe("ConfigStore", () => {
 
   function writeGlobalConfig(content: string): string {
     return fixture.file(getGlobalConfigDir(agentDir), "config.json", content);
+  }
+
+  /** Stage the file a save writes: the global `config.local.json`. */
+  function writeSavedConfig(content: string): string {
+    return fixture.file(
+      getGlobalConfigDir(agentDir),
+      "config.local.json",
+      content,
+    );
   }
 
   beforeEach(() => {
@@ -364,7 +374,7 @@ describe("ConfigStore", () => {
         { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
         makeCommandCtx(),
       );
-      expect(readGlobalConfig(agentDir)).toEqual(
+      expect(readSavedConfig(agentDir)).toEqual(
         expect.objectContaining({ debugLog: true }),
       );
       expect(store.declaredCommandEffects()).toBe(declared);
@@ -375,22 +385,33 @@ describe("ConfigStore", () => {
 
   describe("save()", () => {
     describe("when the write lands", () => {
-      it("writes the knobs to the global config file and reports it saved", () => {
+      it("writes the knobs to the global local file and reports it saved", () => {
         const { store } = makeStore();
         const saved = store.save(
           { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
           makeCommandCtx(),
         );
         expect(saved).toBe(true);
-        expect(readGlobalConfig(agentDir)).toEqual({
+        expect(readSavedConfig(agentDir)).toEqual({
           debugLog: true,
           permissionReviewLog: true,
           doublePressToConfirm: true,
         });
       });
 
+      it("leaves the global config.json byte-identical", () => {
+        const original = '{\n  // mine\n  "debugLog": false\n}\n';
+        const path = writeGlobalConfig(original);
+        const { store } = makeStore();
+
+        store.save({ debugLog: true }, makeCommandCtx());
+
+        expect(readFileSync(path, "utf-8")).toBe(original);
+        expect(readSavedConfig(agentDir)).toEqual({ debugLog: true });
+      });
+
       it("keeps the keys of a valid existing file that it does not set", () => {
-        writeGlobalConfig(
+        writeSavedConfig(
           JSON.stringify({
             permission: { bash: { "rm *": "deny" } },
             piInfrastructureReadPaths: ["/extra/path"],
@@ -402,7 +423,7 @@ describe("ConfigStore", () => {
           { ...DEFAULT_EXTENSION_CONFIG, debugLog: true },
           makeCommandCtx(),
         );
-        expect(readGlobalConfig(agentDir)).toEqual({
+        expect(readSavedConfig(agentDir)).toEqual({
           permission: { bash: { "rm *": "deny" } },
           piInfrastructureReadPaths: ["/extra/path"],
           toolInputPreviewMaxLength: 800,
@@ -413,12 +434,12 @@ describe("ConfigStore", () => {
       });
 
       it("writes only the knobs it is given, keeping the file's others", () => {
-        writeGlobalConfig(JSON.stringify({ permissionReviewLog: false }));
+        writeSavedConfig(JSON.stringify({ permissionReviewLog: false }));
         const { store } = makeStore();
 
         store.save({ debugLog: true }, makeCommandCtx());
 
-        expect(readGlobalConfig(agentDir)).toEqual({
+        expect(readSavedConfig(agentDir)).toEqual({
           debugLog: true,
           permissionReviewLog: false,
         });
@@ -463,7 +484,7 @@ describe("ConfigStore", () => {
       it("refuses, keeping every rule the file holds", () => {
         const original =
           '{\n  "permission": { "bash": { "rm *": "deny" } },\n  "typoKey": true\n}\n';
-        const path = writeGlobalConfig(original);
+        const path = writeSavedConfig(original);
         const mockNotify = vi.fn();
         const ctx = makeCommandCtx({ ui: { notify: mockNotify } as never });
         const { store, logger } = makeStore();
@@ -488,7 +509,7 @@ describe("ConfigStore", () => {
 
       it("refuses a config path that is a directory, leaving nothing beside it", () => {
         const configDir = getGlobalConfigDir(agentDir);
-        fixture.subdir(configDir, "config.json");
+        fixture.subdir(configDir, "config.local.json");
         const mockNotify = vi.fn();
         const ctx = makeCommandCtx({ ui: { notify: mockNotify } as never });
         const { store } = makeStore();
@@ -499,7 +520,7 @@ describe("ConfigStore", () => {
           expect.stringContaining("Refusing to save"),
           "error",
         );
-        expect(readdirSync(configDir)).toEqual(["config.json"]);
+        expect(readdirSync(configDir)).toEqual(["config.local.json"]);
       });
     });
   });
@@ -635,7 +656,7 @@ describe("ConfigStore", () => {
 
         store.save({ doublePressToConfirm: false }, makeCommandCtx());
 
-        expect(readGlobalConfig(agentDir)).toEqual({
+        expect(readSavedConfig(agentDir)).toEqual({
           doublePressToConfirm: false,
         });
       });
@@ -655,7 +676,7 @@ describe("ConfigStore", () => {
           makeCommandCtx(),
         );
 
-        expect(readGlobalConfig(agentDir)).toEqual(
+        expect(readSavedConfig(agentDir)).toEqual(
           expect.objectContaining({ debugLog: false }),
         );
         expect(store.current().debugLog).toBe(true);

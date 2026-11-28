@@ -14,7 +14,7 @@ import {
   findLegacyPolicyFiles,
   loadAndMergeConfigs,
 } from "./config-loader";
-import { getGlobalConfigPath } from "./config-paths";
+import { getGlobalLocalConfigPath } from "./config-paths";
 import { buildResolvedConfigLogEntry } from "./config-reporter";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -215,7 +215,8 @@ export class ConfigStore
   }
 
   /**
-   * Save the given runtime knobs to the global config file, and no others:
+   * Save the given runtime knobs to the global `config.local.json`, and no
+   * others; a `config.json` is never machine-written (ADR 0016 §4), and
    * a knob another scope set is never copied there. The write changes the
    * file's stamp, so the next read reloads the config from it: a knob a
    * trusted project also sets keeps the project's value.
@@ -227,7 +228,7 @@ export class ConfigStore
     knobs: Partial<RuntimeKnobValues>,
     ctx: ExtensionCommandContext,
   ): boolean {
-    const globalPath = getGlobalConfigPath(this.deps.agentDir);
+    const path = getGlobalLocalConfigPath(this.deps.agentDir);
     // An `undefined` value would delete its key from the file.
     const written: Partial<RuntimeKnobValues> = {};
     for (const key of RUNTIME_KNOB_KEYS) {
@@ -235,14 +236,14 @@ export class ConfigStore
       if (value !== undefined) written[key] = value;
     }
 
-    const result = writeConfigValues(globalPath, written);
+    const result = writeConfigValues(path, written);
     if (result.kind === "refused") {
-      ctx.ui.notify(refusalNotice(globalPath, result.issues), "error");
+      ctx.ui.notify(refusalNotice(path, result.issues), "error");
       return false;
     }
     if (result.kind === "failed") {
       ctx.ui.notify(
-        `Failed to save permission-system config at '${globalPath}': ${result.message}`,
+        `Failed to save permission-system config at '${path}': ${result.message}`,
         "error",
       );
       return false;

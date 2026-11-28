@@ -37,7 +37,10 @@ import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import { ConfigIssueReporter } from "#src/config/config-issue-reporter";
 import { registerPermissionSystemCommand } from "#src/config/config-modal";
-import { getGlobalConfigPath } from "#src/config/config-paths";
+import {
+  getGlobalConfigPath,
+  getGlobalLocalConfigPath,
+} from "#src/config/config-paths";
 import { ConfigStore } from "#src/config/config-store";
 import { resolveDialogKeys } from "#src/config/dialog-keys";
 import { computeExtensionPaths } from "#src/config/extension-paths";
@@ -275,10 +278,10 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // cannot, and it used to consume the warning by pretending it had (#933).
   configStore.refresh(undefined, false);
 
-  const configPath = getGlobalConfigPath(agentDir);
   registerPermissionSystemCommand(pi, {
     config: configStore,
-    configPath,
+    configPath: getGlobalConfigPath(agentDir),
+    localConfigPath: getGlobalLocalConfigPath(agentDir),
     getActiveAgentConfigRules: () =>
       permissionManager.getComposedConfigRules(
         session.lastKnownActiveAgentName ?? undefined,
