@@ -28,3 +28,36 @@ The plan has 12 steps: the read-only typing first, then preparatory tidyings, th
 
 - `src/config/config-store.ts`: `ConfigStoreDeps` `agentDir`/`configFiles` clustering — still no field added, so not acted on.
 - `src/config/config-loader.ts` `loadAndMergeConfigs`: the project read under an empty `cwd` (`cwd ?? ""`) resolves relative to the process cwd when trusted; a behavior change of its own.
+
+## Stage: Implementation — TDD (2026-11-28T18:38:34Z)
+
+### Session summary
+
+All 12 plan steps landed, plus three commits answering the pre-completion review: both `config.local.json` files load as their own scopes in the policy and the settings views, validation warnings name their file, a modal toggle saves only its knob ([#1142]) to the global local file, and the shared config parse is typed `DeepReadonly` ([#1158]).
+The package suite grew from 6766 to 6788 tests.
+
+### Observations
+
+- **A mutation leaked into a commit.**
+  In step 10's re-run, the mutating `Edit`, the `cp` restore, and the test ran in one batch; `pi-autoformat` formats at `turn_end` and wrote the mutated file back over the restore, so the `fix:` commit shipped `written[key] = value;` without its `undefined` guard (two tests red at that commit).
+  Caught by reading the file in step 11, repaired by stashing and amending the unpushed commit.
+  From then on a mutation `Edit` ran in its own turn and the restore in the next; AGENTS.md already warns against batching an edit with a same-file copy.
+  The earlier steps' mutations were checked for leaks by grepping each mutation signature in `HEAD`; none other survived.
+- **Python edits skipped the formatter.**
+  Steps 1–7 edited files with Python scripts; two Biome format failures reached root lint before the operator asked whether that was easier than `Edit`.
+  It was not; the rest of the session used `Edit`, and lint came back clean on the first run.
+- Deviations from the plan:
+  - Step 1 typed the store's config through a new `ReadonlyExtensionConfig` rather than making `PermissionSystemExtensionConfig`'s arrays `readonly`; the read-only cascade also reached `authorizer-selection.ts`, `logging.ts`, and `session-logger.ts`, and needed an `isEffectsShorthand` guard in `declared-command-effects.ts` because `Array.isArray` does not narrow a read-only array; `config-pipeline.test.ts` needed no change.
+  - Step 2 derived `EFFECT_SOURCES` from a `Record<EffectSource, true>` filtered by a type guard, avoiding a cast.
+  - Step 4: `sources` order was already pinned (the assessor said it was not), so only the issue order was added.
+  - Step 8: the read-once test stays green under the "drop the `global-local` merge entry" mutation, because the policy side alone reads that file once; it pins the shared parse, and the loader and store tests pin the settings view.
+  - Step 9 also dropped `parseUnifiedConfigText`'s unused `path` parameter.
+  - Step 10's store save iterates `RUNTIME_KNOB_KEYS` (ESLint flagged the `Object.entries` filter as unnecessary).
+  - Step 11 added `readSavedConfig` / `writeSavedConfig` test helpers instead of repointing the load helpers.
+- Pre-completion reviewer: WARN, then WARN on the delta.
+  The first round's findings were answered (`getShellToolAliases` read-only, a forwarded-payload test over every declared source, a stale `config-file-reader.ts` doc line); the delta round flagged a new `session` → `core` import, removed by typing the return as `ReadonlyExtensionConfig["shellTools"]` and folded into the refactor commit.
+  Reviewer warnings left as-is: the always-true filter deriving `EFFECT_SOURCES` (it narrows without a cast), and `config-store.test.ts`'s real-file tests reading project files under `process.cwd()` when `cwd` is undefined (predates this change; a fixture cwd would harden it).
+- `/ship` should close [#1142] and [#1158] with this issue; their commits carry `Refs`, not closing keywords.
+
+[#1142]: https://github.com/gotgenes/pi-packages/issues/1142
+[#1158]: https://github.com/gotgenes/pi-packages/issues/1158
