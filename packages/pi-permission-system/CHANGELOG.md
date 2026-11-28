@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [46.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.0.1...pi-permission-system-v46.1.0) (2026-11-28)
+
+
+### Features
+
+* **pi-permission-system:** read permission rules from a machine-local config.local.json at the global and project scopes ([ee50d2d](https://github.com/gotgenes/pi-packages/commit/ee50d2dec3510ad93ddd55924ed997f4dd994f80)), closes [#1122](https://github.com/gotgenes/pi-packages/issues/1122)
+* **pi-permission-system:** read runtime settings and commandEffects from config.local.json ([76a139e](https://github.com/gotgenes/pi-packages/commit/76a139e7e8b40b737e6d4508ed8981c57193961e)), closes [#1122](https://github.com/gotgenes/pi-packages/issues/1122)
+* **pi-permission-system:** name the file in each config validation warning ([b38d527](https://github.com/gotgenes/pi-packages/commit/b38d5275e31cbbb0abea63f22de2c7088cbff7a8)), closes [#1122](https://github.com/gotgenes/pi-packages/issues/1122)
+* **pi-permission-system:** save /permission-system settings to the global config.local.json ([75e22bc](https://github.com/gotgenes/pi-packages/commit/75e22bce1bbf4909532b95409d13fbe9e34afcb2)), closes [#1122](https://github.com/gotgenes/pi-packages/issues/1122)
+
+### Bug Fixes
+
+* **pi-permission-system:** save only the setting a /permission-system toggle changed ([c337141](https://github.com/gotgenes/pi-packages/commit/c337141354993a79ad82670f3e9105e45d9645c7)), closes [#1142](https://github.com/gotgenes/pi-packages/issues/1142)
+
+### Documentation
+
+* **pi-permission-system:** document the machine-local config files ([6b6b312](https://github.com/gotgenes/pi-packages/commit/6b6b312de656c6500152efe475dc73266f40f475)), closes [#1122](https://github.com/gotgenes/pi-packages/issues/1122)
+
 ## [46.0.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.0.0...pi-permission-system-v46.0.1) (2026-11-28)
 
 
