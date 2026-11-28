@@ -8,6 +8,7 @@ import type {
 } from "#src/types";
 import { isDenyWithReason, isPermissionState } from "#src/types";
 import {
+  type DeclarationScope,
   type DeclaredCommandEffects,
   foldDeclaredCommandEffects,
   NO_DECLARED_COMMAND_EFFECTS,
@@ -327,16 +328,23 @@ export interface ConfigFileStamp {
   readonly stamp: string;
 }
 
+/** A config file a merge reads, and the scope its declarations are stamped with. */
+interface ScopedConfigFile {
+  readonly scope: DeclarationScope;
+  readonly path: string;
+}
+
 /** Where a legacy-file notice sends the user to move its settings. */
 const LEGACY_FILES_GUIDE =
   "https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/migration/legacy-to-flat.md#legacy-file-locations";
 
 /**
- * Load the global and project configs through `files`, merge them, and
- * collect issues.
+ * Load the config files through `files`, lowest precedence first, merge them,
+ * and collect issues.
  *
- * The project config overrides the global one. Each `commandEffects` block is
- * folded with its scope stamped into `MergedConfigResult.declaredCommandEffects`.
+ * Each file overrides the ones before it: the project config overrides the
+ * global one. Each `commandEffects` block is folded with its scope stamped
+ * into `MergedConfigResult.declaredCommandEffects`.
  *
  * The legacy policy files (`pi-permissions.jsonc` in the agent directory and
  * in `<cwd>/.pi/agent/`) are never read: each one present raises a notice
@@ -370,33 +378,27 @@ export function loadAndMergeConfigs(
     allIssues.push(legacyFileNotice(legacy.project, newProjectPath));
   }
 
-  const globalResult = files.read(newGlobalPath);
-  const sources: ConfigFileStamp[] = [
-    { path: newGlobalPath, stamp: globalResult.stamp },
+  // Lowest precedence first; an untrusted project contributes nothing.
+  const configFiles: readonly ScopedConfigFile[] = [
+    { scope: "global", path: newGlobalPath },
+    ...(includeProjectScope
+      ? [{ scope: "project", path: newProjectPath } as const]
+      : []),
   ];
-  allIssues.push(...globalResult.issues);
-  const globalConfig = globalResult.config;
-
-  // An untrusted project contributes nothing, and `project` reports empty.
-  let projectResult: UnifiedConfigLoadResult = { config: {}, issues: [] };
-  if (includeProjectScope) {
-    const read = files.read(newProjectPath);
-    sources.push({ path: newProjectPath, stamp: read.stamp });
-    projectResult = read;
+  const sources: ConfigFileStamp[] = [];
+  let merged: ReadonlyUnifiedConfig = {};
+  let declared = NO_DECLARED_COMMAND_EFFECTS;
+  for (const { scope, path } of configFiles) {
+    const { config, issues, stamp } = files.read(path);
+    sources.push({ path, stamp });
+    allIssues.push(...issues);
+    merged = mergeUnifiedConfigs(merged, config);
+    declared = foldDeclaredCommandEffects(
+      declared,
+      config.commandEffects,
+      scope,
+    );
   }
-  allIssues.push(...projectResult.issues);
-  const projectConfig = projectResult.config;
-
-  const merged = mergeUnifiedConfigs(globalConfig, projectConfig);
-  const declared = foldDeclaredCommandEffects(
-    foldDeclaredCommandEffects(
-      NO_DECLARED_COMMAND_EFFECTS,
-      globalConfig.commandEffects,
-      "global",
-    ),
-    projectConfig.commandEffects,
-    "project",
-  );
 
   const bashFallbackIssue = detectPermissiveBashFallback(merged.permission);
   if (bashFallbackIssue) allIssues.push(bashFallbackIssue);
