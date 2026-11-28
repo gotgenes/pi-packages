@@ -310,8 +310,6 @@ function copyOverrideWins<K extends keyof ReadonlyUnifiedConfig>(
 }
 
 export interface MergedConfigResult {
-  global: ReadonlyUnifiedConfig;
-  project: ReadonlyUnifiedConfig;
   merged: ReadonlyUnifiedConfig;
   /** Every layer's `commandEffects`, shallow-merged by command, scope stamped. */
   declaredCommandEffects: DeclaredCommandEffects;
@@ -413,8 +411,6 @@ export function loadAndMergeConfigs(
   if (dialogKeysIssue) allIssues.push(dialogKeysIssue);
 
   return {
-    global: globalConfig,
-    project: projectConfig,
     merged,
     declaredCommandEffects: declared,
     issues: allIssues,

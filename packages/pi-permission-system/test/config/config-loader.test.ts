@@ -1245,7 +1245,7 @@ describe("loadAndMergeConfigs", () => {
       const result = loadAndMergeConfigs(new ConfigFileReader(), agentDir, cwd);
 
       expect(result.issues).toEqual([RETIRED]);
-      expect(result.global.permission).toEqual({ "*": "ask" });
+      expect(result.merged.permission).toEqual({ "*": "ask" });
     });
 
     it("warns when a trusted project's config sets it", () => {
@@ -1285,7 +1285,6 @@ describe("loadAndMergeConfigs", () => {
 
       // The untrusted project's `bash: allow` must not override global `deny`.
       expect(result.merged.permission).toEqual({ "*": "ask", bash: "deny" });
-      expect(result.project).toEqual({});
     });
 
     it("includes the project config when includeProjectScope is true", () => {

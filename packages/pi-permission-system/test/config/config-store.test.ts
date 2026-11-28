@@ -87,8 +87,6 @@ function mergeResult(
   overrides: Partial<MergedConfigResult> = {},
 ): MergedConfigResult {
   return {
-    global: {},
-    project: {},
     merged: { ...DEFAULT_EXTENSION_CONFIG },
     declaredCommandEffects: NO_DECLARED_COMMAND_EFFECTS,
     issues: [],
