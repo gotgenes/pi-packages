@@ -657,7 +657,7 @@ export function createAutoformatExtension(
       return;
     }
     const sessionState = ensureState(ctx.cwd);
-    sessionState.snapshotTracker?.before();
+    sessionState.snapshotTracker?.before(event.toolCallId);
   });
 
   pi.on("tool_result", (event: ToolResultEvent, ctx) => {
@@ -674,7 +674,9 @@ export function createAutoformatExtension(
     );
 
     if (event.toolName === "bash" && sessionState.snapshotTracker) {
-      const snapshotTouched = sessionState.snapshotTracker.after();
+      const snapshotTouched = sessionState.snapshotTracker.after(
+        event.toolCallId,
+      );
       for (const touched of snapshotTouched) {
         sessionState.autoformatter.addTouchedPath(touched);
       }
@@ -682,6 +684,9 @@ export function createAutoformatExtension(
   });
 
   pi.on("turn_end", async (_event, ctx) => {
+    // Every tool_result of the turn has fired by now, so a snapshot still
+    // pending belongs to a blocked or errored call and will never be read.
+    state?.snapshotTracker?.discardPending();
     const result = await queueFlush(ctx);
     if (result) {
       const content = buildSteeringMessageContent(result);

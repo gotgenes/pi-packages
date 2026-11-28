@@ -184,9 +184,9 @@ describe("SnapshotTracker", () => {
         return m === undefined ? undefined : { mtimeMs: m };
       },
     });
-    tracker.before();
+    tracker.before("call-1");
     mtimes.set("/repo/a.ts", 150);
-    expect(tracker.after()).toEqual(["/repo/a.ts"]);
+    expect(tracker.after("call-1")).toEqual(["/repo/a.ts"]);
   });
 
   it("ignores files whose mtime did not change", () => {
@@ -196,8 +196,8 @@ describe("SnapshotTracker", () => {
       resolveGlobs: () => ["/repo/a.ts"],
       stat: () => ({ mtimeMs: 100 }),
     });
-    tracker.before();
-    expect(tracker.after()).toEqual([]);
+    tracker.before("call-1");
+    expect(tracker.after("call-1")).toEqual([]);
   });
 
   it("reports newly created files", () => {
@@ -208,9 +208,9 @@ describe("SnapshotTracker", () => {
       resolveGlobs: () => ["/repo/new.ts"],
       stat: () => (exists ? { mtimeMs: 500 } : undefined),
     });
-    tracker.before();
+    tracker.before("call-1");
     exists = true;
-    expect(tracker.after()).toEqual(["/repo/new.ts"]);
+    expect(tracker.after("call-1")).toEqual(["/repo/new.ts"]);
   });
 
   it("warns when the cap is exceeded", () => {
@@ -224,9 +224,56 @@ describe("SnapshotTracker", () => {
       maxEntries: 3,
       onWarn,
     });
-    tracker.before();
+    tracker.before("call-1");
     expect(onWarn).toHaveBeenCalledTimes(1);
     expect(onWarn.mock.calls[0]?.[0]).toMatch(/truncated/);
+  });
+
+  describe("per-call snapshots", () => {
+    function trackerOver(mtimes: Map<string, number>): SnapshotTracker {
+      return new SnapshotTracker({
+        cwd: "/repo",
+        globs: ["**/*.ts"],
+        resolveGlobs: () => [...mtimes.keys()],
+        stat: (p) => {
+          const m = mtimes.get(p);
+          return m === undefined ? undefined : { mtimeMs: m };
+        },
+      });
+    }
+
+    it("reports a slower overlapping call's later write", () => {
+      const mtimes = new Map<string, number>([["/repo/a.ts", 100]]);
+      const tracker = trackerOver(mtimes);
+
+      tracker.before("fast");
+      tracker.before("slow");
+      expect(tracker.after("fast")).toEqual([]);
+      mtimes.set("/repo/a.ts", 150);
+
+      expect(tracker.after("slow")).toEqual(["/repo/a.ts"]);
+    });
+
+    it("returns nothing for an unknown call", () => {
+      const mtimes = new Map<string, number>([["/repo/a.ts", 100]]);
+      const tracker = trackerOver(mtimes);
+
+      tracker.before("call-1");
+      mtimes.set("/repo/a.ts", 150);
+
+      expect(tracker.after("call-2")).toEqual([]);
+    });
+
+    it("discardPending drops an unreported snapshot", () => {
+      const mtimes = new Map<string, number>([["/repo/a.ts", 100]]);
+      const tracker = trackerOver(mtimes);
+
+      tracker.before("call-1");
+      mtimes.set("/repo/a.ts", 150);
+      tracker.discardPending();
+
+      expect(tracker.after("call-1")).toEqual([]);
+    });
   });
 
   describe("default glob resolution", () => {
@@ -255,10 +302,10 @@ describe("SnapshotTracker", () => {
       writeFile("src/a.ts");
       const tracker = new SnapshotTracker({ cwd, globs: ["src/**/*.ts"] });
 
-      tracker.before();
+      tracker.before("call-1");
       advanceMtime("src/a.ts");
 
-      expect(tracker.after()).toEqual([join(cwd, "src/a.ts")]);
+      expect(tracker.after("call-1")).toEqual([join(cwd, "src/a.ts")]);
     });
 
     it("does not descend into dot-directories under `**`", () => {
@@ -266,11 +313,11 @@ describe("SnapshotTracker", () => {
       writeFile(".hidden/b.ts");
       const tracker = new SnapshotTracker({ cwd, globs: ["**/*.ts"] });
 
-      tracker.before();
+      tracker.before("call-1");
       advanceMtime("src/a.ts");
       advanceMtime(".hidden/b.ts");
 
-      expect(tracker.after()).toEqual([join(cwd, "src/a.ts")]);
+      expect(tracker.after("call-1")).toEqual([join(cwd, "src/a.ts")]);
     });
   });
 });

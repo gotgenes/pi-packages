@@ -472,9 +472,10 @@ function defaultResolveGlobs(cwd: string, globs: string[]): string[] {
 /**
  * Pre/post mtime snapshot tracker for explicit globs.
  *
- * `before()` records mtimes for all matched files. `after()` re-stats and
- * returns the absolute paths whose mtime advanced. Files that did not exist
- * before but exist after are also reported.
+ * Snapshots are kept per tool call, so overlapping `bash` calls each compare
+ * against their own pre-call state. `before(id)` records mtimes for all
+ * matched files. `after(id)` re-stats and returns the absolute paths whose
+ * mtime advanced, including files that did not exist before.
  */
 export class SnapshotTracker {
   private readonly options: Required<
@@ -486,7 +487,7 @@ export class SnapshotTracker {
       onWarn: (message: string) => void;
     };
 
-  private snapshot: Map<string, number> | undefined;
+  private readonly pending = new Map<string, Map<string, number>>();
 
   constructor(options: SnapshotTrackerOptions) {
     this.options = {
@@ -499,22 +500,22 @@ export class SnapshotTracker {
     };
   }
 
-  before(): void {
+  before(toolCallId: string): void {
     const { mtimes, truncated } = this.scan();
     if (truncated) {
       this.options.onWarn(
         `pi-autoformat: snapshotGlobs matched more than ${this.options.maxEntries} files; tracking truncated.`,
       );
     }
-    this.snapshot = mtimes;
+    this.pending.set(toolCallId, mtimes);
   }
 
-  after(): string[] {
-    const before = this.snapshot;
-    this.snapshot = undefined;
+  after(toolCallId: string): string[] {
+    const before = this.pending.get(toolCallId);
     if (!before) {
       return [];
     }
+    this.pending.delete(toolCallId);
     const touched: string[] = [];
     for (const [abs, mtimeMs] of this.scan().mtimes) {
       const prior = before.get(abs);
@@ -523,6 +524,11 @@ export class SnapshotTracker {
       }
     }
     return touched;
+  }
+
+  /** Drop snapshots whose call never reached `after()` (blocked or errored). */
+  discardPending(): void {
+    this.pending.clear();
   }
 
   /**

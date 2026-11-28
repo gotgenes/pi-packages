@@ -1722,6 +1722,34 @@ describe("createAutoformatExtension", () => {
 
       expect(autoformatter.addTouchedPath).not.toHaveBeenCalled();
     });
+
+    it("reports a file written after a parallel bash call finished", async () => {
+      const { pi, autoformatter } = startExtension(true);
+      const ctx = createContext({ cwd });
+
+      await pi.emit("tool_call", bashCall("fast"), ctx);
+      await pi.emit("tool_call", bashCall("slow"), ctx);
+      await pi.emit("tool_result", bashResult("fast"), ctx);
+      advanceMtime("src/a.ts");
+      await pi.emit("tool_result", bashResult("slow"), ctx);
+
+      expect(autoformatter.addTouchedPath).toHaveBeenCalledTimes(1);
+      expect(autoformatter.addTouchedPath).toHaveBeenCalledWith(
+        join(cwd, "src/a.ts"),
+      );
+    });
+
+    it("discards a call's snapshot at turn_end", async () => {
+      const { pi, autoformatter } = startExtension(true);
+      const ctx = createContext({ cwd });
+
+      await pi.emit("tool_call", bashCall("call-1"), ctx);
+      await pi.emit("turn_end", {}, ctx);
+      advanceMtime("src/a.ts");
+      await pi.emit("tool_result", bashResult("call-1"), ctx);
+
+      expect(autoformatter.addTouchedPath).not.toHaveBeenCalled();
+    });
   });
 });
 
