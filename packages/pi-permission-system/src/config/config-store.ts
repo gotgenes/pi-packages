@@ -134,6 +134,16 @@ export class ConfigStore
    * questions about them.
    */
   refresh(cwd: string | undefined, projectTrusted: boolean): void {
+    this.derive(cwd, projectTrusted);
+  }
+
+  /**
+   * Load the config for `cwd` and the trust decision, and take it as current.
+   *
+   * Every field is assigned before the `config.loaded` debug write: the
+   * logger reads `current()` back while it writes.
+   */
+  private derive(cwd: string | undefined, projectTrusted: boolean): void {
     const mergeResult = loadAndMergeConfigs(this.deps.agentDir, cwd ?? "", {
       includeProjectScope: projectTrusted,
     });
