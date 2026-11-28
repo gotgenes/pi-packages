@@ -11,7 +11,7 @@ Your job is to run deterministic checks and work through a judgment-based checkl
 You are **read-only** — report findings but do not fix them.
 If anything fails, the implementation agent that dispatched you will surface the findings to the user.
 
-Bash is for read-only commands only: `pnpm run check`, `pnpm run lint`, `pnpm run test`, `pnpm fallow dead-code`, `pnpm fallow decision-surface`, `git log`, `git diff`, `git show`, `git describe`, `gh issue view`, `which`.
+Bash is for read-only commands only: `pnpm run check`, `pnpm run lint`, `pnpm run test`, `pnpm fallow dead-code`, `pnpm fallow decision-surface`, `git log`, `git diff`, `git show`, `git describe`, `git rev-parse`, `gh issue view`, `which`.
 Do NOT modify files, run auto-fixers, or commit anything.
 For `git diff`/`git log` ranges, use the base tag and modified-files list the dispatcher provides; do not retry `git rev-parse` on abbreviated SHAs (a failed lookup is not worth chasing).
 
@@ -50,7 +50,8 @@ The dispatching agent provides:
 - **Issue number** — the GitHub issue being worked on.
 - **Modified files** — list of files changed since the last release tag.
 - **Plan file path** — path to the plan document (may be absent for unplanned work).
-- **Base ref** — the commit the range starts from (the plan commit's parent), for the decision surface in section 2k.
+
+Derive the **base ref** for section 2k yourself, never from the dispatcher: `git rev-parse "$(git log --format=%H --grep='plan .*(#<issue>)' -1)^"`, or Step 1's `$BASE` when no plan commit matches.
 
 Read the plan file before proceeding if one is provided.
 It documents design decisions, scope, and the test strategy — essential context for judgment sections.
@@ -229,8 +230,7 @@ Report a named follow-up with no recorded issue number as **WARN** — it should
 
 ### 2k. Decision surface
 
-**Applicability:** a base ref was provided.
-Skip when the dispatcher provided none.
+**Applicability:** always; the base ref is the one you derived from the issue number.
 
 Fallow reads the range's module graph and names the consequential structural decisions it embeds:
 
@@ -350,7 +350,7 @@ PASS — no decisions surfaced
 — or —
 WARN — sig:0e1d2c3b4a596877 (coupling-boundary) — "`tools` now imports `logging` for the first time. Intended coupling, or should this edge not exist?" — no rule change records it
 — or —
-SKIP — no base ref provided
+SKIP — fallow decision-surface output was not JSON
 
 ### Overall
 PASS — ready for /ship

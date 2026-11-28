@@ -66,3 +66,67 @@ The plan's marker is `**Release:** ship independently`; the release vehicle is t
 - The open reviewer WARN (no type-level guard on the shared cached parse) was settled with the operator: filed as #1158 and, by operator decision, folded into #1122 (`docs(pi-permission-system): disposition #1158 against Phase 16`).
 - The operator first asked what could mutate the reader at all; the answer that settled it: only this package's own code can reach the cached parse (it lives in the factory closure, and no `pi.events` payload or `PermissionsService` method carries a config object), so the guard is against our own future edits.
 - Two `ask_user` calls in this session were blocked for carrying no visible text; the briefing has to be plain reply text, with the question asked in chat.
+
+## Stage: Final Retrospective (2026-11-28T17:30:12Z)
+
+### Session summary
+
+The root session fast-forward-merged the peer branch (15 commits from the plan commit through the sync note), passed root lint and `fallow dead-code`, pushed, and CI went green on the first run.
+It closed #1028 and the folded-in #1125, released `pi-permission-system` v46.0.1, and tore down the worktree.
+Across all four stages, the issue landed as planned, nine steps plus one reviewer follow-up, with no rework commits.
+
+### Observations
+
+#### What went well
+
+- The plan's numeric predictions held when measured: the read-once pin went from 4 reads of the global `config.json` to 1, exactly as estimated before the Tidy-First correction moved the pin from a `loadUnifiedConfig` spy to a `node:fs` `readFileSync` count.
+- The `tidy-first-assessor` caught a test design that could never go red: a `vi.spyOn` on a module export cannot see calls made inside the same module, so the planned spy would have passed against the unfixed code.
+- Step 8's mutation testing found dead code: restoring `save()`'s in-memory patch on its own turned nothing red, because the save changes the stamp and the next read reloads over it.
+- The ship ran clean end to end: the ff-merge was predicted, both gates passed unpiped, CI passed on the first run, and the release run took one dispatch.
+
+#### What caused friction
+
+- `slip` — the peer ran three bash calls with `cd`: `cd packages/pi-permission-system && …` (planning) and `cd packages/pi-permission-system 2>/dev/null; …` (TDD) were denied by the `cd packages/*` policy, and `cd /tmp && true; …` (TDD mutation batch) was allowed and then broke every relative path in the call.
+  This recurs in at least ten earlier retros (for example `packages/pi-permission-system/docs/retro/1134-scopes-as-one-ordered-list.md`), and the deny rule is already the mechanism; the `cd /tmp` form is new and was caught by the failed paths, not by a gate.
+  Impact: three re-issued calls; the `/tmp` batch touched nothing.
+  Self-identified.
+- `rule-ignored` — the first `pre-completion-reviewer` dispatch was handed a base ref (`0b6b2e0d…`) typed from memory, not pasted from the `git rev-parse` output printed one call earlier (Principle 4).
+  It recurs from `packages/pi-subagents/docs/retro/1088-collapsible-transcript-blocks.md`.
+  Impact: none on the result; the reviewer fell back to the plan commit's parent.
+  Self-identified.
+- `rule-ignored` — in Sync, two `ask_user` calls went out with the briefing in thinking and no visible text, and the `ask-user-text-first` guard blocked both.
+  `clarification-gates` was in context from planning, and the guard is the mechanism, which worked as intended.
+  Impact: two blocked calls, recovered by replying in plain text.
+  Tool-caught.
+- `judgment` — the Sync gate on the reviewer WARN offered "leave it as a note" without first saying who could reach the shared parse, so the operator answered with a question instead of a choice.
+  `clarification-gates` § When the operator answers with a question covers the recovery, which the agent followed: it answered, then asked again.
+  Impact: one extra round trip, and three `grep` calls to establish reachability that belonged in the first briefing.
+  Operator-caught.
+
+#### What the operator steered
+
+- `steer:choice`: "Shape: (b) Shared reader + #1125", against the recommended shared-reader-only option; this turned a no-release `refactor:` plan into a `fix:` that closed two issues.
+  Reach unstated.
+- `steer:fact`: "Please explain more to me.
+  I don't understand what could mutate the reader.
+  Can the harness itself do this?", in place of a choice at the reviewer-WARN gate.
+- `steer:choice`: "File a follow up.", against the recommended "Leave it as a recorded note".
+  Reach unstated.
+- `steer:choice`: "Fold it.", folding #1158 into #1122 against the recommended "Defer to a later phase".
+  Reach unstated.
+- Earlier `steer:choice` entries that also override a keep-as-is or defer recommendation: `packages/pi-subagents/docs/retro/1088-collapsible-transcript-blocks.md` ("Include in this plan" against deferring; "Fire up a subagent so I can explore." against leaving the check until `/ship`), `packages/pi-subagents/docs/retro/1111-shutdown-stopped-agents-notice.md` ("Re-run under 1.0.0" against "Accept all as-is"), `packages/pi-permission-system/docs/retro/1134-scopes-as-one-ordered-list.md` ("(b) Log the list" against keeping the flat fields; a refactor step against "Accept as-is"), and `docs/retro/1137-refresh-tooling.md` ("Adopt default" against the status quo).
+  None states the choice in general terms, and the subjects differ.
+
+### Diagnostic details
+
+- **Model-performance correlation** — every turn ran on `anthropic/claude-opus-5-5`: the peer session (181 turns), the `tidy-first-assessor` (28), both `pre-completion-reviewer` rounds (38 and 9), and this root session.
+  The two subagents did judgment-heavy work, so there was no mismatch.
+- **Escalation-delay tracking** — no stretch went past five consecutive calls on one error.
+- **Feedback-loop gap analysis** — TDD ran the targeted `vitest` set and `check` after each step and before each commit, and ran `fallow dead-code` at step 1; there was no end-only verification.
+
+### Changes made
+
+1. `.pi/agents/pre-completion-reviewer.md`: the reviewer derives the section 2k base ref itself from the issue number (`git rev-parse` of the plan commit's parent, or Step 1's `$BASE` with no plan commit), `git rev-parse` joins its allowed commands, and 2k always applies.
+2. `.pi/skills/pre-completion/SKILL.md`: the dispatcher no longer passes a base ref, so no SHA is copied by hand into the dispatch prompt; the example prompt drops its `Base ref:` line.
+
+Proposed and declined: P1, a `clarification-gates` rule to recommend acting now over keeping as is or deferring; the operator ruled the act-now overrides particular to their cases, so they stay recorded here only.
