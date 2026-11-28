@@ -51,3 +51,18 @@ All nine plan steps landed as nine commits, plus one follow-up `docs:` commit fo
 - Pre-completion reviewer: WARN (round 1), WARN (delta round).
   Reviewer warnings: the `config-store.ts` architecture entry's stale status-bar clause (fixed in `docs(pi-permission-system): drop the stale status-bar clause from the ConfigStore entry`); no `readonly` typing enforces that the shared cached parse is never mutated (left as a note: the audit found no mutator, and deep-readonly zod-inferred types would ripple through the merge code).
   Informational: a later roadmap step's `Target:` still lists the deleted `src/config/status.ts`.
+
+## Stage: Sync (worktree) (2026-11-28T17:18:55Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` pass; the branch rebases onto local `main`.
+The plan's marker is `**Release:** ship independently`; the release vehicle is the `fix(pi-permission-system): apply runtime knob and commandEffects edits at the next tool call` commit, and `/ship` should close both #1028 and #1125.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1028--/2026-11-28T16-24-38-096Z_01a222f9-11cf-7231-944c-70a63a117ad5.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The open reviewer WARN (no type-level guard on the shared cached parse) was settled with the operator: filed as #1158 and, by operator decision, folded into #1122 (`docs(pi-permission-system): disposition #1158 against Phase 16`).
+- The operator first asked what could mutate the reader at all; the answer that settled it: only this package's own code can reach the cached parse (it lives in the factory closure, and no `pi.events` payload or `PermissionsService` method carries a config object), so the guard is against our own future edits.
+- Two `ask_user` calls in this session were blocked for carrying no visible text; the briefing has to be plain reply text, with the question asked in chat.
