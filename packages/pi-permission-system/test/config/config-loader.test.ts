@@ -20,6 +20,10 @@ import {
   stripJsonComments,
   type UnifiedPermissionConfig,
 } from "#src/config/config-loader";
+import {
+  getGlobalConfigPath,
+  getProjectConfigPath,
+} from "#src/config/config-paths";
 
 describe("stripJsonComments", () => {
   it("returns empty string for empty input", () => {
@@ -1047,6 +1051,51 @@ describe("loadAndMergeConfigs", () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "pi-permissions.jsonc"), JSON.stringify(content));
   }
+
+  describe("sources", () => {
+    const globalPath = () => getGlobalConfigPath(agentDir);
+    const projectPath = () => getProjectConfigPath(cwd);
+
+    it("names both config files with the stamps they were read at when the project is trusted", () => {
+      writeGlobal({ debugLog: true });
+      writeProject({ debugLog: false });
+      const files = new ConfigFileReader();
+
+      const { sources } = loadAndMergeConfigs(files, agentDir, cwd);
+
+      expect(sources).toStrictEqual([
+        { path: globalPath(), stamp: files.stamp(globalPath()) },
+        { path: projectPath(), stamp: files.stamp(projectPath()) },
+      ]);
+    });
+
+    it("names only the global file when the project scope is withheld", () => {
+      writeGlobal({ debugLog: true });
+      writeProject({ debugLog: false });
+      const files = new ConfigFileReader();
+
+      const { sources } = loadAndMergeConfigs(files, agentDir, cwd, {
+        includeProjectScope: false,
+      });
+
+      expect(sources).toStrictEqual([
+        { path: globalPath(), stamp: files.stamp(globalPath()) },
+      ]);
+    });
+
+    it("names an absent file as missing, so its creation is seen", () => {
+      const { sources } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(sources).toStrictEqual([
+        { path: globalPath(), stamp: "missing" },
+        { path: projectPath(), stamp: "missing" },
+      ]);
+    });
+  });
 
   it("merges global and project new-layout configs", () => {
     writeGlobal({

@@ -301,6 +301,17 @@ export interface MergedConfigResult {
   /** Every layer's `commandEffects`, shallow-merged by command, scope stamped. */
   declaredCommandEffects: DeclaredCommandEffects;
   issues: string[];
+  /**
+   * Every config file this load read, an absent one included, with the stamp
+   * it was read at, so a holder can tell when the load is stale.
+   */
+  sources: readonly ConfigFileStamp[];
+}
+
+/** A config file a load read, and the stamp it was read at. */
+export interface ConfigFileStamp {
+  readonly path: string;
+  readonly stamp: string;
 }
 
 /** Where a legacy-file notice sends the user to move its settings. */
@@ -347,13 +358,19 @@ export function loadAndMergeConfigs(
   }
 
   const globalResult = files.read(newGlobalPath);
+  const sources: ConfigFileStamp[] = [
+    { path: newGlobalPath, stamp: globalResult.stamp },
+  ];
   allIssues.push(...globalResult.issues);
   const globalConfig = globalResult.config;
 
   // An untrusted project contributes nothing, and `project` reports empty.
-  const projectResult: UnifiedConfigLoadResult = includeProjectScope
-    ? files.read(newProjectPath)
-    : { config: {}, issues: [] };
+  let projectResult: UnifiedConfigLoadResult = { config: {}, issues: [] };
+  if (includeProjectScope) {
+    const read = files.read(newProjectPath);
+    sources.push({ path: newProjectPath, stamp: read.stamp });
+    projectResult = read;
+  }
   allIssues.push(...projectResult.issues);
   const projectConfig = projectResult.config;
 
@@ -386,6 +403,7 @@ export function loadAndMergeConfigs(
     merged,
     declaredCommandEffects: declared,
     issues: allIssues,
+    sources,
   };
 }
 
