@@ -1097,6 +1097,42 @@ describe("loadAndMergeConfigs", () => {
     });
   });
 
+  describe("issue order", () => {
+    it("lists legacy notices, then each file's issues in scope order, then the detectors", () => {
+      writeLegacyGlobalPolicy({});
+      writeGlobal({ globalTypo: true });
+      writeProject({ projectTypo: true, yoloMode: true });
+
+      const { issues } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(issues).toHaveLength(3);
+      expect(issues[0]).toContain("pi-permissions.jsonc' is no longer read");
+      expect(issues.slice(1)).toEqual([
+        "Unrecognized config key 'globalTypo'.",
+        "Unrecognized config key 'projectTypo'.",
+      ]);
+    });
+
+    it("lists the detectors after every file's issues", () => {
+      writeGlobal({ globalTypo: true });
+      writeProject({ yoloMode: true });
+
+      const { issues } = loadAndMergeConfigs(
+        new ConfigFileReader(),
+        agentDir,
+        cwd,
+      );
+
+      expect(issues).toHaveLength(2);
+      expect(issues[0]).toBe("Unrecognized config key 'globalTypo'.");
+      expect(issues[1]).toContain("'yoloMode', which is no longer read");
+    });
+  });
+
   it("merges global and project new-layout configs", () => {
     writeGlobal({
       debugLog: true,
