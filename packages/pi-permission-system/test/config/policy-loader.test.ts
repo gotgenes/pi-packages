@@ -1,10 +1,13 @@
-import { utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FilePolicyLoader } from "#src/config/policy-loader";
 import type { ScopeName } from "#src/policy/rule";
 import type { ScopeConfig } from "#src/types";
-import { createTmpFixture, type TmpFixture } from "#test/helpers/tmp-fixture";
+import {
+  advanceStamp,
+  createTmpFixture,
+  type TmpFixture,
+} from "#test/helpers/tmp-fixture";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -86,14 +89,6 @@ function scopeConfig(
     .find((candidate) => candidate.name === name);
   if (!scope) throw new Error(`no ${name} scope loaded`);
   return scope.config;
-}
-
-/** Busy-wait past the filesystem's mtime resolution. */
-function waitForMtimeTick(): void {
-  const now = Date.now();
-  while (Date.now() - now < 50) {
-    /* spin */
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -269,8 +264,7 @@ describe("FilePolicyLoader.getCacheStamp", () => {
     const { loader, globalConfigPath } = makeLoader();
     const stamp1 = loader.getCacheStamp();
 
-    waitForMtimeTick();
-    writeFileSync(globalConfigPath, '{"permission": {}}');
+    advanceStamp(globalConfigPath, '{"permission": {}}');
     const stamp2 = loader.getCacheStamp();
 
     expect(stamp1).not.toBe(stamp2);
@@ -313,8 +307,7 @@ describe("FilePolicyLoader.getCacheStamp", () => {
         const { loader, files } = makeFullLoader();
         const before = loader.getCacheStamp("coder");
 
-        const later = new Date(Date.now() + 5000);
-        utimesSync(files[scope], later, later);
+        advanceStamp(files[scope]);
 
         expect(loader.getCacheStamp("coder")).not.toBe(before);
       },
@@ -344,8 +337,7 @@ describe("FilePolicyLoader mtime caching", () => {
     const first = scopeConfig(loader, "global");
     expect(first.permission?.["*"]).toBe("allow");
 
-    waitForMtimeTick();
-    writeFileSync(
+    advanceStamp(
       globalConfigPath,
       JSON.stringify({ permission: { "*": "deny" } }),
     );
@@ -494,11 +486,10 @@ describe("FilePolicyLoader.getConfiguredMcpServerNames", () => {
     });
     expect(loader.getConfiguredMcpServerNames()).toEqual(["exa"]);
 
-    writeFileSync(
+    advanceStamp(
       projectMcp,
       JSON.stringify({ mcpServers: { exa: {}, research: {} } }),
     );
-    utimesSync(projectMcp, new Date(), new Date(Date.now() + 5000));
     expect(loader.getConfiguredMcpServerNames()).toEqual(["research", "exa"]);
   });
 

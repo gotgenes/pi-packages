@@ -2,7 +2,9 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,4 +75,16 @@ export function createTmpFixture(): TmpFixture {
       }
     },
   };
+}
+
+/**
+ * Rewrite `path` with `content` (when given) and move its mtime five seconds
+ * past the one it had, so its stamp changes whatever the filesystem's mtime
+ * resolution and however fast the test runs.
+ */
+export function advanceStamp(path: string, content?: string): void {
+  const before = statSync(path).mtimeMs;
+  if (content !== undefined) writeFileSync(path, content);
+  const later = new Date(Math.max(before, Date.now()) + 5000);
+  utimesSync(path, later, later);
 }
