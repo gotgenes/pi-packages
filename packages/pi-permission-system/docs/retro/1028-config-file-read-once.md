@@ -28,3 +28,26 @@ Plan committed as `packages/pi-permission-system/docs/plans/1028-config-file-rea
 
 - `src/config/config-store.ts`: `ConfigStoreDeps` reaches six fields with `agentDir` and `configFiles` clustering; revisit when #1122 adds the local files to the reader.
 - `FileCacheEntry<T>` is declared in both `policy-loader.ts` and `permission-manager.ts` (assessor: optional, trivial).
+
+## Stage: Implementation — TDD (2026-11-28T17:06:43Z)
+
+### Session summary
+
+All nine plan steps landed as nine commits, plus one follow-up `docs:` commit for a reviewer finding: four preparatory (`fileStamp` move, the `advanceStamp` fixture helper, the `mergeResult` builder with a real-files describe, the `derive` extraction), three `refactor:` (the cached reader read by the policy, the settings view on the same reader, `MergedConfigResult.sources`), the `fix:` for next-tool-call knob propagation, and docs.
+`pi-permission-system` tests went from 6726 to 6746 (+20).
+
+### Observations
+
+- The read-once pin measured exactly the predicted baseline: 4 reads of the global `config.json` across session start, one prompt, and one tool call, then 1 after step 6.
+- Step 7 deviated by one line: `sources` is a required field, so `tsc` forced `sources: []` into `config-store.test.ts`'s `mergeResult` builder in step 7 rather than step 8.
+- Step 8's third mutation behaved as the plan predicted only in its combined form: restoring `save()`'s in-memory patch alone kills nothing, because the save changes the stamp and the next read reloads over the patch (the patch was dead code).
+  Combined with `ensureFresh` ignoring the global file, the project-override test goes red and the saved-knob test stays green.
+- The step 2 helper's first mutation was not a no-op: `new Date(mtimeMs)` truncates the fractional millisecond, so restoring the "same" mtime still changed the stamp.
+  An early `return` was the clean mutation; all seven migrated users went red.
+- Named the store's remembered `{ cwd, projectTrusted }` `LoadTarget`, not the plan's `scope`, to keep clear of the glossary's config-scope term.
+- A batched mutation shell call ran from `/tmp` after a stray `cd /tmp`, failed every path, and touched nothing; mutations moved to a reusable `/tmp/mutate.mjs` that asserts a unique match and restores in `finally`.
+- The first reviewer dispatch was handed a base ref (`0b6b2e0d…`) that does not exist, typed from memory instead of the `git rev-parse` output printed one call earlier; the reviewer fell back to the plan commit's parent.
+  Paste the command's output, never retype it.
+- Pre-completion reviewer: WARN (round 1), WARN (delta round).
+  Reviewer warnings: the `config-store.ts` architecture entry's stale status-bar clause (fixed in `docs(pi-permission-system): drop the stale status-bar clause from the ConfigStore entry`); no `readonly` typing enforces that the shared cached parse is never mutated (left as a note: the audit found no mutator, and deep-readonly zod-inferred types would ripple through the merge code).
+  Informational: a later roadmap step's `Target:` still lists the deleted `src/config/status.ts`.
