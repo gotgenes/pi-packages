@@ -10,7 +10,7 @@ import {
   normalizeFlatPermissionValue,
   stripJsonComments,
 } from "./config-loader";
-import { getGlobalConfigPath } from "./config-paths";
+import { getGlobalConfigPath, getLocalConfigPathBeside } from "./config-paths";
 import { extractFrontmatter, parseSimpleYamlMap } from "./yaml-frontmatter";
 
 // ---------------------------------------------------------------------------
@@ -168,18 +168,23 @@ export class FilePolicyLoader implements PolicyLoader {
 
   constructor(options: PolicyLoaderOptions = {}) {
     const configFiles = options.configFiles ?? new ConfigFileReader();
+    const globalPath = options.globalConfigPath ?? defaultGlobalConfigPath();
+    const projectPath = options.projectGlobalConfigPath ?? null;
     // Global is the lowest precedence, so nothing more permissive is
-    // inherited beneath it: an invalid global file does not floor.
+    // inherited beneath it: an invalid global file does not floor. Each
+    // machine-local file sits beside its scope's `config.json`, read after it.
     this.scopeSources = [
+      new ConfigFileScopeSource("global", globalPath, false, configFiles),
       new ConfigFileScopeSource(
-        "global",
-        options.globalConfigPath ?? defaultGlobalConfigPath(),
-        false,
+        "global-local",
+        getLocalConfigPathBeside(globalPath),
+        true,
         configFiles,
       ),
+      new ConfigFileScopeSource("project", projectPath, true, configFiles),
       new ConfigFileScopeSource(
-        "project",
-        options.projectGlobalConfigPath ?? null,
+        "project-local",
+        projectPath === null ? null : getLocalConfigPathBeside(projectPath),
         true,
         configFiles,
       ),
@@ -260,7 +265,8 @@ interface ScopeSource {
 }
 
 /**
- * A scope held in one config file, validated strictly. A file that is present
+ * A scope held in one config file (a `config.json`, or the machine-local
+ * `config.local.json` beside it), validated strictly. A file that is present
  * but rejected (parse error or schema rejection) marks the scope `invalid`; an
  * absent file, or no path at all, is a plain empty scope.
  *

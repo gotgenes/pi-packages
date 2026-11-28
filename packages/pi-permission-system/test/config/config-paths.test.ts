@@ -5,11 +5,13 @@ import {
   DEBUG_LOG_FILENAME,
   getGlobalConfigDir,
   getGlobalConfigPath,
+  getGlobalLocalConfigPath,
   getGlobalLogsDir,
   getLegacyGlobalPolicyPath,
   getLegacyProjectPolicyPath,
   getProjectAgentsDir,
   getProjectConfigPath,
+  getProjectLocalConfigPath,
   REVIEW_LOG_FILENAME,
 } from "#src/config/config-paths";
 
@@ -44,6 +46,31 @@ describe("config-paths", () => {
 
     it("getProjectAgentsDir returns .pi/agents under cwd", () => {
       expect(getProjectAgentsDir(cwd)).toBe(join(cwd, ".pi", "agents"));
+    });
+  });
+
+  describe("machine-local files", () => {
+    it("getGlobalLocalConfigPath returns config.local.json beside the global config.json", () => {
+      expect(getGlobalLocalConfigPath(agentDir)).toBe(
+        join(
+          agentDir,
+          "extensions",
+          "pi-permission-system",
+          "config.local.json",
+        ),
+      );
+    });
+
+    it("getProjectLocalConfigPath returns config.local.json beside the project config.json", () => {
+      expect(getProjectLocalConfigPath(cwd)).toBe(
+        join(
+          cwd,
+          ".pi",
+          "extensions",
+          "pi-permission-system",
+          "config.local.json",
+        ),
+      );
     });
   });
 

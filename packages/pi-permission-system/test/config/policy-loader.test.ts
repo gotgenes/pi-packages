@@ -26,8 +26,12 @@ afterEach(() => {
 
 interface LoaderFiles {
   globalConfig?: Record<string, unknown>;
+  /** Written as `config.local.json` beside the global config file. */
+  globalLocalConfig?: Record<string, unknown>;
   /** Written as the project config file; omitted leaves no project path. */
   projectConfig?: Record<string, unknown>;
+  /** Written as `config.local.json` beside the project config file. */
+  projectLocalConfig?: Record<string, unknown>;
   /** Agent name → file content, under the global agents directory. */
   agents?: Record<string, string>;
   /** Agent name → file content; omitted leaves no project agents directory. */
@@ -43,6 +47,14 @@ function makeLoader(files: LoaderFiles = {}) {
     "config.json",
     JSON.stringify(files.globalConfig ?? {}, null, 2),
   );
+  const globalLocalConfigPath = join(baseDir, "config.local.json");
+  if (files.globalLocalConfig) {
+    fixture.file(
+      baseDir,
+      "config.local.json",
+      JSON.stringify(files.globalLocalConfig),
+    );
+  }
   const agentsDir = fixture.subdir(baseDir, "agents");
   for (const [name, content] of Object.entries(files.agents ?? {})) {
     fixture.file(agentsDir, `${name}.md`, content);
@@ -55,6 +67,14 @@ function makeLoader(files: LoaderFiles = {}) {
         JSON.stringify(files.projectConfig),
       )
     : undefined;
+  const projectLocalConfigPath = join(baseDir, "project", "config.local.json");
+  if (files.projectLocalConfig) {
+    fixture.file(
+      baseDir,
+      "project/config.local.json",
+      JSON.stringify(files.projectLocalConfig),
+    );
+  }
   const projectAgentsDir = files.projectAgents
     ? fixture.subdir(baseDir, "project-agents")
     : undefined;
@@ -74,8 +94,10 @@ function makeLoader(files: LoaderFiles = {}) {
   return {
     loader,
     globalConfigPath,
+    globalLocalConfigPath,
     agentsDir,
     projectConfigPath,
+    projectLocalConfigPath,
     projectAgentsDir,
   };
 }
@@ -98,14 +120,16 @@ function scopeConfig(
 // ---------------------------------------------------------------------------
 
 describe("FilePolicyLoader.loadScopes", () => {
-  it("lists the four scopes lowest precedence first, every one but global flooring", () => {
+  it("lists the six scopes lowest precedence first, every one but global flooring", () => {
     const { loader } = makeLoader();
     const scopes = loader.loadScopes("coder");
     expect(
       scopes.map(({ name, floorsWhenInvalid }) => [name, floorsWhenInvalid]),
     ).toEqual([
       ["global", false],
+      ["global-local", true],
       ["project", true],
+      ["project-local", true],
       ["agent", true],
       ["project-agent", true],
     ]);
@@ -269,13 +293,77 @@ describe("FilePolicyLoader project-agent scope", () => {
 
 describe("FilePolicyLoader.getResolvedPolicyPaths", () => {
   it("lists each scope's path and existence, lowest precedence first", () => {
-    const { loader, globalConfigPath, agentsDir } = makeLoader();
+    const { loader, globalConfigPath, globalLocalConfigPath, agentsDir } =
+      makeLoader();
     expect(loader.getResolvedPolicyPaths()).toEqual([
       { name: "global", path: globalConfigPath, exists: true },
+      { name: "global-local", path: globalLocalConfigPath, exists: false },
       { name: "project", path: null, exists: false },
+      { name: "project-local", path: null, exists: false },
       { name: "agent", path: agentsDir, exists: true },
       { name: "project-agent", path: null, exists: false },
     ]);
+  });
+
+  it("reads each local file beside its scope's config.json", () => {
+    const made = makeLoader({ globalLocalConfig: {}, projectConfig: {} });
+    const paths = made.loader.getResolvedPolicyPaths();
+    expect(paths.filter(({ name }) => name.endsWith("-local"))).toEqual([
+      {
+        name: "global-local",
+        path: made.globalLocalConfigPath,
+        exists: true,
+      },
+      {
+        name: "project-local",
+        path: made.projectLocalConfigPath,
+        exists: false,
+      },
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Machine-local scopes
+// ---------------------------------------------------------------------------
+
+describe("FilePolicyLoader machine-local scopes", () => {
+  it("loads the global local file's permission block as its own scope", () => {
+    const { loader } = makeLoader({
+      globalConfig: { permission: { bash: "ask" } },
+      globalLocalConfig: { permission: { bash: { "git *": "allow" } } },
+    });
+    expect(scopeConfig(loader, "global-local")).toEqual({
+      permission: { bash: { "git *": "allow" } },
+    });
+    expect(scopeConfig(loader, "global")).toEqual({
+      permission: { bash: "ask" },
+    });
+  });
+
+  it("loads the project local file's permission block as its own scope", () => {
+    const { loader } = makeLoader({
+      projectConfig: {},
+      projectLocalConfig: { permission: { read: "deny" } },
+    });
+    expect(scopeConfig(loader, "project-local")).toEqual({
+      permission: { read: "deny" },
+    });
+  });
+
+  it("marks a rejected local file invalid", () => {
+    const { loader } = makeLoader({
+      globalLocalConfig: { debugLo: true },
+      projectConfig: {},
+      projectLocalConfig: { permission: { read: "denny" } },
+    });
+    expect(scopeConfig(loader, "global-local").invalid).toBe(true);
+    expect(scopeConfig(loader, "project-local").invalid).toBe(true);
+  });
+
+  it("reads no project local file without a project", () => {
+    const { loader } = makeLoader();
+    expect(scopeConfig(loader, "project-local")).toEqual({});
   });
 });
 
@@ -320,7 +408,9 @@ describe("FilePolicyLoader.getCacheStamp", () => {
 
     function makeFullLoader() {
       const made = makeLoader({
+        globalLocalConfig: {},
         projectConfig: {},
+        projectLocalConfig: {},
         agents: { coder: agentFile },
         projectAgents: { coder: agentFile },
       });
@@ -328,24 +418,30 @@ describe("FilePolicyLoader.getCacheStamp", () => {
         loader: made.loader,
         files: {
           global: made.globalConfigPath,
+          "global-local": made.globalLocalConfigPath,
           project: made.projectConfigPath ?? "",
+          "project-local": made.projectLocalConfigPath,
           agent: join(made.agentsDir, "coder.md"),
           "project-agent": join(made.projectAgentsDir ?? "", "coder.md"),
         },
       };
     }
 
-    it.each(["global", "project", "agent", "project-agent"] as const)(
-      "changes when the %s file changes",
-      (scope) => {
-        const { loader, files } = makeFullLoader();
-        const before = loader.getCacheStamp("coder");
+    it.each([
+      "global",
+      "global-local",
+      "project",
+      "project-local",
+      "agent",
+      "project-agent",
+    ] as const)("changes when the %s file changes", (scope) => {
+      const { loader, files } = makeFullLoader();
+      const before = loader.getCacheStamp("coder");
 
-        advanceStamp(files[scope]);
+      advanceStamp(files[scope]);
 
-        expect(loader.getCacheStamp("coder")).not.toBe(before);
-      },
-    );
+      expect(loader.getCacheStamp("coder")).not.toBe(before);
+    });
   });
 });
 

@@ -7,7 +7,9 @@ import { type WildcardMatchOptions, wildcardMatch } from "./wildcard-matcher";
 /**
  * Provenance of a rule — which source contributed it.
  *
- * Config scopes: {@link ScopeName}, the scope a rule was loaded from.
+ * Config scopes: {@link ScopeName}, the scope a rule was loaded from; a
+ *                machine-local file is its own scope (`global-local`,
+ *                `project-local`).
  * Synthesized:   "builtin" (universal default / evaluate() fallback),
  *                "baseline" (conditional MCP metadata auto-allow).
  * Runtime:       "session" (session approvals).
@@ -22,7 +24,13 @@ export type RuleOrigin =
   | "fail-closed";
 
 /** The name of a config scope; listed here in precedence order (lowest first). */
-export type ScopeName = "global" | "project" | "agent" | "project-agent";
+export type ScopeName =
+  | "global"
+  | "global-local"
+  | "project"
+  | "project-local"
+  | "agent"
+  | "project-agent";
 
 /** A single permission rule — the atomic unit of policy. */
 export interface Rule {

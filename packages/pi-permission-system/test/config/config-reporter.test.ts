@@ -92,7 +92,13 @@ describe("the config.resolved review-log entry", () => {
     expect(parsed.event).toBe("config.resolved");
     expect(parsed.scopes).toEqual([
       { name: "global", path: globalConfigPath, exists: true },
+      {
+        name: "global-local",
+        path: join(tempDir, "config.local.json"),
+        exists: false,
+      },
       { name: "project", path: null, exists: false },
+      { name: "project-local", path: null, exists: false },
       { name: "agent", path: agentsDir, exists: false },
       { name: "project-agent", path: null, exists: false },
     ]);

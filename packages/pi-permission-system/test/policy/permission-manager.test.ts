@@ -12,8 +12,10 @@ import { buildResolvedIntentFromMatchValues } from "#src/access-intent/input-nor
 import { getPathPolicyValues } from "#src/access-intent/path-normalization";
 import {
   getGlobalConfigPath,
+  getGlobalLocalConfigPath,
   getProjectAgentsDir,
   getProjectConfigPath,
+  getProjectLocalConfigPath,
 } from "#src/config/config-paths";
 import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
@@ -21,7 +23,7 @@ import {
   PermissionManager,
   type ScopedPermissionManager,
 } from "#src/policy/permission-manager";
-import type { Ruleset } from "#src/policy/rule";
+import type { Ruleset, ScopeName } from "#src/policy/rule";
 import type {
   FlatPermissionConfig,
   PermissionCheckResult,
@@ -120,6 +122,123 @@ describe("PermissionManager", () => {
     });
 
     describe("precedence between scopes", () => {
+      describe("over real files, machine-local files included", () => {
+        let fixture: TmpFixture;
+
+        beforeEach(() => {
+          fixture = createTmpFixture();
+        });
+
+        afterEach(() => {
+          fixture.cleanup();
+        });
+
+        type FileScope = Exclude<ScopeName, "project-agent">;
+
+        /**
+         * A manager over real files, each named scope's file holding the
+         * given bash patterns; the agent scope is `coder`'s frontmatter.
+         */
+        function managerWith(
+          bash: Partial<Record<FileScope, Record<string, PermissionState>>>,
+        ): PermissionManager {
+          const baseDir = fixture.dir("scope-order-");
+          const config = (scope: FileScope): string =>
+            JSON.stringify({ permission: { bash: bash[scope] ?? {} } });
+          const globalConfigPath = fixture.file(
+            baseDir,
+            "config.json",
+            config("global"),
+          );
+          fixture.file(baseDir, "config.local.json", config("global-local"));
+          const projectGlobalConfigPath = fixture.file(
+            baseDir,
+            "project/config.json",
+            config("project"),
+          );
+          fixture.file(
+            baseDir,
+            "project/config.local.json",
+            config("project-local"),
+          );
+          const agentsDir = fixture.subdir(baseDir, "agents");
+          const agentPatterns = Object.entries(bash.agent ?? {})
+            .map(([pattern, action]) => `    "${pattern}": ${action}`)
+            .join("\n");
+          fixture.file(
+            agentsDir,
+            "coder.md",
+            `---\npermission:\n  bash:\n${agentPatterns}\n---\n`,
+          );
+          return createManagerFromPaths({
+            globalConfigPath,
+            agentsDir,
+            projectGlobalConfigPath,
+            mcpServerNames: [],
+          });
+        }
+
+        function checkGitStatus(
+          manager: PermissionManager,
+        ): Pick<PermissionCheckResult, "state" | "origin"> {
+          const { state, origin } = manager.check({
+            kind: "tool",
+            surface: "bash",
+            input: { command: "git status" },
+            agentName: "coder",
+          });
+          return { state, origin };
+        }
+
+        it("places the global local file after the global config.json", () => {
+          const manager = managerWith({
+            global: { "*": "allow" },
+            "global-local": { "git *": "deny" },
+          });
+          expect(checkGitStatus(manager)).toEqual({
+            state: "deny",
+            origin: "global-local",
+          });
+        });
+
+        it("places the project config.json after the global local file", () => {
+          const manager = managerWith({
+            global: { "*": "allow" },
+            "global-local": { "git *": "deny" },
+            project: { "git status": "allow" },
+          });
+          expect(checkGitStatus(manager)).toEqual({
+            state: "allow",
+            origin: "project",
+          });
+        });
+
+        it("places the project local file after the project config.json", () => {
+          const manager = managerWith({
+            global: { "*": "allow" },
+            "global-local": { "git *": "deny" },
+            project: { "git status": "allow" },
+            "project-local": { "git status": "ask" },
+          });
+          expect(checkGitStatus(manager)).toEqual({
+            state: "ask",
+            origin: "project-local",
+          });
+        });
+
+        it("places agent frontmatter after the project local file", () => {
+          const manager = managerWith({
+            global: { "*": "allow" },
+            "project-local": { "git status": "ask" },
+            agent: { "git *": "deny" },
+          });
+          expect(checkGitStatus(manager)).toEqual({
+            state: "deny",
+            origin: "agent",
+          });
+        });
+      });
+
       it("project overrides global", () => {
         const manager = createInMemoryManager([
           {
@@ -1127,15 +1246,13 @@ permission:
           fixture.cleanup();
         });
 
-        type ConfigScope = "global" | "project" | "agent" | "project-agent";
-
         /**
          * A manager whose global file allows `read`, with each named scope's
          * file made invalid: malformed JSON for a config file, a directory at
          * the agent's file path (EISDIR) for agent frontmatter.
          */
         function managerWithInvalid(
-          invalid: readonly ConfigScope[],
+          invalid: readonly ScopeName[],
         ): PermissionManager {
           const baseDir = fixture.dir("fail-closed-");
           const malformed = "{ not json";
@@ -1151,6 +1268,12 @@ permission:
             "project/config.json",
             invalid.includes("project") ? malformed : "{}",
           );
+          if (invalid.includes("global-local")) {
+            fixture.file(baseDir, "config.local.json", malformed);
+          }
+          if (invalid.includes("project-local")) {
+            fixture.file(baseDir, "project/config.local.json", malformed);
+          }
           const agentsDir = fixture.subdir(baseDir, "agents");
           const projectAgentsDir = fixture.subdir(baseDir, "project/agents");
           if (invalid.includes("agent")) fixture.subdir(agentsDir, "coder.md");
@@ -1173,8 +1296,10 @@ permission:
           );
         }
 
-        it.each<{ invalid: ConfigScope[]; named: string }>([
+        it.each<{ invalid: ScopeName[]; named: string }>([
+          { invalid: ["global-local"], named: "global-local" },
           { invalid: ["project"], named: "project" },
+          { invalid: ["project-local"], named: "project-local" },
           { invalid: ["agent"], named: "agent" },
           { invalid: ["project-agent"], named: "project-agent" },
           {
@@ -3809,6 +3934,38 @@ permission:
         }
       });
 
+      it("reads the project local file only for a cwd the session trusts", () => {
+        const { agentDir, cwd, cleanup } = createAgentDirHarness({
+          globalPermission: { read: "allow" },
+        });
+        try {
+          const projectLocal = getProjectLocalConfigPath(cwd);
+          mkdirSync(dirname(projectLocal), { recursive: true });
+          writeFileSync(
+            projectLocal,
+            JSON.stringify({ permission: { read: "deny" } }),
+          );
+          const manager = new PermissionManager({ agentDir });
+
+          // An untrusted project's cwd is withheld (PermissionSession).
+          manager.configureForCwd(undefined);
+          expect(checkPath(manager, "foo.txt", {}, "read").state).toBe("allow");
+          expect(
+            manager
+              .getResolvedPolicyPaths()
+              .find(({ name }) => name === "project-local"),
+          ).toEqual({ name: "project-local", path: null, exists: false });
+
+          manager.configureForCwd(cwd);
+          expect(checkPath(manager, "foo.txt", {}, "read")).toMatchObject({
+            state: "deny",
+            origin: "project-local",
+          });
+        } finally {
+          cleanup();
+        }
+      });
+
       it("configureForCwd(cwd) applies project config (project overrides global)", () => {
         const { agentDir, cwd, cleanup } = createAgentDirHarness({
           globalPermission: { read: "deny" },
@@ -3881,7 +4038,9 @@ permission:
           const paths = manager.getResolvedPolicyPaths();
           expect(paths.map(({ name, path }) => [name, path])).toEqual([
             ["global", getGlobalConfigPath(agentDir)],
+            ["global-local", getGlobalLocalConfigPath(agentDir)],
             ["project", getProjectConfigPath(cwd)],
+            ["project-local", getProjectLocalConfigPath(cwd)],
             ["agent", join(agentDir, "agents")],
             ["project-agent", getProjectAgentsDir(cwd)],
           ]);
@@ -4080,7 +4239,17 @@ permission:
 
           expect(pm.getResolvedPolicyPaths()).toEqual([
             { name: "global", path: globalConfigPath, exists: true },
+            {
+              name: "global-local",
+              path: join(tempDir, "config.local.json"),
+              exists: false,
+            },
             { name: "project", path: projectConfigPath, exists: true },
+            {
+              name: "project-local",
+              path: join(tempDir, "project", "config.local.json"),
+              exists: false,
+            },
             { name: "agent", path: agentsDir, exists: true },
             { name: "project-agent", path: projectAgentsDir, exists: true },
           ]);
@@ -4102,7 +4271,13 @@ permission:
 
           expect(pm.getResolvedPolicyPaths()).toEqual([
             { name: "global", path: globalConfigPath, exists: false },
+            {
+              name: "global-local",
+              path: join(tempDir, "config.local.json"),
+              exists: false,
+            },
             { name: "project", path: null, exists: false },
+            { name: "project-local", path: null, exists: false },
             { name: "agent", path: agentsDir, exists: false },
             { name: "project-agent", path: null, exists: false },
           ]);
