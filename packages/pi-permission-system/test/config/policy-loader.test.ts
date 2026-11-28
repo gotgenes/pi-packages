@@ -50,7 +50,8 @@ function makeLoader(files: LoaderFiles = {}) {
   const projectConfigPath = files.projectConfig
     ? fixture.file(
         baseDir,
-        "project-config.json",
+        // Its own directory, so each scope's config.local.json sibling is its own.
+        "project/config.json",
         JSON.stringify(files.projectConfig),
       )
     : undefined;
