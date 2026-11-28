@@ -2,7 +2,6 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AuthorizerSelectionLifecycle } from "#src/authority/authorizer-selection";
 import type { ForwardingController } from "#src/authority/forwarding-manager";
 import type { DeclaredCommandEffects } from "#src/config/command-effects-config";
-import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { SessionConfigStore } from "#src/config/config-store";
 import type { ReadonlyExtensionConfig } from "#src/config/extension-config";
 import type { ExtensionPaths } from "#src/config/extension-paths";
@@ -261,7 +260,7 @@ export class PermissionSession implements ToolCallGateInputs {
    * directory. `undefined` when no aliases are configured. Consumed by the
    * gate pipeline's {@link resolveShellInvocation} consult (#574).
    */
-  getShellToolAliases(): ShellToolsConfig | undefined {
+  getShellToolAliases(): ReadonlyExtensionConfig["shellTools"] {
     return this.config.shellTools;
   }
 

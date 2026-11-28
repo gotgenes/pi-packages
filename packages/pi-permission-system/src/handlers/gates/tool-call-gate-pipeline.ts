@@ -16,7 +16,7 @@ import {
   ToolPreviewFormatter,
   type ToolPreviewFormatterOptions,
 } from "#src/tool-input/tool-preview-formatter";
-import type { PermissionCheckResult } from "#src/types";
+import type { DeepReadonly, PermissionCheckResult } from "#src/types";
 import { resolveBashCommandCheck } from "./bash-command";
 import { describeBashExternalDirectoryGate } from "./bash-external-directory";
 import { describeBashPathGate } from "./bash-path";
@@ -52,7 +52,7 @@ export interface ToolCallGateInputs {
    * are set. Consulted by {@link resolveShellInvocation} so an aliased shell
    * tool is gated through the bash stack at parity with native `bash` (#574).
    */
-  getShellToolAliases(): ShellToolsConfig | undefined;
+  getShellToolAliases(): DeepReadonly<ShellToolsConfig> | undefined;
   /**
    * The user's `commandEffects` declarations, scope stamped, so a declared
    * command's path operands route by their declared effect.
