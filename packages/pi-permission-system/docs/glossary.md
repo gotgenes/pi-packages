@@ -148,7 +148,7 @@ A config field that changes behavior without being a rule, such as `debugLog`, `
 ### Propagation
 
 When a running session sees a changed policy source.
-Rules in config files and agent frontmatter are re-read at the next tool call; runtime knobs are re-read at the next [prompt](#prompt).
+Rules in config files and agent frontmatter, runtime knobs, and `commandEffects` declarations are all re-read at the next tool call, in both directions ([ADR 0016](decisions/0016-policy-channels.md) K7).
 
 ### Project trust
 
