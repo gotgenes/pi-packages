@@ -566,6 +566,27 @@ describe("readForwardedPermissionRequest", () => {
       expect(parsed?.payload).toEqual(payload);
     });
 
+    it.each([
+      "declared-global",
+      "declared-global-local",
+      "declared-project",
+      "declared-project-local",
+    ] as const)(
+      "reads a deciding path whose effect a %s declaration established",
+      (effectSource) => {
+        const payload = makePromptPayload();
+        const decidingPath = { path: "/x", effect: "read", effectSource };
+        const parsed = writeAndRead({
+          ...baseRequest(),
+          payload: {
+            ...payload,
+            request: { ...payload.request, decidingPath },
+          },
+        });
+        expect(parsed?.payload?.request.decidingPath).toEqual(decidingPath);
+      },
+    );
+
     it("reads request facts without a deciding path as having none (version skew)", () => {
       const payload = makePromptPayload();
       const { decidingPath: _absent, ...olderRequest } = payload.request;
