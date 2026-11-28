@@ -31,7 +31,9 @@ A `path` of `null` means the scope has no location, such as the project scopes w
   "event": "config.resolved",
   "scopes": [
     { "name": "global", "path": "/…/.pi/agent/extensions/pi-permission-system/config.json", "exists": true },
+    { "name": "global-local", "path": "/…/.pi/agent/extensions/pi-permission-system/config.local.json", "exists": true },
     { "name": "project", "path": "/…/my-project/.pi/extensions/pi-permission-system/config.json", "exists": false },
+    { "name": "project-local", "path": "/…/my-project/.pi/extensions/pi-permission-system/config.local.json", "exists": false },
     { "name": "agent", "path": "/…/.pi/agent/agents", "exists": true },
     { "name": "project-agent", "path": "/…/my-project/.pi/agents", "exists": false }
   ],

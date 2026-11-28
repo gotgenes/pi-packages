@@ -2,17 +2,20 @@
 
 ## Config File Locations
 
-One unified config file per scope:
+One unified config file per scope, each with an optional machine-local file beside it:
 
-| Scope   | Path                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------ |
-| Global  | `~/.pi/agent/extensions/pi-permission-system/config.json` (respects `PI_CODING_AGENT_DIR`) |
-| Project | `<cwd>/.pi/extensions/pi-permission-system/config.json`                                    |
+| Scope         | Path                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| Global        | `~/.pi/agent/extensions/pi-permission-system/config.json` (respects `PI_CODING_AGENT_DIR`)       |
+| Global local  | `~/.pi/agent/extensions/pi-permission-system/config.local.json` (respects `PI_CODING_AGENT_DIR`) |
+| Project       | `<cwd>/.pi/extensions/pi-permission-system/config.json`                                          |
+| Project local | `<cwd>/.pi/extensions/pi-permission-system/config.local.json`                                    |
 
-Project config overrides global config; per-agent frontmatter overrides both.
+Each file overrides the ones above it; per-agent frontmatter overrides all four.
+The two local files are described under [Machine-local files](#machine-local-files).
 
 **Project config requires project trust.**
-Project and project-agent scopes (both permission policy and runtime config such as `authorizerChain`) are loaded only when Pi reports the project as trusted (`ctx.isProjectTrusted()`).
+The project files and the project-agent scope (both permission policy and runtime config such as `authorizerChain`) are loaded only when Pi reports the project as trusted (`ctx.isProjectTrusted()`).
 In an untrusted directory, only global (and global-agent) config applies, so an untrusted repository cannot loosen your global policy; the extension surfaces a loud warning plus a `project_trust.skipped` review-log entry when it skips a project scope.
 Grant project trust (or configure `defaultProjectTrust`) to load the project's config; a trust grant reloads project policy on the next `resources_discover` reload.
 See [migration/0644-project-trust-gating.md](migration/0644-project-trust-gating.md).
@@ -26,14 +29,32 @@ See [migration/0644-project-trust-gating.md](migration/0644-project-trust-gating
 > **Tip:** All `~/.pi/agent` paths shown in this document are defaults.
 > If the `PI_CODING_AGENT_DIR` environment variable is set, Pi uses that directory instead.
 
+### Machine-local files
+
+A `config.local.json` takes the same keys as a `config.json` and is validated the same way.
+It is for policy and settings that belong to you and this machine rather than to everyone who shares the `config.json`: a personal `allow` for one project, or a debug switch.
+The `/permission-system` settings modal saves its settings to the global `config.local.json`; no `config.json` is ever written by the extension, and you can write either local file by hand.
+
+The project `config.local.json` sits inside the repository, so add it to the repository's `.gitignore`:
+
+```text
+.pi/extensions/pi-permission-system/config.local.json
+```
+
+To share a rule from it, move the rule into the project `config.json`.
+
+Each local file is its own scope: its rules are reported with the origin `global-local` or `project-local`, and a `commandEffects` declaration in it is attributed `declared-global-local` or `declared-project-local`.
+
 ## Merge Precedence
 
 **Precedence order (later wins):**
 
 1. Global config file
-2. Project config file
-3. Global agent frontmatter
-4. Project agent frontmatter
+2. Global local config file
+3. Project config file
+4. Project local config file
+5. Global agent frontmatter
+6. Project agent frontmatter
 
 Each scope's `permission` rules are placed after every earlier scope's, and the last matching rule wins.
 So a later scope's catch-all overrides an earlier scope's specific patterns on the same surface, and a pattern both scopes define takes the later scope's action.
@@ -61,11 +82,13 @@ Scalar fields (`debugLog`, `permissionReviewLog`, `doublePressToConfirm`, `forwa
 `promptNotifications` likewise replaces the whole list, so a project `[]` turns off a global list.
 
 **Invalid higher-precedence scope fails closed.**
-If a non-global scope (project config, global agent frontmatter, or project agent frontmatter) is present but fails to load or validate, it no longer contributes an empty scope that silently inherits the lower scope's rules.
+If a scope above the global config file (either local file, the project config, global agent frontmatter, or project agent frontmatter) is present but fails to load or validate, it no longer contributes an empty scope that silently inherits the lower scope's rules.
 Instead the effective policy is floored so nothing resolves more permissively than `ask`: every `allow` (including one inherited from a lower scope) is clamped to `ask`, while `deny` and `ask` are unchanged.
 So a global `bash: allow` cannot remain effective behind a project scope that was meant to deny bash but contains a typo — bash prompts until the invalid config is fixed.
 A validation warning plus a distinct fail-closed notice are emitted, and a fix + reload restores the intended policy.
-An invalid **global** scope does not trigger the clamp — it is the lowest precedence, so nothing more permissive is inherited when it fails.
+An invalid **global** `config.json` does not trigger the clamp — it is the lowest precedence, so nothing more permissive is inherited when it fails.
+An invalid global `config.local.json` does, since the global `config.json` sits beneath it.
+Each validation warning leads with the path of the file it was found in.
 This clamp is deny-preserving and applied at composition; a floored `ask` escalates like any other, so [auto-approve](#auto-approve) still answers it when it covers the ask.
 
 ## Full Example
@@ -148,7 +171,9 @@ A longer list makes the file invalid, so it is rejected like any other invalid v
 Both logs write to `~/.pi/agent/extensions/pi-permission-system/logs/`.
 No debug output is printed to the terminal.
 
-The `/permission-system` settings modal and `/permission-system reset` save `permissionReviewLog`, `debugLog`, and `doublePressToConfirm` to the global `config.json`.
+The `/permission-system` settings modal and `/permission-system reset` save `permissionReviewLog`, `debugLog`, and `doublePressToConfirm` to the global [`config.local.json`](#machine-local-files), never to a `config.json`; `/permission-system path` names both global files.
+A toggle saves only the setting it changed, and `reset` saves all three defaults.
+The project files are read after the global local file, so a setting a trusted project also sets keeps the project's value after a toggle.
 The modal's first row, "Auto-approve (this session)", is not a knob: it turns [auto-approve](#auto-approve) on or off for this session and writes nothing.
 The save edits the file in place: your rules, comments, and every other key are kept, and a knob the file does not yet set is added at the top.
 Adding a knob can re-indent a file written on a single line, or an entry that shares a line with the opening `{`; a comment on the `{` line ends up after the last added knob.

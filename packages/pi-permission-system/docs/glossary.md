@@ -87,15 +87,20 @@ See [Composed ruleset](architecture/architecture.md#composed-ruleset).
 
 ### Origin
 
-Which source contributed a rule (`RuleOrigin`): the name of the [scope](#scope) it was loaded from (`global`, `project`, `agent`, `project-agent`), or `builtin`, `baseline`, `session`, or `fail-closed`.
+Which source contributed a rule (`RuleOrigin`): the name of the [scope](#scope) it was loaded from (`global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`), or `builtin`, `baseline`, `session`, or `fail-closed`.
 A scope has a name, not an origin; its name becomes an origin once it is stamped on the rules that scope contributed.
 It is reported on the `permissions:decision` event and in the review log, so a surprising outcome traces to its source.
 
 ### Scope
 
-A config source with a fixed precedence position: `global` (the global config file), `project` (the project config file), `agent` (global agent frontmatter), and `project-agent` (project agent frontmatter), in that order.
+A config source with a fixed precedence position: `global` (the global config file), `global-local` (the global [local config file](#local-config-file)), `project` (the project config file), `project-local` (the project local config file), `agent` (global agent frontmatter), and `project-agent` (project agent frontmatter), in that order.
 A later scope's patterns are placed after an earlier scope's, and a pattern both define moves to the later scope's position, so a later catch-all overrides an earlier scope's specific patterns ([ADR 0016](decisions/0016-policy-channels.md) §2).
-The two project scopes load only for a trusted project; see [project trust](#project-trust).
+The three project scopes load only for a trusted project; see [project trust](#project-trust).
+
+### Local config file
+
+A `config.local.json` beside a scope's `config.json`, holding the same keys, for policy and settings that belong to one person on one machine rather than to everyone who shares the `config.json`.
+Each is its own [scope](#scope), read right after its `config.json`; it is the only file the package itself writes, so no `config.json` is ever machine-written ([ADR 0016](decisions/0016-policy-channels.md) §4).
 
 ### Channel
 

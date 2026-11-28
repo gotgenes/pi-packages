@@ -126,7 +126,13 @@ type RuleOrigin =
   | "fail-closed";
 
 /** The name of a config scope; listed here in precedence order (lowest first). */
-type ScopeName = "global" | "project" | "agent" | "project-agent";
+type ScopeName =
+  | "global"
+  | "global-local"
+  | "project"
+  | "project-local"
+  | "agent"
+  | "project-agent";
 
 interface Rule {
   /** The permission surface: "bash", "edit", "mcp", "skill", "external_directory", "path", etc. */
@@ -156,7 +162,7 @@ type Ruleset = Rule[];
 ```
 
 Merge precedence is array ordering.
-The synthesized universal default goes first (lowest priority), then MCP baseline auto-allow rules, then config rules (global → project → agent → project-agent), and finally session rules (highest priority).
+The synthesized universal default goes first (lowest priority), then MCP baseline auto-allow rules, then config rules (global → global-local → project → project-local → agent → project-agent), and finally session rules (highest priority).
 Last-match-wins: `evaluate()` scans from the end.
 
 ### Evaluate
@@ -205,9 +211,9 @@ Index position determines priority (higher index wins):
   │    { surface: "mcp", pattern: "mcp_describe", action: "allow" } │
   │    { surface: "mcp", pattern: "mcp_connect",  action: "allow" } │
   │                                                                 │
-  │  Index B+1..C: Config rules (global → project → agent,         │
-  │                   layer: "config", origin: "global"|"project"   │
-  │                   |"agent"|"project-agent")                     │
+  │  Index B+1..C: Config rules (global → global-local → project    │
+  │                   → project-local → agent → project-agent,      │
+  │                   layer: "config", origin: the scope name)      │
   │    { surface: "bash",  pattern: "*",     action: "allow",       │
   │      origin: "global" }                                         │
   │    { surface: "bash",  pattern: "git *", action: "allow",       │
@@ -669,7 +675,7 @@ The human is merely the `Authorizer` at the interactive root; another agent can 
 
 The three are one thing at different lifetimes.
 A live ruling, once persisted, *becomes* recorded authority — principle 8's "their decision is a rule."
-The "for this session" dialog option writes a session rule; a future "always" writes config.
+The "for this session" dialog option writes a session rule; a future "always" writes a scope's `config.local.json`, the only file the package writes.
 
 ### Recorded authority is composed from channels
 
@@ -687,14 +693,15 @@ The resolved direction is ADR 0016's slot table:
 | Slot | Channel                     | Status                         |
 | ---- | --------------------------- | ------------------------------ |
 | 1    | Global `config.json`        | shipped                        |
-| 1.5  | Global `config.local.json`  | admitted, not shipped          |
+| 1.5  | Global `config.local.json`  | shipped                        |
 | 2    | Project `config.json`       | shipped                        |
-| 2.5  | Project `config.local.json` | admitted, not shipped          |
+| 2.5  | Project `config.local.json` | shipped                        |
 | 3    | Global agent frontmatter    | shipped                        |
 | 4    | Project agent frontmatter   | shipped                        |
 | —    | Session layer               | shipped, appended after config |
 
-The list delivers slots 1, 2, 3, and 4 today; [#1122] adds the two local files as entries at their slots.
+The list delivers every config slot: each `config.local.json` is a config-file source beside its scope's `config.json`, named `global-local` or `project-local`, and floors when invalid like every scope above the global `config.json`.
+The extension settings (`ConfigStore`) read the same four config files in the same order.
 The session layer is a channel too, appended after the config band at check time rather than delivered by the loader.
 
 ### The `Authorizer` role
@@ -772,7 +779,7 @@ A deny-overriding mode is a different, separately named operation, unrestricted 
 ### Fail-closed on an invalid non-global scope
 
 When a config scope is present but fails to load or validate, the loader marks it invalid (`ScopeConfig.invalid`) instead of silently substituting an empty scope.
-When that scope is one marked `floorsWhenInvalid` (project, agent, or project-agent), the manager floors every `allow` in the composed ruleset to `ask` at composition, tagged `origin: "fail-closed"`, so a permissive rule inherited from a lower-precedence scope cannot remain effective behind a higher scope that was meant to tighten it (#646).
+When that scope is one marked `floorsWhenInvalid` (every scope but the global `config.json`), the manager floors every `allow` in the composed ruleset to `ask` at composition, tagged `origin: "fail-closed"`, so a permissive rule inherited from a lower-precedence scope cannot remain effective behind a higher scope that was meant to tighten it (#646).
 
 ```typescript
 const failClosedScopes = scopes
@@ -930,19 +937,19 @@ src/
 │
 ├── config/               Configuration domain: everything that reads, validates, holds, or reflects configuration. Consumed by `policy/`, which never reads a file itself
 │   ├── command-effects-config.ts  The scope-stamped `commandEffects` declarations: `DeclaredCommandEffects` (command → `{ scope, entry }`), `foldDeclaredCommandEffects(base, layer, scope)` (shallow by command, the `shellTools` precedent: a later layer replaces a colliding command whole and never drops an earlier one), `detectShadowedCommandEffects(declared, coreWords)`, which names a declaration keyed by a pure-reader core word, and `detectWrapperCommandEffects(declared, wrapperWords)`, which names one keyed by a wrapper. Constraint: `config/` may not import `access-intent/`, so the core roster and the wrapper names arrive as parameters and the scope is load provenance held beside the runtime config, never on it
-│   ├── config-file-reader.ts `ConfigFileReader` — parses each `config.json` once per stamp (`fileStamp`: the mtime, or `missing`, taken before the read) and caches the result per path; `index.ts` builds one per factory run and hands it to both `ConfigStore` and `PermissionManager`, so the extension settings and the policy derive from one parse of each file. `fileStamp` is also the stamp of agent files and the MCP config. Constraint: the cached result is shared by reference, so no consumer may mutate it; the narrow `ConfigFileSource` seam lives in `config-loader.ts`, its first consumer, so this module → `config-loader.ts` is the only edge between them
+│   ├── config-file-reader.ts `ConfigFileReader` — parses each `config.json` once per stamp (`fileStamp`: the mtime, or `missing`, taken before the read) and caches the result per path; `index.ts` builds one per factory run and hands it to both `ConfigStore` and `PermissionManager`, so the extension settings and the policy derive from one parse of each file. `fileStamp` is also the stamp of agent files and the MCP config. Constraint: the cached result is shared by reference, so it is typed `DeepReadonly` (`types.ts`) all the way to what `ConfigStore.current()` and `declaredCommandEffects()` hand out, and a write through it fails to compile (a value passed to a parameter typed mutable is outside that guard); the narrow `ConfigFileSource` seam lives in `config-loader.ts`, its first consumer, so this module → `config-loader.ts` is the only edge between them
 │   ├── config-file-writer.ts `writeConfigValues(path, values)` — the one write path into a config file, ADR 0016 §4 points 1–4: it refuses an existing file that fails to read, parse, or validate (judged by the loader's own `parseUnifiedConfigText`, so reader and writer agree); edits the text with `jsonc-parser`, changing an existing key in place and inserting a new one at the top of the object, so comments and other keys survive and layout does except where jsonc-parser's formatter reaches (a single-line file, or an entry on the `{` line, is re-indented on the first insert, and a `{`-line comment ends up trailing the last inserted knob); refuses a result that fails the schema or does not read back as exactly the original plus `values` (a duplicated key); and replaces the file atomically through an exclusive, uniquely named `0600` temp file, `fsync`, and rename. Returns `written`, `refused` with issues, or `failed`. Points 5–7 (symlink refusal, restore after a failed reload, replacement display) are not implemented yet
-│   ├── config-loader.ts     File I/O, format detection, strict zod validation (fail-closed) for config files. `loadAndMergeConfigs(files, …)` reads the global and project `config.json` (the project one only when trusted) through the shared `ConfigFileSource`, merges them, reports in `MergedConfigResult.sources` every file it read with the stamp it read it at, and folds each one's `commandEffects` with its scope into `MergedConfigResult.declaredCommandEffects`; `mergeUnifiedConfigs` deliberately leaves the key out of `merged`, which carries no scope. The legacy `pi-permissions.jsonc` files are never read: `findLegacyPolicyFiles` reports which exist, so the loader can raise a notice for each and `ConfigStore` can log the `config.resolved` flags
+│   ├── config-loader.ts     File I/O, format detection, strict zod validation (fail-closed) for config files. `loadAndMergeConfigs(files, …)` folds over the config files in precedence order (the global `config.json`, the global `config.local.json`, then, only when trusted, the project `config.json` and `config.local.json`) through the shared `ConfigFileSource`, merges each over the result so far, prefixes each file's issues with its path, reports in `MergedConfigResult.sources` every file it read with the stamp it read it at, and folds each one's `commandEffects` with its scope into `MergedConfigResult.declaredCommandEffects`; `mergeUnifiedConfigs` deliberately leaves the key out of `merged`, which carries no scope. The legacy `pi-permissions.jsonc` files are never read: `findLegacyPolicyFiles` reports which exist, so the loader can raise a notice for each and `ConfigStore` can log the `config.resolved` flags
 │   ├── config-schema.ts     Zod schemas - single source of truth for the config shape; derives the JSON Schema (buildPermissionsJsonSchema) and the config types. `permissionSchema` names ten well-known surfaces (`*`, the `path` and `external_directory` families, `bash`, `mcp`, `skill`) as `surfaceProperty(...)` properties over a `.catchall(...)` that keeps arbitrary tool-name surfaces validating, each carrying its own description and markdownDescription so an editor binds documentation to the key under the cursor. It rejects two unusable surface-key spellings at load: a misspelled directional key (which would sit inert, failing **open** as a restriction) and an empty key. Constraints: refinements do not serialize into JSON Schema, so both are loader-only checks; `DIRECTIONAL_SURFACE_KEYS` is the loader's allowlist and is held in step with the schema's directional properties by test, not structurally. `commandEffectsSchema` is ADR 0013 §7's shape: bare-basename command keys, a recursive `commandEffectsEntry` (`effects`, `unlessOption` stems, `subcommands` keyed by an exact non-dash word, a shorthand value standing for its effects), emitted as the fourth `$defs` entry with a self `$ref`. Every array chains `.max(MAX_CONFIG_ARRAY_ITEMS)` (1,000), which zod checks before walking the elements, so an oversized array costs one issue rather than one per entry
-│   ├── config-store.ts      `ConfigStore` class — owns `config` + the issue list the last load produced; `ConfigReader`, `SessionConfigStore`, `CommandConfigStore`, `ConfigIssueSource` narrow interfaces. `refresh(cwd, projectTrusted)` takes no `ExtensionContext`: a load that holds one acquires UI side effects it cannot honor at factory-init time, which is how a config warning came to be recorded as delivered without being shown (#933). It loads and answers `getConfigIssues()`; the notification is `ConfigIssueReporter`'s. It also holds the `commandEffects` declarations the last load folded (`declaredCommandEffects()`) and appends the two ignored-declaration detectors' issues, over the core roster and wrapper names `index.ts` injects as `ConfigStoreDeps.coreCommandWords` and `wrapperCommandWords`. Constraint: the declarations sit beside the runtime config rather than on `PermissionSystemExtensionConfig`, because `refresh()` rebuilds that config through `normalizePermissionSystemConfig`, which would drop them. `current()`, `declaredCommandEffects()`, and `getConfigIssues()` reload first when a file the last load read (`MergedConfigResult.sources`) has a new stamp, so a knob or `commandEffects` edit is in effect at the next read, on the same per-check stamp the rules use (ADR 0016 K7); `refresh` still loads every time, so a legacy-file notice and a trust change are seen at least once per prompt. Constraint: `derive` assigns every field before the `config.loaded` debug write, because the logger reads `current()` back while it writes. `save(knobs, ctx)` writes the four runtime knobs (`RUNTIME_KNOB_KEYS`) through `writeConfigValues` and returns whether it wrote; the write changes the file's stamp, so the next read reloads from disk, and a refused or failed write is an error notice naming the file
+│   ├── config-store.ts      `ConfigStore` class — owns `config` + the issue list the last load produced; `ConfigReader`, `SessionConfigStore`, `CommandConfigStore`, `ConfigIssueSource` narrow interfaces. `refresh(cwd, projectTrusted)` takes no `ExtensionContext`: a load that holds one acquires UI side effects it cannot honor at factory-init time, which is how a config warning came to be recorded as delivered without being shown (#933). It loads and answers `getConfigIssues()`; the notification is `ConfigIssueReporter`'s. It also holds the `commandEffects` declarations the last load folded (`declaredCommandEffects()`) and appends the two ignored-declaration detectors' issues, over the core roster and wrapper names `index.ts` injects as `ConfigStoreDeps.coreCommandWords` and `wrapperCommandWords`. Constraint: the declarations sit beside the runtime config rather than on `PermissionSystemExtensionConfig`, because `refresh()` rebuilds that config through `normalizePermissionSystemConfig`, which would drop them. `current()`, `declaredCommandEffects()`, and `getConfigIssues()` reload first when a file the last load read (`MergedConfigResult.sources`) has a new stamp, so a knob or `commandEffects` edit is in effect at the next read, on the same per-check stamp the rules use (ADR 0016 K7); `refresh` still loads every time, so a legacy-file notice and a trust change are seen at least once per prompt. Constraint: `derive` assigns every field before the `config.loaded` debug write, because the logger reads `current()` back while it writes. `save(knobs, ctx)` writes the runtime knobs it is given, and no others, to the global `config.local.json` through `writeConfigValues` and returns whether it wrote (a `config.json` is never machine-written, ADR 0016 §4; an absent knob is skipped, since `jsonc-parser` deletes a key set to `undefined`); the write changes the file's stamp, so the next read reloads from disk, and a refused or failed write is an error notice naming the file
 │   ├── config-issue-reporter.ts `ConfigIssueReporter` + `ConfigIssueSource` / `ConfigIssueWarner` / `ConfigIssueReporting` seams: decides whether the operator has already heard a config issue, latched per issue and delivered per report (three detector hits are one notification; a later report announces only what is new). `reported` is replaced rather than added to on each report, so an issue fixed and reintroduced is announced again. Delivery goes through the injected `warn` seam (`SessionLogger.warn`, reaching `PermissionSession.notify`), never a ctx parameter, because a reporter cannot be handed a context that does not exist. Driven at `session_start` and on every `before_agent_start` (#933)
 │   ├── dialog-keys.ts       The inline dialog's key vocabulary: `PromptAction` (the five decisions, whose ids are the `permissionDialogKeys` config keys), `DEFAULT_DIALOG_KEYS`, the bindable character set, and `resolveDialogKeys`. Tolerant by design - an unusable, reserved (`j`/`k`), or colliding override keeps its decision's default letter and is reported, so a mistyped hotkey never reaches the policy the way every other invalid field does. Collision detection settles rather than checks once: dropping an override restores its default, which can collide with an override that survived the previous look. Constraint: no SDK import, so the bindable roster is a literal held in step with pi-tui's `Key` export by test
-│   ├── config-paths.ts      Path derivation
+│   ├── config-paths.ts      Path derivation; owns the `config.local.json` filename once (`getLocalConfigPathBeside`), so each scope's local file is the sibling of its `config.json`
 │   ├── config-reporter.ts   Builds the `config.resolved` log entry: every config scope's location as one `scopes` array, lowest precedence first, plus the legacy-file detection flags
-│   ├── config-modal.ts      /permission-system slash command UI; its settings list, `show` summary, and `reset` all iterate `RUNTIME_KNOB_KEYS` (`extension-config.ts`), the one ordered list of the three boolean knobs; the list's first row and `show` also carry this session's auto-approve, driven through `SessionAutoApproveToggle` (which `AutoApproval` implements, so `config/` never imports `authority/`) and never written to a file
+│   ├── config-modal.ts      /permission-system slash command UI; a toggle saves only the knob it changed, since the store's current config is merged and would otherwise copy a trusted project's values into the global file; `path` names the global `config.json` and the `config.local.json` saves go to; its settings list, `show` summary, and `reset` all iterate `RUNTIME_KNOB_KEYS` (`extension-config.ts`), the one ordered list of the three boolean knobs; the list's first row and `show` also carry this session's auto-approve, driven through `SessionAutoApproveToggle` (which `AutoApproval` implements, so `config/` never imports `authority/`) and never written to a file
 │   ├── extension-config.ts  Runtime knobs (debugLog, permissionReviewLog, doublePressToConfirm, etc.)
 │   ├── extension-paths.ts   `ExtensionPaths` value object - immutable path constants derived from `agentDir` (and optional Pi `getPackageDir()`) at startup (`computeExtensionPaths`), including the forwarding directory (under an inherited `PI_CODING_AGENT_SESSION_DIR` when set, since parent and child rendezvous there and only the environment is guaranteed to agree between them), and the infrastructure read roots (only Pi's harness entries under `agentDir`, never `agentDir` itself, so credentials and session transcripts stay gated) and the excluded logs directory
-│   ├── policy-loader.ts     PolicyLoader interface + FilePolicyLoader (file I/O, mtime caching; config files are parsed through the `ConfigFileSource` `ConfigStore` shares, and each scope's `ScopeConfig` is cached on the stamp the reader returns). `loadScopes(agentName)` delivers the config scopes as one list of `PolicyScope` (`name`, `ScopeConfig`, `floorsWhenInvalid`), lowest precedence first, read from one ordered array of scope sources of two kinds: a config file and an agent's frontmatter; the cache stamp and the resolved-paths report map over the same array, so adding a scope is one source plus its `ScopeName` literal. A present-but-unloadable file marks its scope `invalid` (an absent file stays a plain empty scope), and every scope but global floors when invalid; reads MCP server names from the global `mcp.json` and, when given one, the trusted project's `.pi/mcp.json`
+│   ├── policy-loader.ts     PolicyLoader interface + FilePolicyLoader (file I/O, mtime caching; config files are parsed through the `ConfigFileSource` `ConfigStore` shares, and each scope's `ScopeConfig` is cached on the stamp the reader returns). `loadScopes(agentName)` delivers the config scopes as one list of `PolicyScope` (`name`, `ScopeConfig`, `floorsWhenInvalid`), lowest precedence first, read from one ordered array of scope sources of two kinds: a config file and an agent's frontmatter (six scopes: `global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`; each `-local` source reads the `config.local.json` beside its scope's `config.json`, and `project-local` has no path when the project path is withheld); the cache stamp and the resolved-paths report map over the same array, so adding a scope is one source plus its `ScopeName` literal. A present-but-unloadable file marks its scope `invalid` (an absent file stays a plain empty scope), and every scope but the global `config.json` floors when invalid; reads MCP server names from the global `mcp.json` and, when given one, the trusted project's `.pi/mcp.json`
 │   ├── policy-issue-reporter.ts `PolicyIssueReporter` + `PolicyIssueSource` / `PolicyIssueReporting` seams: tells the operator what composing policy revealed for an agent — the fail-closed clamp of a rejected non-global scope and the MCP tool-key port notice — with `ConfigIssueReporter`'s latch (per notice, one joined message per report, replaced each report). `report(agentName)` takes the name as an argument because the notices are agent-scoped and `AgentPrepHandler` reads the `<active_agent>` tag after turn prep. A config file's own schema errors are `ConfigIssueReporter`'s, never this one's, so each reaches the operator once. Driven at `session_start` and on every `before_agent_start`
 │   └── yaml-frontmatter.ts  Minimal YAML/frontmatter parsing (`parseSimpleYamlMap`, `extractFrontmatter`)
 ├── policy/               Policy domain: the rule model and the composition that turns configuration into a decision. Depends on `config/` for loading and on nothing above it
@@ -1507,7 +1514,7 @@ Release: independent
 
 Release: independent
 
-#### [#1122] A machine-local `config.local.json` at the global and project scopes (with [#1142], [#1158])
+#### ✅ [#1122] A machine-local `config.local.json` at the global and project scopes (with [#1142], [#1158])
 
 **Cause:** there is no channel for personal policy that should not be committed, and no file an extension write may target without machine-editing an authored one (ADR 0016 §2 through §4).
 
@@ -1519,6 +1526,11 @@ Release: independent
   Landed after it, two files join one reader instead of two.
 - **Design question the step must settle:** whether the two local files add `RuleOrigin` literals or ride the additive channel field [#1124] introduces, given ADR 0016 K5 freezes the published values and says nothing on adding one.
 - **Outcome:** both files load after their scope's `config.json`, each as its own scope with per-scope sugar expansion and strict validation; an invalid project-local file floors like the project file; both join the per-check stamp; no `config.json` is machine-written; a toggle never copies a knob value another scope contributed into the global file ([#1142]); a write into the shared config parse, or into a value `ConfigStore` hands out from it, fails to compile ([#1158]).
+  Landed: `FilePolicyLoader` reads six scopes, each `config.local.json` a config-file source beside its scope's `config.json` (`getLocalConfigPathBeside`), and `loadAndMergeConfigs` became a fold over an ordered file list that reads the same four files.
+  The design question settled at the planning gate: the local files add the `global-local` and `project-local` `RuleOrigin` literals, additive under K5 (operator decision), and their `commandEffects` are attributed `declared-global-local` / `declared-project-local`; both local files floor when invalid (K3), the global one included.
+  Also at the gate: a toggle saves only the knob it changed ([#1142]), and each config file's validation issue leads with its path.
+  [#1158] landed as a `DeepReadonly` type over the cached parse, the merged config, `ConfigStore.current()`, `declaredCommandEffects()`, and `ScopeConfig.permission`.
+  Recomputed: `config.local.json` in `config-paths.ts` 0 → 1; lines naming `loadUnifiedConfig(` in `src/` stay 2.
 - **Commit type:** `feat:`.
 - **Impact 5 / Risk 3 / Priority 15.**
 
@@ -1677,7 +1689,7 @@ flowchart TD
     S1126["✅ #1126<br/>Legacy files not read"]
     S1028["✅ #1028<br/>Each config file read once"]
     S1125["✅ #1125<br/>Knobs at the next tool call"]
-    S1122["#1122<br/>config.local.json"]
+    S1122["✅ #1122<br/>config.local.json"]
     S1124["#1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
     S1123["#1123<br/>Save from the prompt"]

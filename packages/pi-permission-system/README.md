@@ -126,15 +126,19 @@ A token nothing proves still consults both directions, so an unrecognized comman
 
 ## Configuration
 
-Config lives in one JSON file per scope:
+Config lives in one JSON file per scope, each with an optional machine-local file beside it:
 
-| Scope   | Path                                                      |
-| ------- | --------------------------------------------------------- |
-| Global  | `~/.pi/agent/extensions/pi-permission-system/config.json` |
-| Project | `<cwd>/.pi/extensions/pi-permission-system/config.json`   |
+| Scope         | Path                                                            |
+| ------------- | --------------------------------------------------------------- |
+| Global        | `~/.pi/agent/extensions/pi-permission-system/config.json`       |
+| Global local  | `~/.pi/agent/extensions/pi-permission-system/config.local.json` |
+| Project       | `<cwd>/.pi/extensions/pi-permission-system/config.json`         |
+| Project local | `<cwd>/.pi/extensions/pi-permission-system/config.local.json`   |
 
-Project overrides global; per-agent YAML frontmatter overrides both.
-Project config (policy and runtime knobs) is loaded only once the project is trusted — in an untrusted directory only global config applies, so an untrusted repository cannot loosen your global policy (see [Upgrading](#2200--project-config-requires-project-trust)).
+Each file overrides the ones above it, and per-agent YAML frontmatter overrides all four.
+A `config.local.json` holds personal policy and settings that should not be shared: the `/permission-system` settings modal saves there, never to a `config.json`, and you can write it by hand.
+Add the project one to your `.gitignore`.
+Project config (both project files, policy and runtime knobs) is loaded only once the project is trusted — in an untrusted directory only global config applies, so an untrusted repository cannot loosen your global policy (see [Upgrading](#2200--project-config-requires-project-trust)).
 
 Within a surface map like `bash` or `mcp`, **last matching rule wins** — put broad catch-alls first and specific overrides after.
 

@@ -444,7 +444,8 @@ Nested rather than flattened so the event and the prompt payload share one shape
 
 `PromptRequester` carries `agentName` (`string | null`), `forwarded` (`boolean`), and `sessionId` (`string | null`, the requesting session for a forwarded ask).
 
-`DecidingPath` carries `path` (`string`, as the prompt shows it), `effect` (`"read" | "write" | "unproven"`), and `effectSource` (`"syntax" | "core" | "declared-global" | "declared-project" | "retracted" | "unproven"`, what established the effect).
+`DecidingPath` carries `path` (`string`, as the prompt shows it), `effect` (`"read" | "write" | "unproven"`), and `effectSource` (`"syntax" | "core" | "declared-global" | "declared-global-local" | "declared-project" | "declared-project-local" | "retracted" | "unproven"`, what established the effect).
+A parent on a version that predates the two `-local` sources reads a forwarded payload carrying one as malformed and renders the ask from the request's other fields.
 A request written by a version that predates the field carries no `decidingPath`, so a reader of a forwarded request should treat its absence as `null`.
 
 `otherAskingUnits` is absent rather than empty when the value is the ask's only asking unit, which is every ask but a bash chain with several; read its absence as "no other unit".
@@ -502,7 +503,7 @@ pi.events.on("permissions:decision", (raw) => {
 | `value`          | `string`                                    | Value evaluated (command, tool name, skill name, path)                                                |
 | `result`         | `"allow" \| "deny"`                         | Final outcome                                                                                         |
 | `resolution`     | `string`                                    | How the outcome was reached (see table below)                                                         |
-| `origin`         | `string \| null`                            | Config scope that contributed the winning rule                                                        |
+| `origin`         | `string \| null`                            | Config scope that contributed the winning rule (see the glossary's Origin entry)                      |
 | `agentName`      | `string \| null`                            | Active agent name when known                                                                          |
 | `matchedPattern` | `string \| null`                            | Pattern from the winning rule                                                                         |
 | `forwarding`     | `ForwardedPromptContext \| null` (optional) | Requesting subagent, on a decision made while serving a forwarded request; absent on a local decision |
