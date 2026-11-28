@@ -1266,6 +1266,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A forwarding liveness signal with no idle writes is a protocol change to the forwarding tree, not a channel, and [#1115]'s 30-second refresh removes its urgency.
 - [#1154] — filed by [#1118]'s sync; deferred to a later phase (operator decision).
   A relayed forwarded ask names the relaying node as its requester, a fidelity defect in the forwarding wire rather than a channel, and today's trees are depth-2.
+- [#1158] — filed by [#1028]'s sync; folds into [#1122] (operator decision).
+  The shared `ConfigFileReader` parse is aliased into the runtime config by reference, and only a doc comment keeps code from mutating it; [#1122] adds two files to that reader and edits the config types, so it also types the shared parse deeply read-only.
 
 #### Deferred tidyings swept
 
@@ -1505,18 +1507,18 @@ Release: independent
 
 Release: independent
 
-#### [#1122] A machine-local `config.local.json` at the global and project scopes (with [#1142])
+#### [#1122] A machine-local `config.local.json` at the global and project scopes (with [#1142], [#1158])
 
 **Cause:** there is no channel for personal policy that should not be committed, and no file an extension write may target without machine-editing an authored one (ADR 0016 §2 through §4).
 
 - **Smell:** Category C (a missing channel; every write today lands in an authored file).
-- **Target:** `src/config/config-paths.ts`, `src/config/policy-loader.ts` (two entries in the scope list), `src/policy/rule.ts` (`RuleOrigin`), `src/config/config-store.ts` (knob writes move to the global local file), `src/config/config-modal.ts` (which knob values a toggle saves), `src/config/config-schema.ts`; `docs/configuration.md`, `config/config.example.json`.
+- **Target:** `src/config/config-paths.ts`, `src/config/policy-loader.ts` (two entries in the scope list), `src/policy/rule.ts` (`RuleOrigin`), `src/config/config-store.ts` (knob writes move to the global local file), `src/config/config-modal.ts` (which knob values a toggle saves), `src/config/config-schema.ts`, `src/config/config-file-reader.ts` and `src/config/config-loader.ts` (a deeply read-only view of the shared parse, [#1158]); `docs/configuration.md`, `config/config.example.json`.
 - **Hard dependency:** [#1108], [#1102].
   The slots mean nothing until scopes compose in order, and the knob writes move through the write contract.
 - **Soft dependency:** [#1028].
   Landed after it, two files join one reader instead of two.
 - **Design question the step must settle:** whether the two local files add `RuleOrigin` literals or ride the additive channel field [#1124] introduces, given ADR 0016 K5 freezes the published values and says nothing on adding one.
-- **Outcome:** both files load after their scope's `config.json`, each as its own scope with per-scope sugar expansion and strict validation; an invalid project-local file floors like the project file; both join the per-check stamp; no `config.json` is machine-written; a toggle never copies a knob value another scope contributed into the global file ([#1142]).
+- **Outcome:** both files load after their scope's `config.json`, each as its own scope with per-scope sugar expansion and strict validation; an invalid project-local file floors like the project file; both join the per-check stamp; no `config.json` is machine-written; a toggle never copies a knob value another scope contributed into the global file ([#1142]); a write into the shared config parse, or into a value `ConfigStore` hands out from it, fails to compile ([#1158]).
 - **Commit type:** `feat:`.
 - **Impact 5 / Risk 3 / Priority 15.**
 
@@ -1881,3 +1883,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1148]: https://github.com/gotgenes/pi-packages/issues/1148
 [#1149]: https://github.com/gotgenes/pi-packages/issues/1149
 [#1154]: https://github.com/gotgenes/pi-packages/issues/1154
+[#1158]: https://github.com/gotgenes/pi-packages/issues/1158
