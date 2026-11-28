@@ -1,0 +1,96 @@
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ConfigFileReader } from "#src/config/config-file-reader";
+import {
+  advanceStamp,
+  createTmpFixture,
+  type TmpFixture,
+} from "#test/helpers/tmp-fixture";
+
+describe("ConfigFileReader", () => {
+  let fixture: TmpFixture;
+  let dir: string;
+
+  beforeEach(() => {
+    fixture = createTmpFixture();
+    dir = fixture.dir("config-file-reader-");
+  });
+
+  afterEach(() => {
+    fixture.cleanup();
+  });
+
+  describe("an unchanged file", () => {
+    it("is parsed once: a second read returns the same result", () => {
+      const path = fixture.file(dir, "config.json", '{ "debugLog": true }');
+      const reader = new ConfigFileReader();
+
+      const first = reader.read(path);
+      const second = reader.read(path);
+
+      expect(first.config).toEqual({ debugLog: true });
+      expect(second).toBe(first);
+    });
+  });
+
+  describe("a file whose stamp changes", () => {
+    it("is parsed again, under its new stamp", () => {
+      const path = fixture.file(dir, "config.json", '{ "debugLog": true }');
+      const reader = new ConfigFileReader();
+      const first = reader.read(path);
+
+      advanceStamp(path, '{ "debugLog": false }');
+      const second = reader.read(path);
+
+      expect(second.config).toEqual({ debugLog: false });
+      expect(second.issues).toEqual([]);
+      expect(second.stamp).not.toBe(first.stamp);
+    });
+  });
+
+  describe("an absent file", () => {
+    it("reads as an empty config with no issues, stamped missing", () => {
+      const reader = new ConfigFileReader();
+
+      expect(reader.read(join(dir, "config.json"))).toStrictEqual({
+        config: {},
+        issues: [],
+        stamp: "missing",
+      });
+    });
+
+    it("is read once it is created", () => {
+      const path = join(dir, "config.json");
+      const reader = new ConfigFileReader();
+      reader.read(path);
+
+      fixture.file(dir, "config.json", '{ "debugLog": true }');
+
+      expect(reader.read(path).config).toEqual({ debugLog: true });
+    });
+  });
+
+  describe("an invalid file", () => {
+    it("answers its issues from the one parse until its stamp changes", () => {
+      const path = fixture.file(dir, "config.json", '{ "debugLo": true }');
+      const reader = new ConfigFileReader();
+
+      const first = reader.read(path);
+      const second = reader.read(path);
+
+      expect(first.config).toEqual({});
+      expect(first.issues).toEqual(["Unrecognized config key 'debugLo'."]);
+      expect(second).toBe(first);
+    });
+  });
+
+  describe("stamp()", () => {
+    it("answers the stamp a read would carry", () => {
+      const path = fixture.file(dir, "config.json", "{}");
+      const reader = new ConfigFileReader();
+
+      expect(reader.stamp(path)).toBe(reader.read(path).stamp);
+      expect(reader.stamp(join(dir, "absent.json"))).toBe("missing");
+    });
+  });
+});

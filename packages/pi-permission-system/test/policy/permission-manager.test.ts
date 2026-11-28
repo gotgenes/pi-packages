@@ -1265,7 +1265,7 @@ permission:
 
       describe("over a rejected config file", () => {
         // A rejected config file's own schema errors are `ConfigStore`'s to report: it
-        // loads the same file through the same `loadUnifiedConfig`. The policy side
+        // reads the same parse of the same file. The policy side
         // answers only what composing policy reveals, so the operator hears each fact
         // once.
         const unknownKey = { bogusKey: 1 } as unknown as ScopeConfig;

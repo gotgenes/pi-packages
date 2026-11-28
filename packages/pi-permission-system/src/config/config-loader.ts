@@ -32,6 +32,21 @@ export interface UnifiedConfigLoadResult {
   issues: string[];
 }
 
+/** One config file's validated contents and the stamp of the file they were read from. */
+export interface StampedConfigLoad extends UnifiedConfigLoadResult {
+  readonly stamp: string;
+}
+
+/**
+ * Where config files are read from, each parsed once per stamp, so every view
+ * of one file derives from the same parse.
+ */
+export interface ConfigFileSource {
+  read(path: string): StampedConfigLoad;
+  /** The file's current stamp: its mtime, or `"missing"`. */
+  stamp(path: string): string;
+}
+
 export function stripJsonComments(input: string): string {
   let output = "";
   let i = 0;

@@ -4,9 +4,9 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { ScopeName } from "#src/policy/rule";
 import type { ScopeConfig } from "#src/types";
 import { toRecord } from "#src/value-guards";
-import { fileStamp } from "./config-file-reader";
+import { ConfigFileReader, fileStamp } from "./config-file-reader";
 import {
-  loadUnifiedConfig,
+  type ConfigFileSource,
   normalizeFlatPermissionValue,
   stripJsonComments,
 } from "./config-loader";
@@ -140,6 +140,11 @@ export interface PolicyLoaderOptions {
    */
   projectMcpConfigPath?: string;
   mcpServerNames?: readonly string[];
+  /**
+   * Where the config files are parsed. Production shares one reader with
+   * `ConfigStore`, so both views of a file derive from one parse.
+   */
+  configFiles?: ConfigFileSource;
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +167,7 @@ export class FilePolicyLoader implements PolicyLoader {
   > | null = null;
 
   constructor(options: PolicyLoaderOptions = {}) {
+    const configFiles = options.configFiles ?? new ConfigFileReader();
     // Global is the lowest precedence, so nothing more permissive is
     // inherited beneath it: an invalid global file does not floor.
     this.scopeSources = [
@@ -169,11 +175,13 @@ export class FilePolicyLoader implements PolicyLoader {
         "global",
         options.globalConfigPath ?? defaultGlobalConfigPath(),
         false,
+        configFiles,
       ),
       new ConfigFileScopeSource(
         "project",
         options.projectGlobalConfigPath ?? null,
         true,
+        configFiles,
       ),
       new AgentFileScopeSource(
         "agent",
@@ -256,9 +264,10 @@ interface ScopeSource {
  * but rejected (parse error or schema rejection) marks the scope `invalid`; an
  * absent file, or no path at all, is a plain empty scope.
  *
- * A config file's schema errors are not kept here: `ConfigStore` loads the
- * same files through the same `loadUnifiedConfig` and reports them, so this
- * source reads them only to decide whether the scope is invalid (#953).
+ * The file is read through the reader `ConfigStore` shares, so the policy and
+ * the extension settings derive from one parse. A config file's schema errors
+ * are not kept here: `ConfigStore` reports them, so this source reads them
+ * only to decide whether the scope is invalid (#953).
  */
 class ConfigFileScopeSource implements ScopeSource {
   private cache: FileCacheEntry<ScopeConfig> | null = null;
@@ -267,6 +276,7 @@ class ConfigFileScopeSource implements ScopeSource {
     private readonly name: ScopeName,
     private readonly path: string | null,
     private readonly floorsWhenInvalid: boolean,
+    private readonly configFiles: ConfigFileSource,
   ) {}
 
   scope(): PolicyScope {
@@ -282,12 +292,13 @@ class ConfigFileScopeSource implements ScopeSource {
       return {};
     }
 
-    const stamp = fileStamp(this.path);
+    // Keyed on the stamp the reader parsed at, so the two caches cannot
+    // disagree about which version of the file this is.
+    const { stamp, config, issues } = this.configFiles.read(this.path);
     if (this.cache?.stamp === stamp) {
       return this.cache.value;
     }
 
-    const { config, issues } = loadUnifiedConfig(this.path);
     const value: ScopeConfig = {
       permission: config.permission,
       ...(issues.length > 0 ? { invalid: true } : {}),

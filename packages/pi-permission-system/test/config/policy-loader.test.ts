@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ConfigFileReader } from "#src/config/config-file-reader";
 import { FilePolicyLoader } from "#src/config/policy-loader";
 import type { ScopeName } from "#src/policy/rule";
 import type { ScopeConfig } from "#src/types";
@@ -142,6 +143,38 @@ describe("FilePolicyLoader global scope", () => {
     const config = scopeConfig(loader, "global");
     expect(config.permission).toBeUndefined();
   });
+});
+
+// ---------------------------------------------------------------------------
+// Shared config-file reader
+// ---------------------------------------------------------------------------
+
+describe("FilePolicyLoader reads config files through the given source", () => {
+  it.each(["global", "project"] as const)(
+    "takes the %s scope's permission from the source's parse",
+    (scope) => {
+      const baseDir = fixture.dir("policy-loader-test-");
+      const path = fixture.file(
+        baseDir,
+        `${scope}-config.json`,
+        JSON.stringify({ permission: { read: "deny" } }),
+      );
+      const configFiles = new ConfigFileReader();
+      const parsed = configFiles.read(path);
+
+      const loader = new FilePolicyLoader({
+        globalConfigPath:
+          scope === "global" ? path : join(baseDir, "absent.json"),
+        projectGlobalConfigPath: scope === "project" ? path : undefined,
+        agentsDir: join(baseDir, "agents"),
+        configFiles,
+      });
+
+      expect(scopeConfig(loader, scope).permission).toBe(
+        parsed.config.permission,
+      );
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

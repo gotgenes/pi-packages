@@ -144,9 +144,9 @@ export class PermissionManager implements ScopedPermissionManager {
    * keys. Recomputed on every resolve, so a notice disappears once its cause is
    * fixed.
    *
-   * A config file's own schema errors are not here: `ConfigStore` loads the
-   * same files through the same `loadUnifiedConfig` and owns reporting them,
-   * so listing them here too showed the operator each one twice (#953).
+   * A config file's own schema errors are not here: `ConfigStore` reads the
+   * same parse of the same files and owns reporting them, so listing them
+   * here too showed the operator each one twice (#953).
    */
   getPolicyIssues(agentName?: string): string[] {
     const { failClosedScopes, legacyMcpToolKeys } =
