@@ -63,3 +63,18 @@ The two touched test files went from 79 to 91 tests (+12, measured), and the pac
 - The 5,001-file cap test runs in about 0.5 s (vitest reported 525 ms during Red).
 - Pre-completion reviewer: PASS.
   It independently grepped for `onWarn` and zero-arg `before()`/`after()` callers and found none outside the plan and retro.
+
+## Stage: Sync (worktree) (2026-11-29T17:00:59Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` pass.
+Local `main` equals `origin/main` and is already an ancestor of the branch, so the rebase is a no-op and the ff-merge should succeed.
+The plan's marker is `**Release:** ship independently`; all three user-facing commits are `fix(pi-autoformat):`, so the release is a patch-level fix for `pi-autoformat`, non-breaking by the operator's planning decision.
+No follow-up issues were filed; the plan's one open question (enabling `snapshotGlobs` in this repo's own config) waits on the release.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1160--/2026-11-28T20-38-58-116Z_01a223e1-eb43-71c9-b7e1-33df1c762c18.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The real-session trial (scratch project `/tmp/snaptrial`, recorder formatter, the worktree's extension loaded with `-e`) is recorded in the TDD stage; it is worth repeating after release against the published package.
