@@ -37,8 +37,10 @@ A responder resolving `undefined`, throwing, or answering with an option the pro
 ### 2. The answer carries the whole decision
 
 The prompt offers the dialog's options by their stable `PromptAction` ids, with the dialog's labels, plus the forwarded scope choice when the dialog offers one.
-An answer is `{ optionId, scope?, reason? }` and is read all-or-nothing against the offered options, so a remote surface can grant exactly what the dialog could and nothing it could not.
-A remote answer is the operator's answer given elsewhere: it is attributed `{ kind: "user", via: "responder", responder: name }`, and auto-approve and the chain see it as a human decision.
+An answer is `{ optionId, scope?, reason? }` and is read all-or-nothing against the options as built, never against the responder's copy (each responder is handed its own deep copy, since `readonly` is erased at run time), so a remote surface can grant exactly what the dialog could and nothing it could not.
+A remote deny reason is kept to one line of plain text, as the single-line local editor keeps it.
+A remote answer is the operator's answer given elsewhere: it is attributed `{ kind: "user", via: "responder", responder: name }` and resolves like a dialog answer.
+It is answered at the terminal, after the chain and auto-approve have already passed the ask on, so neither sees it.
 
 ### 3. The operator names the responders it trusts
 
@@ -62,3 +64,5 @@ The responder is a function on the session-keyed service, called by this package
 - An operator can answer an ask from a phone without losing the inline dialog.
 - A headless node presents no prompt, so it mirrors none; un-bien's headless sessions still rely on auto-approve or forwarding.
 - The review log gains `prompt_responder_unconfigured`, `prompt_responder_vacant`, and `prompt_responder_withdrew`.
+- The answer window is the dialog's: a remote answer still in progress loses to `promptTimeoutMs`, because only a local keystroke stops the clock.
+- A release now closes the dialog it releases, for every session, not only one with a responder.

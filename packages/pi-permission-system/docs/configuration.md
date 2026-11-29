@@ -468,10 +468,12 @@ Whether your phone may answer prompts is a fact about this machine, so `config.l
 
 Naming a responder is consent, not a security boundary.
 An extension loaded in the same Pi process can reach a prompt by other means, so the name says which registration you trust, not who made it; name only extensions you trust as much as the terminal.
-A registration whose name you have not listed is recorded `prompt_responder_unconfigured` in the review log and shown nothing.
+A registration whose name you have not listed is recorded `prompt_responder_unconfigured` in the review log and shown nothing; one in a subagent session, which relays its asks rather than showing them, is recorded `prompt_responder_vacant`.
+A responder that withdraws without deciding (no answer, an option the prompt did not offer, a throw) is recorded `prompt_responder_withdrew` with the cause, and the local dialog still decides.
+The [answer window](#unanswered-prompts) is the dialog's: only a local keystroke stops its clock, so a remote answer still in progress loses to `promptTimeoutMs`.
 
 Unlike an [authorizer link](#authorizer-chain--case-by-case-decision-links), a responder answers for you rather than judging for you: a remote approval of an `external_directory` ask stands, where a link's `allow` there would be capped to `defer`.
-See [ADR 0017](decisions/0017-prompt-responders.md).
+See [ADR 0017](https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0017-prompt-responders.md).
 
 Extension authors: see [`registerPromptResponder`](cross-extension-api.md#registerpromptresponder).
 

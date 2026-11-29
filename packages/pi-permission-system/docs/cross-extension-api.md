@@ -361,7 +361,7 @@ The first answer, local or remote, decides:
 | `request`     | The structured [`PromptRequestFacts`](#promptrequestfacts) the message describes.                                                                                                           |
 | `agentName`   | The subagent that raised a forwarded ask, or `null` for the session's own.                                                                                                                  |
 | `options`     | `{ id, label, needsReason? }[]`, exactly as the dialog offers them: `approve`, `approveSession`, `approveSessionBoth` (when the ask offers both directions), `deny`, `denyWithReason`.      |
-| `scopeChoice` | Present on a forwarded ask: `{ default: "subagent", labels: { subagent, servingSession } }`. Answer a session option with `scope` to choose; without it the grant covers the subagent only. |
+| `scopeChoice` | Present on a forwarded ask that offers a session grant: `{ default: "subagent", labels: { subagent, servingSession } }`. Answer a session option with `scope` to choose; without it the grant covers the subagent only. |
 
 An answer naming an option the prompt did not offer, a `scope` on an ask with no scope choice, or a non-string `reason` is ignored: the responder withdraws, and the review log records `prompt_responder_withdrew` with the cause.
 
@@ -655,4 +655,4 @@ Registering on _every_ node also stays the best practice for a formatter or extr
 
 [ADR 0007]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0007-model-judge-authorizer-chain-adr.md
 [ADR 0012]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0012-cross-node-extension-contract.md
-[ADR 0017]: decisions/0017-prompt-responders.md
+[ADR 0017]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0017-prompt-responders.md
