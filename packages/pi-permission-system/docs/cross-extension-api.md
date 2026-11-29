@@ -50,6 +50,25 @@ Consumers call `getPermissionsService(sessionId)` to retrieve it — even though
 The session id arrives as a field on the `permissions:ready` broadcast, which each node emits at its own `session_start`, right after publishing — and again at that node's first `before_agent_start`, so a consumer whose own `session_start` ran later still hears it.
 
 That keyed map is the only service slot.
+
+#### Reading the map without importing the package
+
+The map is a stable part of this API, for an extension that would rather not depend on `@gotgenes/pi-permission-system` — or that must not risk resolving a different copy of it than the one Pi loaded:
+
+```typescript
+const services = (globalThis as Record<symbol, unknown>)[
+  Symbol.for("@gotgenes/pi-permission-system:session-services")
+] as Map<string, PermissionsService> | undefined;
+const permissions = services?.get(sessionId);
+```
+
+- **Shape.** A `Map` from session id to that node's `PermissionsService`, created by whichever node publishes first. Renaming the key or changing the shape is a breaking change.
+- **Lifetime.** A node adds its entry at `session_start`, before it emits `permissions:ready`, and removes it at `session_shutdown` only while it still holds that node's service, so a superseded `/reload` generation never removes its successor.
+  Take `sessionId` from the `permissions:ready` payload and resolve per use rather than caching the service.
+- **Read only.** Never `set` or `delete` an entry: publication is this package's, and an entry you write would be read by every other consumer as that node's policy.
+- **Feature-detect.** Members are added in minor releases, so check one before calling it, e.g. `typeof permissions?.registerPromptResponder === "function"`.
+
+Redeclare only the types you use (`PermissionsService`'s members, `PromptForResponder`, `PromptResponderAnswer`); their shapes follow the same semver as the rest of this API.
 A separate legacy slot once held the process root's service, read by a deprecated `getRootPermissionsService()`; both were removed, because in any node but the root that accessor answered the wrong question — handing an in-process child the parent's service.
 If you are upgrading from a release that had it, see [migration/0796-remove-process-root-slot.md](migration/0796-remove-process-root-slot.md); if you are upgrading from one whose `getPermissionsService()` took no argument, start with [migration/0794-keyed-service-locator.md](migration/0794-keyed-service-locator.md).
 

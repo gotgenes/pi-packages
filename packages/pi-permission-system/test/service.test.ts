@@ -88,6 +88,19 @@ describe("session-keyed accessor", () => {
     expect(getPermissionsService(parentSessionId)).toBe(fresh);
   });
 
+  // The documented import-free contract (cross-extension-api.md): a consumer
+  // that does not depend on this package reads the map off globalThis by this
+  // exact key, so renaming the key or changing the shape is a breaking change.
+  it("publishes into a Map at the documented process-global key", () => {
+    const service = makeService();
+    publishPermissionsService(parentSessionId, service);
+    const map = (globalThis as Record<symbol, unknown>)[
+      Symbol.for("@gotgenes/pi-permission-system:session-services")
+    ];
+    expect(map).toBeInstanceOf(Map);
+    expect((map as Map<string, unknown>).get(parentSessionId)).toBe(service);
+  });
+
   it("unpublish is safe to call for a session that published nothing", () => {
     expect(() =>
       unpublishPermissionsService(parentSessionId, makeService()),
