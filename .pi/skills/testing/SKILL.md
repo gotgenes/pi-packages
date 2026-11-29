@@ -153,6 +153,7 @@ A missing export throws `is not a function` at runtime but surfaces as `TS2305` 
 - A disposable spike test's `console.log` is hidden by Vitest's default reporter; run it with `--reporter=verbose` (measured: `--silent=false` alone does **not** surface it, and `--reporter=basic` was removed in Vitest 4).
   Write findings to a file (`appendFileSync("/tmp/out.txt", …)`) when the output must outlive the run.
 - When a multi-file run reports a failure, re-run the failing file alone, unpiped — a `grep`/`sed` filter over Vitest output often matches nothing and prints empty, which reads as "no failure" rather than "wrong filter".
+- A live check through the real CLI names the model with its provider (`pi -p --model anthropic/claude-sonnet-5-5`); a bare alias fails when two authenticated providers serve it.
 
 ## Operator semantics
 
