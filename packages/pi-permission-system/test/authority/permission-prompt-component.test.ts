@@ -925,6 +925,54 @@ describe("presentInlinePermissionPrompt", () => {
       expect(remote.handed.signal?.aborted).toBe(true);
     });
 
+    it("closes the dialog on release when no responder is configured", async () => {
+      const { view, captured } = makeFakeView(true);
+      const release = new AbortController();
+      void requestPermissionDecision(
+        { ...view, dismissed: release.signal },
+        "Title",
+        ASK,
+      );
+
+      release.abort();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(captured.done).toHaveBeenCalledExactlyOnceWith(undefined);
+    });
+
+    it("races the select fallback outside TUI mode", async () => {
+      const dismissedSelects: string[] = [];
+      const select = vi.fn(
+        (title: string, _options: string[], opts?: { signal?: AbortSignal }) =>
+          new Promise<string | undefined>((resolve) => {
+            opts?.signal?.addEventListener(
+              "abort",
+              () => {
+                dismissedSelects.push(title);
+                resolve(undefined);
+              },
+              { once: true },
+            );
+          }),
+      );
+      const view = makeView("rpc", { select, input: vi.fn(), custom: vi.fn() });
+      const remote = makeResponder();
+      const promise = requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }]),
+        "Title",
+        ASK,
+      );
+
+      remote.answer({ optionId: "approve" });
+
+      expect(await promise).toEqual({
+        approved: true,
+        state: "approved",
+        decidedBy: { kind: "user", via: "responder", responder: "un-bien" },
+      });
+      expect(dismissedSelects).toHaveLength(1);
+    });
+
     it("dismisses every responder when the answer window expires", async () => {
       vi.useFakeTimers();
       try {
