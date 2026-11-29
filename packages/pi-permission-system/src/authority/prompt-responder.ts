@@ -249,52 +249,81 @@ export function readResponderAnswer(
   prompt: PromptForResponder,
   answer: unknown,
 ): ResponderAnswerReading {
+  const parsed = parseAnswer(prompt, answer);
+  if ("cause" in parsed) {
+    return { valid: false, cause: parsed.cause };
+  }
+  return { valid: true, decision: decisionFor(parsed) };
+}
+
+/** A responder answer whose every field checked out against the prompt. */
+interface ParsedAnswer {
+  option: PromptResponderOption;
+  scope: PromptResponderScope | undefined;
+  reason: string | undefined;
+}
+
+function parseAnswer(
+  prompt: PromptForResponder,
+  answer: unknown,
+): ParsedAnswer | { cause: string } {
   if (typeof answer !== "object" || answer === null || Array.isArray(answer)) {
-    return { valid: false, cause: "answer is not an object" };
+    return { cause: "answer is not an object" };
   }
   const { optionId, scope, reason } = answer as Record<string, unknown>;
   const option = prompt.options.find((entry) => entry.id === optionId);
   if (!option) {
-    return {
-      valid: false,
-      cause: `option ${JSON.stringify(optionId)} was not offered`,
-    };
+    return { cause: `option ${JSON.stringify(optionId)} was not offered` };
   }
   if (reason !== undefined && typeof reason !== "string") {
-    return { valid: false, cause: "reason is not a string" };
+    return { cause: "reason is not a string" };
   }
-  if (scope !== undefined) {
-    if (!prompt.scopeChoice) {
-      return {
-        valid: false,
-        cause: "scope answered on an ask with no scope choice",
-      };
-    }
-    if (scope !== "subagent" && scope !== "servingSession") {
-      return {
-        valid: false,
-        cause: `scope ${JSON.stringify(scope)} is unknown`,
-      };
-    }
+  const scopeProblem = scopeProblemOf(prompt, scope);
+  if (scopeProblem) {
+    return { cause: scopeProblem };
   }
+  return {
+    option,
+    scope: scope as PromptResponderScope | undefined,
+    reason,
+  };
+}
+
+function scopeProblemOf(
+  prompt: PromptForResponder,
+  scope: unknown,
+): string | undefined {
+  if (scope === undefined) return undefined;
+  if (!prompt.scopeChoice) {
+    return "scope answered on an ask with no scope choice";
+  }
+  return scope === "subagent" || scope === "servingSession"
+    ? undefined
+    : `scope ${JSON.stringify(scope)} is unknown`;
+}
+
+function decisionFor({
+  option,
+  scope,
+  reason,
+}: ParsedAnswer): UnattributedDecision {
   switch (option.id) {
     case "approve":
-      return { valid: true, decision: { approved: true, state: "approved" } };
+      return { approved: true, state: "approved" };
     case "approveSession":
     case "approveSessionBoth":
-      return {
-        valid: true,
-        decision: sessionApproval(
-          scope === "servingSession"
-            ? "approved_for_serving_session"
-            : "approved_for_session",
-          option.id === "approveSessionBoth" ? "family" : "proven",
-        ),
-      };
+      return sessionApproval(
+        scope === "servingSession"
+          ? "approved_for_serving_session"
+          : "approved_for_session",
+        option.id === "approveSessionBoth" ? "family" : "proven",
+      );
     case "deny":
-      return { valid: true, decision: createDeniedPermissionDecision() };
+      return createDeniedPermissionDecision();
     case "denyWithReason":
-      return { valid: true, decision: createDeniedPermissionDecision(reason) };
+      return createDeniedPermissionDecision(
+        reason === undefined ? undefined : toOneLine(reason),
+      );
   }
 }
 
@@ -311,6 +340,11 @@ export interface ResponderWin {
  * A responder that resolves `undefined`, throws, or answers invalidly
  * withdraws; `onWithdrew` records why. Answers arriving after `signal` aborts
  * are ignored, because the prompt has already closed.
+ *
+ * Each responder is handed its own deep copy, and every answer is read
+ * against `prompt` itself: `readonly` is erased at run time, so a responder
+ * that edited a shared object could add the option it then answers with, and
+ * the copy also cuts the link to the request the local dialog renders.
  */
 export function askPromptResponders(
   responders: readonly NamedPromptResponder[],
@@ -331,7 +365,9 @@ export function askPromptResponders(
   for (const { name, responder } of responders) {
     let answered: Promise<PromptResponderAnswer | undefined>;
     try {
-      answered = Promise.resolve(responder.present(prompt, signal));
+      answered = Promise.resolve(
+        responder.present(structuredClone(prompt), signal),
+      );
     } catch (error) {
       withdraw(name, `present threw: ${describeError(error)}`);
       continue;
@@ -356,6 +392,25 @@ export function askPromptResponders(
     );
   }
   return promise;
+}
+
+/**
+ * A remote reason as the local reason editor would have produced it: one line
+ * of plain text. The local editor is single-line and collapses a pasted
+ * newline; a remote surface is not, so its newlines and every other control
+ * character (an escape sequence's introducer included) collapse to one space
+ * before the reason reaches the agent and the review log.
+ */
+function toOneLine(reason: string): string {
+  return Array.from(reason, (char) => (isControlCharacter(char) ? " " : char))
+    .join("")
+    .replace(/ {2,}/g, " ");
+}
+
+/** C0 controls, DEL, and C1 controls. */
+function isControlCharacter(char: string): boolean {
+  const code = char.codePointAt(0) ?? 0;
+  return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
 }
 
 function describeError(error: unknown): string {
