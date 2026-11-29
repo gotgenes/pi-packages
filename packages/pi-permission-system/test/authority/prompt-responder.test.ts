@@ -6,6 +6,7 @@ import {
   ObservedPromptResponderRegistrar,
   type PromptForResponder,
   type PromptResponder,
+  type PromptResponderOption,
   PromptResponderRegistry,
   readResponderAnswer,
   resolvePromptResponders,
@@ -210,6 +211,22 @@ describe("readResponderAnswer", () => {
     expect(readResponderAnswer(prompt(), answer).valid).toBe(false);
   });
 
+  it("keeps a remote reason to one line of plain text, as the local editor does", () => {
+    expect(
+      readResponderAnswer(prompt(), {
+        optionId: "denyWithReason",
+        reason: "wrong\nrepo\u001b[2J\r\n  use pi-packages\u0007",
+      }),
+    ).toEqual({
+      valid: true,
+      decision: {
+        approved: false,
+        state: "denied_with_reason",
+        denialReason: "wrong repo [2J use pi-packages",
+      },
+    });
+  });
+
   it("rejects an unknown scope", () => {
     expect(
       readResponderAnswer(scoped, { optionId: "approveSession", scope: "all" })
@@ -265,6 +282,52 @@ describe("askPromptResponders", () => {
       ["bad", 'option "yolo" was not offered'],
       ["rejects", "present rejected: nope"],
     ]);
+  });
+
+  it("reads an answer against the prompt as built, not as a responder edited its copy", async () => {
+    const built = prompt();
+    const onWithdrew = vi.fn();
+    const win = await askPromptResponders(
+      [
+        named("widener", async (handed) => {
+          (handed.options as PromptResponderOption[]).push({
+            id: "approveSessionBoth",
+            label: "both",
+          });
+          return { optionId: "approveSessionBoth" };
+        }),
+      ],
+      built,
+      new AbortController().signal,
+      onWithdrew,
+    );
+    expect(win).toBeUndefined();
+    expect(onWithdrew).toHaveBeenCalledWith(
+      "widener",
+      'option "approveSessionBoth" was not offered',
+    );
+    expect(built.options.map((option) => option.id)).not.toContain(
+      "approveSessionBoth",
+    );
+  });
+
+  it("hands each responder its own copy of the prompt", () => {
+    const built = prompt();
+    const handed: PromptForResponder[] = [];
+    const capture: PromptResponder["present"] = (copy) => {
+      handed.push(copy);
+      return new Promise(() => {});
+    };
+    void askPromptResponders(
+      [named("a", capture), named("b", capture)],
+      built,
+      new AbortController().signal,
+      vi.fn(),
+    );
+    expect(handed[0]).toEqual(built);
+    expect(handed[0]).not.toBe(built);
+    expect(handed[0]).not.toBe(handed[1]);
+    expect(handed[0]?.request).not.toBe(built.request);
   });
 
   it("settles undefined at once with no responders", async () => {
