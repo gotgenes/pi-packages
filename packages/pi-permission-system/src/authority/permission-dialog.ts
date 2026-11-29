@@ -146,10 +146,10 @@ export function saveRowsFor(
   );
 }
 
-const APPROVE_OPTION = "Yes";
-const APPROVE_FOR_SESSION_OPTION = "Yes, for this session";
-const DENY_OPTION = "No";
-const DENY_WITH_REASON_OPTION = "No, provide reason";
+export const APPROVE_OPTION = "Yes";
+export const APPROVE_FOR_SESSION_OPTION = "Yes, for this session";
+export const DENY_OPTION = "No";
+export const DENY_WITH_REASON_OPTION = "No, provide reason";
 const EDIT_OPTION = "Edit pattern";
 const SAVE_OPTION = "Save as a rule…";
 const EDIT_ONE_OPTION = "Edit…";
