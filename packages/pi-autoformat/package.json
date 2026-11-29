@@ -1,6 +1,6 @@
 {
   "name": "@gotgenes/pi-autoformat",
-  "version": "5.2.0",
+  "version": "5.2.1",
   "description": "Pi extension package for prompt-end auto-formatting",
   "imports": {
     "#src/*": "./src/*",

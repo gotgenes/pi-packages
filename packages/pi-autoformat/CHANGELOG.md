@@ -1,5 +1,22 @@
 # Changelog
 
+## [5.2.1](https://github.com/gotgenes/pi-packages/compare/pi-autoformat-v5.2.0...pi-autoformat-v5.2.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **pi-autoformat:** format files matched by snapshotGlobs after a bash call ([2533c8d](https://github.com/gotgenes/pi-packages/commit/2533c8d8b811a6b1be1958bff30aca4f216069db)), closes [#1160](https://github.com/gotgenes/pi-packages/issues/1160)
+* **pi-autoformat:** track snapshotGlobs per bash call so parallel calls keep their files ([6efbba8](https://github.com/gotgenes/pi-packages/commit/6efbba815c47d2ec80ad875c0a5a83cbc3a3d9c7)), closes [#1160](https://github.com/gotgenes/pi-packages/issues/1160)
+* **pi-autoformat:** warn once per session when snapshotGlobs exceeds the tracking cap ([75dff47](https://github.com/gotgenes/pi-packages/commit/75dff47cf86b22ce87529141d6dec1ff116dbad2)), closes [#1160](https://github.com/gotgenes/pi-packages/issues/1160)
+
+### Documentation
+
+* **pi-autoformat:** document snapshotGlobs resolution and per-call tracking ([2a006b8](https://github.com/gotgenes/pi-packages/commit/2a006b8e750fb155175872abfb5ce73831fb9ea4)), closes [#1160](https://github.com/gotgenes/pi-packages/issues/1160)
+
+### Miscellaneous Chores
+
+* **pi-autoformat:** require Node 22.19.0, Pi's own floor ([0d7fbcd](https://github.com/gotgenes/pi-packages/commit/0d7fbcd6b0f6ef2c666dbfbc36126584f96b7678)), closes [#1160](https://github.com/gotgenes/pi-packages/issues/1160)
+
 ## [5.2.0](https://github.com/gotgenes/pi-packages/compare/pi-autoformat-v5.1.11...pi-autoformat-v5.2.0) (2026-11-18)
 
 
