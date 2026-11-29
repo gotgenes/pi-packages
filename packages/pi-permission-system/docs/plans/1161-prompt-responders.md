@@ -1,6 +1,6 @@
 ---
-issue: none
-issue_title: "pi-permission-system: mirror the ask prompt to an operator-named prompt responder"
+issue: 1161
+issue_title: "pi-permission-system: let an operator answer an ask prompt from another device without losing the inline dialog"
 ---
 
 # Mirror the ask prompt to an operator-named prompt responder
