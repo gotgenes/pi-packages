@@ -50,6 +50,11 @@ Consumers call `getPermissionsService(sessionId)` to retrieve it — even though
 The session id arrives as a field on the `permissions:ready` broadcast, which each node emits at its own `session_start`, right after publishing — and again at that node's first `before_agent_start`, so a consumer whose own `session_start` ran later still hears it.
 
 That keyed map is the only service slot.
+A separate legacy slot once held the process root's service, read by a deprecated `getRootPermissionsService()`; both were removed, because in any node but the root that accessor answered the wrong question — handing an in-process child the parent's service.
+If you are upgrading from a release that had it, see [migration/0796-remove-process-root-slot.md](migration/0796-remove-process-root-slot.md); if you are upgrading from one whose `getPermissionsService()` took no argument, start with [migration/0794-keyed-service-locator.md](migration/0794-keyed-service-locator.md).
+
+All types below are directly importable and type-check with `tsc` out of the box.
+`@gotgenes/pi-permission-system`'s published `exports` resolve `import type { … }` to a self-contained, bundled declaration file with no internal module references, so a downstream `tsconfig.json` needs no special path configuration.
 
 #### Reading the map without importing the package
 
@@ -62,18 +67,18 @@ const services = (globalThis as Record<symbol, unknown>)[
 const permissions = services?.get(sessionId);
 ```
 
-- **Shape.** A `Map` from session id to that node's `PermissionsService`, created by whichever node publishes first. Renaming the key or changing the shape is a breaking change.
-- **Lifetime.** A node adds its entry at `session_start`, before it emits `permissions:ready`, and removes it at `session_shutdown` only while it still holds that node's service, so a superseded `/reload` generation never removes its successor.
+- **Shape.**
+  A `Map` from session id to that node's `PermissionsService`, created by whichever node publishes first.
+  Renaming the key or changing the shape is a breaking change.
+- **Lifetime.**
+  A node adds its entry at `session_start`, before it emits `permissions:ready`, and removes it at `session_shutdown` only while it still holds that node's service, so a superseded `/reload` generation never removes its successor.
   Take `sessionId` from the `permissions:ready` payload and resolve per use rather than caching the service.
-- **Read only.** Never `set` or `delete` an entry: publication is this package's, and an entry you write would be read by every other consumer as that node's policy.
-- **Feature-detect.** Members are added in minor releases, so check one before calling it, e.g. `typeof permissions?.registerPromptResponder === "function"`.
+- **Read only.**
+  Never `set` or `delete` an entry: publication is this package's, and an entry you write would be read by every other consumer as that node's policy.
+- **Feature-detect.**
+  Members are added in minor releases, so check one before calling it, e.g. `typeof permissions?.registerPromptResponder === "function"`.
 
 Redeclare only the types you use (`PermissionsService`'s members, `PromptForResponder`, `PromptResponderAnswer`); their shapes follow the same semver as the rest of this API.
-A separate legacy slot once held the process root's service, read by a deprecated `getRootPermissionsService()`; both were removed, because in any node but the root that accessor answered the wrong question — handing an in-process child the parent's service.
-If you are upgrading from a release that had it, see [migration/0796-remove-process-root-slot.md](migration/0796-remove-process-root-slot.md); if you are upgrading from one whose `getPermissionsService()` took no argument, start with [migration/0794-keyed-service-locator.md](migration/0794-keyed-service-locator.md).
-
-All types below are directly importable and type-check with `tsc` out of the box.
-`@gotgenes/pi-permission-system`'s published `exports` resolve `import type { … }` to a self-contained, bundled declaration file with no internal module references, so a downstream `tsconfig.json` needs no special path configuration.
 
 ### API
 
@@ -373,13 +378,13 @@ The first answer, local or remote, decides:
 
 `PromptForResponder` is `{ version: 1, requestId, title, message, request, agentName, options, scopeChoice? }`:
 
-| Field         | Meaning                                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requestId`   | Keys the ask in the review log, the `permissions:ui_prompt` broadcast, and the `permissions:decision` broadcast.                                                                            |
-| `message`     | The full text the `select` fallback shows, for a surface that renders text.                                                                                                                 |
-| `request`     | The structured [`PromptRequestFacts`](#promptrequestfacts) the message describes.                                                                                                           |
-| `agentName`   | The subagent that raised a forwarded ask, or `null` for the session's own.                                                                                                                  |
-| `options`     | `{ id, label, needsReason? }[]`, exactly as the dialog offers them: `approve`, `approveSession`, `approveSessionBoth` (when the ask offers both directions), `deny`, `denyWithReason`.      |
+| Field         | Meaning                                                                                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestId`   | Keys the ask in the review log, the `permissions:ui_prompt` broadcast, and the `permissions:decision` broadcast.                                                                                                        |
+| `message`     | The full text the `select` fallback shows, for a surface that renders text.                                                                                                                                             |
+| `request`     | The structured [`PromptRequestFacts`](#promptrequestfacts) the message describes.                                                                                                                                       |
+| `agentName`   | The subagent that raised a forwarded ask, or `null` for the session's own.                                                                                                                                              |
+| `options`     | `{ id, label, needsReason? }[]`, exactly as the dialog offers them: `approve`, `approveSession`, `approveSessionBoth` (when the ask offers both directions), `deny`, `denyWithReason`.                                  |
 | `scopeChoice` | Present on a forwarded ask that offers a session grant: `{ default: "subagent", labels: { subagent, servingSession } }`. Answer a session option with `scope` to choose; without it the grant covers the subagent only. |
 
 An answer naming an option the prompt did not offer, a `scope` on an ask with no scope choice, or a non-string `reason` is ignored: the responder withdraws, and the review log records `prompt_responder_withdrew` with the cause.
