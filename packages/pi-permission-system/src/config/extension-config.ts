@@ -35,6 +35,8 @@ export interface PermissionSystemExtensionConfig {
   shellTools?: ShellToolsConfig;
   /** Ordered names of registered live-authority chain links to consult before the terminal authorizer. */
   authorizerChain?: string[];
+  /** Names of registered prompt responders each ask prompt is mirrored to. */
+  promptResponders?: string[];
 }
 
 /**
@@ -139,6 +141,9 @@ export function normalizePermissionSystemConfig(
   }
   if (raw.authorizerChain !== undefined) {
     result.authorizerChain = raw.authorizerChain;
+  }
+  if (raw.promptResponders !== undefined) {
+    result.promptResponders = raw.promptResponders;
   }
   return result;
 }
