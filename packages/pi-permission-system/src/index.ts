@@ -31,6 +31,11 @@ import {
 } from "#src/authority/permission-prompt-component";
 import { PermissionPrompter } from "#src/authority/permission-prompter";
 import {
+  ObservedPromptResponderRegistrar,
+  PromptResponderRegistry,
+  resolvePromptResponders,
+} from "#src/authority/prompt-responder";
+import {
   composeServingAnnouncers,
   getServingSessionRegistry,
 } from "#src/authority/serving-registry";
@@ -114,6 +119,9 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // AuthorizerSelection's chain resolution, so a registration is visible to
   // composition.
   const authorizerRegistry = new AuthorizerRegistry();
+  // Likewise one registry backs registerPromptResponder and the prompt that
+  // mirrors each ask to the responders the config names.
+  const promptResponderRegistry = new PromptResponderRegistry();
 
   // Both `configStore` and `session` are forward-declared so the logger's
   // lazy thunks can close over them without a cast or null-init holder.
@@ -223,6 +231,13 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     // asked for, and the review log alone never said so (#861).
     chainAudit: new AuthorizerChainAudit(logger),
     autoApproval,
+    // Read when each prompt opens, so a config edit or a late registration
+    // applies to the next prompt.
+    getPromptResponders: () =>
+      resolvePromptResponders(
+        configStore.current().promptResponders ?? [],
+        promptResponderRegistry,
+      ),
   });
 
   // Resolver composes the manager + session ruleset and owns the
@@ -315,6 +330,14 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     new ObservedAuthorizerRegistrar(
       authorizerRegistry,
       authorizerSelection,
+      logger,
+    ),
+    // Same accept-and-observe shape: a responder on a relaying node, or one
+    // the config does not name, is accepted and recorded.
+    new ObservedPromptResponderRegistrar(
+      promptResponderRegistry,
+      authorizerSelection,
+      () => configStore.current().promptResponders ?? [],
       logger,
     ),
   );

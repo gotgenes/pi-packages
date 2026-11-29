@@ -1,5 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { RuleSave, RuleSaving } from "#src/config/rule-saver";
+import type { ReviewLogger } from "#src/logging/session-logger";
 import {
   buildDirectionalSessionLabels,
   buildForwardedScopeLabels,
@@ -42,6 +43,7 @@ import type {
   requestPermissionDecision,
 } from "./permission-prompt-component";
 import type { PromptPermissionDetails } from "./permission-prompter";
+import type { NamedPromptResponder } from "./prompt-responder";
 
 /** Dependencies required by {@link LocalUserAuthorizer}. */
 export interface LocalUserAuthorizerDeps {
@@ -63,6 +65,13 @@ export interface LocalUserAuthorizerDeps {
   describeSession: () => NotificationSession;
   /** Where this node's own prompt may save a rule, and the saving (ADR 0016 §4). */
   rules: RuleSaving;
+  /**
+   * The configured prompt responders, read when each prompt opens so a config
+   * edit or a late registration applies to the next prompt.
+   */
+  getPromptResponders: () => readonly NamedPromptResponder[];
+  /** Records a responder that withdrew without deciding. */
+  logger: Pick<ReviewLogger, "review">;
 }
 
 /**
@@ -154,6 +163,16 @@ class LocalAsk {
           this.details.payload.request,
           this.deps.describeSession(),
         ),
+        requestId: this.details.requestId,
+        responders: this.deps.getPromptResponders(),
+        dismissed: this.released,
+        onResponderWithdrew: (name, cause) => {
+          this.deps.logger.review("prompt_responder_withdrew", {
+            requestId: this.details.requestId,
+            name,
+            cause,
+          });
+        },
       },
       this.title,
       this.details.payload,
