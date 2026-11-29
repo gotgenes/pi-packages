@@ -514,6 +514,16 @@ describe("array size bounds", () => {
       },
     ],
     [
+      "promptResponders",
+      {
+        schema: unifiedConfigSchema,
+        build: (entries) => ({ promptResponders: entries }),
+        validFill: "x",
+        invalidFill: "",
+        path: ["promptResponders"],
+      },
+    ],
+    [
       "promptNotifications",
       {
         schema: unifiedConfigSchema,

@@ -194,6 +194,7 @@ const OVERRIDE_WINS_KEYS = [
   "toolTextSummaryMaxLength",
   "piInfrastructureReadPaths",
   "authorizerChain",
+  "promptResponders",
   "permissionDialogKeys",
   "promptNotifications",
 ] as const;
