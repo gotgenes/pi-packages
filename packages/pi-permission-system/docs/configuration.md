@@ -118,6 +118,9 @@ This clamp is deny-preserving and applied at composition; a floored `ask` escala
   // Ordered names of registered live-authority chain links (empty = none)
   "authorizerChain": [],
 
+  // Names of registered prompt responders each ask prompt is mirrored to (empty = none)
+  "promptResponders": [],
+
   // Flat permission policy
   "permission": {
     "*": "ask",                              // universal fallback
@@ -164,8 +167,9 @@ This clamp is deny-preserving and applied at composition; a floored `ask` escala
 | `yoloMode`                  | —        | **No longer read.** Replaced by [auto-approve](#auto-approve), which is set per session with `--auto-approve` or `/permission-system:auto-approve`, never in a file. Still accepted so an existing config is not rejected; setting it logs a warning. |
 | `piInfrastructureReadPaths` | `[]`     | Extra directories to auto-allow for reads, bypassing the `external_directory` gate. Supports `~`/`$HOME`/`${HOME}` expansion and wildcard patterns (`*`, `?`).                                                                                        |
 | `authorizerChain`           | `[]`     | Ordered names of registered live-authority chain links to consult before the terminal authorizer (see [Authorizer chain](#authorizer-chain--case-by-case-decision-links)).                                                                            |
+| `promptResponders`          | `[]`     | Names of registered prompt responders each ask prompt is mirrored to while it shows, so it can be answered from another device (see [Prompt responders](#prompt-responders)).                                                                         |
 
-Every array field (`promptNotifications`, `piInfrastructureReadPaths`, `authorizerChain`, and a `commandEffects` entry's `effects` and `unlessOption` lists) accepts at most 1,000 entries.
+Every array field (`promptNotifications`, `piInfrastructureReadPaths`, `authorizerChain`, `promptResponders`, and a `commandEffects` entry's `effects` and `unlessOption` lists) accepts at most 1,000 entries.
 A longer list makes the file invalid, so it is rejected like any other invalid value (see [Merge Precedence](#merge-precedence) for how an invalid scope fails closed).
 
 Both logs write to `~/.pi/agent/extensions/pi-permission-system/logs/`.
@@ -445,6 +449,31 @@ Naming every asking unit allows the call; naming none defers.
 Registration returns a disposer, and only one link may hold a given name.
 Register in every session without branching: a session that relays its asks accepts the link and records `authorizer_link_vacant` rather than refusing it.
 For a complete working example, see [`@gotgenes/pi-permission-model-judge`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-model-judge): it registers a `model-judge` link on `permissions:ready` that reviews `external_directory` asks and auto-denies mistyped paths with a corrective reason.
+
+### Prompt responders
+
+A **prompt responder** is an extension that mirrors the ask prompt to another surface while the local dialog shows — for example a remote-control extension relaying it to your phone.
+The first answer, from the terminal or the other device, decides; the other one closes.
+A remote answer offers everything the dialog does, including a session grant, its both-directions width, and a subagent's scope choice, and the review log attributes it to the responder by name.
+
+A responder is shown nothing until you name it:
+
+```jsonc
+{
+  "promptResponders": ["un-bien"]
+}
+```
+
+Whether your phone may answer prompts is a fact about this machine, so `config.local.json` beside the global config is a natural home for it.
+
+Naming a responder is consent, not a security boundary.
+An extension loaded in the same Pi process can reach a prompt by other means, so the name says which registration you trust, not who made it; name only extensions you trust as much as the terminal.
+A registration whose name you have not listed is recorded `prompt_responder_unconfigured` in the review log and shown nothing.
+
+Unlike an [authorizer link](#authorizer-chain--case-by-case-decision-links), a responder answers for you rather than judging for you: a remote approval of an `external_directory` ask stands, where a link's `allow` there would be capped to `defer`.
+See [ADR 0017](decisions/0017-prompt-responders.md).
+
+Extension authors: see [`registerPromptResponder`](cross-extension-api.md#registerpromptresponder).
 
 ### Auto-approve
 
