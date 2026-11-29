@@ -19,6 +19,11 @@ import {
   presentInlinePermissionPrompt,
   requestPermissionDecision,
 } from "#src/authority/permission-prompt-component";
+import type {
+  PromptForResponder,
+  PromptResponder,
+  PromptResponderAnswer,
+} from "#src/authority/prompt-responder";
 import { DEFAULT_DIALOG_KEYS } from "#src/config/dialog-keys";
 import { DEFAULT_RENDER_BUDGET } from "#src/presentation/dialog-renderer";
 import type { PromptNotice } from "#src/presentation/prompt-notification";
@@ -766,6 +771,180 @@ describe("presentInlinePermissionPrompt", () => {
         state: "denied",
         decidedBy: { kind: "user", via: "select" },
       });
+    });
+  });
+
+  describe("prompt responders", () => {
+    /** A responder the test answers by hand, recording what it was handed. */
+    function makeResponder() {
+      const handed: {
+        prompt?: PromptForResponder;
+        signal?: AbortSignal;
+      } = {};
+      const { promise, resolve } = Promise.withResolvers<
+        PromptResponderAnswer | undefined
+      >();
+      const present = vi.fn(
+        (prompt: PromptForResponder, signal: AbortSignal) => {
+          handed.prompt = prompt;
+          handed.signal = signal;
+          return promise;
+        },
+      );
+      return { present, handed, answer: resolve };
+    }
+
+    function withResponders(
+      view: PermissionPromptView,
+      responders: { name: string; present: PromptResponder["present"] }[],
+      extra: Partial<PermissionPromptView> = {},
+    ): PermissionPromptView {
+      return {
+        ...view,
+        requestId: "perm-1",
+        responders: responders.map(({ name, present }) => ({
+          name,
+          responder: { present },
+        })),
+        ...extra,
+      };
+    }
+
+    it("hands each responder the prompt as the dialog offers it", () => {
+      const { view } = makeFakeView(true);
+      const remote = makeResponder();
+      void requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }]),
+        "Title",
+        ASK,
+      );
+
+      expect(remote.handed.prompt).toMatchObject({
+        version: 1,
+        requestId: "perm-1",
+        title: "Title",
+        message: "tool : read\npath : /repo/secret.txt",
+        request: ASK.request,
+        agentName: null,
+      });
+      expect(remote.handed.prompt?.options.map((option) => option.id)).toEqual([
+        "approve",
+        "approveSession",
+        "deny",
+        "denyWithReason",
+      ]);
+      expect(remote.handed.signal?.aborted).toBe(false);
+    });
+
+    it("decides on a remote answer, attributes it, and closes the dialog", async () => {
+      const { view, captured } = makeFakeView(true);
+      const remote = makeResponder();
+      const promise = requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }]),
+        "Title",
+        ASK,
+      );
+
+      remote.answer({ optionId: "denyWithReason", reason: "wrong repo" });
+
+      expect(await promise).toEqual({
+        approved: false,
+        state: "denied_with_reason",
+        denialReason: "wrong repo",
+        decidedBy: { kind: "user", via: "responder", responder: "un-bien" },
+      });
+      expect(captured.done).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(remote.handed.signal?.aborted).toBe(true);
+    });
+
+    it("dismisses every responder when the human answers locally", async () => {
+      const { view, captured } = makeFakeView(true);
+      const remote = makeResponder();
+      const promise = requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }]),
+        "Title",
+        ASK,
+      );
+
+      captured.component?.handleInput("y");
+      captured.component?.handleInput("y");
+
+      expect(await promise).toEqual({
+        approved: true,
+        state: "approved",
+        decidedBy: { kind: "user", via: "dialog" },
+      });
+      expect(remote.handed.signal?.aborted).toBe(true);
+    });
+
+    it("leaves the decision to the dialog when a responder withdraws", async () => {
+      const { view, captured } = makeFakeView(true);
+      const onResponderWithdrew = vi.fn();
+      const remote = makeResponder();
+      const promise = requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }], {
+          onResponderWithdrew,
+        }),
+        "Title",
+        ASK,
+      );
+
+      remote.answer({ optionId: "approveSessionBoth" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(captured.done).not.toHaveBeenCalled();
+      expect(onResponderWithdrew).toHaveBeenCalledWith(
+        "un-bien",
+        'option "approveSessionBoth" was not offered',
+      );
+
+      captured.component?.handleInput("n");
+      captured.component?.handleInput("n");
+      expect(await promise).toEqual({
+        approved: false,
+        state: "denied",
+        decidedBy: { kind: "user", via: "dialog" },
+      });
+    });
+
+    it("closes the dialog and every responder when the ask is released", async () => {
+      const { view, captured } = makeFakeView(true);
+      const remote = makeResponder();
+      const release = new AbortController();
+      void requestPermissionDecision(
+        withResponders(view, [{ name: "un-bien", present: remote.present }], {
+          dismissed: release.signal,
+        }),
+        "Title",
+        ASK,
+      );
+
+      release.abort();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(captured.done).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(remote.handed.signal?.aborted).toBe(true);
+    });
+
+    it("dismisses every responder when the answer window expires", async () => {
+      vi.useFakeTimers();
+      try {
+        const { view } = makeFakeView(true, { promptTimeoutMs: 60_000 });
+        const remote = makeResponder();
+        const promise = requestPermissionDecision(
+          withResponders(view, [{ name: "un-bien", present: remote.present }]),
+          "Title",
+          ASK,
+        );
+
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(await promise).toMatchObject({
+          decidedBy: { kind: "unanswered", timeoutMs: 60_000 },
+        });
+        expect(remote.handed.signal?.aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
