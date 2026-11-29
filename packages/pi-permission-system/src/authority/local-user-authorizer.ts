@@ -1,4 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ReviewLogger } from "#src/logging/session-logger";
 import {
   buildDirectionalSessionLabels,
   buildForwardedScopeLabels,
@@ -27,6 +28,7 @@ import type {
   requestPermissionDecision,
 } from "./permission-prompt-component";
 import type { PromptPermissionDetails } from "./permission-prompter";
+import type { NamedPromptResponder } from "./prompt-responder";
 
 /** Dependencies required by {@link LocalUserAuthorizer}. */
 export interface LocalUserAuthorizerDeps {
@@ -44,6 +46,13 @@ export interface LocalUserAuthorizerDeps {
   requestPermissionDecision: typeof requestPermissionDecision;
   /** Read when each prompt opens, so a session named mid-session is picked up. */
   describeSession: () => NotificationSession;
+  /**
+   * The configured prompt responders, read when each prompt opens so a config
+   * edit or a late registration applies to the next prompt.
+   */
+  getPromptResponders: () => readonly NamedPromptResponder[];
+  /** Records a responder that withdrew without deciding. */
+  logger: Pick<ReviewLogger, "review">;
 }
 
 /**
@@ -66,7 +75,10 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
   authorize(
     details: PromptPermissionDetails,
   ): Promise<PermissionPromptDecision> {
-    return this.deps.dialogs.run(() => this.present(details), releasedDecision);
+    return this.deps.dialogs.run(
+      (dismissed) => this.present(details, dismissed),
+      releasedDecision,
+    );
   }
 
   /**
@@ -79,6 +91,7 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
    */
   private present(
     details: PromptPermissionDetails,
+    dismissed: AbortSignal,
   ): Promise<PermissionPromptDecision> {
     emitUiPromptEvent(this.deps.events, buildUiPrompt(details));
     const title = details.forwarding
@@ -94,6 +107,16 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
           details.payload.request,
           this.deps.describeSession(),
         ),
+        requestId: details.requestId,
+        responders: this.deps.getPromptResponders(),
+        dismissed,
+        onResponderWithdrew: (name, cause) => {
+          this.deps.logger.review("prompt_responder_withdrew", {
+            requestId: details.requestId,
+            name,
+            cause,
+          });
+        },
       },
       title,
       details.payload,
