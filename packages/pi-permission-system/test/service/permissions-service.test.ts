@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import type { AccessIntent } from "#src/access-intent/access-intent";
 import type { AuthorizerRegistrar } from "#src/authority/authorizer-registry";
+import type { PromptResponderRegistrar } from "#src/authority/prompt-responder";
 import { posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import { LocalPermissionsService } from "#src/service/permissions-service";
@@ -99,12 +100,21 @@ function makeAuthorizerRegistry(): AuthorizerRegistrar {
   };
 }
 
+function makePromptResponderRegistry(): PromptResponderRegistrar {
+  return {
+    register: vi
+      .fn<PromptResponderRegistrar["register"]>()
+      .mockReturnValue(vi.fn()),
+  };
+}
+
 function makeService(overrides?: {
   resolver?: FakeResolver;
   formatterRegistry?: ToolInputFormatterRegistrar & ToolInputFormatterLookup;
   accessExtractorRegistry?: ToolAccessExtractorRegistrar &
     ToolAccessExtractorLookup;
   authorizerRegistry?: AuthorizerRegistrar;
+  promptResponderRegistry?: PromptResponderRegistrar;
 }) {
   const resolver = overrides?.resolver ?? makeResolver();
   // The published service always answers against the parent session's cwd.
@@ -115,12 +125,15 @@ function makeService(overrides?: {
     overrides?.accessExtractorRegistry ?? makeAccessExtractorRegistry();
   const authorizerRegistry =
     overrides?.authorizerRegistry ?? makeAuthorizerRegistry();
+  const promptResponderRegistry =
+    overrides?.promptResponderRegistry ?? makePromptResponderRegistry();
   const service = new LocalPermissionsService(
     resolver,
     session,
     formatterRegistry,
     accessExtractorRegistry,
     authorizerRegistry,
+    promptResponderRegistry,
   );
   return {
     service,
@@ -128,6 +141,7 @@ function makeService(overrides?: {
     formatterRegistry,
     accessExtractorRegistry,
     authorizerRegistry,
+    promptResponderRegistry,
   };
 }
 
@@ -366,6 +380,27 @@ describe("registerAuthorizer", () => {
     expect(authorizerRegistry.register).toHaveBeenCalledWith(
       "model-judge",
       authorize,
+    );
+    expect(result).toBe(unsub);
+  });
+});
+
+describe("registerPromptResponder", () => {
+  it("delegates to the responder registrar and returns its disposer", () => {
+    const unsub = vi.fn();
+    const promptResponderRegistry = {
+      register: vi
+        .fn<PromptResponderRegistrar["register"]>()
+        .mockReturnValue(unsub),
+    };
+    const { service } = makeService({ promptResponderRegistry });
+    const responder = { present: vi.fn() };
+
+    const result = service.registerPromptResponder("un-bien", responder);
+
+    expect(promptResponderRegistry.register).toHaveBeenCalledWith(
+      "un-bien",
+      responder,
     );
     expect(result).toBe(unsub);
   });

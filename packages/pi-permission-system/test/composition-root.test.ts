@@ -1318,6 +1318,103 @@ describe("fact-shaping inheritance stops at live authority", () => {
   });
 });
 
+describe("prompt responders", () => {
+  /** A UI ctx whose local prompt stays open until something dismisses it. */
+  function makeWaitingUiCtx(cwd: string) {
+    const dismissed: string[] = [];
+    const ctx = makeBaseCtx(cwd, "ui-session", {
+      select: (
+        title: string,
+        _options: string[],
+        opts?: { signal?: AbortSignal },
+      ) =>
+        new Promise<string | undefined>((resolve) => {
+          opts?.signal?.addEventListener(
+            "abort",
+            () => {
+              dismissed.push(title);
+              resolve(undefined);
+            },
+            { once: true },
+          );
+        }),
+    });
+    return { ctx, dismissed };
+  }
+
+  it("decides an ask on the answer of a responder the config names", async () => {
+    writeGlobalConfig({
+      permission: { "*": "ask" },
+      promptResponders: ["phone"],
+    });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-responder-cwd-"));
+    const pi = makeFakePi({ toolNames: ["demo"] });
+    bootExtension(pi);
+    const { ctx, dismissed } = makeWaitingUiCtx(cwd);
+    await fireSessionStart(pi, ctx);
+
+    const present = vi.fn(async () => ({
+      optionId: "denyWithReason",
+      reason: "not from the phone",
+    }));
+    getPermissionsService("ui-session")!.registerPromptResponder("phone", {
+      present,
+    });
+
+    const result = (await pi.fire(
+      "tool_call",
+      { toolName: "demo", toolCallId: "r-1", input: {} },
+      ctx,
+    )) as { block?: true; reason?: string };
+
+    expect(present).toHaveBeenCalledOnce();
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain("not from the phone");
+    // The phone's answer closed the local prompt it raced.
+    expect(dismissed).toHaveLength(1);
+    const approved = readReviewLog().find(
+      (entry) => entry.event === "permission_request.denied",
+    ) as { decidedBy?: unknown } | undefined;
+    expect(approved?.decidedBy).toEqual({
+      kind: "user",
+      via: "responder",
+      responder: "phone",
+    });
+
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("never presents an ask to a responder the config does not name", async () => {
+    writeGlobalConfig({ permission: { "*": "ask" } });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-responder-cwd-"));
+    const pi = makeFakePi({ toolNames: ["demo"] });
+    bootExtension(pi);
+    const capturedTitles: string[] = [];
+    const { ctx } = makeUiCtx(cwd, capturedTitles);
+    await fireSessionStart(pi, ctx);
+
+    const present = vi.fn(async () => ({ optionId: "deny" }));
+    getPermissionsService("ui-session")!.registerPromptResponder("phone", {
+      present,
+    });
+
+    const result = (await pi.fire(
+      "tool_call",
+      { toolName: "demo", toolCallId: "r-2", input: {} },
+      ctx,
+    )) as { block?: true };
+
+    expect(present).not.toHaveBeenCalled();
+    expect(result.block).toBeUndefined();
+    expect(capturedTitles).toHaveLength(1);
+    expect(readReviewLog().map((entry) => entry.event)).toContain(
+      "prompt_responder_unconfigured",
+    );
+
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
 describe("service and chain share one authorizer registry", () => {
   // A link registered through the published service must be consulted by the
   // live ask gate when the operator names it in authorizerChain — proving both

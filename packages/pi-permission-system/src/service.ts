@@ -19,6 +19,7 @@
  */
 
 import type { Authorizer } from "#src/authority/authorizer";
+import type { PromptResponder } from "#src/authority/prompt-responder";
 import type { ToolAccessExtractor } from "#src/tool-input/tool-access-extractor-registry";
 import type { ToolInputFormatter } from "#src/tool-input/tool-input-formatter-registry";
 import type { PermissionCheckResult, PermissionState } from "./types";
@@ -44,6 +45,13 @@ export interface AuthorizerLog {
   debug(event: string, details?: Record<string, unknown>): void;
 }
 export type { PromptPermissionDetails } from "#src/authority/permission-prompter";
+export type {
+  PromptForResponder,
+  PromptResponder,
+  PromptResponderAnswer,
+  PromptResponderOption,
+  PromptResponderScope,
+} from "#src/authority/prompt-responder";
 // The declaration bundle already inlines these through `PromptPermissionDetails`
 // and `PermissionUiPromptEvent`; the named exports are what a consumer needs to
 // annotate a variable of their own.
@@ -243,6 +251,29 @@ export interface PermissionsService extends PermissionQuery {
     name: string,
     authorize: Authorizer["authorize"],
   ): () => void;
+
+  /**
+   * Register a named prompt responder: a surface that mirrors this node's ask
+   * prompt elsewhere (another device) while the local dialog shows, and may
+   * answer it. The first answer, local or remote, decides.
+   *
+   * Registration alone shows the responder **nothing**: a prompt is mirrored
+   * to it only while the operator names it in the `promptResponders` config.
+   * That allowlist is operator consent, not a security boundary — an extension
+   * in the same process can reach the prompt by other means (ADR 0017).
+   *
+   * `present(prompt, signal)` is called for every prompt this node shows and
+   * runs concurrently with the dialog. Resolve an answer (`optionId`, plus
+   * `scope` or `reason` where offered) to decide, or `undefined` to withdraw;
+   * the promise may stay pending. `signal` aborts when the prompt closes for
+   * any other reason. Only a node that presents prompts uses a responder: a
+   * subagent relays its asks to the session serving it, so register on that
+   * session's service, from a `permissions:ready` handler.
+   *
+   * Only one responder may be registered per name — a second call for the same
+   * name throws. The returned disposer unregisters it.
+   */
+  registerPromptResponder(name: string, responder: PromptResponder): () => void;
 }
 
 /**
