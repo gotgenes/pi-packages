@@ -157,6 +157,7 @@ Within one surface, the last matching rule in the [composed policy](#composed-po
 ### Most-restrictive-wins
 
 Across the surfaces one tool call is checked on, the most restrictive outcome wins (`deny` over `ask` over `allow`), so an allow on one surface cannot loosen another.
+The same [combining rule](#combining-rule) joins a request's checks, a bash chain's command units, and a surface family's two directions.
 
 ### Session rule
 
@@ -209,19 +210,88 @@ Pi emits a `tool_call` event before the tool runs, where this package's [gates](
 
 ### Gate
 
-One check a tool call must pass: it names a surface and a value, resolves them against the [composed policy](#composed-policy), and acts on the [action](#action).
+One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate that applies raises a [request](#request), resolves it with one or more [checks](#check) against the [composed policy](#composed-policy), and acts on the result.
 A tool call passes through a fixed sequence of six gates (skill read, path, external directory, bash external directory, bash path, tool), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
 A `/skill:` invocation typed by the user has its own input gate.
 
-### Asking unit
+### Request
 
-A command unit of a bash chain whose own rule, or a floor, resolved `ask`.
-A chain's prompt names its first asking unit as the value and every other one beside it, its session option records one pattern per asking unit, and a forwarded ask carries them all so the serving node judges each.
-A link's `allow_units` [verdict](#verdict) settles some of them, and the prompt and its session option then cover only the rest.
+What one [gate](#gate) raises for one tool call, identified by its `requestId`.
+It is resolved by one or more [checks](#check), combined [most-restrictive-wins](#most-restrictive-wins); an `ask` escalates to live [authority](#authority), and the request ends in a [decision](#decision).
+A gate that does not apply raises no request.
+The review log and the `permissions:ui_prompt` and `permissions:decision` events carry the same `requestId`, so one request's records join.
+
+### Check
+
+One [access intent](#access-intent) resolved against the [composed policy](#composed-policy) under [last-match-wins](#last-match-wins), ending at one [matched rule](#matched-rule).
+A request can run many: the bash path gate runs one check per path in `cat ~/a ~/b`, and the tool gate one per [command unit](#command-unit).
+A check consults recorded authority only and never escalates.
 
 ### Access intent
 
-The description of what a call accesses (a tool's input, a bash command unit, a set of paths), built without consulting policy and handed by a gate to the resolver.
+What one [check](#check) is about, described without consulting policy and handed by a gate to the resolver: one path (`access-path`), one bash [command unit](#command-unit) (`bash-command`), or a tool's input (`tool`), which on `mcp` names the call's targets, on `skill` the skill, and on any other tool the tool itself.
+
+### Candidate value
+
+One spelling of an [access intent](#access-intent) that a [check](#check) matches rules against: a path's typed and resolved spellings, a command unit's spellings, or an MCP call's names (`github_search_code`, `github`, `mcp_call`).
+The last rule matching any candidate value wins, so a catch-all matched by one spelling cannot mask a later, more specific rule matched by another.
+
+### Matched rule
+
+The rule a [check](#check) resolved to: the last rule matching any of its candidate values, or the [default policy](#default-and-baseline)'s `* *` when no other rule matches.
+The review log and the `permissions:decision` event report its [rule origin](#rule-origin) as `origin`, and its pattern as `matchedPattern` when it is a config or session rule.
+
+### Resolved action
+
+The [matched rule](#matched-rule)'s [action](#action), after any floor.
+It can be `ask`; only a [decision](#decision) cannot.
+
+### Check result
+
+What a [check](#check) returns: the [resolved action](#resolved-action), with the matched rule's pattern and [rule origin](#rule-origin).
+In code it is a `PermissionCheckResult`.
+
+### Combining rule
+
+How results combine at one level of checking.
+There are three:
+
+- [last-match-wins](#last-match-wins), across the rules matching a check and across its candidate values;
+- [most-restrictive-wins](#most-restrictive-wins), across a request's checks, a bash chain's command units, and a [surface family](#surface-family)'s two directions;
+- the [wrapper unit](#wrapper-unit)'s rule, below.
+
+### Command unit
+
+One command the enumerator takes from a bash program and checks on the `bash` surface; the term is specific to bash.
+A plain command is one unit, and three kinds have names of their own: a [compound unit](#compound-unit), a [nested unit](#nested-unit), and a [wrapper unit](#wrapper-unit).
+Every unit of a chain is checked, combined [most-restrictive-wins](#most-restrictive-wins).
+
+### Compound unit
+
+A compound statement (`if`, `for`, `while`, `case`, a `{ … }` group, a function definition) checked whole, with each statement inside it checked as a unit too.
+Checking the whole as well as its parts means adding the inner units can only make the outcome more restrictive.
+
+### Nested unit
+
+A command inside a command substitution (`$(…)`), a process substitution (`<(…)`), or a subshell (`( … )`), checked as a unit of its own in addition to the command that encloses it, since it really runs.
+Its check result records where it sat (`commandContext`).
+
+### Wrapper unit
+
+A command that runs another: an indirection such as `sudo`, `env`, `xargs`, `time`, or `find -exec`, or an opaque payload such as `eval` or `bash -c`.
+Its rule applies only when the unit's own check resolves `allow`, and not by a session grant.
+The `allow` is floored to `ask`, unless the wrapper names no command at all (`env` alone), which keeps it, or the wrapper only changes how its [executed command](#executed-command) runs or that command is a pure reader, in which case a check of the executed command replaces it.
+
+### Executed command
+
+The command a [wrapper unit](#wrapper-unit) runs: `rm x` in `sudo rm x`.
+It is checked only when the wrapper's rule hands it the decision, and it is never a command unit of its own.
+
+### Asking unit
+
+A [command unit](#command-unit) of a bash chain whose own rule, or a floor, resolved `ask`.
+A chain's prompt names its first asking unit as the value and every other one beside it, its session option records one pattern per asking unit, and a forwarded ask carries them all so the serving node judges each.
+A link's `allow_units` [verdict](#verdict) settles some of them, and the prompt and its session option then cover only the rest.
 
 ### Exposure
 
