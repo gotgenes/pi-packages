@@ -76,6 +76,20 @@ Three more `docs:` commits answered the pre-completion reviewer's warnings, and 
   The fix that passed stated the rule ("each gate judges for itself") with one verified example instead of an enumeration; enumerating a code-path property in prose invited a new counter-example each round.
 - The round-4 reviewer's `pnpm run lint` hit its 900-second tool timeout; a direct run right after finished clean.
 
+## Stage: Sync (worktree) (2026-12-02T16:43:53Z)
+
+### Session summary
+
+`pnpm run lint` and `pnpm fallow dead-code` both pass; the plan's marker is `**Release:** ship independently`, and the `docs:` commits to the glossary, `docs/domain-model.md`, and the README cut a Documentation release for `pi-permission-system`.
+The work rides the worktree and branch created for [#1124], whose plan was never written; [#1124] is planned next, on top of this.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1124--/2026-11-28T20-39-40-640Z_01a223e2-915f-73ea-8060-14711e2f2eda.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The branch's `issue-1124-` prefix does not match this issue, and `/ship` finds the branch by `issue-<N>-*`, so it needs renaming before `/ship 1165` can see it; the worktree directory stays `issue-1124`, so `/ship`'s `worktree-rm.sh 1165` teardown will not find it.
+- The branch also carries the [#1164] roadmap disposition commit from the side exploration, which lands with this work.
+
 [#481]: https://github.com/gotgenes/pi-packages/issues/481
 [#1119]: https://github.com/gotgenes/pi-packages/issues/1119
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
