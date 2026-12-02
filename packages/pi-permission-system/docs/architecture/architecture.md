@@ -1277,6 +1277,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   The shared `ConfigFileReader` parse is aliased into the runtime config by reference, and only a doc comment keeps code from mutating it; [#1122] adds two files to that reader and edits the config types, so it also types the shared parse deeply read-only.
 - [#1159] — filed by the #1122 retrospective; out of scope for the roadmap (operator decision).
   A project-local `mutate` tool for `/tdd-plan`'s killing mutations is repo tooling under `.pi/extensions/`, unrelated to the channel cause, and touches no file in this package.
+- [#1164] — filed by [#1124]'s planning; becomes a new step after [#1120] (operator decision).
+  A wrapper's executed command is never checked against its own rules, so a `deny` on it reaches auto-approve as an `ask`; the step restores ADR 0016 §5's "a deny still holds", which [#1118] relies on.
 
 #### Deferred tidyings swept
 
@@ -1569,6 +1571,21 @@ Release: independent
 
 Release: independent
 
+#### [#1164] A deny on a wrapper's executed command denies the wrapper
+
+**Cause:** a wrapper's executed command is never a command unit, and `resolveCommandUnit` checks it only when the wrapper's own rule allows and an exemption holds, so a `deny` on it never reaches the fold.
+Since [#1118] made auto-approve a terminal, `sudo rm x` runs under `rm *: deny`, against ADR 0016 §5's "denies never escalate, so they still hold".
+
+- **Smell:** Category C (ADR 0013 §10's wrapper combinator is unbuilt; the flat unit list cannot see a check that depends on another check).
+- **Target:** `src/handlers/gates/bash-command.ts` (`resolveCommandUnit`, `resolveWrapperUnit`), `src/access-intent/bash/wrapper-analysis.ts` (the executed command).
+- **Design question the step must settle:** a targeted tightening inside the flat fold, or the wrapper as the first combinator of ADR 0013 §10's verdict tree; whether re-parsing an inline-shell payload (`bash -c`) lands here or on its own; and whether §11's "inherits the inner command's verdict" applies only where the floor would.
+- **Constraint:** through a wrapper that changes privilege or supplies arguments (`sudo`, `env`, `xargs`, `find -exec`), the executed command may only tighten; relief stays per wrapper kind, as §11 bounds it.
+- **Outcome:** a `deny` on a wrapper's executed command denies the wrapper unit (`sudo rm x`, `xargs rm`, `find . -exec rm {} ;`, and `time rm x` under `rm *: deny`), whatever the wrapper's own rule says, so auto-approve never answers it.
+- **Commit type:** `fix!:` — an ask on a wrapped, denied command becomes a deny.
+- **Impact 5 / Risk 3 / Priority 15.**
+
+Release: independent
+
 #### [#1123] An approval or a denial can be saved from the prompt
 
 **Cause:** a human's ruling cannot outlive the session, so principle 8's "persistence determines lifetime" has only two of its three lifetimes.
@@ -1694,6 +1711,7 @@ flowchart TD
     S1122["✅ #1122<br/>config.local.json"]
     S1124["#1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
+    S1164["#1164<br/>Wrapper's executed command denies"]
     S1123["#1123<br/>Save from the prompt"]
     S1127["#1127<br/>Strict frontmatter block"]
     S1119["#1119<br/>Unrestricted mode"]
@@ -1737,13 +1755,15 @@ flowchart TD
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
 - **Track F — independent:** [#1110], [#780].
+- **Track G — the bash projection:** [#1164].
+  Owns `src/handlers/gates/bash-command.ts` and `src/access-intent/bash/wrapper-analysis.ts`; disjoint from every other track's files.
 
 ### Release batches
 
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1124] (`feat:`), [#1120] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1124] (`feat:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -1899,3 +1919,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1154]: https://github.com/gotgenes/pi-packages/issues/1154
 [#1158]: https://github.com/gotgenes/pi-packages/issues/1158
 [#1159]: https://github.com/gotgenes/pi-packages/issues/1159
+[#1164]: https://github.com/gotgenes/pi-packages/issues/1164
