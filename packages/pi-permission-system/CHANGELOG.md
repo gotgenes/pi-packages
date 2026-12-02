@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [46.1.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.1.0...pi-permission-system-v46.1.1) (2026-12-02)
+
+
+### Documentation
+
+* **pi-permission-system:** define policy, policy source, and rule origin in the glossary ([bf08260](https://github.com/gotgenes/pi-packages/commit/bf0826038079be7aa6b50925d446fddf02aadf99)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** define check, request, and command unit in the glossary ([1e8486a](https://github.com/gotgenes/pi-packages/commit/1e8486af6adbb05003a463bd1bde276da0dcea8d)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** list the glossary's open questions ([309032a](https://github.com/gotgenes/pi-packages/commit/309032ad1aff447e5493dc080f17e929fcd03205)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** walk the domain model from units to compositions ([06a2e7d](https://github.com/gotgenes/pi-packages/commit/06a2e7d020ca968a45868bebf814d410bee4ebac)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** correct the worked example and request wording ([4864cbc](https://github.com/gotgenes/pi-packages/commit/4864cbc524c8ed3af0daef7ad390e74141ed5d48)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** name the gates that raise no request ([2950a19](https://github.com/gotgenes/pi-packages/commit/2950a1994023c2a670568a2c97d2701d3c239865)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+* **pi-permission-system:** leave each gate to judge when it raises a request ([2408b08](https://github.com/gotgenes/pi-packages/commit/2408b08d0540b3b238e9988457841d9f589be3d7)), closes [#1165](https://github.com/gotgenes/pi-packages/issues/1165)
+
 ## [46.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.0.1...pi-permission-system-v46.1.0) (2026-11-28)
 
 
