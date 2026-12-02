@@ -57,6 +57,26 @@ It is docs only and runs through `/build-plan`: six steps covering the policy-si
 - Two glossary anchors are renamed (`#origin` → `#rule-origin`, `#ruleset` → `#composed-policy`); a repo-wide grep found one cross-file linker, in `architecture.md`, and the plan updates it instead of keeping stub headings.
 - Step 4 verifies the IAM, Cedar, XACML, and OPA rows against each system's docs before writing them, since the comparison was made from memory.
 
+## Stage: Implementation — Build (2026-12-02T06:37:01Z)
+
+### Session summary
+
+All six plan steps landed in the same session that planned them: the policy-side and checking-side glossary entries, the `## Open questions` section, `docs/domain-model.md` (linked from the glossary, the README, and the package skill), the ADR 0016 K5 amendment, and the roadmap `✅`.
+Three more `docs:` commits answered the pre-completion reviewer's warnings, and the final delta round returned PASS.
+
+### Observations
+
+- At step 2's confirmation gate the operator accepted every checking-side term except "access", which went to the open questions as awkward for now; the Access intent entry carries the meaning instead.
+- A disposable test through a real `PermissionManager` and `PermissionResolver` (`resolveBashAdvisoryCheck`) measured the worked example before it was written, and it caught an error in step 1's own floor entry: the session layer is not floored, so "every `allow` in the composed policy" was wrong; corrected in step 4's commit with a note in its body.
+- The external-system rows were checked by web search against each system's docs; snippets confirmed IAM, Cedar, and XACML well enough to cite, and OPA's `input` could not be confirmed, so only its base documents remain.
+  IAM permissions boundaries and XACML's PIP and PAP were dropped the same way.
+- Pre-completion reviewer: WARN, then WARN, then WARN, then PASS.
+  Round 1 found four items: the example's session rule records `npm test*`, not `npm test`; the Gate and Request entries implied every check belongs to a request; open question 9 cited closed [#481] as its settling issue; and the K5 amendment omitted `/permission-system show`'s rendering of the origin string.
+  Rounds 2 and 3 were both about one sentence: each enumeration of the gates that raise no request missed a case (the bash external directory gate, then the bash gates' session-grant bypass, which mints a `requestId`).
+  The fix that passed stated the rule ("each gate judges for itself") with one verified example instead of an enumeration; enumerating a code-path property in prose invited a new counter-example each round.
+- The round-4 reviewer's `pnpm run lint` hit its 900-second tool timeout; a direct run right after finished clean.
+
+[#481]: https://github.com/gotgenes/pi-packages/issues/481
 [#1119]: https://github.com/gotgenes/pi-packages/issues/1119
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
 [#1124]: https://github.com/gotgenes/pi-packages/issues/1124
