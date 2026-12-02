@@ -43,6 +43,20 @@ A miscount reached the operator: the missing-session-id gap was first stated as 
 Filed from this session: [#1164] (new Phase 16 step after [#1120]), this issue (new step before [#1124], which became `feat!:` with a hard dependency on it), [#1166] (out of scope for the roadmap).
 The worktree and branch still carry [#1124]'s number; no plan for [#1124] was committed.
 
+## Stage: Planning (2026-12-02T05:27:12Z)
+
+### Session summary
+
+Wrote the plan in retrospect, in the same session that settled the vocabulary, at `docs/plans/1165-domain-vocabulary.md`.
+It is docs only and runs through `/build-plan`: six steps covering the policy-side glossary entries, a confirmation gate and then the checking-side entries, the `Open questions` section, `docs/domain-model.md`, the ADR 0016 K5 amendment, and the roadmap mark.
+
+### Observations
+
+- The glossary and the domain model describe today's `origin` string, not the settled structured shape; that shape lives only in the K5 amendment until [#1124] builds it, and the plan names this as an invariant for the reviewer.
+- The checking-side terms (check, request, access, candidate value, the unit kinds, combining rule) were proposed but never confirmed, so the plan opens step 2 with an `ask_user` gate rather than writing them as settled.
+- Two glossary anchors are renamed (`#origin` → `#rule-origin`, `#ruleset` → `#composed-policy`); a repo-wide grep found one cross-file linker, in `architecture.md`, and the plan updates it instead of keeping stub headings.
+- Step 4 verifies the IAM, Cedar, XACML, and OPA rows against each system's docs before writing them, since the comparison was made from memory.
+
 [#1119]: https://github.com/gotgenes/pi-packages/issues/1119
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
 [#1124]: https://github.com/gotgenes/pi-packages/issues/1124
