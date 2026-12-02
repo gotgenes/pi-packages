@@ -1279,6 +1279,10 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A project-local `mutate` tool for `/tdd-plan`'s killing mutations is repo tooling under `.pi/extensions/`, unrelated to the channel cause, and touches no file in this package.
 - [#1164] — filed by [#1124]'s planning; becomes a new step after [#1120] (operator decision).
   A wrapper's executed command is never checked against its own rules, so a `deny` on it reaches auto-approve as an `ask`; the step restores ADR 0016 §5's "a deny still holds", which [#1118] relies on.
+- [#1165] — filed by [#1124]'s planning; becomes a new step before [#1124] (operator decision).
+  [#1124]'s design could not be stated until its words were chosen, and the choice replaces the published `origin` string, so [#1124] gains a hard dependency on it and becomes `feat!:`.
+- [#1166] — filed by [#1124]'s planning; out of scope for the roadmap (operator decision).
+  A review-log record's session is where a decision was made, a fact ADR 0016 K5 does not cover, so it ships on its own schedule.
 
 #### Deferred tidyings swept
 
@@ -1540,18 +1544,33 @@ Release: independent
 
 Release: independent
 
+#### [#1165] The domain vocabulary is written down
+
+**Cause:** the package's words for its units overlap: `origin` holds a scope, a layer, and a rewrite in one string; "source", "scope", and "policy" each name several things; and the glossary defines neither a check nor a request, so [#1124]'s design could not be stated without first choosing its words.
+
+- **Smell:** Category E (one concept under several names, and one name over several concepts).
+- **Target:** `docs/glossary.md` (new entries, rewritten entries, an `Open questions` section), a new `docs/domain-model.md`, and an amendment to ADR 0016 K5 (`docs/decisions/0016-policy-channels.md`).
+- **Constraint:** docs only; the code renames the vocabulary implies land in the steps that change that code, starting with [#1124].
+- **Outcome:** a policy is one policy source's rules and the composed policy is their composition; a rule origin, a matched rule, a decider, a check, and a request each have an entry; the walkthrough runs from the fundamental units to their compositions through one worked example; the terms not yet settled are listed as open questions; and K5 records that the published `origin` string is replaced by a structured rule origin.
+- **Commit type:** `docs:`.
+- **Impact 3 / Risk 1 / Priority 15.**
+
+Release: independent
+
 #### [#1124] Each decision is attributed to the channel that produced it
 
 **Cause:** `origin` names a scope and nothing finer, so the review log cannot say which file, which setter of a runtime mode, or which kind of session rule decided (ADR 0016 K5).
 
 - **Smell:** Category C (provenance spread over `layer`, `origin`, and `source`, none of which names a channel).
 - **Target:** `src/authority/decision-source.ts`, `src/policy/rule.ts`, `src/service/permission-events.ts`, `src/logging/`; `docs/cross-extension-api.md`.
+- **Hard dependency:** [#1165].
+  The rule origin's shape, the floor marker, and the decider are its terms.
 - **Soft dependency:** [#1122].
   Landed after it, the local files are attributed from the start, and the steps behind it ([#1123], [#1103], [#1119]) add their own detail as they land.
-- **Constraint:** additive only; no published `origin` value changes.
+- **Constraint:** the published `origin` string is replaced by the structured rule origin on the event, `PermissionCheckResult`, the review log, and `decidedBy` (ADR 0016 K5 as amended by [#1165]); an older child reading a newer parent's `decidedBy` loses the attribution, never the decision.
 - **Outcome:** a review-log record and a `permissions:decision` event name the file a rule came from, and a session rule says whether a prompt, a forwarded grant, or a human edit created it.
-- **Commit type:** `feat:`.
-- **Impact 3 / Risk 2 / Priority 12.**
+- **Commit type:** `feat!:` — the published `origin` changes from a string to a structured rule origin.
+- **Impact 3 / Risk 3 / Priority 9.**
 
 Release: independent
 
@@ -1709,6 +1728,7 @@ flowchart TD
     S1028["✅ #1028<br/>Each config file read once"]
     S1125["✅ #1125<br/>Knobs at the next tool call"]
     S1122["✅ #1122<br/>config.local.json"]
+    S1165["#1165<br/>Domain vocabulary"]
     S1124["#1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
     S1164["#1164<br/>Wrapper's executed command denies"]
@@ -1729,6 +1749,7 @@ flowchart TD
     S1118 --> S1121
     S1122 --> S1121
     S1120 --> S1103
+    S1165 --> S1124
 
     S1133 -.soft.-> S1134
     S1133 -.soft.-> S1120
@@ -1746,7 +1767,7 @@ flowchart TD
 
 - **Track A — scope order and strictness:** [#1133] → [#1134] → [#1108], then [#1127].
   Owns `src/policy/scope-composition.ts`, the scope list in `src/config/policy-loader.ts`, and `test/policy/`.
-- **Track B — one read, one write:** [#1102], and [#1126] → [#1028] → [#1125], converging on [#1122] → [#1124] → [#1123].
+- **Track B — one read, one write:** [#1102], and [#1126] → [#1028] → [#1125], converging on [#1122] → [#1165] → [#1124] → [#1123].
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
@@ -1763,7 +1784,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1124] (`feat:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -1920,3 +1941,5 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1158]: https://github.com/gotgenes/pi-packages/issues/1158
 [#1159]: https://github.com/gotgenes/pi-packages/issues/1159
 [#1164]: https://github.com/gotgenes/pi-packages/issues/1164
+[#1165]: https://github.com/gotgenes/pi-packages/issues/1165
+[#1166]: https://github.com/gotgenes/pi-packages/issues/1166
