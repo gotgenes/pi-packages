@@ -220,7 +220,7 @@ A `/skill:` invocation typed by the user has its own input gate.
 
 What one [gate](#gate) raises for one tool call, identified by its `requestId`.
 It is resolved by one or more [checks](#check), combined [most-restrictive-wins](#most-restrictive-wins); an `ask` escalates to live [authority](#authority), and the request ends in a [decision](#decision).
-A gate raises none when it does not apply, or when the path, bash path, or bash external directory gate finds every path allowed by policy; the first two also raise none when only the [default policy](#default-and-baseline) matched.
+A gate raises none when it does not apply, or when its checks leave nothing to decide or record, which each gate judges for itself: the path gate, for instance, raises none when the [composed policy](#composed-policy) allows the path.
 The review log and the `permissions:ui_prompt` and `permissions:decision` events carry the same `requestId`, so one request's records join.
 
 ### Check
