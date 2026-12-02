@@ -66,7 +66,7 @@ A [floor](glossary.md#fail-closed-floor) rewrites the composed policy in place: 
 ```text
 tool call                 one model invocation (Pi's tool_call)
 └─ gate ×6                skill read, path, external directory, bash external directory, bash path, tool
-   └─ request             raised by a gate that applies; carries a requestId
+   └─ request             raised when the gate's checks leave something to decide or record; carries a requestId
       ├─ check ×1..n      one access intent against the composed policy
       │  └─ candidate value ×1..n   the access intent's spellings
       │     → matched rule → resolved action
@@ -99,7 +99,7 @@ Two policy files and one session grant:
 // <cwd>/.pi/extensions/pi-permission-system/config.local.json         (scope: project-local)
 { "permission": { "bash": { "git push *": "deny" } } }
 
-// this session: the human answered "for this session" on `npm test`
+// this session: the human answered "for this session" on `npm test`, which records `npm test*`
 // this session: /permission-system:auto-approve on
 ```
 
@@ -111,7 +111,7 @@ The composed policy, in order:
 | 2   | `bash *` → `ask`           | config  | `global`                        |
 | 3   | `bash git *` → `allow`     | config  | `global`                        |
 | 4   | `bash git push *` → `deny` | config  | `project-local`                 |
-| 5   | `bash npm test` → `allow`  | session | `session`                       |
+| 5   | `bash npm test*` → `allow` | session | `session`                       |
 
 Four commands, each decided at the tool gate by one check:
 

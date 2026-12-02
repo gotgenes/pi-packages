@@ -115,6 +115,7 @@ The universal default's origin is named `default`, the layer it sits in, rather 
 Attribution of a decision to a runtime mode's setter rides the decider (`decidedBy`), which already records auto-approve's, and the decision event reports the setter too.
 
 The string is published in four places, each of which changes: the `origin` field of the `permissions:decision` event, whose type promises no field is removed or renamed without a semver-major release; `PermissionCheckResult.origin` on the service API; the review log's top-level `origin`; and a `rule` decider's `origin` inside `decidedBy`, which also crosses the forwarding wire.
+`/permission-system show` also prints it beside each config rule, for a human reader rather than a consumer.
 A requesting node older than the change rejects a `decidedBy` whose `origin` is not a string, so it records an answer from a newer serving node without its decider; the decision itself is unaffected.
 [#1124] implements this as a breaking change, and the rest of K5 stands: every rule and every rewrite carries provenance the review log and the decision event report.
 

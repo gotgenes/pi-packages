@@ -212,7 +212,7 @@ Pi emits a `tool_call` event before the tool runs, where this package's [gates](
 
 ### Gate
 
-One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate that applies raises a [request](#request), resolves it with one or more [checks](#check) against the [composed policy](#composed-policy), and acts on the result.
+One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate runs one or more [checks](#check) against the [composed policy](#composed-policy), raises a [request](#request) when they leave something to decide or record, and acts on the result.
 A tool call passes through a fixed sequence of six gates (skill read, path, external directory, bash external directory, bash path, tool), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
 A `/skill:` invocation typed by the user has its own input gate.
 
@@ -220,7 +220,7 @@ A `/skill:` invocation typed by the user has its own input gate.
 
 What one [gate](#gate) raises for one tool call, identified by its `requestId`.
 It is resolved by one or more [checks](#check), combined [most-restrictive-wins](#most-restrictive-wins); an `ask` escalates to live [authority](#authority), and the request ends in a [decision](#decision).
-A gate that does not apply raises no request.
+A gate raises none when it does not apply, or when the path gates' checks find every path allowed by policy.
 The review log and the `permissions:ui_prompt` and `permissions:decision` events carry the same `requestId`, so one request's records join.
 
 ### Check
@@ -427,7 +427,7 @@ An entry above uses the word as it is used today until its question is answered.
 8. **Access.**
    A name for the thing an [access intent](#access-intent) describes, apart from the description; declined for now as awkward.
 9. **Inline shell payloads.**
-   A `bash -c '…'` or `eval` payload is not enumerated into [command units](#command-unit) ([#481]), so the commands inside it have no unit to be checked as.
+   A `bash -c '…'` or `eval` payload is not enumerated into [command units](#command-unit), so the commands inside it have no unit to be checked as; [#481] floored such a wrapper to `ask` instead, and no open issue tracks enumerating it.
 10. **Effective policy.**
     Undefined: the [composed policy](#composed-policy) names the whole, rewrites included.
 
