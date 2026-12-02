@@ -8,14 +8,24 @@ Terms are grouped by topic, and each heading is a stable anchor (`glossary.md#su
 
 ### Action
 
-The outcome a rule assigns: `allow`, `ask`, or `deny`.
+What a rule specifies: `allow`, `ask`, or `deny`.
 `allow` lets the call proceed, `deny` blocks it, and `ask` escalates it to live [authority](#authority).
 A `deny` may carry a reason, which the agent is shown.
+A later rule can override an earlier rule's action (see [last-match-wins](#last-match-wins)), so an action is not yet a [decision](#decision).
+In code an action is a `PermissionState`, held in a resolved check's `state`.
 
 ### Decision
 
 The final `allow` or `deny` for one request, after any escalation.
-The [review log](#review-log) records it with `decidedBy`, naming what decided: a rule, a session approval, [auto-approve](#auto-approve), the user, an [authorizer link](#link), or a forward.
+The `permissions:decision` event reports it as `result`, and the [review log](#review-log) records what made it as `decidedBy` (its [decider](#decider)).
+
+### Decider
+
+What decided a request, recorded in the [review log](#review-log) as `decidedBy`.
+It is one of: a rule (recorded [authority](#authority), [session rules](#session-rule) included); an [authorizer link](#link); the human, at the inline dialog or the `select` fallback; [auto-approve](#auto-approve); another session, for a [forwarded](#forwarding) ask, recorded with that session's own decider; or nobody, when no authority was reachable or a prompt went unanswered.
+A gate that throws decides by blocking, and a Pi infrastructure read is allowed by containment rather than by a rule; each is recorded as its own decider.
+An [authorizer](#authorizer) is not always the decider: when `LocalUserAuthorizer` prompts, the human decides.
+The type in code is `DecisionSource`.
 
 ### Verdict
 
@@ -33,9 +43,15 @@ The layering rule is "surface deterministically, discriminate with judgment" ([A
 
 ### Rule
 
-One `(surface, pattern) → action` entry, carrying its [origin](#origin).
-Every policy source, config file or session approval, is normalized to rules before a check consults them.
+One [rule key](#rule-key) → [action](#action) entry, carrying its [rule origin](#rule-origin).
+Every [policy](#policy), a policy file's or the session's, is normalized to rules before a check consults them.
 See [Core data model](architecture/architecture.md#core-data-model).
+
+### Rule key
+
+A rule's [surface](#surface) and [pattern](#pattern) together: `bash` and `git *` in `bash git *` → `allow`.
+In a config file the surface is the outer key and the pattern the inner one, `{ "bash": { "git *": "allow" } }`.
+A rule key identifies a rule: when a later [scope](#scope) restates an earlier scope's rule key, the earlier rule is dropped and the later one sits at the later scope's position ([ADR 0016](decisions/0016-policy-channels.md) §2).
 
 ### Pattern
 
@@ -79,21 +95,43 @@ A bash path operand's effect is proven by syntax (a redirect), by the built-in s
 `commandEffects` classifies commands; it is not a rule and grants nothing by itself.
 See [ADR 0013](decisions/0013-permission-policy-model.md) decisions 2 and 7.
 
-### Ruleset
+### Policy
 
-The composed, ordered list of rules a check consults, built in layers: the synthesized default, then the MCP baseline, then config rules, then session rules.
+The rules one [policy source](#policy-source) contributes, and nothing else: the global policy (the global config file's rules), the project-local policy, an agent policy, the session policy, the default policy.
+Runtime knobs and `commandEffects` declarations change outcomes too, but they are not policy.
+The policies in effect for a check, together, are the [composed policy](#composed-policy).
+
+### Policy source
+
+Where a [policy](#policy) comes from: a [policy file](#policy-file), which fills a [scope](#scope); the session's grants, which make the session policy; or this package, which supplies the default and baseline policies.
+
+### Policy file
+
+A file a [policy](#policy) is read from: a scope's `config.json` or [local config file](#local-config-file), or the `permission:` block in an agent definition's frontmatter (`~/.pi/agent/agents/<agent>.md`, `<cwd>/.pi/agents/<agent>.md`).
+
+### Layer
+
+A band of the [composed policy](#composed-policy), in this order: `default` (the default policy), `baseline` (the baseline policy), `config` (every scope's policy, in scope order), and `session` (the session policy).
+Each rule records its layer (`Rule.layer`).
+
+### Composed policy
+
+Every [policy](#policy) in [layer](#layer) order, for one agent at one moment: the agent running decides which agent policies join, and session grants accumulate as the session goes on.
+It includes rewrites: while a [fail-closed floor](#fail-closed-floor) applies, it holds the floored rules.
 Evaluation is [last-match-wins](#last-match-wins), so a later layer overrides an earlier one.
+The code holds it as a `Ruleset`, an ordered list of rules.
 See [Composed ruleset](architecture/architecture.md#composed-ruleset).
 
-### Origin
+### Rule origin
 
-Which source contributed a rule (`RuleOrigin`): the name of the [scope](#scope) it was loaded from (`global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`), or `builtin`, `baseline`, `session`, or `fail-closed`.
-A scope has a name, not an origin; its name becomes an origin once it is stamped on the rules that scope contributed.
-It is reported on the `permissions:decision` event and in the review log, so a surprising outcome traces to its source.
+The [policy source](#policy-source) a rule came from, recorded as the rule's `origin` string (`RuleOrigin`).
+For a config rule it is the name of the [scope](#scope) its policy file fills (`global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`); otherwise it is `baseline`, `session`, `fail-closed` (a floored rule, which no longer records its scope), or `builtin` (the default policy when no scope sets `"*"`, or a result a gate built without a rule).
+A scope has a name, not a rule origin; its name becomes one once it is stamped on the rules its policy file contributed.
+The `permissions:decision` event and the review log report it as `origin`, so a surprising outcome traces to its policy source.
 
 ### Scope
 
-A config source with a fixed precedence position: `global` (the global config file), `global-local` (the global [local config file](#local-config-file)), `project` (the project config file), `project-local` (the project local config file), `agent` (global agent frontmatter), and `project-agent` (project agent frontmatter), in that order.
+A precedence slot that a [policy file](#policy-file) fills: `global` (the global config file), `global-local` (the global [local config file](#local-config-file)), `project` (the project config file), `project-local` (the project local config file), `agent` (global agent frontmatter), and `project-agent` (project agent frontmatter), in that order.
 A later scope's patterns are placed after an earlier scope's, and a pattern both define moves to the later scope's position, so a later catch-all overrides an earlier scope's specific patterns ([ADR 0016](decisions/0016-policy-channels.md) §2).
 The three project scopes load only for a trusted project; see [project trust](#project-trust).
 
@@ -114,7 +152,7 @@ A change relaxes policy when it can move an outcome toward `allow` (`deny` or `a
 
 ### Last-match-wins
 
-Within one surface, the last matching rule in the [ruleset](#ruleset) decides, so a later layer overrides an earlier one; for scopes, see [scope](#scope).
+Within one surface, the last matching rule in the [composed policy](#composed-policy) decides, so a later layer overrides an earlier one; for scopes, see [scope](#scope).
 
 ### Most-restrictive-wins
 
@@ -122,8 +160,9 @@ Across the surfaces one tool call is checked on, the most restrictive outcome wi
 
 ### Session rule
 
-A rule created when the human answers "for this session" at a prompt, also called a session approval.
-It is held in memory, appended after every config rule (the session layer), and cleared when the session ends.
+A rule in the session policy, created when a human answers "for this session" at a prompt; also called a session approval.
+The grant is made in one of three places: at this node's own prompt; at another session's prompt, for an ask this node [forwarded](#forwarding), recorded here when the answer comes back; or at this node's prompt while serving a subagent's forwarded ask, for the whole serving session ([ADR 0006](decisions/0006-forwarded-grant-scope-selection.md)).
+It is held in memory, in the session [layer](#layer) after every config rule, and cleared when the session ends.
 For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`).
 See [docs/session-approvals.md](session-approvals.md).
 
@@ -137,14 +176,15 @@ See [Auto-approve is a terminal](architecture/architecture.md#auto-approve-is-a-
 
 ### Fail-closed floor
 
-When a non-global scope is present but invalid, every composed `allow` becomes `ask` (origin `fail-closed`), so a permissive lower scope cannot survive behind a broken higher one.
+When a non-global scope is present but invalid, every `allow` in the [composed policy](#composed-policy) becomes `ask` and its [rule origin](#rule-origin) becomes `fail-closed`, so a permissive lower scope cannot survive behind a broken higher one.
 Its asks reach live authority like any other, so auto-approve may answer them.
 See [Fail-closed on an invalid non-global scope](architecture/architecture.md#fail-closed-on-an-invalid-non-global-scope).
 
 ### Default and baseline
 
-The universal default is a synthesized catch-all rule from `permission["*"]` (`ask` when unset), placed first in the ruleset.
-The baseline is a small set of synthesized MCP metadata allows, placed after the default and before config, so a config rule overrides it.
+The default policy is one synthesized catch-all rule, `* *`, taking its action from the universal `permission["*"]` (`ask` when no scope sets it) and placed first in the [composed policy](#composed-policy).
+Its [rule origin](#rule-origin) is the scope that set `"*"`, or `builtin` when none did.
+The baseline policy is a small set of synthesized MCP metadata allows, present only when some scope allows anything on `mcp`, placed after the default and before config, so a config rule overrides it.
 
 ### Runtime knob
 
@@ -152,7 +192,7 @@ A config field that changes behavior without being a rule, such as `debugLog`, `
 
 ### Propagation
 
-When a running session sees a changed policy source.
+When a running session sees a changed [channel](#channel).
 Rules in config files and agent frontmatter, runtime knobs, and `commandEffects` declarations are all re-read at the next tool call, in both directions ([ADR 0016](decisions/0016-policy-channels.md) K7).
 
 ### Project trust
@@ -169,7 +209,7 @@ Pi emits a `tool_call` event before the tool runs, where this package's [gates](
 
 ### Gate
 
-One check a tool call must pass: it names a surface and a value, resolves them against the ruleset, and acts on the [action](#action).
+One check a tool call must pass: it names a surface and a value, resolves them against the [composed policy](#composed-policy), and acts on the [action](#action).
 A tool call passes through a fixed sequence of six gates (skill read, path, external directory, bash external directory, bash path, tool), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
 A `/skill:` invocation typed by the user has its own input gate.
 
@@ -199,7 +239,7 @@ Values bound to sensitive names are masked.
 ### Authority
 
 The right to decide whether an action may happen.
-Recorded authority is the [ruleset](#ruleset); live authority is reached only on `ask`, when recorded authority is silent; absent authority (nothing recorded, nothing reachable) means the action is denied.
+Recorded authority is the [composed policy](#composed-policy); live authority is reached only on `ask`, when recorded authority is silent; absent authority (nothing recorded, nothing reachable) means the action is denied.
 See [The authority model](architecture/architecture.md#the-authority-model).
 
 ### Authorizer

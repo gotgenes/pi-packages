@@ -684,7 +684,7 @@ It is composed from [channels](../glossary.md#channel), each a path by which rul
 
 The config channels reach the manager as one ordered list.
 `PolicyLoader.loadScopes(agentName)` returns a `PolicyScope` per scope, lowest precedence first, each carrying its name (a `ScopeName`), its content (`ScopeConfig`), and whether an invalid file there floors the composed policy (`floorsWhenInvalid`).
-A scope's name becomes an [origin](../glossary.md#origin) only when the manager stamps it onto the rules it merges from that scope; the `config.resolved` log entry reports each scope by the same `name`.
+A scope's name becomes a [rule origin](../glossary.md#rule-origin) only when the manager stamps it onto the rules it merges from that scope; the `config.resolved` log entry reports each scope by the same `name`.
 `resolvePermissions` iterates that list to merge and to decide the [fail-closed floor](#fail-closed-on-an-invalid-non-global-scope), and names no scope; the cache stamp and the `config.resolved` log entry are built from the same list.
 So a per-channel decision (a slot, a strictness, a floor) is a property of one list entry, not an edit at every site that enumerates the scopes.
 

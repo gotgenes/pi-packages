@@ -503,7 +503,7 @@ pi.events.on("permissions:decision", (raw) => {
 | `value`          | `string`                                    | Value evaluated (command, tool name, skill name, path)                                                |
 | `result`         | `"allow" \| "deny"`                         | Final outcome                                                                                         |
 | `resolution`     | `string`                                    | How the outcome was reached (see table below)                                                         |
-| `origin`         | `string \| null`                            | Config scope that contributed the winning rule (see the glossary's Origin entry)                      |
+| `origin`         | `string \| null`                            | Rule origin of the winning rule (see the glossary's Rule origin entry)                                |
 | `agentName`      | `string \| null`                            | Active agent name when known                                                                          |
 | `matchedPattern` | `string \| null`                            | Pattern from the winning rule                                                                         |
 | `forwarding`     | `ForwardedPromptContext \| null` (optional) | Requesting subagent, on a decision made while serving a forwarded request; absent on a local decision |
