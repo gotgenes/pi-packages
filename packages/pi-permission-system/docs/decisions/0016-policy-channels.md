@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-16
-amended: 2026-11-28
+amended: 2026-12-02
 ---
 
 # 0016 — Which channels permission policy may enter through
@@ -14,6 +14,7 @@ It answers the handoff in ADR 0013 §9 (`docs/decisions/0013-permission-policy-m
 It was settled interactively in [#799], in the pattern of ADR 0007, 0011, and 0012: the operator decided at each gate, and each section below records the rejected alternatives beside the decision.
 The decisions are implemented by downstream issues (§ Disposition map); nothing changes in code with this record.
 Amended 2026-11-28 under §3: the install-directory legacy file is no longer detected, and two lost knobs can loosen a gate ([#1126]).
+Amended 2026-12-02 under §1: K5's published `origin` string is replaced by a structured rule origin rather than kept beside an additive field ([#1165]).
 
 ## Context
 
@@ -101,6 +102,21 @@ Every channel, shipped or proposed, is held to seven criteria; a channel that fa
 - **K7 Propagation is uniform.**
   Every channel takes effect at the next tool call, in both directions.
   The runtime knobs and `commandEffects` move from the per-prompt refresh onto the per-check file stamp the rules already use.
+
+#### Amendment (2026-12-02, [#1165]): the published origin becomes a structured rule origin
+
+K5 kept the published `origin` values stable and sent channel detail through an additive field.
+Settling the package's vocabulary ([#1165], `docs/domain-model.md`) showed that the `origin` string answers three different questions in one value: the scope of a config rule, the layer of a rule no file wrote (`builtin`, `baseline`, `session`), and a rewrite (`fail-closed`, which overwrites the scope the floored rule came from).
+An additive field beside it would have published two names for one fact, a rule's origin.
+
+The published `origin` is replaced instead, by a structured rule origin naming the rule's layer and, for a config rule, its scope and policy file, or, for a session rule, how it was granted (at this node's own prompt, by a forwarded answer, or while serving a subagent's forwarded ask).
+The fail-closed floor becomes a marker on the rule, so a floored rule keeps its origin.
+The universal default's origin is named `default`, the layer it sits in, rather than `builtin`.
+Attribution of a decision to a runtime mode's setter rides the decider (`decidedBy`), which already records auto-approve's, and the decision event reports the setter too.
+
+The string is published in four places, each of which changes: the `origin` field of the `permissions:decision` event, whose type promises no field is removed or renamed without a semver-major release; `PermissionCheckResult.origin` on the service API; the review log's top-level `origin`; and a `rule` decider's `origin` inside `decidedBy`, which also crosses the forwarding wire.
+A requesting node older than the change rejects a `decidedBy` whose `origin` is not a string, so it records an answer from a newer serving node without its decider; the decision itself is unaffected.
+[#1124] implements this as a breaking change, and the rest of K5 stands: every rule and every rewrite carries provenance the review log and the decision event report.
 
 ### 2. The channel set and its precedence
 
@@ -280,14 +296,15 @@ Residuals, accepted and documented:
 
 Breaking on upgrade, each in its implementing issue (§ Disposition map):
 
-| Change                                        | Why it breaks                                                                |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| Auto-approve replaces yolo                    | `yoloMode` key removed, `"yolo"` origin renamed, links now see asks under it |
-| Config denies outrank the session layer       | a session allow that overrode a deny no longer does                          |
-| Self-protection                               | new prompts on agent edits to policy files and relaxed `pi` launches         |
-| Legacy files no longer read                   | their knobs and `commandEffects` vanish                                      |
-| Strict frontmatter `permission:` block        | a malformed block now floors                                                 |
-| Later scope's patterns placed after ([#1108]) | a restated catch-all now overrides earlier specific patterns                 |
+| Change                                                          | Why it breaks                                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Auto-approve replaces yolo                                      | `yoloMode` key removed, `"yolo"` origin renamed, links now see asks under it |
+| Config denies outrank the session layer                         | a session allow that overrode a deny no longer does                          |
+| Self-protection                                                 | new prompts on agent edits to policy files and relaxed `pi` launches         |
+| Legacy files no longer read                                     | their knobs and `commandEffects` vanish                                      |
+| Strict frontmatter `permission:` block                          | a malformed block now floors                                                 |
+| Later scope's patterns placed after ([#1108])                   | a restated catch-all now overrides earlier specific patterns                 |
+| The published origin becomes a structured rule origin ([#1124]) | a consumer matching an `origin` string no longer matches                     |
 
 ## Alternatives considered
 
@@ -383,4 +400,5 @@ Further implementation issues with no dependant: unrestricted (§6, [#1119]), se
 [#1124]: https://github.com/gotgenes/pi-packages/issues/1124
 [#1125]: https://github.com/gotgenes/pi-packages/issues/1125
 [#1126]: https://github.com/gotgenes/pi-packages/issues/1126
+[#1165]: https://github.com/gotgenes/pi-packages/issues/1165
 [#1127]: https://github.com/gotgenes/pi-packages/issues/1127
