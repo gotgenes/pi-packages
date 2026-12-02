@@ -1544,7 +1544,7 @@ Release: independent
 
 Release: independent
 
-#### [#1165] The domain vocabulary is written down
+#### ✅ [#1165] The domain vocabulary is written down
 
 **Cause:** the package's words for its units overlap: `origin` holds a scope, a layer, and a rewrite in one string; "source", "scope", and "policy" each name several things; and the glossary defines neither a check nor a request, so [#1124]'s design could not be stated without first choosing its words.
 
@@ -1552,6 +1552,9 @@ Release: independent
 - **Target:** `docs/glossary.md` (new entries, rewritten entries, an `Open questions` section), a new `docs/domain-model.md`, and an amendment to ADR 0016 K5 (`docs/decisions/0016-policy-channels.md`).
 - **Constraint:** docs only; the code renames the vocabulary implies land in the steps that change that code, starting with [#1124].
 - **Outcome:** a policy is one policy source's rules and the composed policy is their composition; a rule origin, a matched rule, a decider, a check, and a request each have an entry; the walkthrough runs from the fundamental units to their compositions through one worked example; the terms not yet settled are listed as open questions; and K5 records that the published `origin` string is replaced by a structured rule origin.
+  Landed: the glossary gained the policy-side entries (rule key, policy, policy source, policy file, layer, composed policy, rule origin, decider) and the checking-side ones (request, check, candidate value, matched rule, resolved action, check result, combining rule, command unit and its compound, nested, and wrapper kinds, executed command), with Composed policy and Rule origin replacing the Ruleset and Origin entries and their anchors.
+  "Access" was declined at the confirmation gate and joined the ten open questions; the floor entry now says the session layer is not floored, which a measurement through the real manager showed.
+  `docs/domain-model.md` cites each external system's documentation, and OPA's "input" was dropped as unconfirmed.
 - **Commit type:** `docs:`.
 - **Impact 3 / Risk 1 / Priority 15.**
 
@@ -1728,7 +1731,7 @@ flowchart TD
     S1028["✅ #1028<br/>Each config file read once"]
     S1125["✅ #1125<br/>Knobs at the next tool call"]
     S1122["✅ #1122<br/>config.local.json"]
-    S1165["#1165<br/>Domain vocabulary"]
+    S1165["✅ #1165<br/>Domain vocabulary"]
     S1124["#1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
     S1164["#1164<br/>Wrapper's executed command denies"]
