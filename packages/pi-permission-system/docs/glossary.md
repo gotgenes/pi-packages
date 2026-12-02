@@ -400,3 +400,34 @@ Pi's installable unit (`pi install npm:…`, `git:…`, or a local path), bundli
 An extension that integrates with this package through its published service (`getPermissionsService(sessionId)`, with `registerAuthorizer`, `registerToolAccessExtractor`, and the query methods) or its `permissions:*` events, such as `@gotgenes/pi-permission-model-judge`.
 The dependency points toward this package, never away from it.
 See [docs/cross-extension-api.md](cross-extension-api.md).
+
+## Open questions
+
+Terms not yet settled, each with the meanings that compete for it.
+An entry above uses the word as it is used today until its question is answered.
+
+1. **Channel.**
+   [ADR 0016](decisions/0016-policy-channels.md) uses it for every route by which something that changes an outcome reaches the package, the authority model uses it for the three ways live authority is reached, and the [channel](#channel) entry's own example, `debugLog`, changes no outcome.
+2. **Runtime knob.**
+   The word covers six settings that change an outcome (`commandEffects`, `shellTools`, `piInfrastructureReadPaths`, `authorizerChain`, `promptTimeoutMs`, `forwardingTimeoutMs`) and ten that change only presentation or logging, and none of them is [policy](#policy).
+3. **Auto-approve's scope, and mode.**
+   `decidedBy`'s auto-approve `scope` (`own`, `forwarded`, `agent`) names whose asks it covers, which is not a [scope](#scope); *coverage* is one candidate.
+   The [auto-approve](#auto-approve) entry calls it a mode, a word other harnesses use for a whole permission posture, while here it is a [terminal](#terminal).
+4. **Session rule, session approval, and grant.**
+   One rule has two names, and the code adds `SessionApproval` and `ApprovalGrant` for the act that creates it.
+5. **Source, bare.**
+   `PermissionCheckResult.source` is a surface kind plus two [layer](#layer) values, `DecisionSource` is the [decider](#decider), `PermissionUiPromptSource` names what triggered a prompt, and the review log's `source` names the Pi event that raised a request.
+   This glossary uses the word only in [policy source](#policy-source).
+6. **Ruleset.**
+   Whether it stays as the plain word for an ordered list of rules at any level (the code's `Ruleset`), or retires in favor of [composed policy](#composed-policy).
+7. **Unrestricted.**
+   Whether the planned final allow-all rule ([#1119]) is a fifth [layer](#layer) or a rewrite, decided when it is built.
+8. **Access.**
+   A name for the thing an [access intent](#access-intent) describes, apart from the description; declined for now as awkward.
+9. **Inline shell payloads.**
+   A `bash -c '…'` or `eval` payload is not enumerated into [command units](#command-unit) ([#481]), so the commands inside it have no unit to be checked as.
+10. **Effective policy.**
+    Undefined: the [composed policy](#composed-policy) names the whole, rewrites included.
+
+[#481]: https://github.com/gotgenes/pi-packages/issues/481
+[#1119]: https://github.com/gotgenes/pi-packages/issues/1119
