@@ -212,7 +212,7 @@ Pi emits a `tool_call` event before the tool runs, where this package's [gates](
 
 ### Gate
 
-One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate runs one or more [checks](#check) against the [composed policy](#composed-policy), raises a [request](#request) when they leave something to decide or record, and acts on the result.
+One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate that applies runs one or more [checks](#check) against the [composed policy](#composed-policy), raises a [request](#request) when they leave something to decide or record, and acts on the result.
 A tool call passes through a fixed sequence of six gates (skill read, path, external directory, bash external directory, bash path, tool), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
 A `/skill:` invocation typed by the user has its own input gate.
 
@@ -220,7 +220,7 @@ A `/skill:` invocation typed by the user has its own input gate.
 
 What one [gate](#gate) raises for one tool call, identified by its `requestId`.
 It is resolved by one or more [checks](#check), combined [most-restrictive-wins](#most-restrictive-wins); an `ask` escalates to live [authority](#authority), and the request ends in a [decision](#decision).
-A gate raises none when it does not apply, or when the path gates' checks find every path allowed by policy.
+A gate raises none when it does not apply, or when the path, bash path, or bash external directory gate finds every path allowed by policy; the first two also raise none when only the [default policy](#default-and-baseline) matched.
 The review log and the `permissions:ui_prompt` and `permissions:decision` events carry the same `requestId`, so one request's records join.
 
 ### Check
