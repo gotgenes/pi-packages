@@ -3,6 +3,7 @@
 The terms this package uses, each with the meaning it has here.
 An entry defines a term; the record it links to decides how the thing behaves.
 Terms are grouped by topic, and each heading is a stable anchor (`glossary.md#surface`) that other docs and agents may link to.
+[The domain model](domain-model.md) walks through how the terms compose, with a worked example.
 
 ## Decisions
 
@@ -117,7 +118,7 @@ Each rule records its layer (`Rule.layer`).
 ### Composed policy
 
 Every [policy](#policy) in [layer](#layer) order, for one agent at one moment: the agent running decides which agent policies join, and session grants accumulate as the session goes on.
-It includes rewrites: while a [fail-closed floor](#fail-closed-floor) applies, it holds the floored rules.
+It includes rewrites: while a [fail-closed floor](#fail-closed-floor) applies, it holds the floored rules in place of the rules as written.
 Evaluation is [last-match-wins](#last-match-wins), so a later layer overrides an earlier one.
 The code holds it as a `Ruleset`, an ordered list of rules.
 See [Composed ruleset](architecture/architecture.md#composed-ruleset).
@@ -177,7 +178,8 @@ See [Auto-approve is a terminal](architecture/architecture.md#auto-approve-is-a-
 
 ### Fail-closed floor
 
-When a non-global scope is present but invalid, every `allow` in the [composed policy](#composed-policy) becomes `ask` and its [rule origin](#rule-origin) becomes `fail-closed`, so a permissive lower scope cannot survive behind a broken higher one.
+When a non-global scope is present but invalid, every `allow` in the default, baseline, and config [layers](#layer) becomes `ask` and its [rule origin](#rule-origin) becomes `fail-closed`, so a permissive lower scope cannot survive behind a broken higher one.
+The session layer is not floored, so a session rule's `allow` still holds.
 Its asks reach live authority like any other, so auto-approve may answer them.
 See [Fail-closed on an invalid non-global scope](architecture/architecture.md#fail-closed-on-an-invalid-non-global-scope).
 

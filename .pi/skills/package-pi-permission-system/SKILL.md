@@ -14,6 +14,7 @@ It began as a config-layout divergence and has since diverged substantially in c
 The `/permission-system` slash command name is the only upstream identity preserved.
 
 `packages/pi-permission-system/docs/glossary.md` defines the package's vocabulary (surface, gate, chain, link, envelope, node, prompt versus turn, …); use its terms as defined there, and link an entry by its heading anchor rather than redefining it.
+`packages/pi-permission-system/docs/domain-model.md` walks through how those terms compose, from a rule to a decision, with a worked example; read it before naming a new concept.
 A new term of art earns an entry in the same change that introduces it.
 
 Read `docs/plans/` before making architectural changes.
