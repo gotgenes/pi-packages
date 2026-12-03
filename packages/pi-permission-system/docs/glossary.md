@@ -331,6 +331,11 @@ See [ADR 0007](decisions/0007-model-judge-authorizer-chain-adr.md).
 A named, non-terminal authorizer that another extension registers with `registerAuthorizer`.
 It decides nothing until the operator names it in `authorizerChain`, and it returns a [verdict](#verdict).
 
+### Prompt responder
+
+A named extension surface that another extension registers with `registerPromptResponder` to mirror the ask prompt elsewhere, such as a phone, while the local dialog shows.
+It is shown nothing until the operator names it in `promptResponders`; its answer races the dialog's, and a winning answer is the operator's own decision, not a [verdict](#verdict).
+
 ### Terminal
 
 The last authorizer in a chain, which must decide and cannot defer.

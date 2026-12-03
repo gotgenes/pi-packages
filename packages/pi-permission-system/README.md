@@ -151,6 +151,9 @@ A downstream extension registers a link via `getPermissionsService(sessionId).re
 A subagent's ask is reviewed by the chain of the session serving it, one hop up, rather than inside the subagent — see the same section.
 [`@gotgenes/pi-permission-model-judge`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-model-judge) is a first-party reference implementation of such a link — a deny-first reviewer that auto-denies mistyped out-of-directory paths.
 
+The optional `promptResponders` field names registered prompt responders — for example a remote-control extension that relays the prompt to your phone — to mirror each ask prompt to while the local dialog shows; the first answer, local or remote, decides.
+A downstream extension registers one via `getPermissionsService(sessionId).registerPromptResponder(name, responder)`; it is shown nothing until you name it here, and naming it is consent rather than a security boundary — see [docs/configuration.md](docs/configuration.md#prompt-responders).
+
 For the full reference — all surfaces, runtime knobs, per-agent overrides, merge semantics, and common recipes — see [docs/configuration.md](docs/configuration.md).
 
 ## Downstream packages

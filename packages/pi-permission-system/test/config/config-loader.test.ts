@@ -735,6 +735,14 @@ describe("mergeUnifiedConfigs", () => {
     expect(merged.authorizerChain).toEqual(["override-judge"]);
   });
 
+  it("override promptResponders replaces base array", () => {
+    const merged = mergeUnifiedConfigs(
+      { promptResponders: ["base-remote"] },
+      { promptResponders: ["un-bien"] },
+    );
+    expect(merged.promptResponders).toEqual(["un-bien"]);
+  });
+
   it("base authorizerChain survives when override omits it", () => {
     const merged = mergeUnifiedConfigs(
       { authorizerChain: ["kept-judge"] },
@@ -911,6 +919,11 @@ describe("mergeUnifiedConfigs", () => {
         key: "authorizerChain",
         base: { authorizerChain: ["base-judge"] },
         override: { authorizerChain: ["override-judge"] },
+      },
+      {
+        key: "promptResponders",
+        base: { promptResponders: ["base-remote"] },
+        override: { promptResponders: ["un-bien"] },
       },
       {
         key: "permissionDialogKeys",

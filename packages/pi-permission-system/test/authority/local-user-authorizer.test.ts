@@ -4,6 +4,7 @@ import { LocalUserAuthorizer } from "#src/authority/local-user-authorizer";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
 import { requestPermissionDecision } from "#src/authority/permission-prompt-component";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
+import type { NamedPromptResponder } from "#src/authority/prompt-responder";
 import type { NotificationSession } from "#src/presentation/prompt-notification";
 import { DECIDED_BY_HUMAN } from "#test/helpers/decision-fixtures";
 import {
@@ -61,6 +62,14 @@ function settleMicrotasks(): Promise<void> {
   });
 }
 
+/** The responder wiring every prompt view carries for a `req-123` ask with none configured. */
+const PROMPT_WIRING = {
+  requestId: "req-123",
+  responders: [],
+  dismissed: expect.any(AbortSignal),
+  onResponderWithdrew: expect.any(Function),
+};
+
 const APPROVED: PermissionPromptDecision = {
   approved: true,
   state: "approved",
@@ -72,8 +81,11 @@ function makeDeps(
     events?: ReturnType<typeof makeEvents>;
     dialogs?: AskDialogQueue;
     requestPermissionDecision?: typeof requestPermissionDecision;
+    responders?: readonly NamedPromptResponder[];
   } = {},
 ) {
+  const getPromptResponders = vi.fn(() => overrides.responders ?? []);
+  const logger = { review: vi.fn() };
   const describeSession = vi.fn(
     (): NotificationSession => ({ name: "refactor-auth", cwd: "/w/repo" }),
   );
@@ -96,8 +108,12 @@ function makeDeps(
       getPromptPreferences: () => makePromptPreferences(),
       requestPermissionDecision: decisionFn,
       describeSession,
+      getPromptResponders,
+      logger,
     },
     describeSession,
+    getPromptResponders,
+    logger,
     events,
     dialogs,
     ui,
@@ -170,11 +186,76 @@ describe("LocalUserAuthorizer", () => {
           title: "pi \u2014 refactor-auth",
           body: "Permission Required: read",
         },
+        requestId: "req-123",
+        responders: [],
+        dismissed: expect.any(AbortSignal),
+        onResponderWithdrew: expect.any(Function),
       },
       "Permission Required",
       details.payload,
       undefined,
     );
+  });
+
+  describe("prompt responders", () => {
+    const UN_BIEN: NamedPromptResponder = {
+      name: "un-bien",
+      responder: { present: () => new Promise(() => {}) },
+    };
+
+    it("mirrors each prompt to the responders configured when it opens", async () => {
+      const { deps, decisionFn, getPromptResponders } = makeDeps({
+        responders: [UN_BIEN],
+      });
+      const authorizer = new LocalUserAuthorizer(deps);
+      expect(getPromptResponders).not.toHaveBeenCalled();
+
+      await authorizer.authorize(makeDetails());
+
+      expect(vi.mocked(decisionFn).mock.calls[0]?.[0].responders).toEqual([
+        UN_BIEN,
+      ]);
+    });
+
+    it("records a responder that withdrew, keyed by the ask", async () => {
+      const { deps, decisionFn, logger } = makeDeps();
+      const authorizer = new LocalUserAuthorizer(deps);
+
+      await authorizer.authorize(makeDetails());
+      vi.mocked(decisionFn).mock.calls[0]?.[0].onResponderWithdrew?.(
+        "un-bien",
+        "no answer",
+      );
+
+      expect(logger.review).toHaveBeenCalledWith("prompt_responder_withdrew", {
+        requestId: "req-123",
+        name: "un-bien",
+        cause: "no answer",
+      });
+    });
+
+    it("hands the prompt the queue's release signal", async () => {
+      const dialogs = new AskDialogQueue();
+      const { promise, resolve } =
+        Promise.withResolvers<PermissionPromptDecision>();
+      const decisionFn = vi
+        .fn<typeof requestPermissionDecision>()
+        .mockReturnValue(promise);
+      const { deps } = makeDeps({
+        dialogs,
+        requestPermissionDecision: decisionFn,
+      });
+      const authorizer = new LocalUserAuthorizer(deps);
+
+      void authorizer.authorize(makeDetails());
+      await settleMicrotasks();
+      const dismissed = decisionFn.mock.calls[0]?.[0].dismissed;
+      expect(dismissed?.aborted).toBe(false);
+
+      dialogs.releaseAll("the session ended");
+      expect(dismissed?.aborted).toBe(true);
+      resolve(APPROVED);
+    });
   });
 
   describe("notification notice", () => {
@@ -195,6 +276,7 @@ describe("LocalUserAuthorizer", () => {
             title: "pi \u2014 renamed",
             body: "Permission Required: read",
           },
+          ...PROMPT_WIRING,
         },
         "Permission Required",
         expect.anything(),
@@ -376,6 +458,7 @@ describe("LocalUserAuthorizer", () => {
             title: "pi \u2014 refactor-auth",
             body: "Permission Required (Subagent): read",
           },
+          ...PROMPT_WIRING,
         },
         "Permission Required (Subagent)",
         details.payload,

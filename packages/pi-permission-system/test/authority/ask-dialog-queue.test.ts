@@ -174,6 +174,35 @@ describe("AskDialogQueue", () => {
       await expect(decision).resolves.toBe("released: the session ended");
     });
 
+    it("aborts the signal handed to the in-flight presentation", async () => {
+      let signal: AbortSignal | undefined;
+      const head = makeAsk("a", presentations);
+      void queue.run((dismissed) => {
+        signal = dismissed;
+        return head.present();
+      }, released);
+      await settleMicrotasks();
+
+      expect(signal?.aborted).toBe(false);
+      queue.releaseAll("the session ended");
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it("leaves a settled ask's signal alone", async () => {
+      let signal: AbortSignal | undefined;
+      const head = makeAsk("a", presentations);
+      const decision = queue.run((dismissed) => {
+        signal = dismissed;
+        return head.present();
+      }, released);
+      await settleMicrotasks();
+      head.settle();
+      await decision;
+
+      queue.releaseAll("the session ended");
+      expect(signal?.aborted).toBe(false);
+    });
+
     it("presents an ask admitted after a release", async () => {
       const abandoned = makeAsk("a", presentations);
       const abandonedDecision = queue.run(abandoned.present, released);

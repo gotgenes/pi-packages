@@ -159,6 +159,20 @@
         "markdownDescription": "The name a chain link registered under through `PermissionsService.registerAuthorizer(name, authorize)` — not the npm package name. The first-party [`@gotgenes/pi-permission-model-judge`](https://www.npmjs.com/package/@gotgenes/pi-permission-model-judge) registers as `model-judge`.\n\nA name nothing registered is skipped fail-safe with a warning, so a typo means more prompting, never less."
       }
     },
+    "promptResponders": {
+      "description": "Names of registered prompt responders to mirror each ask prompt to while it shows, such as a remote-control extension relaying it to a phone. The first answer, local or remote, decides. A responder is shown nothing until it is named here. This is operator consent, not a security boundary.",
+      "markdownDescription": "Names of registered **prompt responders** to mirror each ask prompt to while it shows — for example a remote-control extension that relays it to a phone.\n\nThe local dialog still shows; the first answer, local or remote, decides, and the review log attributes a remote answer to the responder by name. Installing a responder grants it nothing: it is shown no prompt until you name it here.\n\nThis is operator consent, not a security boundary: an extension loaded in the same Pi process can reach the prompt by other means, so name only extensions you trust as much as the terminal.\n\nDefaults to an empty list (no responders).",
+      "default": [],
+      "examples": [["un-bien"]],
+      "maxItems": 1000,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The name a prompt responder registered under through PermissionsService.registerPromptResponder(name, responder), not a package name. A name nothing registered is skipped.",
+        "markdownDescription": "The name a prompt responder registered under through `PermissionsService.registerPromptResponder(name, responder)` — not the npm package name. A name nothing registered is skipped."
+      }
+    },
     "permission": {
       "type": "object",
       "properties": {

@@ -18,8 +18,13 @@ export interface AskDialogRelease {
  * out of its dependency type.
  */
 export interface AskDialogAdmission {
+  /**
+   * `present` is handed a signal that aborts if the ask is released while it
+   * is on screen, so the presentation can close what it opened (the dialog,
+   * and every surface mirroring it).
+   */
   run<T>(
-    present: () => Promise<T>,
+    present: (released: AbortSignal) => Promise<T>,
     released: (reason: string) => T,
   ): Promise<T>;
 }
@@ -62,7 +67,7 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
    * that decides and the queue does not know what it is presenting.
    */
   run<T>(
-    present: () => Promise<T>,
+    present: (released: AbortSignal) => Promise<T>,
     released: (reason: string) => T,
   ): Promise<T> {
     const ask = new AdmittedAsk(released);
@@ -75,7 +80,7 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
         return;
       }
       try {
-        ask.settle(await present());
+        ask.settle(await present(ask.signal));
       } catch (error) {
         ask.fail(error);
       } finally {
@@ -88,10 +93,10 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
   /**
    * Settle every outstanding ask with its own released value.
    *
-   * The tail is reset rather than chained on, because the in-flight ask's
-   * presentation is still pending in the host and nothing would ever settle
-   * it — a session that keeps running must not queue behind a dialog nobody
-   * can answer.
+   * The tail is reset rather than chained on: the in-flight ask's
+   * presentation is told to close through its signal, but the queue does not
+   * wait for it to — a session that keeps running must not queue behind a
+   * dialog that may never settle.
    */
   releaseAll(reason: string): void {
     const releasing = [...this.outstanding];
@@ -106,15 +111,17 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
 /**
  * One admitted ask and the promise its caller is holding.
  *
- * A release while a presentation is in flight leaves the host's own promise
- * pending, and it may resolve later; that late answer is discarded because the
- * caller's promise has already settled. `settled` is therefore read rather
- * than enforced — it is what lets the queue skip presenting an ask that was
- * released while it waited its turn.
+ * A release while a presentation is in flight settles the caller first and
+ * then aborts the presentation's signal, so the dialog and every surface
+ * mirroring it close; whatever the presentation answers afterwards is
+ * discarded because the caller's promise has already settled. `settled` is
+ * therefore read rather than enforced — it is what lets the queue skip
+ * presenting an ask that was released while it waited its turn.
  */
 class AdmittedAsk<T> {
   readonly decision: Promise<T>;
   private settled = false;
+  private readonly dismissal = new AbortController();
   private readonly resolve: (value: T) => void;
   private readonly reject: (error: unknown) => void;
 
@@ -139,7 +146,13 @@ class AdmittedAsk<T> {
     this.reject(error);
   }
 
+  /** Aborts when the ask is released, so its presentation can close. */
+  get signal(): AbortSignal {
+    return this.dismissal.signal;
+  }
+
   release(reason: string): void {
     this.settle(this.released(reason));
+    this.dismissal.abort();
   }
 }

@@ -56,6 +56,30 @@ If you are upgrading from a release that had it, see [migration/0796-remove-proc
 All types below are directly importable and type-check with `tsc` out of the box.
 `@gotgenes/pi-permission-system`'s published `exports` resolve `import type { … }` to a self-contained, bundled declaration file with no internal module references, so a downstream `tsconfig.json` needs no special path configuration.
 
+#### Reading the map without importing the package
+
+The map is a stable part of this API, for an extension that would rather not depend on `@gotgenes/pi-permission-system` — or that must not risk resolving a different copy of it than the one Pi loaded:
+
+```typescript
+const services = (globalThis as Record<symbol, unknown>)[
+  Symbol.for("@gotgenes/pi-permission-system:session-services")
+] as Map<string, PermissionsService> | undefined;
+const permissions = services?.get(sessionId);
+```
+
+- **Shape.**
+  A `Map` from session id to that node's `PermissionsService`, created by whichever node publishes first.
+  Renaming the key or changing the shape is a breaking change.
+- **Lifetime.**
+  A node adds its entry at `session_start`, before it emits `permissions:ready`, and removes it at `session_shutdown` only while it still holds that node's service, so a superseded `/reload` generation never removes its successor.
+  Take `sessionId` from the `permissions:ready` payload and resolve per use rather than caching the service.
+- **Read only.**
+  Never `set` or `delete` an entry: publication is this package's, and an entry you write would be read by every other consumer as that node's policy.
+- **Feature-detect.**
+  Members are added in minor releases, so check one before calling it, e.g. `typeof permissions?.registerPromptResponder === "function"`.
+
+Redeclare only the types you use (`PermissionsService`'s members, `PromptForResponder`, `PromptResponderAnswer`); their shapes follow the same semver as the rest of this API.
+
 ### API
 
 The `PermissionsService` interface:
@@ -328,6 +352,49 @@ The permission system does exactly that internally: a subagent child that is mis
 There is deliberately **no** equivalent reader for `registerAuthorizer`.
 A chain link returns a verdict, and live authority converges at the adjudicating node ([ADR 0007] §7) — inheriting one would run authority an operator's own extension exclusion removed.
 
+#### `registerPromptResponder`
+
+Mirror this node's ask prompt to another surface — a phone, a web view — while the local dialog shows, and answer it from there ([ADR 0017]).
+
+```typescript
+registerPromptResponder(name: string, responder: PromptResponder): () => void;
+
+interface PromptResponder {
+  present(
+    prompt: PromptForResponder,
+    signal: AbortSignal,
+  ): Promise<PromptResponderAnswer | undefined>;
+}
+```
+
+A responder is shown nothing until the operator names it in [`promptResponders`](configuration.md#prompt-responders).
+Then `present` is called for every prompt the node shows, concurrently with the dialog, whether or not your remote surface is attached — keep the prompt pending for a device that attaches later.
+The first answer, local or remote, decides:
+
+- **Your answer wins:** resolve `{ optionId, scope?, reason? }`; the dialog closes, and the review log records `decidedBy: { kind: "user", via: "responder", responder: name }`.
+- **Someone else answers first:** `signal` aborts; dismiss your remote surface.
+  It also aborts when the answer window expires or the session ends.
+- **You have no answer:** resolve `undefined`, or leave the promise pending; neither denies.
+
+`PromptForResponder` is `{ version: 1, requestId, title, message, request, agentName, options, scopeChoice? }`:
+
+| Field         | Meaning                                                                                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestId`   | Keys the ask in the review log, the `permissions:ui_prompt` broadcast, and the `permissions:decision` broadcast.                                                                                                        |
+| `message`     | The full text the `select` fallback shows, for a surface that renders text.                                                                                                                                             |
+| `request`     | The structured [`PromptRequestFacts`](#promptrequestfacts) the message describes.                                                                                                                                       |
+| `agentName`   | The subagent that raised a forwarded ask, or `null` for the session's own.                                                                                                                                              |
+| `options`     | `{ id, label, needsReason? }[]`, exactly as the dialog offers them: `approve`, `approveSession`, `approveSessionBoth` (when the ask offers both directions), `deny`, `denyWithReason`.                                  |
+| `scopeChoice` | Present on a forwarded ask that offers a session grant: `{ default: "subagent", labels: { subagent, servingSession } }`. Answer a session option with `scope` to choose; without it the grant covers the subagent only. |
+
+An answer naming an option the prompt did not offer, a `scope` on an ask with no scope choice, or a non-string `reason` is ignored: the responder withdraws, and the review log records `prompt_responder_withdrew` with the cause.
+
+Only a node that presents prompts uses a responder: a subagent relays its asks to the session serving it, so register on that session's service.
+A registration on a relaying node is accepted and recorded `prompt_responder_vacant`; one whose name the config does not name is accepted and recorded `prompt_responder_unconfigured`.
+One responder per name — a second registration throws.
+
+The operator's allowlist is consent, not authentication: an extension in the same process can reach the prompt by other means, so the allowlist cannot tell your registration from another under the same name.
+
 #### Subagent session registration
 
 Subagent registration is announcement-driven, and the spawner makes no service call.
@@ -573,7 +640,7 @@ That guarantee is what makes the ready event alone a sufficient registration sit
 A new session generation (`/reload`, `/new`, `/resume`) starts the cycle over: one emission at `session_start`, one at the first turn that follows.
 
 Guard your registration on the disposer you stored, as the example below does.
-An unguarded handler that calls `registerAuthorizer`, `registerToolInputFormatter`, or `registerToolAccessExtractor` on every emission hits the duplicate-registration throw on the second one.
+An unguarded handler that calls `registerAuthorizer`, `registerPromptResponder`, `registerToolInputFormatter`, or `registerToolAccessExtractor` on every emission hits the duplicate-registration throw on the second one.
 That throw is caught by Pi's event bus and reported on stderr — your first registration stays live — but the noise is avoidable, and it was already reachable before the latch existed, since `/reload` re-runs `session_start`.
 
 The payload carries plain facts about the node that emitted it, never a live capability: the bus announces, the locator provides.
@@ -612,3 +679,4 @@ Registering on _every_ node also stays the best practice for a formatter or extr
 
 [ADR 0007]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0007-model-judge-authorizer-chain-adr.md
 [ADR 0012]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0012-cross-node-extension-contract.md
+[ADR 0017]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0017-prompt-responders.md

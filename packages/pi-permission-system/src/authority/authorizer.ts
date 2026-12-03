@@ -16,6 +16,7 @@ import type {
   requestPermissionDecision,
 } from "./permission-prompt-component";
 import type { PromptPermissionDetails } from "./permission-prompter";
+import type { NamedPromptResponder } from "./prompt-responder";
 import type { SubagentDetector } from "./subagent-detection";
 import type { SubagentSessionRegistry } from "./subagent-registry";
 
@@ -138,6 +139,8 @@ export interface AuthorizerSelectionDeps {
   /** The forwarding timeout, read live so a config edit applies to the next ask. */
   getForwardingTimeoutMs: () => number;
   logger: DebugReviewLogger;
+  /** The configured prompt responders, read when each prompt opens; threaded into `LocalUserAuthorizer`. */
+  getPromptResponders: () => readonly NamedPromptResponder[];
 }
 
 /**
@@ -169,6 +172,8 @@ export function selectAuthorizer(
             name: ctx.sessionManager.getSessionName(),
             cwd: ctx.cwd,
           }),
+          getPromptResponders: deps.getPromptResponders,
+          logger: deps.logger,
         }),
         adjudicatesLocally: true,
       };
