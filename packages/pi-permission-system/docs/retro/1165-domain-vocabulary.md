@@ -90,6 +90,71 @@ The work rides the worktree and branch created for [#1124], whose plan was never
 - The branch's `issue-1124-` prefix does not match this issue, and `/ship` finds the branch by `issue-<N>-*`, so it needs renaming before `/ship 1165` can see it; the worktree directory stays `issue-1124`, so `/ship`'s `worktree-rm.sh 1165` teardown will not find it.
 - The branch also carries the [#1164] roadmap disposition commit from the side exploration, which lands with this work.
 
+## Stage: Final Retrospective (2026-12-05T18:59:58Z)
+
+### Session summary
+
+The root session fast-forward-merged `issue-1165-domain-vocabulary` (`8cdaf33a` → `480517d4`), passed lint, `fallow dead-code`, and CI, closed this issue with bf08260 as the anchor commit, and released `pi-permission-system-v46.1.1`.
+The worktree teardown did not run: the worktree directory is still `issue-1124`, so `worktree-rm.sh 1165` cannot find it, and the gate asking whether to remove it went unanswered when the operator moved on to this retro.
+The synthesis spans all four peer stages, read from the one peer transcript that carries them (2,907 rendered lines, renamed from `#1124 Planning` to `#1165 Vocabulary`, `Build`, and `Sync`).
+
+### Observations
+
+#### What went well
+
+- The peer's sync stage predicted both identity mismatches (the branch name and the worktree directory) before the ship, so the ship read them from the breadcrumb instead of discovering them at the teardown.
+- The `Peer session transcript` path in the sync breadcrumb found the session after its display name changed three times; a lookup by issue number (`list_session_files` on `…/issue-1165`) returns nothing, because Pi keys session files by working directory, not by name.
+- The vocabulary session turned a stalled design gate into a filed issue, a plan, and a landed glossary and domain model in one peer session, with every term confirmed at a gate.
+
+#### What caused friction
+
+- `other` (work reattributed to a new issue inside an existing worktree) — the operator reattributed the #1124 planning session's work to this issue, but the directory, the branch, and the session file all stayed keyed to 1124.
+  The branch needed a rename at sync (one extra gate), the ship's `worktree-rm.sh 1165` cannot find the `issue-1124` directory, and the session cannot be found by this issue's number.
+  Self-identified by the peer at sync.
+  Impact: one extra gate at sync, one unresolved teardown gate at ship; no rework.
+- `judgment` — the external-system comparison (AWS IAM, Cedar, XACML, OPA) came after the operator had already chosen a broad "policy", and it reversed that choice.
+  `packages/pi-permission-system/docs/retro/0863-interpreter-inline-script-role.md` records the same call: the operator asked about prior art only after the plan was committed, and the answer abandoned the plan.
+  Operator-caught both times.
+  Impact: one reversed vocabulary decision mid-gate; no committed rework.
+- `judgment` — pre-completion review ran four rounds, and rounds 2 and 3 were about one sentence that enumerated the gates raising no request; each fix enumerated again, and each round found a case it missed.
+  Stating the rule ("each gate judges for itself") with one verified example passed.
+  Self-identified at round 3.
+  Impact: two extra review rounds and two `docs:` commits (2950a19, 2408b08).
+- `rule-ignored` (mechanism fired) — `ask_user` was blocked for a message with no text block three times: twice in the peer (`Where to go from here`, `Phase 16 dispositions`) and once in the ship's teardown gate.
+  The `clarification-gates` skill was loaded each time, and the `ask-user-text-first.ts` guard caught each one.
+  Impact: one retry each; the ship's plain-text retry went unanswered.
+- `slip` (mechanism fired) — `cd packages/pi-permission-system` was denied by the `cd packages/*` rule once in the peer's planning and once in the ship's close-comment research.
+  Impact: one re-run each.
+
+#### What the operator steered
+
+- `steer:fact`: "We can ammend or replace ADRs.", after the agent proposed a `channel` field beside the published `origin` string to stay within ADR 0016 K5.
+- `steer:choice`: "If we think about external systems, like AWS IAM, how do they use "policy"?", after the agent had laid out the broad and narrow readings of "policy"; the follow-up "I wish I had thought to compare to external systems earlier" reversed the broad choice.
+  Reach unstated.
+- `steer:choice`: "Option two.
+  I think a composed policy is the totality.", then "I guess leave it undefined and stick with composed for now.", on whether "effective policy" names the totality.
+  Reach unstated.
+- `steer:choice`: "Let's tackle 1 through 3 and leave 4 through 8 open; this has carried on a long time.", after the agent listed eight open terms.
+  Reach unstated.
+- `steer:choice`: "Go ahead and file a vocabulary issue and reattribute this work to that issue..", which the agent had recommended (file first, then plan #1124); the reattribution half is what left the worktree keyed to 1124.
+  Reach unstated.
+- `steer:choice`: "All of these look good except access, which seems awkward, at this moment.", against the agent's proposed checking-side term "access".
+  Reach unstated.
+
+No earlier `steer:choice` in `docs/retro` or `packages/*/docs/retro` states any of these choices.
+
+### Diagnostic details
+
+- **Model-performance correlation** — every turn in the peer session, all four `pre-completion-reviewer` runs (60, 27, 19, and 11 turns), and this root session ran on `anthropic/claude-opus-5-5`.
+  The reviewers' work (verifying prose claims about gate code paths against source) is judgment-heavy, so the model fits.
+- **Escalation-delay tracking** — the review loop spent three rounds on one sentence's enumeration before changing strategy from listing cases to stating the rule; no single tool-call stretch exceeded five calls on one error.
+- **Unused-tool detection** — the first external-system comparison was made from memory; `radius_web_search` was available then and was used only at build time, where it dropped OPA's `input`, IAM permissions boundaries, and XACML's PIP and PAP as unconfirmed.
+
+### Changes made
+
+1. `.pi/skills/clarification-gates/SKILL.md` § The option space: before a gate on a domain term, a policy model, or a config shape, show how established systems name or shape it, checked against their docs.
+2. Completed the ship's deferred teardown with `scripts/worktree-rm.sh 1124 --delete-branch`, which removed the `issue-1124` worktree and deleted `issue-1165-domain-vocabulary`.
+
 [#481]: https://github.com/gotgenes/pi-packages/issues/481
 [#1119]: https://github.com/gotgenes/pi-packages/issues/1119
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120

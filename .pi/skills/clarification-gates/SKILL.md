@@ -41,6 +41,7 @@ When every option shares a premise — the same object grown, the same represent
 A shape the issue prescribes is such a premise: six files, five, or a subdirectory all assume a split that `describe` blocks in one file might replace.
 When the change adopts a third-party artifact, that artifact's own decomposition — its config surface, its precedence order, its field set — is a premise like any other.
 Derive the option space from the problem, then check the contribution against it.
+Before a gate on a domain term, a policy model, or a config shape, show how two or three established systems name or shape it, checked against their docs, as part of the substance.
 Mark `recommended` on the option your own substance supports: when the evidence you presented shows a no-mechanism option meets the goal, recommending a mechanism requires naming the gap it closes.
 The mirror holds: when that evidence shows the cheap option misses the goal, recommending it anyway requires naming why the residual is acceptable.
 An option that files on a third-party tracker names that tracker's issue template and any stated policy on AI-written submissions: read both (`gh api repos/<o>/<r>/contents/.github/ISSUE_TEMPLATE`, `CONTRIBUTING.md`) before the gate.
