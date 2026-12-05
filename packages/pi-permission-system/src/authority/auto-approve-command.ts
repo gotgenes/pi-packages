@@ -4,6 +4,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { AdjudicationRole } from "./authorizer-selection";
 import type { AutoApproval, AutoApproveScope } from "./auto-approval";
+import type { AutoApproveSetter } from "./decision-source";
 
 /** The command's name, inside the package's `/permission-system:` namespace. */
 export const AUTO_APPROVE_COMMAND = "permission-system:auto-approve";
@@ -124,7 +125,22 @@ export function handleAutoApproveCommand(
   ctx: AutoApproveCommandContext,
   controller: AutoApproveCommandController,
 ): void {
-  const request = parseAutoApproveArgs(args);
+  applyAutoApprove(parseAutoApproveArgs(args), ctx, controller, "command");
+}
+
+/**
+ * Carry out one parsed request, recording `setter` as what asked for it.
+ *
+ * The command and the toggle shortcut share this step so their notify text, the
+ * relaying-session warning, and the status-bar sync cannot drift apart; only the
+ * setter, and so the provenance the review log reports, differs.
+ */
+export function applyAutoApprove(
+  request: AutoApproveRequest,
+  ctx: AutoApproveCommandContext,
+  controller: AutoApproveCommandController,
+  setter: AutoApproveSetter,
+): void {
   const { approval } = controller;
   switch (request.kind) {
     case "usage":
@@ -138,7 +154,7 @@ export function handleAutoApproveCommand(
       return;
     case "on":
       for (const scope of request.scopes) {
-        approval.enable(scope, "command");
+        approval.enable(scope, setter);
       }
       break;
     case "off":

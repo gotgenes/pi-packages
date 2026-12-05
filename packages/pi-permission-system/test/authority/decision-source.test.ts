@@ -52,6 +52,7 @@ describe("asDecisionSource", () => {
       { kind: "auto_approve", setter: "flag", scope: "own" },
       { kind: "auto_approve", setter: "command", scope: "forwarded" },
       { kind: "auto_approve", setter: "command", scope: "agent" },
+      { kind: "auto_approve", setter: "shortcut", scope: "own" },
       { kind: "infrastructure_read" },
       {
         kind: "unavailable",
