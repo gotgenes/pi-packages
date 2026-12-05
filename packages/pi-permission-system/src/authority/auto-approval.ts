@@ -113,12 +113,16 @@ export class AutoApproval
 
   /**
    * The modal's toggle: on turns this node's own and forwarded asks on, off
-   * turns every scope off; either way the command is the setter.
+   * turns every scope off; the caller names the setter.
    */
-  setAll(on: boolean, sink: AutoApproveStatusSink): void {
+  setAll(
+    on: boolean,
+    sink: AutoApproveStatusSink,
+    setter: AutoApproveSetter = "command",
+  ): void {
     if (on) {
-      this.enable({ kind: "own" }, "command");
-      this.enable({ kind: "forwarded" }, "command");
+      this.enable({ kind: "own" }, setter);
+      this.enable({ kind: "forwarded" }, setter);
     } else {
       this.disable();
     }

@@ -17,8 +17,10 @@
 /** Which human-facing surface the operator answered on. */
 export type UserDecisionSurface = "dialog" | "select";
 
-/** What turned auto-approve on: the `--auto-approve` launch flag, or the session command. */
-export type AutoApproveSetter = "flag" | "command";
+/** What turned auto-approve on: the `--auto-approve` launch flag, the
+ * `/permission-system:auto-approve` command (or the modal row that drives it),
+ * or this session's toggle shortcut. */
+export type AutoApproveSetter = "flag" | "command" | "shortcut";
 
 /**
  * Which asks an auto-approve scope covers: this node's own, every forwarded
@@ -299,6 +301,7 @@ const AUTHORIZER_VERDICTS = ["allow", "deny"] as const;
 const AUTO_APPROVE_SETTERS = [
   "flag",
   "command",
+  "shortcut",
 ] as const satisfies readonly AutoApproveSetter[];
 
 const AUTO_APPROVE_SCOPE_KINDS = [

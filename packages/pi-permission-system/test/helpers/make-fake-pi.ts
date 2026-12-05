@@ -14,6 +14,8 @@
  * - `handlers` — every `pi.on(event, handler)` registration, keyed by event
  *   name, so a test can assert completeness and fire handlers.
  * - `commands` — every `pi.registerCommand(name, …)` registration.
+ * - `shortcuts` — every `pi.registerShortcut(key, …)` registration, keyed by
+ *   the key id.
  * - `fire(event, input, ctx)` — drive a registered handler; resolves to its
  *   (possibly async) result.
  *
@@ -41,6 +43,8 @@ export interface FakePi {
   commands: Map<string, unknown>;
   /** Every `pi.registerFlag(name, …)` registration, keyed by flag name. */
   flags: Map<string, unknown>;
+  /** Every `pi.registerShortcut(key, …)` registration, keyed by key id. */
+  shortcuts: Map<string, unknown>;
   /**
    * Drive a registered handler; resolves to its (possibly async) result.
    *
@@ -82,12 +86,14 @@ export function makeFakePi(options: MakeFakePiOptions = {}): FakePi {
   const handlers = new Map<string, RecordedHandler>();
   const commands = new Map<string, unknown>();
   const flags = new Map<string, unknown>();
+  const shortcuts = new Map<string, unknown>();
 
   return {
     events,
     handlers,
     commands,
     flags,
+    shortcuts,
     fire(event, input, ctx): Promise<unknown> {
       const handler = handlers.get(event);
       if (!handler) {
@@ -111,6 +117,9 @@ export function makeFakePi(options: MakeFakePiOptions = {}): FakePi {
     },
     registerFlag(name: string, optionsArg: unknown): void {
       flags.set(name, optionsArg);
+    },
+    registerShortcut(shortcut: string, optionsArg: unknown): void {
+      shortcuts.set(shortcut, optionsArg);
     },
     // Pi answers only a flag the extension registered, so an unregistered
     // name reads `undefined` here too.

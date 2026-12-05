@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentDir, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { PURE_READER_CORE } from "#src/access-intent/bash/command-effects";
@@ -12,6 +13,7 @@ import {
 import { AuthorizerSelection } from "#src/authority/authorizer-selection";
 import { AutoApproval } from "#src/authority/auto-approval";
 import { registerAutoApproveCommand } from "#src/authority/auto-approve-command";
+import { registerAutoApproveShortcut } from "#src/authority/auto-approve-shortcut";
 import { ChildNodeAudit } from "#src/authority/child-node-audit";
 import { ForwardedRequestServer } from "#src/authority/forwarded-request-server";
 import {
@@ -292,6 +294,14 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     approval: autoApproval,
     role: authorizerSelection,
   });
+  // The toggle shortcut is the third setter. Its key comes from
+  // `keybindings.json` because core cannot map an id the package invents, and
+  // it is read here: `pi.registerShortcut()` can be called from nowhere else.
+  const autoApproveShortcut = registerAutoApproveShortcut(
+    pi,
+    { approval: autoApproval, role: authorizerSelection },
+    join(agentDir, "keybindings.json"),
+  );
 
   // Explicitly annotated to break a type-inference cycle: the selection's
   // `getPermissionQuery` thunk closes over this service, and the service's
@@ -420,9 +430,15 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     gateRunner,
   );
 
-  pi.on("session_start", (event, ctx) =>
-    lifecycle.handleSessionStart(event, ctx),
-  );
+  // The shortcut's fallback notice drains here, not where it is computed: the
+  // factory has no context to notify through, so a warning there would reach
+  // the debug log alone. A second `session_start` registration is not an option
+  // either, since the harness keys handlers by event name.
+  pi.on("session_start", (event, ctx) => {
+    const started = lifecycle.handleSessionStart(event, ctx);
+    autoApproveShortcut.reportFallback(ctx);
+    return started;
+  });
   pi.on("resources_discover", (event, ctx) =>
     lifecycle.handleResourcesDiscover(event, ctx),
   );
