@@ -17,9 +17,11 @@
 /** Which human-facing surface the operator answered on. */
 export type UserDecisionSurface = "dialog" | "select";
 
-/** What turned auto-approve on: the `--auto-approve` launch flag, the
+/**
+ * What turned auto-approve on: the `--auto-approve` launch flag, the
  * `/permission-system:auto-approve` command (or the modal row that drives it),
- * or this session's toggle shortcut. */
+ * or this session's toggle shortcut.
+ */
 export type AutoApproveSetter = "flag" | "command" | "shortcut";
 
 /**
