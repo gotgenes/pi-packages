@@ -6,6 +6,9 @@ dist/
 node_modules/
 .pi/npm/
 
+# In-flight agent plan notes (published plans live in <package>/docs/plans/)
+.pi/plans/
+
 # Logs
 logs/
 *.log
