@@ -452,10 +452,23 @@ Auto-approve allows an `ask` instead of prompting for it, after every configured
 A `deny` still denies: a rule's `deny` decides before anything is asked, and a link's `deny` stands because the links run first.
 It is set for one session, in memory, and never read from or written to a file.
 
-Two things turn it on:
+Three things turn it on:
 
 - the `--auto-approve` launch flag, which covers this session's own asks and every ask its subagents forward to it;
-- the `/permission-system:auto-approve` command, or the "Auto-approve (this session)" row of the `/permission-system` modal.
+- the `/permission-system:auto-approve` command, or the "Auto-approve (this session)" row of the `/permission-system` modal;
+- the `ctrl+alt+y` toggle, which turns this session's own asks and every forwarded ask on when nothing is on, and every scope off when anything is.
+
+The toggle's key is yours to choose, in `~/.pi/agent/keybindings.json`, under an id the package owns.
+
+```json
+{
+  "permission.autoApprove": "ctrl+alt+y"
+}
+```
+
+A list picks its first entry, and nothing else is consulted when that entry is unusable.
+Pi cannot hand an extension its own keybinding, so this file is read once as the extension loads.
+An unreadable file, or a key that Pi's own grammar rejects, leaves the session on `ctrl+alt+y` and warns once at the next session start, rather than leaving a key that does nothing.
 
 Pi reads the word after a flag as the flag's value when it does not start with `-`, so `pi --auto-approve "fix the bug"` swallows the prompt.
 Write the flag alone, after the prompt (`pi "fix the bug" --auto-approve`), or before another option (`pi --auto-approve -p "fix the bug"`).
@@ -477,7 +490,7 @@ The status bar shows `auto-approve` while any scope is on.
 A subagent's asks are answered by the session serving it, so set auto-approve there; a subagent's own setting does not apply while it relays its asks, and the command warns when you set it in such a session.
 A session without a UI (`pi -p`, RPC) serves its subagents while auto-approve covers forwarded asks, so `pi -p --auto-approve` answers them.
 
-The review log records an auto-approved ask as `permission_request.waiting` then `permission_request.approved`, with `decidedBy: { "kind": "auto_approve", "setter": "flag" | "command", "scope": "own" | "forwarded" | "agent" }`; the `permissions:decision` event reports `resolution: "auto_approved"` and the origin of the rule that asked.
+The review log records an auto-approved ask as `permission_request.waiting` then `permission_request.approved`, with `decidedBy: { "kind": "auto_approve", "setter": "flag" | "command" | "shortcut", "scope": "own" | "forwarded" | "agent" }`; the `permissions:decision` event reports `resolution: "auto_approved"` and the origin of the rule that asked.
 A served ask appears in the serving session's log as `forwarded_permission.prompted` then `forwarded_permission.approved` with the same `decidedBy`.
 
 Auto-approve replaced `yoloMode`, which rewrote every `ask` to `allow` before the links ran, so no link ever saw an ask under it, and which the modal saved to the global file, where it reached every running session.
