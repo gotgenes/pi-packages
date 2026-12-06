@@ -205,6 +205,18 @@ describe("normalizePermissionSystemConfig", () => {
     expect("authorizerChain" in result).toBe(false);
   });
 
+  it("includes promptResponders when provided", () => {
+    const result = normalizePermissionSystemConfig({
+      promptResponders: ["un-bien"],
+    });
+    expect(result.promptResponders).toEqual(["un-bien"]);
+  });
+
+  it("omits promptResponders when absent", () => {
+    const result = normalizePermissionSystemConfig({});
+    expect("promptResponders" in result).toBe(false);
+  });
+
   it("includes permissionDialogKeys when provided", () => {
     const result = normalizePermissionSystemConfig({
       permissionDialogKeys: { approve: "1", deny: "4" },

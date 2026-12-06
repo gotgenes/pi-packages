@@ -40,6 +40,11 @@ import {
   reducePrompt,
   visibleActions,
 } from "./permission-prompt-decision";
+import {
+  askPromptResponders,
+  buildPromptForResponder,
+  type NamedPromptResponder,
+} from "./prompt-responder";
 
 /**
  * Inline `ctx.ui.custom` permission dialog for TUI sessions.
@@ -67,6 +72,14 @@ export interface PermissionPromptView extends PromptPreferences {
   ui: PermissionPromptUi;
   /** What the inline dialog's terminal notification says; the fallback ignores it. */
   notice: PromptNotice;
+  /** Keys the ask for the responders it is mirrored to. */
+  requestId?: string;
+  /** The configured prompt responders this prompt is mirrored to, in config order. */
+  responders?: readonly NamedPromptResponder[];
+  /** Aborts when the ask is released while shown; closes the dialog and every responder. */
+  dismissed?: AbortSignal;
+  /** Records a responder that withdrew without deciding, and why. */
+  onResponderWithdrew?: (name: string, cause: string) => void;
 }
 
 /** Live prompt-behavior preferences read at prompt time (see `doublePressToConfirm`). */
@@ -106,14 +119,89 @@ export async function requestPermissionDecision(
 ): Promise<PermissionPromptDecision> {
   const window = AnswerWindow.open(view.promptTimeoutMs);
   const surface = chooseDecisionSurface(view, title, payload, options);
+  const responders = view.responders ?? [];
+  // The race's own signal: aborted on every close, so the losing surfaces — the
+  // dialog after a remote answer, every responder after any answer — dismiss.
+  const race = responders.length > 0 ? new AbortController() : undefined;
+  const dismissal = composeSignals([
+    window.signal,
+    view.dismissed,
+    race?.signal,
+  ]);
+  const clock: DialogClock = {
+    signal: dismissal,
+    get pendingTimeoutMs() {
+      return window.pendingTimeoutMs;
+    },
+    engage: () => {
+      window.engage();
+    },
+  };
   try {
-    const answer = await surface.ask(window);
-    return answer === undefined
-      ? window.expiredDecision()
-      : attributeToHuman(answer, surface.via);
+    const local = surface
+      .ask(clock)
+      .then((answer) => ({ by: "local" as const, answer }));
+    const remote = race
+      ? askPromptResponders(
+          responders,
+          buildPromptForResponder({
+            requestId: view.requestId ?? "",
+            title,
+            message: renderFallbackMessage(view, payload),
+            request: payload.request,
+            agentName: payload.request.requester.forwarded
+              ? payload.request.requester.agentName
+              : null,
+            options,
+          }),
+          dismissal ?? race.signal,
+          view.onResponderWithdrew ?? (() => {}),
+        ).then((win) =>
+          win ? { by: "remote" as const, win } : new Promise<never>(() => {}),
+        )
+      : new Promise<never>(() => {});
+    const winner = await Promise.race([local, remote]);
+    if (winner.by === "remote") {
+      const decidedBy: DecisionSource = {
+        kind: "user",
+        via: "responder",
+        responder: winner.win.responder,
+      };
+      return { ...winner.win.decision, decidedBy };
+    }
+    if (winner.answer !== undefined) {
+      return attributeToHuman(winner.answer, surface.via);
+    }
+    return view.dismissed?.aborted
+      ? RELEASED_WHILE_SHOWN
+      : window.expiredDecision();
   } finally {
+    race?.abort();
     window.close();
   }
+}
+
+/**
+ * The decision a prompt answers when its ask was released while it was shown.
+ *
+ * The queue has already settled the caller with its own released decision, so
+ * this value is discarded; it exists so a release on a prompt with no answer
+ * window does not reach `expiredDecision`, which has no window to blame.
+ */
+const RELEASED_WHILE_SHOWN: PermissionPromptDecision = {
+  approved: false,
+  state: "denied",
+  confirmationUnavailable: true,
+  decidedBy: { kind: "unavailable", reason: "the prompt was released" },
+};
+
+/** One signal for every defined source, or `undefined` when there is none. */
+function composeSignals(
+  signals: readonly (AbortSignal | undefined)[],
+): AbortSignal | undefined {
+  const present = signals.filter((signal) => signal !== undefined);
+  if (present.length <= 1) return present[0];
+  return AbortSignal.any(present);
 }
 
 /**
@@ -163,20 +251,31 @@ function askThroughFallback(
   options: RequestPermissionOptions | undefined,
   signal: AbortSignal | undefined,
 ): Promise<UnattributedDecision | undefined> {
-  // The fallback renders once and cannot re-render, so it neither paints nor
-  // offers an expansion; it substitutes a nominal width for the terminal size
-  // it is never told, and the host's own select wraps from there.
-  const rendered = renderPromptDialog(payload, {
-    ...view.budget,
-    width: FALLBACK_RENDER_WIDTH,
-  });
   return requestPermissionDecisionFromUi(
     view.ui,
     title,
-    rendered.lines.join("\n"),
+    renderFallbackMessage(view, payload),
     options,
     signal,
   );
+}
+
+/**
+ * The ask as one block of text, for a surface that renders text once: the
+ * `select` fallback and every prompt responder.
+ *
+ * It renders once and cannot re-render, so it neither paints nor offers an
+ * expansion; it substitutes a nominal width for the terminal size it is never
+ * told, and the receiving surface wraps from there.
+ */
+function renderFallbackMessage(
+  view: PermissionPromptView,
+  payload: PromptPayload,
+): string {
+  return renderPromptDialog(payload, {
+    ...view.budget,
+    width: FALLBACK_RENDER_WIDTH,
+  }).lines.join("\n");
 }
 
 function attributeToHuman(

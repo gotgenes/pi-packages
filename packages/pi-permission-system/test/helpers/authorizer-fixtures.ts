@@ -137,6 +137,7 @@ export function makeAuthorizerSelectionDeps(
         decidedBy: DECIDED_BY_HUMAN,
       }),
     forwardingDir: overrides.forwardingDir ?? "/tmp/forwarding",
+    getPromptResponders: overrides.getPromptResponders ?? (() => []),
     registry: overrides.registry,
     serving:
       overrides.serving ??
