@@ -146,6 +146,21 @@ describe("visibleSkillPromptEntries", () => {
     ]);
   });
 
+  test("carries the floor that rewrote the rule a skill resolved to", () => {
+    const input = availableSkillsSection("alpha");
+    const manager: SkillPermissionChecker = {
+      checkPermission: () => ({
+        toolName: "skill",
+        state: "ask",
+        source: "skill",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+        ruleFloor: "fail-closed",
+      }),
+    };
+    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    expect(entries.map((e) => e.ruleFloor)).toEqual(["fail-closed"]);
+  });
+
   test("classifies every catalogue in the prompt", () => {
     const input = `${availableSkillsSection("alpha")}\n${availableSkillsSection("beta")}`;
     const manager = makeManager("allow", { beta: "deny" });

@@ -114,6 +114,17 @@ describe("describeSkillReadGate", () => {
     });
   });
 
+  it("carries the floor that rewrote the rule the skill entry resolved to", () => {
+    const result = describeSkillReadGate(makeTcc(), normalizer, () => [
+      makeSkillEntry({ state: "ask", ruleFloor: "fail-closed" }),
+    ]);
+    expect(result?.preResolved).toEqual({
+      state: "ask",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
+      ruleFloor: "fail-closed",
+    });
+  });
+
   it("carries the origin of the rule the skill entry resolved to", () => {
     const result = describeSkillReadGate(makeTcc(), normalizer, () => [
       makeSkillEntry({

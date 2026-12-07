@@ -48,6 +48,25 @@ describe("preResolvedCheckOf", () => {
     });
   });
 
+  it("reports the floor preResolved carries", () => {
+    const descriptor = makeDescriptor({
+      surface: "skill",
+      preResolved: {
+        state: "ask",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+        ruleFloor: "fail-closed",
+      },
+    });
+
+    expect(preResolvedCheckOf(descriptor)).toEqual({
+      state: "ask",
+      toolName: "skill",
+      source: "tool",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
+      ruleFloor: "fail-closed",
+    });
+  });
+
   it("returns null when the descriptor resolves nothing itself", () => {
     expect(preResolvedCheckOf(makeDescriptor())).toBeNull();
   });

@@ -56,6 +56,8 @@ export interface GateDescriptor {
     state: PermissionState;
     /** The rule origin of the rule that resolved `state`. */
     origin: PermissionCheckResult["origin"];
+    /** Set when the fail-closed floor rewrote that rule. */
+    ruleFloor?: PermissionCheckResult["ruleFloor"];
   };
   /**
    * When set, the runner uses this pre-computed check result directly
@@ -126,6 +128,9 @@ export function preResolvedCheckOf(
       toolName: descriptor.surface,
       source: "tool",
       origin: descriptor.preResolved.origin,
+      ...(descriptor.preResolved.ruleFloor === undefined
+        ? {}
+        : { ruleFloor: descriptor.preResolved.ruleFloor }),
     };
   }
   return null;

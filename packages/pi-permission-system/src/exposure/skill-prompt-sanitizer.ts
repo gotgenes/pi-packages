@@ -35,6 +35,8 @@ export type SkillPromptEntry = {
   state: PermissionState;
   /** The rule origin of the rule the skill resolved to. */
   origin: PermissionCheckResult["origin"];
+  /** Set when the fail-closed floor rewrote that rule. */
+  ruleFloor?: PermissionCheckResult["ruleFloor"];
   normalizedLocation: string;
   normalizedBaseDir: string;
 };
@@ -115,7 +117,10 @@ export function parseAllSkillPromptSections(
 }
 
 /** What a skill resolved to: the action and the origin of the rule that set it. */
-type SkillPermission = Pick<PermissionCheckResult, "state" | "origin">;
+type SkillPermission = Pick<
+  PermissionCheckResult,
+  "state" | "origin" | "ruleFloor"
+>;
 
 function resolveSkillPermission(
   skillName: string,
@@ -128,19 +133,20 @@ function resolveSkillPermission(
     return cached;
   }
 
-  const { state, origin } = permissionManager.checkPermission(
+  const { state, origin, ruleFloor } = permissionManager.checkPermission(
     "skill",
     { name: skillName },
     agentName ?? undefined,
   );
-  const permission = { state, origin };
+  const permission: SkillPermission =
+    ruleFloor === undefined ? { state, origin } : { state, origin, ruleFloor };
   cache.set(skillName, permission);
   return permission;
 }
 
 function createResolvedSkillEntry(
   entry: ParsedSkillPromptEntry,
-  { state, origin }: SkillPermission,
+  { state, origin, ruleFloor }: SkillPermission,
   normalizer: PathNormalizer,
 ): SkillPromptEntry {
   return {
@@ -149,6 +155,7 @@ function createResolvedSkillEntry(
     location: entry.location,
     state,
     origin,
+    ...(ruleFloor === undefined ? {} : { ruleFloor }),
     normalizedLocation: normalizer.comparableValue(entry.location),
     normalizedBaseDir: normalizer.comparableValue(dirname(entry.location)),
   };

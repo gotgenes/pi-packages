@@ -71,6 +71,9 @@ export function describeSkillReadGate(
     preResolved: {
       state: matchedSkill.state,
       origin: matchedSkill.origin,
+      ...(matchedSkill.ruleFloor === undefined
+        ? {}
+        : { ruleFloor: matchedSkill.ruleFloor }),
     },
   };
 }
