@@ -135,6 +135,50 @@ describe("FilePolicyLoader.loadScopes", () => {
     ]);
   });
 
+  describe("the file each scope names", () => {
+    it("names each config file, and the running agent's definition file", () => {
+      const {
+        loader,
+        globalConfigPath,
+        globalLocalConfigPath,
+        agentsDir,
+        projectConfigPath,
+        projectLocalConfigPath,
+      } = makeLoader({
+        projectConfig: {},
+        projectAgents: { coder: "---\nname: coder\n---\n" },
+      });
+      const projectAgentsDir = join(
+        join(globalConfigPath, ".."),
+        "project-agents",
+      );
+      expect(
+        loader.loadScopes("coder").map(({ name, file }) => [name, file]),
+      ).toEqual([
+        ["global", globalConfigPath],
+        ["global-local", globalLocalConfigPath],
+        ["project", projectConfigPath],
+        ["project-local", projectLocalConfigPath],
+        ["agent", join(agentsDir, "coder.md")],
+        ["project-agent", join(projectAgentsDir, "coder.md")],
+      ]);
+    });
+
+    it("names no file for a scope with no location", () => {
+      const { loader } = makeLoader();
+      expect(
+        loader.loadScopes().map(({ name, file }) => [name, file !== null]),
+      ).toEqual([
+        ["global", true],
+        ["global-local", true],
+        ["project", false],
+        ["project-local", false],
+        ["agent", false],
+        ["project-agent", false],
+      ]);
+    });
+  });
+
   it("marks a rejected global file invalid", () => {
     const { loader } = makeLoader({ globalConfig: { debugLo: true } });
     expect(scopeConfig(loader, "global").invalid).toBe(true);

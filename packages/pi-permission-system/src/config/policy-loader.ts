@@ -73,15 +73,30 @@ export type ResolvedPolicyPaths = readonly ResolvedScopePath[];
 // PolicyLoader interface
 // ---------------------------------------------------------------------------
 
-/** One config scope's contribution to an agent's policy. */
-export interface PolicyScope {
+/**
+ * One config scope's contribution to an agent's policy.
+ *
+ * `file` is the policy file the scope is read from, present or not. A scope
+ * with no location (no project is configured, no agent is running) has no
+ * file and, by construction, holds nothing, so a scope holding rules always
+ * names the file they came from.
+ */
+export type PolicyScope = {
   readonly name: ScopeName;
-  readonly config: ScopeConfig;
   /**
    * Whether an invalid file at this scope floors the composed policy
    * `allow`→`ask` (#646). False for a scope nothing is inherited beneath.
    */
   readonly floorsWhenInvalid: boolean;
+} & (
+  | { readonly file: string; readonly config: ScopeConfig }
+  | { readonly file: null; readonly config: EmptyScopeConfig }
+);
+
+/** The config of a scope with no location: no rules, never invalid. */
+interface EmptyScopeConfig {
+  readonly permission?: undefined;
+  readonly invalid?: undefined;
 }
 
 /**
@@ -286,21 +301,22 @@ class ConfigFileScopeSource implements ScopeSource {
   ) {}
 
   scope(): PolicyScope {
+    const { name, floorsWhenInvalid } = this;
+    if (this.path === null) {
+      return { name, floorsWhenInvalid, file: null, config: {} };
+    }
     return {
-      name: this.name,
-      config: this.load(),
-      floorsWhenInvalid: this.floorsWhenInvalid,
+      name,
+      floorsWhenInvalid,
+      file: this.path,
+      config: this.load(this.path),
     };
   }
 
-  private load(): ScopeConfig {
-    if (!this.path) {
-      return {};
-    }
-
+  private load(path: string): ScopeConfig {
     // Keyed on the stamp the reader parsed at, so the two caches cannot
     // disagree about which version of the file this is.
-    const { stamp, config, issues } = this.configFiles.read(this.path);
+    const { stamp, config, issues } = this.configFiles.read(path);
     if (this.cache?.stamp === stamp) {
       return this.cache.value;
     }
@@ -332,6 +348,7 @@ class ConfigFileScopeSource implements ScopeSource {
  * frontmatter, one file per agent name under a directory.
  */
 class AgentFileScopeSource implements ScopeSource {
+  /** Keyed by the agent's definition file. */
   private readonly cache = new Map<string, FileCacheEntry<ScopeConfig>>();
 
   constructor(
@@ -341,21 +358,27 @@ class AgentFileScopeSource implements ScopeSource {
   ) {}
 
   scope(agentName?: string): PolicyScope {
+    const { name, floorsWhenInvalid } = this;
+    const file = this.fileFor(agentName);
+    if (file === null) {
+      return { name, floorsWhenInvalid, file: null, config: {} };
+    }
     return {
-      name: this.name,
-      config: this.load(agentName),
-      floorsWhenInvalid: this.floorsWhenInvalid,
+      name,
+      floorsWhenInvalid,
+      file,
+      config: this.load(file),
     };
   }
 
-  private load(agentName?: string): ScopeConfig {
-    if (!this.dir || !agentName) {
-      return {};
-    }
+  /** The running agent's definition file, or `null` with no dir or agent. */
+  private fileFor(agentName?: string): string | null {
+    return this.dir && agentName ? join(this.dir, `${agentName}.md`) : null;
+  }
 
-    const filePath = join(this.dir, `${agentName}.md`);
+  private load(filePath: string): ScopeConfig {
     const stamp = fileStamp(filePath);
-    const cached = this.cache.get(agentName);
+    const cached = this.cache.get(filePath);
     if (cached?.stamp === stamp) {
       return cached.value;
     }
@@ -364,7 +387,7 @@ class AgentFileScopeSource implements ScopeSource {
     // only a present-but-unreadable file fails closed.
     if (stamp === "missing") {
       const value: ScopeConfig = {};
-      this.cache.set(agentName, { stamp, value });
+      this.cache.set(filePath, { stamp, value });
       return value;
     }
 
@@ -390,14 +413,13 @@ class AgentFileScopeSource implements ScopeSource {
       value = { invalid: true };
     }
 
-    this.cache.set(agentName, { stamp, value });
+    this.cache.set(filePath, { stamp, value });
     return value;
   }
 
   stamp(agentName?: string): string {
-    return this.dir && agentName
-      ? fileStamp(join(this.dir, `${agentName}.md`))
-      : "none";
+    const file = this.fileFor(agentName);
+    return file === null ? "none" : fileStamp(file);
   }
 
   resolvedPath(): ResolvedScopePath {

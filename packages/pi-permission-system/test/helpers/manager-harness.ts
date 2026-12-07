@@ -23,14 +23,27 @@ import {
   PermissionManager,
   type PolicyLoader,
 } from "#src/policy/permission-manager";
-import type { Rule } from "#src/policy/rule";
+import type { Rule, ScopeName } from "#src/policy/rule";
 import type { PermissionState, ScopeConfig } from "#src/types";
 
 /**
  * A scope the in-memory loader delivers. One carrying an `agentName` is
  * delivered only when that agent's policy is loaded, as agent frontmatter is.
+ * `file` defaults to {@link inMemoryScopeFile}; pass it when a test's claim
+ * names the file.
  */
-export type InMemoryScope = PolicyScope & { readonly agentName?: string };
+export interface InMemoryScope {
+  readonly name: ScopeName;
+  readonly config: ScopeConfig;
+  readonly floorsWhenInvalid: boolean;
+  readonly file?: string;
+  readonly agentName?: string;
+}
+
+/** The file an in-memory scope names when its test gives none. */
+function inMemoryScopeFile(name: ScopeName): string {
+  return `/in-memory/${name}.json`;
+}
 
 /**
  * Minimal in-memory PolicyLoader for testing merge + evaluation logic
@@ -48,11 +61,14 @@ export function createInMemoryPolicyLoader(
           (scope) =>
             scope.agentName === undefined || scope.agentName === agentName,
         )
-        .map(({ name, config, floorsWhenInvalid }) => ({
-          name,
-          config,
-          floorsWhenInvalid,
-        })),
+        .map(
+          ({ name, config, floorsWhenInvalid, file }): PolicyScope => ({
+            name,
+            config,
+            floorsWhenInvalid,
+            file: file ?? inMemoryScopeFile(name),
+          }),
+        ),
     getConfiguredMcpServerNames: () => mcpServerNames,
     getCacheStamp: () => "in-memory",
     getResolvedPolicyPaths: (): ResolvedPolicyPaths => [
