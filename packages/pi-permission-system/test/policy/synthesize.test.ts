@@ -1,12 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { posixPathFlavor } from "#src/path/path-flavor";
-import type { RuleOrigin } from "#src/policy/rule";
+import type { Rule, RuleOrigin } from "#src/policy/rule";
 import { evaluate } from "#src/policy/rule";
 import {
   composeRuleset,
   synthesizeBaseline,
   synthesizeDefaults,
 } from "#src/policy/synthesize";
+
+/**
+ * The provenance of a config-layer input rule whose test asserts only what the
+ * synthesizers and the composer do with its surface, pattern, and action.
+ */
+const ANY_CONFIG_ORIGIN = {
+  layer: "config",
+  origin: "global",
+} as const satisfies Pick<Rule, "layer" | "origin">;
 
 // ── synthesizeDefaults ─────────────────────────────────────────────────────
 
@@ -91,8 +100,7 @@ describe("synthesizeBaseline", () => {
         surface: "mcp",
         pattern: "*",
         action: "deny" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     expect(synthesizeBaseline(configRules)).toEqual([]);
@@ -108,8 +116,7 @@ describe("synthesizeBaseline", () => {
         surface: "mcp",
         pattern: "exa:*",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const rules = synthesizeBaseline(configRules);
@@ -122,8 +129,7 @@ describe("synthesizeBaseline", () => {
         surface: "mcp",
         pattern: "exa:*",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const rules = synthesizeBaseline(configRules);
@@ -141,8 +147,7 @@ describe("synthesizeBaseline", () => {
         surface: "mcp",
         pattern: "exa:*",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const rules = synthesizeBaseline(configRules);
@@ -160,8 +165,7 @@ describe("synthesizeBaseline", () => {
         surface: "bash",
         pattern: "git *",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     expect(synthesizeBaseline(configRules)).toEqual([]);
@@ -173,8 +177,7 @@ describe("synthesizeBaseline", () => {
         surface: "mcp",
         pattern: "exa:*",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const rules = synthesizeBaseline(configRules);
@@ -195,8 +198,7 @@ describe("composeRuleset", () => {
         surface: "mcp",
         pattern: "exa:*",
         action: "allow",
-        layer: "config",
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ]);
     const config = [
@@ -204,7 +206,7 @@ describe("composeRuleset", () => {
         surface: "bash",
         pattern: "rm -rf *",
         action: "deny" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const composed = composeRuleset(defaults, baseline, config);
@@ -220,8 +222,7 @@ describe("composeRuleset", () => {
         surface: "bash",
         pattern: "*",
         action: "deny" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const composed = composeRuleset(defaults, [], config);
@@ -237,8 +238,7 @@ describe("composeRuleset", () => {
         surface: "read",
         pattern: "*",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const composed = composeRuleset(defaults, [], config);
@@ -263,8 +263,7 @@ describe("composeRuleset", () => {
         surface: "mcp",
         pattern: "mcp_status",
         action: "deny" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const composed = composeRuleset(defaults, baseline, config);
@@ -289,8 +288,7 @@ describe("composeRuleset", () => {
         surface: "mcp",
         pattern: "exa_web_search",
         action: "allow" as const,
-        layer: "config" as const,
-        origin: "global" as const,
+        ...ANY_CONFIG_ORIGIN,
       },
     ];
     const composed = composeRuleset(defaults, baseline, config);

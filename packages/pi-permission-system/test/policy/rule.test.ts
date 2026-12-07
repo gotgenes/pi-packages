@@ -9,42 +9,51 @@ import {
   isSurfaceFullyDenied,
 } from "#src/policy/rule";
 
+/**
+ * The provenance of a fixture rule whose test asserts only its action or
+ * pattern: the evaluators never read a rule's origin to match it.
+ */
+const ANY_CONFIG_ORIGIN = {
+  layer: "config",
+  origin: "global",
+} as const satisfies Pick<Rule, "layer" | "origin">;
+
 describe("evaluate", () => {
   const allowBashGit: Rule = {
     surface: "bash",
     pattern: "git *",
     action: "allow",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const denyBashGitPush: Rule = {
     surface: "bash",
     pattern: "git push *",
     action: "deny",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const allowRead: Rule = {
     surface: "read",
     pattern: "*",
     action: "allow",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const askMcp: Rule = {
     surface: "mcp",
     pattern: "*",
     action: "ask",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const allowSkillLibrarian: Rule = {
     surface: "skill",
     pattern: "librarian",
     action: "allow",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const askSpecialExtDir: Rule = {
     surface: "special",
     pattern: "external_directory",
     action: "ask",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
 
   test("returns matching rule when a rule matches", () => {
@@ -133,13 +142,13 @@ describe("evaluate", () => {
       surface: "bash",
       pattern: "*",
       action: "deny",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const allowStatus: Rule = {
       surface: "bash",
       pattern: "git status",
       action: "allow",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate(
       "bash",
@@ -155,7 +164,7 @@ describe("evaluate", () => {
       surface: "*",
       pattern: "*",
       action: "allow",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     expect(
       evaluate("bash", "anything", [universalAllow], posixPathFlavor).action,
@@ -271,8 +280,7 @@ describe("evaluate", () => {
       pattern: "npm *",
       action: "deny",
       reason: "Use pnpm instead",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate("bash", "npm install", [rule], posixPathFlavor);
     expect(result.action).toBe("deny");
@@ -284,16 +292,14 @@ describe("evaluate", () => {
       surface: "bash",
       pattern: "*",
       action: "allow",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const denyNpm: Rule = {
       surface: "bash",
       pattern: "npm *",
       action: "deny",
       reason: "Use pnpm",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate(
       "bash",
@@ -311,15 +317,13 @@ describe("evaluate", () => {
       pattern: "npm *",
       action: "deny",
       reason: "Use pnpm",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const allowInstall: Rule = {
       surface: "bash",
       pattern: "npm install",
       action: "allow",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate(
       "bash",
@@ -366,15 +370,13 @@ describe("evaluate", () => {
     surface: "external_directory",
     pattern: "*",
     action: "deny",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const allowExternalPi: Rule = {
     surface: "external_directory",
     pattern: "C:\\Users\\Foo\\pi\\*",
     action: "allow",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
 
   test("win32: external_directory allow override matches a lowercased path over a preceding deny", () => {
@@ -402,8 +404,7 @@ describe("evaluate", () => {
       surface: "external_directory",
       pattern: "C:/Users/Foo/pi/*",
       action: "allow",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate(
       "external_directory",
@@ -421,15 +422,13 @@ describe("evaluate", () => {
       surface: "path",
       pattern: "*",
       action: "ask",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const allowDevice: Rule = {
       surface: "path",
       pattern: "/dev/null",
       action: "allow",
-      layer: "config",
-      origin: "global",
+      ...ANY_CONFIG_ORIGIN,
     };
     const result = evaluate(
       "path",
@@ -449,7 +448,7 @@ describe("evaluate", () => {
           surface: "bash",
           pattern: "cat /tmp/x",
           action: "allow",
-          origin: "global",
+          ...ANY_CONFIG_ORIGIN,
         },
       ],
       win32PathFlavor,
@@ -466,7 +465,7 @@ describe("evaluate", () => {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          origin: "global",
+          ...ANY_CONFIG_ORIGIN,
         },
       ],
       win32PathFlavor,
@@ -480,29 +479,25 @@ describe("evaluateAnyValue", () => {
     surface: "path",
     pattern: "*",
     action: "allow",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const catchAllAsk: Rule = {
     surface: "path",
     pattern: "*",
     action: "ask",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const relativeDeny: Rule = {
     surface: "path",
     pattern: "src/*",
     action: "deny",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const absoluteAllow: Rule = {
     surface: "path",
     pattern: "/proj/*",
     action: "allow",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
 
   test("a later relative rule wins over a catch-all matched by another alias", () => {
@@ -572,22 +567,19 @@ describe("evaluateMostRestrictive", () => {
     surface: "path",
     pattern: "*.env",
     action: "deny",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const askSsh: Rule = {
     surface: "path",
     pattern: "/home/user/.ssh/*",
     action: "ask",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
   const allowAll: Rule = {
     surface: "path",
     pattern: "*",
     action: "allow",
-    layer: "config",
-    origin: "global",
+    ...ANY_CONFIG_ORIGIN,
   };
 
   test("deny short-circuits: returns immediately without evaluating remaining values", () => {
@@ -746,20 +738,13 @@ describe("isSurfaceFullyDenied", () => {
     surface: string,
     pattern: string,
     action: Rule["action"],
-    layer?: Rule["layer"],
   ): Rule {
-    return {
-      surface,
-      pattern,
-      action,
-      origin: "global",
-      ...(layer && { layer }),
-    };
+    return { surface, pattern, action, ...ANY_CONFIG_ORIGIN };
   }
 
   const denyBashAll = rule("bash", "*", "deny");
   const askBashGit = rule("bash", "git *", "ask");
-  const universalDeny = rule("*", "*", "deny", "default");
+  const universalDeny = rule("*", "*", "deny");
 
   describe("surfaces with no reachable exception", () => {
     test("a bare deny catch-all denies the whole surface", () => {
