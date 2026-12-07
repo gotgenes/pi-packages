@@ -1676,11 +1676,33 @@ describe("processInbox — terminal decision broadcast", () => {
         resolution: "user_approved",
         origin: null,
         matchedPattern: null,
+        setter: null,
         forwarding: {
           requesterAgentName: "Explore",
           requesterSessionId: "child-session",
         },
       },
+    ]);
+  });
+
+  test("broadcasts the setter of the auto-approve that answered a forwarded ask", async () => {
+    dir.writeRequest({ id: "req-auto", surface: "bash", value: "npm test" });
+    const server = makeServer({
+      escalator: escalatorAnswering({
+        approved: true,
+        state: "approved",
+        decidedBy: {
+          kind: "auto_approve",
+          setter: "command",
+          scope: "forwarded",
+        },
+      }),
+    });
+
+    await server.processInbox(servingContext());
+
+    expect(broadcastDecisions()).toMatchObject([
+      { requestId: "req-auto", resolution: "auto_approved", setter: "command" },
     ]);
   });
 

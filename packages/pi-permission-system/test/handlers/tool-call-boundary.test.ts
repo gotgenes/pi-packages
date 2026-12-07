@@ -234,6 +234,7 @@ describe("createFailClosedToolCall", () => {
         origin: null,
         agentName: null,
         matchedPattern: null,
+        setter: null,
       });
     });
 

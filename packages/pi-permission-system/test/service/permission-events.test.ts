@@ -160,6 +160,7 @@ describe("emitDecisionEvent", () => {
       origin: "global",
       agentName: null,
       matchedPattern: "*",
+      setter: null,
       ...overrides,
     };
   }

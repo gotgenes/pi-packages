@@ -8,7 +8,7 @@ import type { SessionApprovalRecorder } from "#src/session/session-approval-reco
 import type { PermissionCheckResult } from "#src/types";
 import type { AskEscalator } from "./authorizer-selection";
 import type { Decider } from "./decider";
-import { resolutionFor } from "./decision-resolution";
+import { resolutionFor, setterOf } from "./decision-resolution";
 import { type ForwarderContext, getSessionId } from "./forwarder-context";
 import {
   cleanupPermissionForwardingLocationIfEmpty,
@@ -206,6 +206,7 @@ function buildServedDecisionEvent(
     }),
     origin: null,
     matchedPattern: null,
+    setter: setterOf(decision.decidedBy),
     forwarding: details.forwarding ?? null,
   };
 }

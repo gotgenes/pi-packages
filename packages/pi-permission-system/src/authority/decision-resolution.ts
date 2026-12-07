@@ -1,5 +1,9 @@
 import type { PermissionDecisionResolution } from "#src/service/permission-events";
-import { type Decider, effectiveDecider } from "./decider";
+import {
+  type AutoApproveSetter,
+  type Decider,
+  effectiveDecider,
+} from "./decider";
 
 /** What became of the request, as the gate that ran it observed. */
 export interface DecisionOutcome {
@@ -56,6 +60,17 @@ export function resolutionFor(
     case "forwarded":
       return userResolution(outcome);
   }
+}
+
+/**
+ * What turned on the runtime mode that decided, or `null` when none did.
+ *
+ * Read off the effective decider, like {@link resolutionFor}, so an
+ * auto-approval a serving session answered names that session's setter.
+ */
+export function setterOf(decidedBy: Decider): AutoApproveSetter | null {
+  const decider = effectiveDecider(decidedBy);
+  return decider.kind === "auto_approve" ? decider.setter : null;
 }
 
 function userResolution(

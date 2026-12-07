@@ -8,6 +8,7 @@
  * removed or renamed without a semver-major version bump.
  */
 
+import type { AutoApproveSetter } from "#src/authority/decider";
 import type { PromptRequestFacts } from "#src/presentation/prompt-payload";
 
 /** Minimal event bus interface required by the emit helpers. */
@@ -173,6 +174,13 @@ export interface PermissionDecisionEvent {
   agentName: string | null;
   /** Matched pattern from the winning rule (when available). */
   matchedPattern: string | null;
+  /**
+   * What turned on the runtime mode that decided: the `--auto-approve` launch
+   * flag or the session command, read from the decider inside the session that
+   * decided. `null` when no runtime mode decided. The decider itself stays off
+   * the bus (ADR 0011 §6); this is the one fact of it the event carries.
+   */
+  setter: AutoApproveSetter | null;
   /**
    * Forwarding context for a decision this session made while serving another
    * session's forwarded request; absent on an ordinary local decision.

@@ -5,6 +5,7 @@ import type { Decider } from "#src/authority/decider";
 import {
   type DecisionOutcome,
   resolutionFor,
+  setterOf,
 } from "#src/authority/decision-resolution";
 import type { ForwardedAccessFacts } from "#src/authority/permission-forwarding";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
@@ -157,5 +158,6 @@ export function buildDecisionEvent(
     origin: check.origin ?? null,
     agentName: agentName ?? null,
     matchedPattern: check.matchedPattern ?? null,
+    setter: setterOf(decidedBy),
   };
 }

@@ -80,7 +80,20 @@ describe("buildDecisionEvent", () => {
       origin: "global",
       agentName: "test-agent",
       matchedPattern: "read",
+      setter: null,
     });
+  });
+
+  it("names what turned on the auto-approve that decided", () => {
+    const event = buildDecisionEvent(
+      { surface: "bash", value: "npm test" },
+      makeCheck({ state: "ask" }),
+      null,
+      { kind: "auto_approve", setter: "flag", scope: "own" },
+      { approved: true, forSession: false },
+    );
+    expect(event.resolution).toBe("auto_approved");
+    expect(event.setter).toBe("flag");
   });
 
   it("normalises undefined origin to null", () => {

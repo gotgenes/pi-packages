@@ -91,6 +91,7 @@ export function describeExternalDirectoryGate(
         origin: null,
         agentName: tcc.agentName ?? null,
         matchedPattern: null,
+        setter: null,
       },
     };
   }

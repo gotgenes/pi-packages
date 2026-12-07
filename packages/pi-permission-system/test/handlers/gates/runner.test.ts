@@ -399,6 +399,7 @@ describe("GateRunner — descriptor path", () => {
     expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
       expect.objectContaining({
         resolution: "auto_approved",
+        setter: "flag",
       }),
     );
   });
@@ -910,6 +911,7 @@ describe("GateRunner.run — null and bypass dispatch", () => {
       origin: null,
       agentName: null,
       matchedPattern: null,
+      setter: null,
     };
     const bypass: GateBypass = {
       action: "allow",
@@ -1082,6 +1084,7 @@ describe("GateRunner — request identity", () => {
         origin: null,
         agentName: null,
         matchedPattern: null,
+        setter: null,
       },
     };
     await runner.run(bypass, null);

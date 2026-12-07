@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Decider } from "#src/authority/decider";
-import { resolutionFor } from "#src/authority/decision-resolution";
+import { resolutionFor, setterOf } from "#src/authority/decision-resolution";
 
 const ALLOWED = { approved: true, forSession: false } as const;
 const ALLOWED_FOR_SESSION = { approved: true, forSession: true } as const;
@@ -180,6 +180,64 @@ describe("resolutionFor", () => {
       // only fact available. Keeping today's answer is the fail-soft direction.
       expect(resolutionFor(forwarded(null), ALLOWED)).toBe("user_approved");
       expect(resolutionFor(forwarded(null), REFUSED)).toBe("user_denied");
+    });
+  });
+});
+
+describe("setterOf", () => {
+  describe("a runtime mode decided", () => {
+    it("names the launch flag that turned auto-approve on", () => {
+      expect(
+        setterOf({ kind: "auto_approve", setter: "flag", scope: "own" }),
+      ).toBe("flag");
+    });
+
+    it("names the session command that turned auto-approve on", () => {
+      expect(
+        setterOf({ kind: "auto_approve", setter: "command", scope: "agent" }),
+      ).toBe("command");
+    });
+
+    it("names the serving session's setter for an auto-approval it answered", () => {
+      expect(
+        setterOf({
+          kind: "forwarded",
+          responderSessionId: "parent-1",
+          decision: {
+            kind: "auto_approve",
+            setter: "command",
+            scope: "forwarded",
+          },
+        }),
+      ).toBe("command");
+    });
+  });
+
+  describe("no runtime mode decided", () => {
+    const deciders: Decider[] = [
+      { kind: "user", via: "dialog" },
+      {
+        kind: "authorizer",
+        name: "model-judge",
+        verdict: "allow",
+        reason: null,
+      },
+      { kind: "rule", surface: "bash", pattern: "git *", origin: "project" },
+      { kind: "session_approval", surface: "bash", pattern: "git *" },
+      { kind: "infrastructure_read" },
+      { kind: "unavailable", reason: "no-ui" },
+      { kind: "gate_error", reason: "threw" },
+      { kind: "unanswered", timeoutMs: 60000 },
+      { kind: "forwarded", responderSessionId: "parent-1", decision: null },
+      {
+        kind: "forwarded",
+        responderSessionId: "parent-1",
+        decision: { kind: "user", via: "dialog" },
+      },
+    ];
+
+    it.each(deciders)("names no setter for a $kind decider", (decider) => {
+      expect(setterOf(decider)).toBeNull();
     });
   });
 });

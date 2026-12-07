@@ -103,6 +103,7 @@ function recordGateError(
       origin: null,
       agentName: null,
       matchedPattern: null,
+      setter: null,
     });
   } catch {
     // The block is the guarantee; its bookkeeping is not.

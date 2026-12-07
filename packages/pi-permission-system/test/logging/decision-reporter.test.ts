@@ -39,6 +39,7 @@ function makeDecisionEvent(
     origin: "global",
     agentName: null,
     matchedPattern: null,
+    setter: null,
     ...overrides,
   };
 }
