@@ -2,6 +2,7 @@ import type { ReviewLogger } from "#src/logging/session-logger";
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import { renderReviewLogFacts } from "#src/presentation/review-log-renderer";
 import type { SessionGrantWidth } from "#src/session/approval-grant";
+import type { PermissionCheckResult } from "#src/types";
 import type { TerminalAuthorizer } from "./authorizer";
 import type { Decider } from "./decider";
 import type { PermissionPromptDecision } from "./permission-dialog";
@@ -65,6 +66,11 @@ export interface PromptPermissionDetails {
   command?: string;
   target?: string;
   toolInputPreview?: string;
+  /**
+   * The rule origin of the rule that asked, for the review log. Absent on an
+   * ask a serving node rebuilt from the wire: its own policy did not raise it.
+   */
+  origin?: PermissionCheckResult["origin"];
   /** Override label for the "for this session" dialog option. */
   sessionLabel?: string;
   /** Explicit display-surface override (a forwarded ask carries the child's original). */
@@ -189,6 +195,7 @@ export class PermissionPrompter implements PermissionPrompterApi {
       command: details.command ?? null,
       target: details.target ?? null,
       toolInputPreview: details.toolInputPreview ?? null,
+      origin: details.origin ?? null,
       resolution: details.resolution ?? null,
       denialReason: details.denialReason ?? null,
     });

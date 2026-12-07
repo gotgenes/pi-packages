@@ -134,6 +134,68 @@ describe("GateRunner — descriptor path", () => {
     },
   );
 
+  describe("the review log names the asking rule's origin", () => {
+    function bashDescriptor() {
+      return makeDescriptor({
+        surface: "bash",
+        input: { command: "git push" },
+        decision: { surface: "bash", value: "git push" },
+      });
+    }
+
+    it("on a request a rule blocked", async () => {
+      const { runner, deps } = makeGateRunner({
+        resolveResult: makeCheckResult({
+          state: "deny",
+          source: "bash",
+          origin: "project",
+          matchedPattern: "git push",
+        }),
+      });
+      await runner.run(bashDescriptor(), null);
+      expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
+        "permission_request.blocked",
+        expect.objectContaining({ origin: "project" }),
+      );
+    });
+
+    it("on a request a session rule approved", async () => {
+      const { runner, deps } = makeGateRunner({
+        resolveResult: makeCheckResult({
+          source: "session",
+          origin: "session",
+          matchedPattern: "git *",
+        }),
+      });
+      await runner.run(bashDescriptor(), null);
+      expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
+        "permission_request.session_approved",
+        expect.objectContaining({ origin: "session" }),
+      );
+    });
+
+    it("on the escalation of an ask, for the prompter's entries", async () => {
+      const escalate = vi.fn().mockResolvedValue({
+        approved: true,
+        state: "approved",
+        decidedBy: DECIDED_BY_HUMAN,
+      });
+      const { runner } = makeGateRunner({
+        resolveResult: makeCheckResult({
+          state: "ask",
+          source: "bash",
+          origin: "global-local",
+          matchedPattern: "*",
+        }),
+        escalate,
+      });
+      await runner.run(bashDescriptor(), null);
+      expect(escalate).toHaveBeenCalledWith(
+        expect.objectContaining({ origin: "global-local" }),
+      );
+    });
+  });
+
   it("returns allow and emits session_approved on session hit", async () => {
     const { runner, deps } = makeGateRunner({
       resolveResult: makeCheckResult({

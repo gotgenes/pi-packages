@@ -353,7 +353,27 @@ describe("PermissionPrompter", () => {
           command: null,
           target: null,
           toolInputPreview: null,
+          origin: null,
         }),
+      );
+    });
+
+    it("names the asking rule's origin on the waiting and outcome entries", async () => {
+      const logger = { review: vi.fn() };
+      const prompter = new PermissionPrompter(makeDeps({ logger }));
+
+      await prompter.prompt(
+        makeAuthorizer(),
+        makeDetails({ origin: "project" }),
+      );
+
+      expect(logger.review).toHaveBeenCalledWith(
+        "permission_request.waiting",
+        expect.objectContaining({ origin: "project" }),
+      );
+      expect(logger.review).toHaveBeenCalledWith(
+        "permission_request.approved",
+        expect.objectContaining({ origin: "project" }),
       );
     });
 

@@ -183,7 +183,6 @@ export class ToolPreviewFormatter {
     command?: string;
     target?: string;
     toolInputPreview?: string;
-    origin?: string;
   } {
     return {
       command: result.command,
@@ -193,7 +192,6 @@ export class ToolPreviewFormatter {
         input,
         pathBearingTools,
       ),
-      origin: result.origin,
     };
   }
 }

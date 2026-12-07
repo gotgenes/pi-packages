@@ -407,13 +407,6 @@ describe("ToolPreviewFormatter.getPermissionLogContext", () => {
     expect(ctx.toolInputPreview).toContain("/foo.ts");
   });
 
-  test("includes origin from check result", () => {
-    const f = makeFormatter();
-    const result = makeResult("read", { origin: "project" });
-    const ctx = f.getPermissionLogContext(result, {}, pathBearingTools);
-    expect(ctx.origin).toBe("project");
-  });
-
   test("toolInputPreview carries the whole path, for the writer to bound", () => {
     const f = makeFormatter();
     const longPath = `/src/${"a".repeat(2000)}.ts`;

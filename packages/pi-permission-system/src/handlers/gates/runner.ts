@@ -98,12 +98,14 @@ export class GateRunner {
     // resolution — built once so a field added here reaches all of them. The
     // payload's request facts are stamped here rather than by each gate, for
     // the same reason `requestId` is: a gate cannot forget what it never
-    // supplies (ADR 0011 §6).
+    // supplies (ADR 0011 §6). So is the asking rule's origin, which an ask's
+    // escalation hands the prompter for the entries it writes.
     const logContext = {
       ...descriptor.logContext,
       ...renderReviewLogFacts(descriptor.payload),
       agentName,
       requestId,
+      origin: check.origin,
     };
 
     // Each resolution below states its own decider. The provenance is built
@@ -169,6 +171,7 @@ export class GateRunner {
           requestId,
           payload,
           ...descriptor.promptDetails,
+          origin: check.origin,
           ...(descriptor.sessionApproval
             ? { sessionApproval: descriptor.sessionApproval.toForwardedData() }
             : {}),
