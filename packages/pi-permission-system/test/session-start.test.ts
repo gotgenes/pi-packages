@@ -60,6 +60,7 @@ describe("session_start handler consolidation", () => {
       setActiveTools: (): void => {},
       registerProvider: (): void => {},
       registerFlag: (): void => {},
+      registerShortcut: (): void => {},
       getFlag: (): undefined => undefined,
       events: {
         emit: (): void => {},
@@ -86,6 +87,7 @@ describe("session_start handler consolidation", () => {
       setActiveTools: (): void => {},
       registerProvider: (): void => {},
       registerFlag: (): void => {},
+      registerShortcut: (): void => {},
       getFlag: (): undefined => undefined,
       events: {
         emit: (): void => {},
@@ -106,6 +108,7 @@ describe("session_start handler consolidation", () => {
         select: async () => "",
         input: async () => "",
         setStatus: () => {},
+        notify: () => {},
       },
       agent: { name: "test-agent" },
       sessionManager: {

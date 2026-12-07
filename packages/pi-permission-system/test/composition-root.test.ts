@@ -2472,6 +2472,83 @@ describe("auto-approve, set by --auto-approve or /permission-system:auto-approve
     expect(pi.commands.has(AUTO_APPROVE_COMMAND)).toBe(true);
   });
 
+  describe("the toggle shortcut", () => {
+    /** Press the registered toggle shortcut with a ctx. */
+    function press(
+      pi: ReturnType<typeof makeFakePi>,
+      ctx: unknown,
+      key: string = "ctrl+alt+y",
+    ): void {
+      const shortcut = pi.shortcuts.get(key) as {
+        handler: (ctx: unknown) => void;
+      };
+      shortcut.handler(ctx);
+    }
+
+    it("registers ctrl+alt+y when keybindings.json names no key", () => {
+      const pi = bootExtension();
+
+      expect(pi.shortcuts.get("ctrl+alt+y")).toEqual(
+        expect.objectContaining({
+          description: expect.any(String),
+          handler: expect.any(Function),
+        }),
+      );
+    });
+
+    it("registers the key keybindings.json binds", () => {
+      writeFileSync(
+        join(agentDir, "keybindings.json"),
+        `${JSON.stringify({ "permission.autoApprove": ["f9", "ctrl+alt+y"] })}\n`,
+        "utf8",
+      );
+
+      const pi = bootExtension();
+
+      expect([...pi.shortcuts.keys()]).toEqual(["f9"]);
+    });
+
+    it("auto-approves when pressed and prompts again when pressed again", async () => {
+      const prompts: string[] = [];
+      const { pi, ctx } = await bootBashNode(askingBash, { prompts });
+
+      press(pi, ctx);
+      await fireBash(pi, ctx, "git push");
+      expect(prompts).toHaveLength(0);
+      const approved = (readReviewLog() as Record<string, unknown>[]).filter(
+        (entry) => entry.event === "permission_request.approved",
+      );
+      expect(approved[0]?.decidedBy).toEqual({
+        kind: "auto_approve",
+        setter: "shortcut",
+        scope: "own",
+      });
+
+      press(pi, ctx);
+      await fireBash(pi, ctx, "git push");
+      expect(prompts).toHaveLength(1);
+    });
+
+    it("reports a binding it could not use once, at session start", async () => {
+      writeFileSync(join(agentDir, "keybindings.json"), "{ not json", "utf8");
+      const notify = vi.fn<CtxNotify>();
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-keybindings-cwd-"));
+      const pi = bootExtension(makeFakePi({ toolNames: ["bash"] }));
+      const ctx = makeBaseCtx(cwd, "ui-session", { notify });
+
+      await fireSessionStart(pi, ctx);
+      await fireSessionStart(pi, ctx);
+
+      const notices = notify.mock.calls.filter(([message]) =>
+        message.includes("permission.autoApprove"),
+      );
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.[1]).toBe("warning");
+      expect(pi.shortcuts.has("ctrl+alt+y")).toBe(true);
+      rmSync(cwd, { recursive: true, force: true });
+    });
+  });
+
   describe("under the launch flag", () => {
     it("allows an asking command without a prompt, naming the flag as the decider", async () => {
       const outcome = await runUnderFlag(askingBash, "git push");
