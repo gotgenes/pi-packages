@@ -134,8 +134,8 @@ Do not add a log write path that bypasses `writeLine` in `src/logging/logging.ts
 `writeLine` is also where the review stream's width bound and both streams' masking live; the `logging.ts`, `log-field-cap.ts`, and `review-log-renderer.ts` entries in `docs/architecture/architecture.md` carry the mechanism.
 A width cap is **not** redaction and must not be conflated with it: it narrows by length alone and never reads a value to decide what to shorten, and the two compose — a sensitive-keyed value is masked whole however long it was.
 
-Every terminal entry also carries a `decidedBy` provenance record (`DecisionSource`, `src/authority/decision-source.ts`) naming what decided; it is stamped at the site that decides, never inferred — do not add a branch that infers one.
-The record's shape, where it is and is not carried, and the bounds that reach it are the `decision-source.ts` entry in `docs/architecture/architecture.md`.
+Every terminal entry also carries a `decidedBy` provenance record (`Decider`, `src/authority/decider.ts`) naming what decided; it is stamped at the site that decides, never inferred — do not add a branch that infers one.
+The record's shape, where it is and is not carried, and the bounds that reach it are the `decider.ts` entry in `docs/architecture/architecture.md`.
 Redaction is **structural, never value-shape**: `isSensitiveName` (`src/logging/log-redaction.ts`) masks a value because of the name it is bound to; a provider-prefix/entropy list was measured and declined.
 The boundary to repeat verbatim in any doc or reply: a value bound to a sensitive name is masked — whether the name is a log key, a shell variable, or a request header field — and a secret with no name bound to it, such as one typed as a `grep` pattern, is not.
 Governing record: `docs/decisions/0010-permission-log-secret-exposure.md`.

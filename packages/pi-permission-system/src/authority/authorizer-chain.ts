@@ -5,7 +5,7 @@ import type {
   NamedAuthorizer,
   TerminalAuthorizer,
 } from "./authorizer";
-import type { DecisionSource } from "./decision-source";
+import type { Decider } from "./decider";
 import {
   createDeniedPermissionDecision,
   type PermissionPromptDecision,
@@ -186,6 +186,6 @@ function decidedByLink(
   name: string,
   verdict: "allow" | "deny",
   reason: string | null,
-): DecisionSource {
+): Decider {
   return { kind: "authorizer", name, verdict, reason };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { DecisionSource } from "#src/authority/decision-source";
+import type { Decider } from "#src/authority/decider";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
 import {
   applyPermissionGate,
@@ -11,7 +11,7 @@ import {
 } from "#test/helpers/decision-fixtures";
 
 /** The recorded authority every arm that never escalates is decided by. */
-const POLICY_RULE: DecisionSource = {
+const POLICY_RULE: Decider = {
   kind: "rule",
   surface: "bash",
   pattern: "*",

@@ -1,4 +1,4 @@
-import type { DecisionSource } from "#src/authority/decision-source";
+import type { Decider } from "#src/authority/decider";
 
 /**
  * The decider a test stands in for when the decision's *provenance* is not its
@@ -10,7 +10,7 @@ import type { DecisionSource } from "#src/authority/decision-source";
  * the subject, and hiding it behind a factory would cost more than the
  * duplication saves.
  */
-export const DECIDED_BY_HUMAN: DecisionSource = { kind: "user", via: "dialog" };
+export const DECIDED_BY_HUMAN: Decider = { kind: "user", via: "dialog" };
 
 /**
  * The decider a test stands in for when *nobody* ruled: the record
@@ -21,7 +21,7 @@ export const DECIDED_BY_HUMAN: DecisionSource = { kind: "user", via: "dialog" };
  * producer can create, and it stops discriminating the moment a reader
  * dispatches on the decider instead of the marker.
  */
-export const DECIDED_BY_ABSENT_AUTHORITY: DecisionSource = {
+export const DECIDED_BY_ABSENT_AUTHORITY: Decider = {
   kind: "unavailable",
   reason: "No live authority was reachable for this session",
 };
@@ -31,7 +31,7 @@ export const DECIDED_BY_ABSENT_AUTHORITY: DecisionSource = {
  * ruled — the dogfooded `model-judge` refusing, which is the shape
  * `composeAuthorizerChain` stamps at the point the loop breaks.
  */
-export const DECIDED_BY_AUTHORIZER: DecisionSource = {
+export const DECIDED_BY_AUTHORIZER: Decider = {
   kind: "authorizer",
   name: "model-judge",
   verdict: "deny",

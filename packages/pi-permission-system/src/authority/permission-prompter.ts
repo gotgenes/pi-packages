@@ -3,7 +3,7 @@ import type { PromptPayload } from "#src/presentation/prompt-payload";
 import { renderReviewLogFacts } from "#src/presentation/review-log-renderer";
 import type { SessionGrantWidth } from "#src/session/approval-grant";
 import type { TerminalAuthorizer } from "./authorizer";
-import type { DecisionSource } from "./decision-source";
+import type { Decider } from "./decider";
 import type { PermissionPromptDecision } from "./permission-dialog";
 import type {
   ForwardedAccessFacts,
@@ -169,7 +169,7 @@ export class PermissionPrompter implements PermissionPrompterApi {
     details: PromptPermissionDetails & {
       resolution?: string;
       denialReason?: string;
-      decidedBy?: DecisionSource;
+      decidedBy?: Decider;
       sessionGrantWidth?: SessionGrantWidth;
     },
   ): void {

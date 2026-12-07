@@ -1,4 +1,4 @@
-import type { DecisionSource } from "#src/authority/decision-source";
+import type { Decider } from "#src/authority/decider";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import type { PermissionDecisionEvent } from "#src/service/permission-events";
@@ -87,7 +87,7 @@ export interface GateBypass {
    * and the runner relays it onto the log entry rather than inferring one from
    * the event name (#726). Required, so a bypass added later cannot omit it.
    */
-  decidedBy: DecisionSource;
+  decidedBy: Decider;
   /** Optional review log entry to emit. */
   log?: { event: string; details: Record<string, unknown> };
   /** Optional decision event to emit. */

@@ -26,7 +26,7 @@ What decided a request, recorded in the [review log](#review-log) as `decidedBy`
 It is one of: a rule (recorded [authority](#authority), [session rules](#session-rule) included); an [authorizer link](#link); the human, at the inline dialog or the `select` fallback; [auto-approve](#auto-approve); another session, for a [forwarded](#forwarding) ask, recorded with that session's own decider; or nobody, when no authority was reachable or a prompt went unanswered.
 A gate that throws decides by blocking, and a Pi infrastructure read is allowed by containment rather than by a rule; each is recorded as its own decider.
 An [authorizer](#authorizer) is not always the decider: when `LocalUserAuthorizer` prompts, the human decides.
-The type in code is `DecisionSource`.
+The type in code is `Decider`.
 
 ### Verdict
 
@@ -418,7 +418,7 @@ An entry above uses the word as it is used today until its question is answered.
 4. **Session rule, session approval, and grant.**
    One rule has two names, and the code adds `SessionApproval` and `ApprovalGrant` for the act that creates it.
 5. **Source, bare.**
-   `PermissionCheckResult.source` is a surface kind plus two [layer](#layer) values, `DecisionSource` is the [decider](#decider), `PermissionUiPromptSource` names what triggered a prompt, and the review log's `source` names the Pi event that raised a request.
+   `PermissionCheckResult.source` is a surface kind plus two [layer](#layer) values, `PermissionUiPromptSource` names what triggered a prompt, and the review log's `source` names the Pi event that raised a request.
    This glossary uses the word only in [policy source](#policy-source).
 6. **Ruleset.**
    Whether it stays as the plain word for an ordered list of rules at any level (the code's `Ruleset`), or retires in favor of [composed policy](#composed-policy).

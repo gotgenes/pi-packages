@@ -7,8 +7,8 @@ import { SessionApproval } from "#src/session/session-approval";
 import type { SessionApprovalRecorder } from "#src/session/session-approval-recorder";
 import type { PermissionCheckResult } from "#src/types";
 import type { AskEscalator } from "./authorizer-selection";
+import type { Decider } from "./decider";
 import { resolutionFor } from "./decision-resolution";
-import type { DecisionSource } from "./decision-source";
 import { type ForwarderContext, getSessionId } from "./forwarder-context";
 import {
   cleanupPermissionForwardingLocationIfEmpty,
@@ -466,7 +466,7 @@ export class ForwardedRequestServer implements InboxProcessor {
       // The rule is carried in full rather than left to the event name: the
       // response file has no surface, pattern, or origin column for the
       // requester's record to lean on.
-      const decidedBy: DecisionSource = {
+      const decidedBy: Decider = {
         kind: "rule",
         surface: request.accessIntent?.surface ?? check.toolName,
         pattern: check.matchedPattern ?? null,

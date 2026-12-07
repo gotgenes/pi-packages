@@ -1,5 +1,5 @@
 import type { PermissionDecisionResolution } from "#src/service/permission-events";
-import { type DecisionSource, effectiveDecider } from "./decision-source";
+import { type Decider, effectiveDecider } from "./decider";
 
 /** What became of the request, as the gate that ran it observed. */
 export interface DecisionOutcome {
@@ -12,7 +12,7 @@ export interface DecisionOutcome {
 /**
  * Name how a decision was reached, from the decider stamped on it.
  *
- * The one place a {@link DecisionSource} becomes a
+ * The one place a {@link Decider} becomes a
  * {@link PermissionDecisionResolution}, shared by the local gate runner and the
  * serving node so the two records of one request cannot disagree. Every arm
  * reads the stamp the deciding site wrote (#726) rather than re-deriving the
@@ -24,11 +24,11 @@ export interface DecisionOutcome {
  * allowed, and whether the human scoped their grant to the session. A
  * `{ kind: "user" }` record names the surface answered on, never the scope.
  *
- * The switch is exhaustive with no `default`, so a new `DecisionSource` variant
+ * The switch is exhaustive with no `default`, so a new `Decider` variant
  * is a compile error here rather than a silent `user_approved`.
  */
 export function resolutionFor(
-  decidedBy: DecisionSource,
+  decidedBy: Decider,
   outcome: DecisionOutcome,
 ): PermissionDecisionResolution {
   const decider = effectiveDecider(decidedBy);

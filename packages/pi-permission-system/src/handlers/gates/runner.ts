@@ -1,6 +1,6 @@
 import type { AskEscalator } from "#src/authority/authorizer-selection";
+import type { Decider } from "#src/authority/decider";
 import { resolutionFor } from "#src/authority/decision-resolution";
-import type { DecisionSource } from "#src/authority/decision-source";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
 import type { DecisionReporter } from "#src/logging/decision-reporter";
 import { createPermissionRequestId } from "#src/permission-request-id";
@@ -158,7 +158,7 @@ export class GateRunner {
 
     // The rule that resolved this gate, and the decider for every arm that
     // never escalates: `allow` and `deny` are recorded authority answering.
-    const decidedByRule: DecisionSource = {
+    const decidedByRule: Decider = {
       kind: "rule",
       surface: descriptor.surface,
       pattern: check.matchedPattern ?? null,

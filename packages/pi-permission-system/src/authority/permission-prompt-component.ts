@@ -25,7 +25,7 @@ import {
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import { AnswerWindow } from "./answer-window";
 import { collapsePastedNewlines } from "./bracketed-paste";
-import type { DecisionSource, UserDecisionSurface } from "./decision-source";
+import type { Decider, UserDecisionSurface } from "./decider";
 import {
   type PermissionPromptDecision,
   type RequestPermissionOptions,
@@ -183,7 +183,7 @@ function attributeToHuman(
   decision: UnattributedDecision,
   via: UserDecisionSurface,
 ): PermissionPromptDecision {
-  const decidedBy: DecisionSource = { kind: "user", via };
+  const decidedBy: Decider = { kind: "user", via };
   return { ...decision, decidedBy };
 }
 

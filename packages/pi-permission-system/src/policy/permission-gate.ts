@@ -1,4 +1,4 @@
-import type { DecisionSource } from "#src/authority/decision-source";
+import type { Decider } from "#src/authority/decider";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
 import type {
   ApprovalGrant,
@@ -16,7 +16,7 @@ import type {
 export type PermissionGateResult =
   | {
       action: "allow";
-      decidedBy: DecisionSource;
+      decidedBy: Decider;
       /**
        * Set when the human granted the ask for the whole session, carrying the
        * width to record it at.
@@ -33,7 +33,7 @@ export type PermissionGateResult =
         grants?: readonly ApprovalGrant[];
       };
     }
-  | { action: "block"; decidedBy: DecisionSource; reason: string };
+  | { action: "block"; decidedBy: Decider; reason: string };
 
 /** Everything the gate needs — no direct dependency on ExtensionContext. */
 export interface PermissionGateParams {
@@ -73,7 +73,7 @@ export interface PermissionGateParams {
    * what every resolution of this gate shares, and the decider is by
    * definition not shared (#726).
    */
-  decidedByRule: DecisionSource;
+  decidedByRule: Decider;
 
   /** Message strings/factories for each outcome. */
   messages: {

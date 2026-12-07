@@ -18,7 +18,7 @@ import {
   type ApprovalGrant,
   isSessionGrantWidth,
 } from "#src/session/approval-grant";
-import { asDecisionSource } from "./decision-source";
+import { asDecider } from "./decider";
 import {
   approvalGrantSchema,
   forwardedPermissionRequestSchema,
@@ -402,7 +402,7 @@ export function readForwardedPermissionResponse(
       // Tolerant like the request's `accessIntent`: an unusable provenance
       // record is dropped, but the decision itself still has to reach the
       // requester, so it never rejects the response.
-      decidedBy: asDecisionSource(parsed.decidedBy),
+      decidedBy: asDecider(parsed.decidedBy),
       // Tolerant for the same reason, and least-privilege when it fires: a
       // dropped width records the grant on the surface the gate proved.
       sessionGrantWidth: isSessionGrantWidth(parsed.sessionGrantWidth)

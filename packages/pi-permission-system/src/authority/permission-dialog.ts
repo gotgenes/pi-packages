@@ -2,7 +2,7 @@ import type {
   ApprovalGrant,
   SessionGrantWidth,
 } from "#src/session/approval-grant";
-import type { DecisionSource } from "./decision-source";
+import type { Decider } from "./decider";
 
 export type PermissionDecisionState =
   | "approved"
@@ -54,7 +54,7 @@ export type PermissionPromptDecision = {
    * guarantees it rather than a convention each producer has to remember — the
    * same discipline `PromptPermissionDetails.payload` carries (#726).
    */
-  decidedBy: DecisionSource;
+  decidedBy: Decider;
 };
 
 /**

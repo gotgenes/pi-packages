@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DecisionSource } from "#src/authority/decision-source";
+import type { Decider } from "#src/authority/decider";
 import {
   EXTENSION_TAG,
   renderAuthorizerDenial,
@@ -631,14 +631,14 @@ describe("renderGateErrorDenial", () => {
 });
 
 describe("renderRefusal", () => {
-  const link: DecisionSource = {
+  const link: Decider = {
     kind: "authorizer",
     name: "model-judge",
     verdict: "deny",
     reason: "reads outside the project",
   };
-  const human: DecisionSource = { kind: "user", via: "dialog" };
-  const absent: DecisionSource = {
+  const human: Decider = { kind: "user", via: "dialog" };
+  const absent: Decider = {
     kind: "unavailable",
     reason: "no serving session",
   };

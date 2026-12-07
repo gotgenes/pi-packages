@@ -4,8 +4,8 @@ import type { TerminalAuthorizer } from "./authorizer";
 import type {
   AutoApproveScopeKind,
   AutoApproveSetter,
-  DecisionSource,
-} from "./decision-source";
+  Decider,
+} from "./decider";
 import type { PermissionPromptDecision } from "./permission-dialog";
 import type { PromptPermissionDetails } from "./permission-prompter";
 
@@ -19,10 +19,7 @@ export type AutoApproveScope =
   | { kind: "agent"; agentName: string };
 
 /** The decider an auto-approve scope stamps on the ask it covers. */
-export type AutoApproveGrant = Extract<
-  DecisionSource,
-  { kind: "auto_approve" }
->;
+export type AutoApproveGrant = Extract<Decider, { kind: "auto_approve" }>;
 
 /** The part of an ask that decides which scope covers it. */
 type AskProvenance = Pick<PromptPermissionDetails, "forwarding">;

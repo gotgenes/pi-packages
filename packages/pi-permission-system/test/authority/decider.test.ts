@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  asDecisionSource,
-  type DecisionSource,
+  asDecider,
+  type Decider,
   effectiveDecider,
-  MAX_DECISION_SOURCE_DEPTH,
-} from "#src/authority/decision-source";
+  MAX_DECIDER_DEPTH,
+} from "#src/authority/decider";
 
 /** Wrap `inner` in `depth` nested `forwarded` frames. */
-function nest(depth: number, inner: DecisionSource): DecisionSource {
+function nest(depth: number, inner: Decider): Decider {
   let source = inner;
   for (let i = 0; i < depth; i++) {
     source = {
@@ -19,9 +19,9 @@ function nest(depth: number, inner: DecisionSource): DecisionSource {
   return source;
 }
 
-describe("asDecisionSource", () => {
+describe("asDecider", () => {
   describe("round-trips every variant", () => {
-    const variants: readonly DecisionSource[] = [
+    const variants: readonly Decider[] = [
       { kind: "user", via: "dialog" },
       { kind: "user", via: "select" },
       {
@@ -75,9 +75,7 @@ describe("asDecisionSource", () => {
 
     for (const variant of variants) {
       it(`admits ${variant.kind} (${JSON.stringify(variant)})`, () => {
-        expect(asDecisionSource(JSON.parse(JSON.stringify(variant)))).toEqual(
-          variant,
-        );
+        expect(asDecider(JSON.parse(JSON.stringify(variant)))).toEqual(variant);
       });
     }
   });
@@ -151,14 +149,14 @@ describe("asDecisionSource", () => {
         { kind: "forwarded", responderSessionId: 7, decision: null },
       ],
     ])("rejects %s", (_label, value) => {
-      expect(asDecisionSource(value)).toBeUndefined();
+      expect(asDecider(value)).toBeUndefined();
     });
 
     it("rejects the whole value when a nested decision is malformed", () => {
       // All-or-nothing, like `asPromptPayload`: a half-parsed provenance record
       // would assert a decider that never decided.
       expect(
-        asDecisionSource({
+        asDecider({
           kind: "forwarded",
           responderSessionId: "session-1",
           decision: { kind: "user", via: "smoke-signal" },
@@ -167,33 +165,30 @@ describe("asDecisionSource", () => {
     });
 
     it("drops unknown properties rather than rejecting", () => {
-      expect(
-        asDecisionSource({ kind: "user", via: "dialog", clicks: 2 }),
-      ).toEqual({ kind: "user", via: "dialog" });
+      expect(asDecider({ kind: "user", via: "dialog", clicks: 2 })).toEqual({
+        kind: "user",
+        via: "dialog",
+      });
     });
   });
 
   describe("bounds nesting depth", () => {
     it("admits nesting up to the bound", () => {
-      const source = nest(MAX_DECISION_SOURCE_DEPTH, {
+      const source = nest(MAX_DECIDER_DEPTH, {
         kind: "user",
         via: "dialog",
       });
 
-      expect(asDecisionSource(JSON.parse(JSON.stringify(source)))).toEqual(
-        source,
-      );
+      expect(asDecider(JSON.parse(JSON.stringify(source)))).toEqual(source);
     });
 
     it("rejects nesting past the bound", () => {
-      const source = nest(MAX_DECISION_SOURCE_DEPTH + 1, {
+      const source = nest(MAX_DECIDER_DEPTH + 1, {
         kind: "user",
         via: "dialog",
       });
 
-      expect(
-        asDecisionSource(JSON.parse(JSON.stringify(source))),
-      ).toBeUndefined();
+      expect(asDecider(JSON.parse(JSON.stringify(source)))).toBeUndefined();
     });
   });
 });
@@ -225,7 +220,7 @@ describe("effectiveDecider", () => {
 
   describe("a source that decided elsewhere", () => {
     it("unwraps one hop to the decider inside the responding session", () => {
-      const inner: DecisionSource = {
+      const inner: Decider = {
         kind: "rule",
         surface: "external_directory",
         pattern: "/tmp/*",
@@ -236,7 +231,7 @@ describe("effectiveDecider", () => {
     });
 
     it("unwraps a relay hop to the innermost decider", () => {
-      const inner: DecisionSource = {
+      const inner: Decider = {
         kind: "authorizer",
         name: "model-judge",
         verdict: "allow",
@@ -249,7 +244,7 @@ describe("effectiveDecider", () => {
     it("returns the innermost hop when a relayed responder named no decider", () => {
       // Two hops bottoming out in the no-decider case: the relay must not stop
       // at the frame it can see through and report the outer session.
-      const inner: DecisionSource = {
+      const inner: Decider = {
         kind: "forwarded",
         responderSessionId: "grandparent-1",
         decision: null,
@@ -261,7 +256,7 @@ describe("effectiveDecider", () => {
     it("returns the hop itself when the responder named no decider", () => {
       // An older responder sends no `decidedBy`. The hop is still a fact, and
       // "decided somewhere else, by something unnamed" is all that is known.
-      const hop: DecisionSource = {
+      const hop: Decider = {
         kind: "forwarded",
         responderSessionId: "session-1",
         decision: null,
@@ -271,7 +266,7 @@ describe("effectiveDecider", () => {
     });
 
     it("stops at the nesting bound rather than descending without limit", () => {
-      const source = nest(MAX_DECISION_SOURCE_DEPTH + 2, {
+      const source = nest(MAX_DECIDER_DEPTH + 2, {
         kind: "user",
         via: "dialog",
       });

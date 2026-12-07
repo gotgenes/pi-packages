@@ -1,7 +1,4 @@
-import {
-  type DecisionSource,
-  effectiveDecider,
-} from "#src/authority/decision-source";
+import { type Decider, effectiveDecider } from "#src/authority/decider";
 import { EXTENSION_ID } from "#src/config/extension-config";
 import type { BashCommandContext } from "#src/types";
 import { DEFAULT_RENDER_BUDGET } from "./dialog-renderer";
@@ -59,12 +56,12 @@ export interface AgentRenderBudget {
  * A `forwarded` decision is dispatched on the decider inside the responding
  * session: the hop says *where*, and the agent is told *what*.
  *
- * Exhaustive with no `default`, so a new {@link DecisionSource} variant is a
+ * Exhaustive with no `default`, so a new {@link Decider} variant is a
  * compile error here rather than a silent user attribution.
  */
 export function renderRefusal(
   payload: PromptPayload,
-  decidedBy: DecisionSource,
+  decidedBy: Decider,
   denialReason: string | null,
   budget: AgentRenderBudget = DEFAULT_RENDER_BUDGET,
 ): string {

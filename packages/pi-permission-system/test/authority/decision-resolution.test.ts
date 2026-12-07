@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { Decider } from "#src/authority/decider";
 import { resolutionFor } from "#src/authority/decision-resolution";
-import type { DecisionSource } from "#src/authority/decision-source";
 
 const ALLOWED = { approved: true, forSession: false } as const;
 const ALLOWED_FOR_SESSION = { approved: true, forSession: true } as const;
@@ -8,7 +8,7 @@ const REFUSED = { approved: false, forSession: false } as const;
 
 describe("resolutionFor", () => {
   describe("recorded authority", () => {
-    const rule: DecisionSource = {
+    const rule: Decider = {
       kind: "rule",
       surface: "bash",
       pattern: "git *",
@@ -49,7 +49,7 @@ describe("resolutionFor", () => {
   });
 
   describe("a human at a prompt", () => {
-    const human: DecisionSource = { kind: "user", via: "dialog" };
+    const human: Decider = { kind: "user", via: "dialog" };
 
     it("names a one-off approval user_approved", () => {
       expect(resolutionFor(human, ALLOWED)).toBe("user_approved");
@@ -67,7 +67,7 @@ describe("resolutionFor", () => {
   });
 
   describe("an authorizerChain link", () => {
-    const link = (verdict: "allow" | "deny"): DecisionSource => ({
+    const link = (verdict: "allow" | "deny"): Decider => ({
       kind: "authorizer",
       name: "model-judge",
       verdict,
@@ -115,7 +115,7 @@ describe("resolutionFor", () => {
   });
 
   describe("another session decided", () => {
-    function forwarded(decision: DecisionSource | null): DecisionSource {
+    function forwarded(decision: Decider | null): Decider {
       return {
         kind: "forwarded",
         responderSessionId: "parent-1",

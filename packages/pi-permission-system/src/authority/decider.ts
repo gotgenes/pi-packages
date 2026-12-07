@@ -26,7 +26,7 @@ export type AutoApproveSetter = "flag" | "command";
  */
 export type AutoApproveScopeKind = "own" | "forwarded" | "agent";
 
-export type DecisionSource =
+export type Decider =
   /** A human ruled, at the inline dialog or the `select`/`input` fallback. */
   | { kind: "user"; via: UserDecisionSurface }
   /** A registered `authorizerChain` link ruled; `name` is the configured name. */
@@ -81,11 +81,11 @@ export type DecisionSource =
   | {
       kind: "forwarded";
       responderSessionId: string | null;
-      decision: DecisionSource | null;
+      decision: Decider | null;
     };
 
 /**
- * How deep a `forwarded` chain may nest before {@link asDecisionSource} gives
+ * How deep a `forwarded` chain may nest before {@link asDecider} gives
  * up.
  *
  * Forwarding is depth-1 by invariant (child → root) and a relay hop makes it
@@ -93,10 +93,10 @@ export type DecisionSource =
  * value is read off disk: a recursive reader over a file another process wrote
  * is a stack-overflow surface, and the fail-closed answer is to stop.
  */
-export const MAX_DECISION_SOURCE_DEPTH = 4;
+export const MAX_DECIDER_DEPTH = 4;
 
 /**
- * Narrow an unknown value to a {@link DecisionSource}, or `undefined`.
+ * Narrow an unknown value to a {@link Decider}, or `undefined`.
  *
  * Lives beside its type so a new variant updates the guard next door, following
  * `asPromptPayload` and `isPermissionDecisionState`. All-or-nothing: a
@@ -104,8 +104,8 @@ export const MAX_DECISION_SOURCE_DEPTH = 4;
  * half-parsed record, because a provenance record that names a decider who did
  * not decide is worse than one that names none.
  */
-export function asDecisionSource(value: unknown): DecisionSource | undefined {
-  return narrowSource(value, MAX_DECISION_SOURCE_DEPTH);
+export function asDecider(value: unknown): Decider | undefined {
+  return narrowDecider(value, MAX_DECIDER_DEPTH);
 }
 
 /**
@@ -121,14 +121,14 @@ export function asDecisionSource(value: unknown): DecisionSource | undefined {
  * separate fact, carried on the record itself and (for a served decision) on
  * the bus event's `forwarding` context.
  *
- * Bounded by {@link MAX_DECISION_SOURCE_DEPTH} like its sibling guard. A value
+ * Bounded by {@link MAX_DECIDER_DEPTH} like its sibling guard. A value
  * read off disk is already bounded there, and a locally-built one nests once
  * per hop, so the bound is insurance rather than a working limit; reaching it
  * yields the deepest frame seen, which reads as "decided elsewhere".
  */
-export function effectiveDecider(source: DecisionSource): DecisionSource {
+export function effectiveDecider(source: Decider): Decider {
   let decider = source;
-  for (let hop = 0; hop < MAX_DECISION_SOURCE_DEPTH; hop++) {
+  for (let hop = 0; hop < MAX_DECIDER_DEPTH; hop++) {
     if (decider.kind !== "forwarded" || decider.decision === null) {
       return decider;
     }
@@ -137,10 +137,10 @@ export function effectiveDecider(source: DecisionSource): DecisionSource {
   return decider;
 }
 
-function narrowSource(
+function narrowDecider(
   value: unknown,
   depthBudget: number,
-): DecisionSource | undefined {
+): Decider | undefined {
   const candidate = asObject(value);
   if (!candidate) return undefined;
 
@@ -174,16 +174,14 @@ function narrowSource(
   }
 }
 
-function narrowUser(
-  candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+function narrowUser(candidate: Record<string, unknown>): Decider | undefined {
   const via = USER_DECISION_SURFACES.find((entry) => entry === candidate.via);
   return via ? { kind: "user", via } : undefined;
 }
 
 function narrowAutoApprove(
   candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+): Decider | undefined {
   const setter = AUTO_APPROVE_SETTERS.find(
     (entry) => entry === candidate.setter,
   );
@@ -195,7 +193,7 @@ function narrowAutoApprove(
 
 function narrowUnanswered(
   candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+): Decider | undefined {
   const { timeoutMs } = candidate;
   return typeof timeoutMs === "number" &&
     Number.isFinite(timeoutMs) &&
@@ -206,7 +204,7 @@ function narrowUnanswered(
 
 function narrowAuthorizer(
   candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+): Decider | undefined {
   const verdict = AUTHORIZER_VERDICTS.find(
     (entry) => entry === candidate.verdict,
   );
@@ -225,9 +223,7 @@ function narrowAuthorizer(
   };
 }
 
-function narrowRule(
-  candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+function narrowRule(candidate: Record<string, unknown>): Decider | undefined {
   if (
     typeof candidate.surface !== "string" ||
     !isNullableString(candidate.pattern) ||
@@ -245,7 +241,7 @@ function narrowRule(
 
 function narrowSessionApproval(
   candidate: Record<string, unknown>,
-): DecisionSource | undefined {
+): Decider | undefined {
   if (
     typeof candidate.surface !== "string" ||
     !isNullableString(candidate.pattern)
@@ -261,14 +257,14 @@ function narrowSessionApproval(
 
 /**
  * The inner decision is narrowed against a decremented budget, so a chain
- * deeper than {@link MAX_DECISION_SOURCE_DEPTH} is rejected whole rather than
+ * deeper than {@link MAX_DECIDER_DEPTH} is rejected whole rather than
  * truncated — a truncated chain would silently attribute the decision to the
  * last frame that fit.
  */
 function narrowForwarded(
   candidate: Record<string, unknown>,
   depthBudget: number,
-): DecisionSource | undefined {
+): Decider | undefined {
   if (depthBudget <= 0 || !isNullableString(candidate.responderSessionId)) {
     return undefined;
   }
@@ -279,7 +275,7 @@ function narrowForwarded(
       decision: null,
     };
   }
-  const decision = narrowSource(candidate.decision, depthBudget - 1);
+  const decision = narrowDecider(candidate.decision, depthBudget - 1);
   return decision
     ? {
         kind: "forwarded",

@@ -6,7 +6,7 @@ import type {
   SessionGrantWidth,
 } from "#src/session/approval-grant";
 import type { AskingBashUnit } from "#src/types";
-import type { DecisionSource } from "./decision-source";
+import type { Decider } from "./decider";
 import type { PermissionDecisionState } from "./permission-dialog";
 import type { SubagentSessionRegistry } from "./subagent-registry";
 
@@ -226,7 +226,7 @@ export type ForwardedPermissionResponse = {
    * requester records the hop with a `null` inner decision rather than
    * rejecting the answer.
    */
-  decidedBy?: DecisionSource;
+  decidedBy?: Decider;
   /**
    * How wide a session grant the responder's human chose (#813).
    *
