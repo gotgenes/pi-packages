@@ -142,7 +142,8 @@
           "pi-permission-system/service",
           "pi-permission-system/session",
           "pi-permission-system/tool-input"
-        ]
+        ],
+        "allowTypeOnly": ["pi-permission-system/policy"]
       },
       {
         "from": "pi-permission-system/config",

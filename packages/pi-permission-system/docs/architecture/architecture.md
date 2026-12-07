@@ -1168,6 +1168,7 @@ The zones are directory-scoped and coarse; the file-scoped ESLint `no-restricted
 
 `policy/`'s "depends on `config/` for loading and on nothing above it" is encoded as `allowTypeOnly` for `authority`, `exposure`, and `session`: its five edges into them are all `import type` (`permission-gate.ts`, `permission-resolver.ts`), so a value import from any of the three is a violation while the type edges are not.
 That check reads the `import type` **syntax**, not whether the imported symbol is a type: a plain `import { SomeType }` on one of those edges is reported.
+`authority/` likewise has a type-only edge into `policy/`: a `rule` decider records the matched rule's `RuleOrigin`, which `decider.ts` imports as a type (through `types.ts`) to narrow it off the forwarding wire; the narrowing keeps its own scope and grant tables, so no runtime value crosses.
 
 Three allowed edges run against the table's own direction: `config/` imports `mergeFlatPermissions` from `policy/` (`config-loader.ts`), `path/` imports `wildcardMatch` from `policy/` (`pi-infrastructure-read.ts`), and `service/` imports `resolveBashCommandCheck` from `handlers/` (`bash-advisory-check.ts`).
 The ratchet admits them because they predate it; each is a lead for a later discovery round, not a violation today.
@@ -1196,7 +1197,7 @@ The authority model names recorded authority as one of three places authority li
 
 A second symptom is recorded and not scheduled as its own step.
 Provenance is spread over three fields (`Rule.layer`, `Rule.origin`, `PermissionCheckResult.source`), and "did the session layer decide this" is re-asked as `check.source === "session"` at 6 sites in 5 modules.
-Issue [#1124] adds the channel detail as a fourth, additive field because the published `origin` values must not change (ADR 0016 K5), and [#1120] gives the session layer its one precedence rule; whether the six comparisons collapse onto a predicate is re-read at phase close.
+Issue [#1124] was planned to add the channel detail as a fourth, additive field because the published `origin` values must not change (ADR 0016 K5); the K5 amendment ([#1165]) replaced that with a structured rule origin, which [#1124] landed, folding `Rule.layer` into it. [#1120] gives the session layer its one precedence rule; whether the six comparisons collapse onto a predicate is re-read at phase close.
 
 Corroboration (fallow, 2026-11-19): health 78 (B) with a trend of -0.5 against the Phase 15 snapshot, dead code 0, duplication 1.5% in 14 clone groups, 3 of them wholly under `src/`.
 The complexity flags sit in the hypothesis's own files and are cited as symptoms: `mergeUnifiedConfigs` (cyclomatic 22), `mergeScopesWithOrigins` (cognitive 29), and `normalizeFlatPermissionValue` (cognitive 22).
