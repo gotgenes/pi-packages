@@ -1197,7 +1197,8 @@ The authority model names recorded authority as one of three places authority li
 
 A second symptom is recorded and not scheduled as its own step.
 Provenance is spread over three fields (`Rule.layer`, `Rule.origin`, `PermissionCheckResult.source`), and "did the session layer decide this" is re-asked as `check.source === "session"` at 6 sites in 5 modules.
-Issue [#1124] was planned to add the channel detail as a fourth, additive field because the published `origin` values must not change (ADR 0016 K5); the K5 amendment ([#1165]) replaced that with a structured rule origin, which [#1124] landed, folding `Rule.layer` into it. [#1120] gives the session layer its one precedence rule; whether the six comparisons collapse onto a predicate is re-read at phase close.
+Issue [#1124] was planned to add the channel detail as a fourth, additive field because the published `origin` values must not change (ADR 0016 K5); the K5 amendment ([#1165]) replaced that with a structured rule origin, which [#1124] landed, folding `Rule.layer` into it.
+Issue [#1120] gives the session layer its one precedence rule; whether the six comparisons collapse onto a predicate is re-read at phase close.
 
 Corroboration (fallow, 2026-11-19): health 78 (B) with a trend of -0.5 against the Phase 15 snapshot, dead code 0, duplication 1.5% in 14 clone groups, 3 of them wholly under `src/`.
 The complexity flags sit in the hypothesis's own files and are cited as symptoms: `mergeUnifiedConfigs` (cyclomatic 22), `mergeScopesWithOrigins` (cognitive 29), and `normalizeFlatPermissionValue` (cognitive 22).
@@ -1543,7 +1544,7 @@ Release: independent
   The slots mean nothing until scopes compose in order, and the knob writes move through the write contract.
 - **Soft dependency:** [#1028].
   Landed after it, two files join one reader instead of two.
-- **Design question the step must settle:** whether the two local files add `RuleOrigin` literals or ride the additive channel field [#1124] introduces, given ADR 0016 K5 freezes the published values and says nothing on adding one.
+- **Design question the step must settle:** whether the two local files add `RuleOrigin` literals or ride the additive channel field [#1124] was then planned to introduce, given ADR 0016 K5 froze the published values and said nothing on adding one.
 - **Outcome:** both files load after their scope's `config.json`, each as its own scope with per-scope sugar expansion and strict validation; an invalid project-local file floors like the project file; both join the per-check stamp; no `config.json` is machine-written; a toggle never copies a knob value another scope contributed into the global file ([#1142]); a write into the shared config parse, or into a value `ConfigStore` hands out from it, fails to compile ([#1158]).
   Landed: `FilePolicyLoader` reads six scopes, each `config.local.json` a config-file source beside its scope's `config.json` (`getLocalConfigPathBeside`), and `loadAndMergeConfigs` became a fold over an ordered file list that reads the same four files.
   The design question settled at the planning gate: the local files add the `global-local` and `project-local` `RuleOrigin` literals, additive under K5 (operator decision), and their `commandEffects` are attributed `declared-global-local` / `declared-project-local`; both local files floor when invalid (K3), the global one included.
