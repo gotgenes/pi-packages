@@ -25,6 +25,7 @@ function makeSkillEntry(
     description: "Research skills",
     location: "/skills/librarian/SKILL.md",
     state: "ask",
+    origin: "global",
     normalizedLocation: "/skills/librarian/SKILL.md",
     normalizedBaseDir: "/skills/librarian",
     ...overrides,
@@ -83,7 +84,7 @@ describe("describeSkillReadGate", () => {
     ]);
     expect(result).not.toBeNull();
     const desc = result!;
-    expect(desc.preResolved).toEqual({ state: "ask" });
+    expect(desc.preResolved).toEqual({ state: "ask", origin: "global" });
   });
 
   it("returns GateDescriptor with preResolved.state matching skill entry state (allow)", () => {
@@ -92,7 +93,7 @@ describe("describeSkillReadGate", () => {
     ]);
     expect(result).not.toBeNull();
     const desc = result!;
-    expect(desc.preResolved).toEqual({ state: "allow" });
+    expect(desc.preResolved).toEqual({ state: "allow", origin: "global" });
   });
 
   it("returns GateDescriptor with preResolved.state matching skill entry state (deny)", () => {
@@ -101,7 +102,14 @@ describe("describeSkillReadGate", () => {
     ]);
     expect(result).not.toBeNull();
     const desc = result!;
-    expect(desc.preResolved).toEqual({ state: "deny" });
+    expect(desc.preResolved).toEqual({ state: "deny", origin: "global" });
+  });
+
+  it("carries the origin of the rule the skill entry resolved to", () => {
+    const result = describeSkillReadGate(makeTcc(), normalizer, () => [
+      makeSkillEntry({ state: "ask", origin: "project" }),
+    ]);
+    expect(result?.preResolved).toEqual({ state: "ask", origin: "project" });
   });
 
   it("decision surface is 'skill' and decision value is the skill name", () => {

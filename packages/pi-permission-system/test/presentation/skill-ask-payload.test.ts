@@ -11,6 +11,7 @@ function skillEntry(name: string): SkillPromptEntry {
     description: "A skill",
     location: `/skills/${name}/SKILL.md`,
     state: "ask",
+    origin: "global",
     normalizedLocation: `/skills/${name}/SKILL.md`,
     normalizedBaseDir: `/skills/${name}`,
   };

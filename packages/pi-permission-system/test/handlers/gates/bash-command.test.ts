@@ -162,6 +162,23 @@ describe("resolveBashCommandCheck", () => {
     });
   });
 
+  it("reports the origin of the rule the whole command resolved to when it floors", () => {
+    const resolver = makeResolver(
+      makeCheckResult({
+        state: "allow",
+        source: "bash",
+        command: "( rm x )",
+        matchedPattern: "*",
+        origin: "project",
+      }),
+    );
+
+    const result = resolveBashCommandCheck("( rm x )", [], undefined, resolver);
+
+    expect(result.state).toBe("ask");
+    expect(result.origin).toBe("project");
+  });
+
   it("returns the explicit deny when an unparseable command matches a deny rule", () => {
     const resolver = makeResolver(bashResult("deny", "( rm x )", "rm *"));
 

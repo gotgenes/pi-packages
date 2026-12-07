@@ -113,6 +113,24 @@ describe("visibleSkillPromptEntries", () => {
     ]);
   });
 
+  test("carries the origin of the rule each skill resolved to", () => {
+    const input = availableSkillsSection("alpha", "beta");
+    const manager: SkillPermissionChecker = {
+      checkPermission: (_surface, input) => ({
+        toolName: "skill",
+        state: "allow",
+        source: "skill",
+        origin:
+          (input as { name: string }).name === "beta" ? "project" : "global",
+      }),
+    };
+    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    expect(entries.map((e) => [e.name, e.origin])).toEqual([
+      ["alpha", "global"],
+      ["beta", "project"],
+    ]);
+  });
+
   test("classifies every catalogue in the prompt", () => {
     const input = `${availableSkillsSection("alpha")}\n${availableSkillsSection("beta")}`;
     const manager = makeManager("allow", { beta: "deny" });
@@ -208,6 +226,7 @@ describe("findSkillPathMatch", () => {
       description: "desc",
       location: "/skills/librarian/SKILL.md",
       state: "allow" as const,
+      origin: "global" as const,
       normalizedLocation: "/skills/librarian/SKILL.md",
       normalizedBaseDir: "/skills/librarian",
     },
@@ -216,6 +235,7 @@ describe("findSkillPathMatch", () => {
       description: "desc",
       location: "/skills/ask-user/SKILL.md",
       state: "allow" as const,
+      origin: "global" as const,
       normalizedLocation: "/skills/ask-user/SKILL.md",
       normalizedBaseDir: "/skills/ask-user",
     },
@@ -275,6 +295,7 @@ describe("findSkillPathMatch", () => {
         description: "desc",
         location: "/skills/parent/SKILL.md",
         state: "allow" as const,
+        origin: "global" as const,
         normalizedLocation: "/skills/parent/SKILL.md",
         normalizedBaseDir: "/skills/parent",
       },
@@ -283,6 +304,7 @@ describe("findSkillPathMatch", () => {
         description: "desc",
         location: "/skills/parent/child/SKILL.md",
         state: "allow" as const,
+        origin: "global" as const,
         normalizedLocation: "/skills/parent/child/SKILL.md",
         normalizedBaseDir: "/skills/parent/child",
       },

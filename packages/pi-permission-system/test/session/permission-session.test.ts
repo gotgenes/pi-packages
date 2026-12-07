@@ -43,6 +43,7 @@ function makeSkillEntry(
     description: `${name} skill`,
     location: `/${name}/SKILL.md`,
     state: "allow",
+    origin: "global",
     normalizedLocation: `/${name}/SKILL.md`,
     normalizedBaseDir: `/${name}`,
     ...overrides,

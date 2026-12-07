@@ -138,6 +138,7 @@ describe("handleToolCall — skill-read gate", () => {
       description: "Research skills",
       location: "/skills/librarian/SKILL.md",
       state: "deny" as const,
+      origin: "global" as const,
       normalizedLocation: "/skills/librarian/SKILL.md",
       normalizedBaseDir: "/skills/librarian",
     };
@@ -165,6 +166,7 @@ describe("handleToolCall — skill-read gate", () => {
       description: "Research skills",
       location: "/skills/librarian/SKILL.md",
       state: "deny" as const,
+      origin: "global" as const,
       normalizedLocation: "/skills/librarian/SKILL.md",
       normalizedBaseDir: "/skills/librarian",
     };

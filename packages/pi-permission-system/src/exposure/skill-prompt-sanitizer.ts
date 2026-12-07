@@ -33,6 +33,8 @@ export type SkillPromptEntry = {
   description: string;
   location: string;
   state: PermissionState;
+  /** The rule origin of the rule the skill resolved to. */
+  origin: PermissionCheckResult["origin"];
   normalizedLocation: string;
   normalizedBaseDir: string;
 };
@@ -112,29 +114,33 @@ export function parseAllSkillPromptSections(
   return sections;
 }
 
-function resolvePermissionState(
+/** What a skill resolved to: the action and the origin of the rule that set it. */
+type SkillPermission = Pick<PermissionCheckResult, "state" | "origin">;
+
+function resolveSkillPermission(
   skillName: string,
   permissionManager: SkillPermissionChecker,
   agentName: string | null,
-  cache: Map<string, PermissionState>,
-): PermissionState {
-  const cachedState = cache.get(skillName);
-  if (cachedState) {
-    return cachedState;
+  cache: Map<string, SkillPermission>,
+): SkillPermission {
+  const cached = cache.get(skillName);
+  if (cached) {
+    return cached;
   }
 
-  const state = permissionManager.checkPermission(
+  const { state, origin } = permissionManager.checkPermission(
     "skill",
     { name: skillName },
     agentName ?? undefined,
-  ).state;
-  cache.set(skillName, state);
-  return state;
+  );
+  const permission = { state, origin };
+  cache.set(skillName, permission);
+  return permission;
 }
 
 function createResolvedSkillEntry(
   entry: ParsedSkillPromptEntry,
-  state: PermissionState,
+  { state, origin }: SkillPermission,
   normalizer: PathNormalizer,
 ): SkillPromptEntry {
   return {
@@ -142,6 +148,7 @@ function createResolvedSkillEntry(
     description: entry.description,
     location: entry.location,
     state,
+    origin,
     normalizedLocation: normalizer.comparableValue(entry.location),
     normalizedBaseDir: normalizer.comparableValue(dirname(entry.location)),
   };
@@ -158,13 +165,13 @@ export function visibleSkillPromptEntries(
   agentName: string | null,
   normalizer: PathNormalizer,
 ): SkillPromptEntry[] {
-  const permissionCache = new Map<string, PermissionState>();
+  const permissionCache = new Map<string, SkillPermission>();
   return parseAllSkillPromptSections(prompt)
     .flatMap((section) => section.entries)
     .map((entry) =>
       createResolvedSkillEntry(
         entry,
-        resolvePermissionState(
+        resolveSkillPermission(
           entry.name,
           permissionManager,
           agentName,
@@ -187,15 +194,15 @@ export function withoutDeniedSkills<T extends { readonly name: string }>(
   permissionManager: SkillPermissionChecker,
   agentName: string | null,
 ): T[] {
-  const permissionCache = new Map<string, PermissionState>();
+  const permissionCache = new Map<string, SkillPermission>();
   return skills.filter(
     (skill) =>
-      resolvePermissionState(
+      resolveSkillPermission(
         skill.name,
         permissionManager,
         agentName,
         permissionCache,
-      ) !== "deny",
+      ).state !== "deny",
   );
 }
 

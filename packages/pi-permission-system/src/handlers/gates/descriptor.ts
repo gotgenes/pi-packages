@@ -54,6 +54,8 @@ export interface GateDescriptor {
    */
   preResolved?: {
     state: PermissionState;
+    /** The rule origin of the rule that resolved `state`. */
+    origin: PermissionCheckResult["origin"];
   };
   /**
    * When set, the runner uses this pre-computed check result directly
@@ -123,7 +125,7 @@ export function preResolvedCheckOf(
       state: descriptor.preResolved.state,
       toolName: descriptor.surface,
       source: "tool",
-      origin: "builtin",
+      origin: descriptor.preResolved.origin,
     };
   }
   return null;

@@ -99,11 +99,13 @@ export function resolveBashCommandCheck(
       return whole;
     }
     if (commands.length === 0) {
+      // Like a wrapper floor, the floor keeps the origin of the rule it
+      // overrides: here, the one the whole command resolved to.
       return {
         state: "ask",
         toolName: "bash",
         source: "bash",
-        origin: "builtin",
+        origin: whole.origin,
         command,
         matchedPattern: UNPARSEABLE_COMMAND_SENTINEL,
         floor: UNPARSEABLE_COMMAND_SENTINEL,

@@ -562,7 +562,7 @@ describe("GateRunner — descriptor path", () => {
   it("uses preResolved.state instead of calling resolve", async () => {
     const { runner, deps } = makeGateRunner();
     const descriptor = makeDescriptor({
-      preResolved: { state: "deny" },
+      preResolved: { state: "deny", origin: "global" },
     });
     const result = await runner.run(descriptor, null);
     expect(result).toMatchObject({ action: "block" });
@@ -577,7 +577,7 @@ describe("GateRunner — descriptor path", () => {
   it("uses preResolved.state allow without calling resolve", async () => {
     const { runner, deps } = makeGateRunner();
     const descriptor = makeDescriptor({
-      preResolved: { state: "allow" },
+      preResolved: { state: "allow", origin: "global" },
     });
     const result = await runner.run(descriptor, null);
     expect(result).toEqual({ action: "allow" });
