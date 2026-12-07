@@ -100,12 +100,16 @@ export function resolveBashCommandCheck(
     }
     if (commands.length === 0) {
       // Like a wrapper floor, the floor keeps the origin of the rule it
-      // overrides: here, the one the whole command resolved to.
+      // overrides, and any fail-closed floor on it: here, the rule the whole
+      // command resolved to.
       return {
         state: "ask",
         toolName: "bash",
         source: "bash",
         origin: whole.origin,
+        ...(whole.ruleFloor === undefined
+          ? {}
+          : { ruleFloor: whole.ruleFloor }),
         command,
         matchedPattern: UNPARSEABLE_COMMAND_SENTINEL,
         floor: UNPARSEABLE_COMMAND_SENTINEL,

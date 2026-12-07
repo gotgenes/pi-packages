@@ -183,6 +183,24 @@ describe("resolveBashCommandCheck", () => {
     });
   });
 
+  it("keeps the fail-closed floor of the rule the whole command resolved to", () => {
+    const resolver = makeResolver(
+      makeCheckResult({
+        state: "ask",
+        source: "bash",
+        command: "( rm x )",
+        matchedPattern: "*",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+        ruleFloor: "fail-closed",
+      }),
+    );
+
+    const result = resolveBashCommandCheck("( rm x )", [], undefined, resolver);
+
+    expect(result.state).toBe("ask");
+    expect(result.ruleFloor).toBe("fail-closed");
+  });
+
   it("asks over a session grant covering the whole command, naming the grant it overrode", () => {
     // The unparseable floor exempts only a deny, so a session grant matching
     // the whole string still asks; like every floor, it keeps the origin of
