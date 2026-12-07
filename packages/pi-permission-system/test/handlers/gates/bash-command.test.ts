@@ -183,6 +183,28 @@ describe("resolveBashCommandCheck", () => {
     });
   });
 
+  it("asks over a session grant covering the whole command, naming the grant it overrode", () => {
+    // The unparseable floor exempts only a deny, so a session grant matching
+    // the whole string still asks; like every floor, it keeps the origin of
+    // the rule it overrode, which here is the session rule.
+    const resolver = makeResolver(
+      makeCheckResult({
+        state: "allow",
+        source: "session",
+        command: "( rm x )",
+        matchedPattern: "*",
+        origin: { layer: "session", grantedBy: "prompt" },
+      }),
+    );
+
+    const result = resolveBashCommandCheck("( rm x )", [], undefined, resolver);
+
+    expect(result.state).toBe("ask");
+    expect(result.source).toBe("bash");
+    expect(result.matchedPattern).toBe("<unparseable-bash-command>");
+    expect(result.origin).toEqual({ layer: "session", grantedBy: "prompt" });
+  });
+
   it("returns the explicit deny when an unparseable command matches a deny rule", () => {
     const resolver = makeResolver(bashResult("deny", "( rm x )", "rm *"));
 

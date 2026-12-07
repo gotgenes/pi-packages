@@ -124,6 +124,27 @@ describe("asDecider", () => {
     }
   });
 
+  it("keeps only the fields a rule origin defines", () => {
+    expect(
+      asDecider({
+        kind: "rule",
+        surface: "bash",
+        pattern: "git *",
+        origin: {
+          layer: "session",
+          grantedBy: "prompt",
+          scope: "global",
+          ruleFloor: "fail-closed",
+        },
+      }),
+    ).toEqual({
+      kind: "rule",
+      surface: "bash",
+      pattern: "git *",
+      origin: { layer: "session", grantedBy: "prompt" },
+    });
+  });
+
   describe("rejects malformed input", () => {
     it.each([
       ["null", null],
@@ -153,6 +174,37 @@ describe("asDecider", () => {
       [
         "a string rule origin, from a serving node older than the structured origin",
         { kind: "rule", surface: "bash", pattern: "git *", origin: "global" },
+      ],
+      [
+        "a rule decider with no origin key",
+        { kind: "rule", surface: "bash", pattern: null },
+      ],
+      [
+        "a default rule origin naming a file but no scope",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "default", file: "/global.json" },
+        },
+      ],
+      [
+        "a config rule origin naming an inherited property as its scope",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "config", scope: "toString", file: "/x.json" },
+        },
+      ],
+      [
+        "a session rule origin naming an inherited property as its grant",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "session", grantedBy: "__proto__" },
+        },
       ],
       [
         "a session rule origin naming no grant",
