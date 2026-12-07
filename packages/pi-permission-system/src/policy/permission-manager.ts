@@ -21,12 +21,15 @@ import {
 } from "#src/config/policy-loader";
 import { type PathFlavor, posixPathFlavor } from "#src/path/path-flavor";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
-import type { Rule, Ruleset, ScopeName } from "./rule";
 import {
   evaluate,
   evaluateAnyValue,
   floorAllowsToAsk,
   isSurfaceFullyDenied,
+  legacyOriginString,
+  type Rule,
+  type Ruleset,
+  type ScopeName,
 } from "./rule";
 import { composeScopes } from "./scope-composition";
 import {
@@ -197,7 +200,7 @@ export class PermissionManager implements ScopedPermissionManager {
     // rule, so extension tools fall through to source:"default".
     const universalFallback = composed.universalFallback ?? {
       action: DEFAULT_UNIVERSAL_FALLBACK,
-      origin: "builtin",
+      origin: { layer: "default" },
     };
 
     // The baseline reads the rules as written, so a relocated `allow` on one Pi
@@ -239,7 +242,7 @@ export class PermissionManager implements ScopedPermissionManager {
    */
   getComposedConfigRules(agentName?: string): Ruleset {
     const { composedRules } = this.resolvePermissions(agentName);
-    return composedRules.filter((r) => r.layer === "config");
+    return composedRules.filter((r) => r.origin.layer === "config");
   }
 
   /**
@@ -434,11 +437,11 @@ function evaluateCheck(
       state: rule.action,
       reason: rule.reason,
       matchedPattern:
-        rule.layer === "config" || rule.layer === "session"
+        rule.origin.layer === "config" || rule.origin.layer === "session"
           ? rule.pattern
           : undefined,
       source: deriveSource(rule, normalizedToolName),
-      origin: rule.origin,
+      origin: legacyOriginString(rule),
       ...extras,
     },
     matchedValue: value,
@@ -498,14 +501,14 @@ function deriveSource(
   rule: Rule,
   toolName: string,
 ): PermissionCheckResult["source"] {
-  if (rule.layer === "session") return "session";
+  if (rule.origin.layer === "session") return "session";
   // Family membership, so a directional surface keeps reporting "special".
   if (SPECIAL_PERMISSION_KEYS.has(surfaceFamilyOf(toolName))) return "special";
 
   switch (classifyToolKind(toolName)) {
     case "mcp":
     case "mcp-tool":
-      return rule.layer === "default" ? "default" : "mcp";
+      return rule.origin.layer === "default" ? "default" : "mcp";
     case "skill":
       return "skill";
     case "bash":
@@ -515,7 +518,7 @@ function deriveSource(
       return "tool";
     case "extension":
       // Extension tools distinguish a synthesized-default match from a rule.
-      return rule.layer === "default" ? "default" : "tool";
+      return rule.origin.layer === "default" ? "default" : "tool";
   }
 }
 

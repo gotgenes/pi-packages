@@ -22,8 +22,7 @@ describe("SessionRules", () => {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
       ]);
     });
@@ -36,7 +35,7 @@ describe("SessionRules", () => {
         surface: "bash",
         pattern: "*",
         action: "deny",
-        origin: "session",
+        origin: { layer: "session" },
       });
       expect(rules.getRuleset()).toHaveLength(1);
     });
@@ -58,15 +57,13 @@ describe("SessionRules", () => {
           surface: "external_directory_read",
           pattern: "/other/project/*",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
         {
           surface: "external_directory_write",
           pattern: "/other/project/*",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
       ]);
     });
@@ -79,8 +76,7 @@ describe("SessionRules", () => {
           surface: "path_read",
           pattern: "/other/project/*",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
       ]);
     });
@@ -152,8 +148,7 @@ describe("SessionRules", () => {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
       ]);
     });

@@ -366,14 +366,13 @@ describe("relocateMcpToolKeyRules", () => {
     surface,
     pattern,
     action,
-    layer: "config",
-    origin: "global",
+    origin: { layer: "config", scope: "global", file: "/global.json" },
     ...extra,
   });
 
   test("copies a Pi MCP tool key onto the mcp surface, after every other rule", () => {
     const legacy = rule("mcp__danger_srv__wipe", "*", "deny", {
-      origin: "project",
+      origin: { layer: "config", scope: "project", file: "/project.json" },
       reason: "no wiping",
     });
     const result = relocateMcpToolKeyRules([
@@ -388,7 +387,7 @@ describe("relocateMcpToolKeyRules", () => {
         rule("mcp", "*", "allow"),
         rule("bash", "*", "ask"),
         rule("mcp", "mcp__danger_srv__wipe", "deny", {
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
           reason: "no wiping",
         }),
       ],

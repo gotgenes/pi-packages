@@ -4,7 +4,7 @@ import {
   getSettingsListTheme,
 } from "@earendil-works/pi-coding-agent";
 import { type SettingItem, SettingsList } from "@earendil-works/pi-tui";
-import type { Ruleset } from "#src/policy/rule";
+import { legacyOriginString, type Ruleset } from "#src/policy/rule";
 import type { CommandConfigStore } from "./config-store";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -99,13 +99,13 @@ function toOnOff(value: boolean): string {
 }
 
 function formatRulesSummary(rules: Ruleset): string {
-  const configRules = rules.filter((r) => r.layer === "config" && r.origin);
+  const configRules = rules.filter((r) => r.origin.layer === "config");
   if (configRules.length === 0) return "";
   const formatted = configRules
     .map((r) => {
       const key =
         r.pattern === "*" ? r.surface : `${r.surface}["${r.pattern}"]`;
-      return `${key}=${r.action} (${r.origin})`;
+      return `${key}=${r.action} (${legacyOriginString(r)})`;
     })
     .join(", ");
   return `\n  rules: ${formatted}`;

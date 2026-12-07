@@ -11,24 +11,27 @@ describe("composeScopes", () => {
       const { rules } = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { bash: { "*": "ask", "git *": "allow" } } },
         },
-        { name: "agent", config: { permission: { bash: { "*": "deny" } } } },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { bash: { "*": "deny" } } },
+        },
       ]);
       expect(rules).toEqual([
         {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "bash",
           pattern: "*",
           action: "deny",
-          layer: "config",
-          origin: "agent",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
       ]);
     });
@@ -37,10 +40,12 @@ describe("composeScopes", () => {
       const { rules } = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { bash: { "git *": "ask", "ls *": "allow" } } },
         },
         {
           name: "project",
+          file: "/project.json",
           config: { permission: { bash: { "git *": "allow" } } },
         },
       ]);
@@ -49,24 +54,27 @@ describe("composeScopes", () => {
           surface: "bash",
           pattern: "ls *",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
         },
       ]);
     });
 
     it("keeps an earlier scope's string catch-all ahead of a later scope's pattern map", () => {
       const { rules } = composeScopes([
-        { name: "global", config: { permission: { bash: "allow" } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { bash: "allow" } },
+        },
         {
           name: "project",
+          file: "/project.json",
           config: { permission: { bash: { "rm *": "deny" } } },
         },
       ]);
@@ -75,15 +83,13 @@ describe("composeScopes", () => {
           surface: "bash",
           pattern: "*",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "bash",
           pattern: "rm *",
           action: "deny",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
         },
       ]);
     });
@@ -92,85 +98,145 @@ describe("composeScopes", () => {
       const { rules } = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { bash: { "git *": "allow" } } },
         },
-        { name: "project", config: { permission: { bash: "deny" } } },
+        {
+          name: "project",
+          file: "/project.json",
+          config: { permission: { bash: "deny" } },
+        },
       ]);
       expect(rules).toEqual([
         {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "bash",
           pattern: "*",
           action: "deny",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
         },
       ]);
     });
 
-    it("places the scopes in the order given, each rule stamped with its scope", () => {
+    it("places the scopes in the order given, each rule stamped with its scope and file", () => {
       const { rules } = composeScopes([
-        { name: "global", config: { permission: { read: "ask" } } },
-        { name: "project", config: { permission: { write: "deny" } } },
-        { name: "agent", config: { permission: { bash: "deny" } } },
-        { name: "project-agent", config: { permission: { mcp: "allow" } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { read: "ask" } },
+        },
+        {
+          name: "project-local",
+          file: "/project/config.local.json",
+          config: { permission: { write: "deny" } },
+        },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { bash: "deny" } },
+        },
+        {
+          name: "project-agent",
+          file: "/project/agents/coder.md",
+          config: { permission: { mcp: "allow" } },
+        },
       ]);
       expect(rules.map((rule) => [rule.surface, rule.origin])).toEqual([
-        ["read", "global"],
-        ["write", "project"],
-        ["bash", "agent"],
-        ["mcp", "project-agent"],
+        ["read", { layer: "config", scope: "global", file: "/global.json" }],
+        [
+          "write",
+          {
+            layer: "config",
+            scope: "project-local",
+            file: "/project/config.local.json",
+          },
+        ],
+        ["bash", { layer: "config", scope: "agent", file: "/agents/coder.md" }],
+        [
+          "mcp",
+          {
+            layer: "config",
+            scope: "project-agent",
+            file: "/project/agents/coder.md",
+          },
+        ],
       ]);
     });
 
     it("skips a scope with no permission key", () => {
       const { rules } = composeScopes([
-        { name: "global", config: {} },
-        { name: "project", config: { permission: { bash: "allow" } } },
+        { name: "global", file: "/global.json", config: {} },
+        {
+          name: "project",
+          file: "/project.json",
+          config: { permission: { bash: "allow" } },
+        },
       ]);
       expect(rules).toEqual([
         {
           surface: "bash",
           pattern: "*",
           action: "allow",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+        },
+      ]);
+    });
+
+    it("skips a scope with no location", () => {
+      const { rules } = composeScopes([
+        { name: "project", file: null, config: {} },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { bash: "allow" } },
+        },
+      ]);
+      expect(rules).toEqual([
+        {
+          surface: "bash",
+          pattern: "*",
+          action: "allow",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
       ]);
     });
 
     it("expands directional sugar per scope, attributed to the authoring scope", () => {
       const { rules } = composeScopes([
-        { name: "global", config: { permission: { bash: "ask" } } },
-        { name: "project", config: { permission: { path: { "*": "ask" } } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { bash: "ask" } },
+        },
+        {
+          name: "project",
+          file: "/project.json",
+          config: { permission: { path: { "*": "ask" } } },
+        },
       ]);
       expect(rules).toEqual([
         {
           surface: "bash",
           pattern: "*",
           action: "ask",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "path_read",
           pattern: "*",
           action: "ask",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
         },
         {
           surface: "path_write",
           pattern: "*",
           action: "ask",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
         },
       ]);
     });
@@ -181,31 +247,33 @@ describe("composeScopes", () => {
       const { rules } = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { mcp__srv__tool: "allow" } },
         },
-        { name: "agent", config: { permission: { mcp: { "*": "deny" } } } },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { mcp: { "*": "deny" } } },
+        },
       ]);
       expect(rules).toEqual([
         {
           surface: "mcp__srv__tool",
           pattern: "*",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "mcp",
           pattern: "mcp__srv__tool",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "mcp",
           pattern: "*",
           action: "deny",
-          layer: "config",
-          origin: "agent",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
       ]);
     });
@@ -214,24 +282,27 @@ describe("composeScopes", () => {
       const composed = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { mcp: { mcp__srv__x: "allow" } } },
         },
-        { name: "agent", config: { permission: { mcp__srv__x: "deny" } } },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { mcp__srv__x: "deny" } },
+        },
       ]);
       expect(composed.rules).toEqual([
         {
           surface: "mcp__srv__x",
           pattern: "*",
           action: "deny",
-          layer: "config",
-          origin: "agent",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
         {
           surface: "mcp",
           pattern: "mcp__srv__x",
           action: "deny",
-          layer: "config",
-          origin: "agent",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
       ]);
       expect(composed.writtenRules).toEqual([
@@ -239,23 +310,29 @@ describe("composeScopes", () => {
           surface: "mcp",
           pattern: "mcp__srv__x",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         },
         {
           surface: "mcp__srv__x",
           pattern: "*",
           action: "deny",
-          layer: "config",
-          origin: "agent",
+          origin: { layer: "config", scope: "agent", file: "/agents/coder.md" },
         },
       ]);
     });
 
     it("lists each relocated key in scope order", () => {
       const composed = composeScopes([
-        { name: "global", config: { permission: { mcp__a__x: "deny" } } },
-        { name: "project", config: { permission: { mcp__b__y: "deny" } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { mcp__a__x: "deny" } },
+        },
+        {
+          name: "project",
+          file: "/project.json",
+          config: { permission: { mcp__b__y: "deny" } },
+        },
       ]);
       expect(composed.relocatedMcpToolKeys).toEqual(["mcp__a__x", "mcp__b__y"]);
     });
@@ -264,23 +341,36 @@ describe("composeScopes", () => {
   describe("universal fallback", () => {
     it("is absent when no scope sets the universal key", () => {
       const composed = composeScopes([
-        { name: "global", config: { permission: { bash: "ask" } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { bash: "ask" } },
+        },
       ]);
       expect(composed.universalFallback).toBeUndefined();
     });
 
-    it("is decided by the last scope that sets it, and is not a rule", () => {
+    it("is decided by the last scope that sets it, names that scope's file, and is not a rule", () => {
       const composed = composeScopes([
         {
           name: "global",
+          file: "/global.json",
           config: { permission: { "*": "ask", bash: "allow" } },
         },
-        { name: "project", config: { permission: { "*": "deny" } } },
-        { name: "agent", config: { permission: { read: "allow" } } },
+        {
+          name: "project",
+          file: "/project.json",
+          config: { permission: { "*": "deny" } },
+        },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { read: "allow" } },
+        },
       ]);
       expect(composed.universalFallback).toEqual({
         action: "deny",
-        origin: "project",
+        origin: { layer: "default", scope: "project", file: "/project.json" },
       });
       expect(composed.rules.map((rule) => rule.surface)).toEqual([
         "bash",
@@ -290,12 +380,20 @@ describe("composeScopes", () => {
 
     it("falls back to ask, attributed to the scope, when that scope's value is not an action", () => {
       const composed = composeScopes([
-        { name: "global", config: { permission: { "*": "allow" } } },
-        { name: "agent", config: { permission: { "*": { "*": "deny" } } } },
+        {
+          name: "global",
+          file: "/global.json",
+          config: { permission: { "*": "allow" } },
+        },
+        {
+          name: "agent",
+          file: "/agents/coder.md",
+          config: { permission: { "*": { "*": "deny" } } },
+        },
       ]);
       expect(composed.universalFallback).toEqual({
         action: "ask",
-        origin: "agent",
+        origin: { layer: "default", scope: "agent", file: "/agents/coder.md" },
       });
     });
   });

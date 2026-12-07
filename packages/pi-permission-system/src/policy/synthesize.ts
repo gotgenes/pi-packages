@@ -1,11 +1,11 @@
 import type { PermissionState } from "#src/types";
-import type { Rule, RuleOrigin, Ruleset } from "./rule";
+import type { DefaultRuleOrigin, Rule, Ruleset } from "./rule";
 
 /**
  * Synthesize a single universal catch-all rule from the universal default.
  *
  * Produces one rule:
- * `{ surface: "*", pattern: "*", action: universalDefault, layer: "default" }`
+ * `{ surface: "*", pattern: "*", action: universalDefault, origin: { layer: "default", … } }`
  *
  * Per-surface catch-alls (`bash["*"]`, `mcp["*"]`, etc.) are expressed as
  * regular config rules from `normalizeFlatConfig()` and sit at higher indices
@@ -13,17 +13,9 @@ import type { Rule, RuleOrigin, Ruleset } from "./rule";
  */
 export function synthesizeDefaults(
   universalDefault: PermissionState,
-  origin: RuleOrigin = "builtin",
+  origin: DefaultRuleOrigin = { layer: "default" },
 ): Ruleset {
-  return [
-    {
-      surface: "*",
-      pattern: "*",
-      action: universalDefault,
-      layer: "default",
-      origin,
-    },
-  ];
+  return [{ surface: "*", pattern: "*", action: universalDefault, origin }];
 }
 
 /**
@@ -52,7 +44,7 @@ const MCP_BASELINE_TARGETS: readonly string[] = [
  * Baseline rules are placed BEFORE config rules in the composed array so
  * that explicit config deny rules can still override them.
  *
- * All rules carry `layer: "baseline"`.
+ * All rules carry `origin: { layer: "baseline" }`.
  */
 export function synthesizeBaseline(configRules: Ruleset): Ruleset {
   const hasAnyMcpAllow = configRules.some(
@@ -66,8 +58,7 @@ export function synthesizeBaseline(configRules: Ruleset): Ruleset {
       surface: "mcp",
       pattern: target,
       action: "allow",
-      layer: "baseline",
-      origin: "baseline",
+      origin: { layer: "baseline" },
     }),
   );
 }

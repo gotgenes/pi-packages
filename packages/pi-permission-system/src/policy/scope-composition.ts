@@ -6,12 +6,17 @@ import {
   normalizeFlatConfig,
   relocateMcpToolKeyRules,
 } from "./normalize";
-import type { Rule, RuleOrigin, Ruleset } from "./rule";
+import type {
+  DefaultRuleOrigin,
+  Rule,
+  Ruleset,
+  ScopedPolicyFile,
+} from "./rule";
 
-/** The universal fallback and the scope that set it. */
+/** The universal fallback and the policy file that set it. */
 export interface UniversalFallback {
   action: PermissionState;
-  origin: RuleOrigin;
+  origin: DefaultRuleOrigin;
 }
 
 /** The config layer composed from the scopes in precedence order. */
@@ -46,20 +51,25 @@ export interface ComposedScopes {
  * fallback for checks no rule matches.
  */
 export function composeScopes(
-  scopes: readonly Pick<PolicyScope, "name" | "config">[],
+  scopes: readonly Pick<PolicyScope, "name" | "config" | "file">[],
 ): ComposedScopes {
   let rules: Ruleset = [];
   let writtenRules: Ruleset = [];
   let universalFallback: UniversalFallback | undefined;
   const relocatedMcpToolKeys: string[] = [];
 
-  for (const { name, config } of scopes) {
-    if (!config.permission) continue;
-    const permission = expandDirectionalSugar(config.permission);
+  for (const scope of scopes) {
+    // A scope with no file has no location and, by construction, no rules.
+    if (scope.file === null || !scope.config.permission) continue;
+    const policyFile: ScopedPolicyFile = {
+      scope: scope.name,
+      file: scope.file,
+    };
+    const permission = expandDirectionalSugar(scope.config.permission);
     if (Object.hasOwn(permission, "*")) {
-      universalFallback = universalFallbackOf(permission["*"], name);
+      universalFallback = universalFallbackOf(permission["*"], policyFile);
     }
-    const written = scopeRules(permission, name);
+    const written = scopeRules(permission, policyFile);
     const relocation = relocateMcpToolKeyRules(written);
     rules = redefine(rules, relocation.rules);
     writtenRules = redefine(writtenRules, written);
@@ -75,21 +85,24 @@ export function composeScopes(
  */
 function universalFallbackOf(
   value: FlatPermissionConfig["*"],
-  origin: RuleOrigin,
+  policyFile: ScopedPolicyFile,
 ): UniversalFallback {
-  return { action: isPermissionState(value) ? value : "ask", origin };
+  return {
+    action: isPermissionState(value) ? value : "ask",
+    origin: { layer: "default", ...policyFile },
+  };
 }
 
 /** One scope's config-layer rules: every key but the universal `"*"`. */
 function scopeRules(
   permission: FlatPermissionConfig,
-  origin: RuleOrigin,
+  policyFile: ScopedPolicyFile,
 ): Ruleset {
   const surfaces: FlatPermissionConfig = Object.fromEntries(
     Object.entries(permission).filter(([surface]) => surface !== "*"),
   );
   return normalizeFlatConfig(surfaces).map(
-    (rule): Rule => ({ ...rule, layer: "config", origin }),
+    (rule): Rule => ({ ...rule, origin: { layer: "config", ...policyFile } }),
   );
 }
 

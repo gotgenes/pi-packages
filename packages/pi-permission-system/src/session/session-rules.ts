@@ -29,8 +29,7 @@ export class SessionRules implements SessionApprovalRecorder {
         surface: target,
         pattern,
         action: "allow",
-        layer: "session",
-        origin: "session",
+        origin: { layer: "session" },
       });
     }
   }

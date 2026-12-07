@@ -126,15 +126,13 @@ describe("PermissionResolver", () => {
           surface: "path_read",
           pattern: "src/*",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
         {
           surface: "path_write",
           pattern: "src/*",
           action: "allow",
-          layer: "session",
-          origin: "session",
+          origin: { layer: "session" },
         },
       ]);
     });
@@ -322,7 +320,12 @@ describe("PermissionResolver", () => {
     it("passes optional sessionRules as the second arg to check", () => {
       const { resolver, permissionManager } = makeResolver();
       const extraRules: Ruleset = [
-        { surface: "bash", pattern: "*", action: "allow", origin: "session" },
+        {
+          surface: "bash",
+          pattern: "*",
+          action: "allow",
+          origin: { layer: "session" },
+        },
       ];
 
       resolver.checkPermission(

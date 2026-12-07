@@ -1332,7 +1332,7 @@ permission:
           permission: { "*": "ask", bash: { "git *": "allow" } },
         });
         const rules = manager.getComposedConfigRules();
-        expect(rules.every((r) => r.layer === "config")).toBe(true);
+        expect(rules.every((r) => r.origin.layer === "config")).toBe(true);
         expect(
           rules.some((r) => r.surface === "bash" && r.pattern === "git *"),
         ).toBe(true);
@@ -1358,15 +1358,21 @@ permission:
             surface: "bash",
             pattern: "ls *",
             action: "allow",
-            layer: "config",
-            origin: "global",
+            origin: {
+              layer: "config",
+              scope: "global",
+              file: "/in-memory/global.json",
+            },
           },
           {
             surface: "bash",
             pattern: "git *",
             action: "allow",
-            layer: "config",
-            origin: "project",
+            origin: {
+              layer: "config",
+              scope: "project",
+              file: "/in-memory/project.json",
+            },
           },
         ]);
       });

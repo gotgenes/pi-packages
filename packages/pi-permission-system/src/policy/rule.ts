@@ -5,23 +5,43 @@ import type { PermissionState } from "#src/types";
 import { type WildcardMatchOptions, wildcardMatch } from "./wildcard-matcher";
 
 /**
- * Provenance of a rule — which source contributed it.
- *
- * Config scopes: {@link ScopeName}, the scope a rule was loaded from; a
- *                machine-local file is its own scope (`global-local`,
- *                `project-local`).
- * Synthesized:   "builtin" (universal default / evaluate() fallback),
- *                "baseline" (conditional MCP metadata auto-allow).
- * Runtime:       "session" (session approvals).
- * Rewrite:       "fail-closed" (composition-stage allow→ask floor when an
- *                invalid non-global config scope is detected).
+ * The published string a check result still reports as its `origin`: a config
+ * scope's name, `builtin`, `baseline`, `session`, or `fail-closed`. Kept only
+ * until the structured {@link RuleOrigin} is published; {@link legacyOriginString}
+ * derives it from a rule.
  */
-export type RuleOrigin =
+export type LegacyRuleOrigin =
   | ScopeName
   | "builtin"
   | "baseline"
   | "session"
   | "fail-closed";
+
+/** Where a policy file sits: the scope it fills and its path. */
+export interface ScopedPolicyFile {
+  scope: ScopeName;
+  file: string;
+}
+
+/**
+ * The policy source a rule came from, at the finest grain known: its layer
+ * and, for a config rule, the scope and policy file that wrote it.
+ *
+ * The default rule names the policy file that set the universal `"*"`, when
+ * one did; scope and file are present together or not at all.
+ */
+export type RuleOrigin =
+  | { layer: "default" }
+  | ({ layer: "default" } & ScopedPolicyFile)
+  | { layer: "baseline" }
+  | ({ layer: "config" } & ScopedPolicyFile)
+  | { layer: "session" };
+
+/** The rule origin of the default rule. */
+export type DefaultRuleOrigin = Extract<RuleOrigin, { layer: "default" }>;
+
+/** Why a rule's action was rewritten: the fail-closed floor. */
+export type RuleFloor = "fail-closed";
 
 /** The name of a config scope; listed here in precedence order (lowest first). */
 export type ScopeName =
@@ -43,19 +63,19 @@ export interface Rule {
   /** Custom denial reason for deny rules (optional). */
   reason?: string;
   /**
-   * Origin layer — used to derive PermissionCheckResult.source after evaluation.
-   * Not used by evaluate(); purely informational metadata.
+   * The policy source that contributed this rule. Not read by `evaluate()`;
+   * its layer decides how a check result reports the rule.
    */
-  layer?: "default" | "baseline" | "config" | "session";
-  /** Which source contributed this rule. */
   origin: RuleOrigin;
+  /** Set when a floor rewrote this rule's action; the origin is kept. */
+  floor?: RuleFloor;
 }
 
 /** An ordered list of rules. Later rules take priority (last-match-wins). */
 export type Ruleset = Rule[];
 
 /**
- * Floor every `allow` rule to `ask`, tagged `origin: "fail-closed"`.
+ * Floor every `allow` rule to `ask`, marked `floor: "fail-closed"`.
  *
  * The composition-stage expression of the fail-closed clamp applied when an
  * invalid non-global config scope is detected. A permissive `allow` inherited from a lower-precedence
@@ -63,16 +83,40 @@ export type Ruleset = Rule[];
  * existing `ask` rules pass through untouched — so the clamp removes only
  * permissive inheritance and never weakens a hard deny.
  *
- * Pure and non-mutating — `surface`, `pattern`, and `layer` are preserved so
- * downstream `matchedPattern` / source derivation is unaffected; only `action`
- * and `origin` change.
+ * Pure and non-mutating — `surface`, `pattern`, and `origin` are preserved so
+ * downstream `matchedPattern` / source derivation is unaffected and the record
+ * still names the policy file the rule came from; only `action` changes, and
+ * the marker says why.
  */
 export function floorAllowsToAsk(rules: Ruleset): Ruleset {
   return rules.map((rule) =>
     rule.action === "allow"
-      ? { ...rule, action: "ask", origin: "fail-closed" }
+      ? { ...rule, action: "ask", floor: "fail-closed" }
       : rule,
   );
+}
+
+/**
+ * The string a check result still publishes as its `origin`, derived from a
+ * rule: a config rule's scope, the scope that set the universal `"*"` for the
+ * default rule (`builtin` when none did), `baseline`, `session`, or
+ * `fail-closed` for a floored rule. Removed once the structured origin is
+ * published.
+ */
+export function legacyOriginString(
+  rule: Pick<Rule, "origin" | "floor">,
+): LegacyRuleOrigin {
+  if (rule.floor !== undefined) return rule.floor;
+  const { origin } = rule;
+  switch (origin.layer) {
+    case "config":
+      return origin.scope;
+    case "default":
+      return "scope" in origin ? origin.scope : "builtin";
+    case "baseline":
+    case "session":
+      return origin.layer;
+  }
 }
 
 /**
@@ -97,7 +141,7 @@ export function evaluate(
     surface,
     pattern,
     action: defaultAction ?? "ask",
-    origin: "builtin",
+    origin: { layer: "default" },
   };
 }
 

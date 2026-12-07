@@ -214,15 +214,13 @@ describe("/permission-system command", () => {
           surface: "read",
           pattern: "*",
           action: "allow",
-          layer: "config",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/g.json" },
         },
         {
           surface: "bash",
           pattern: "rm *",
           action: "deny",
-          layer: "config",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/p.json" },
         },
       ];
       const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
