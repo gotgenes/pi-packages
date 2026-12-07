@@ -30,8 +30,8 @@ type PatternMap = Record<string, PatternValue>;
  * the same thing. A pattern the explicit entry redefines is emitted once, at
  * the explicit entry's position, so last-match-wins gives it the final say.
  *
- * Called per scope at load, before composition — so origins stay attributed to
- * the authoring scope rather than collapsing to `builtin`.
+ * Called per scope at load, before composition — so each rule it yields is
+ * attributed to the scope that wrote it.
  */
 export function expandDirectionalSugar(
   permission: FlatPermissionConfig,
@@ -81,7 +81,8 @@ function toPatternMap(value: SurfaceValue): PatternMap {
 }
 
 /**
- * Convert a flat permission config into a Ruleset.
+ * Convert a flat permission config into rule bodies, which the caller stamps
+ * with the provenance only it knows.
  *
  * Each key is a surface name. A string value is shorthand for
  * `{ "*": action }`. An object value maps patterns to actions.
@@ -93,12 +94,14 @@ function toPatternMap(value: SurfaceValue): PatternMap {
  * that use `"*"` only for `synthesizeDefaults()` should strip it before
  * calling this function.
  */
-export function normalizeFlatConfig(permission: FlatPermissionConfig): Ruleset {
-  const rules: Rule[] = [];
+export function normalizeFlatConfig(
+  permission: FlatPermissionConfig,
+): Omit<Rule, "origin" | "layer">[] {
+  const rules: Omit<Rule, "origin" | "layer">[] = [];
   for (const [surface, value] of Object.entries(permission)) {
     if (typeof value === "string") {
       if (isPermissionState(value)) {
-        rules.push({ surface, pattern: "*", action: value, origin: "builtin" });
+        rules.push({ surface, pattern: "*", action: value });
       }
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- defensive null check; value type does not include null but runtime JSON may
     } else if (typeof value === "object" && value !== null) {
@@ -109,10 +112,9 @@ export function normalizeFlatConfig(permission: FlatPermissionConfig): Ruleset {
             pattern,
             action: "deny",
             reason: action.reason,
-            origin: "builtin",
           });
         } else if (isPermissionState(action)) {
-          rules.push({ surface, pattern, action, origin: "builtin" });
+          rules.push({ surface, pattern, action });
         }
       }
     }
