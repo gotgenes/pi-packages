@@ -79,7 +79,13 @@ describe("asDecider", () => {
         kind: "rule",
         surface: "bash",
         pattern: "npm test*",
-        origin: { layer: "session" },
+        origin: { layer: "session", grantedBy: "prompt" },
+      },
+      {
+        kind: "rule",
+        surface: "bash",
+        pattern: "npm test*",
+        origin: { layer: "session", grantedBy: "serving" },
       },
       {
         kind: "session_approval",
@@ -147,6 +153,24 @@ describe("asDecider", () => {
       [
         "a string rule origin, from a serving node older than the structured origin",
         { kind: "rule", surface: "bash", pattern: "git *", origin: "global" },
+      ],
+      [
+        "a session rule origin naming no grant",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "session" },
+        },
+      ],
+      [
+        "a session rule origin naming an unknown grant",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "session", grantedBy: "edit" },
+        },
       ],
       [
         "a rule origin in an unknown layer",

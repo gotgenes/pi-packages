@@ -2173,6 +2173,36 @@ describe("session approvals do not leak across same-cwd session switches", () =>
   });
 });
 
+describe("a session rule names how it was granted", () => {
+  it("records a grant made at this node's own prompt as granted by the prompt", async () => {
+    writeGlobalConfig({ permission: { "*": "allow", demo: "ask" } });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-granted-by-cwd-"));
+    const pi = makeFakePi({ toolNames: ["demo"] });
+    bootExtension(pi);
+    // The dialog's fallback picks "for this session" (options[1]).
+    const ctx = makeBaseCtx(cwd, "granted-by-session", {
+      select: async (
+        _title: string,
+        options: string[],
+      ): Promise<string | undefined> => options[1],
+    });
+    await fireSessionStart(pi, ctx);
+
+    await pi.fire(
+      "tool_call",
+      { toolName: "demo", toolCallId: "demo-grant", input: { foo: "bar" } },
+      ctx,
+    );
+
+    expect(
+      getPermissionsService("granted-by-session")!.checkPermission("demo")
+        .origin,
+    ).toEqual({ layer: "session", grantedBy: "prompt" });
+
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
 describe("tool-surface prose under a custom system prompt", () => {
   // Pi writes no tool list or rules when it builds the prompt from a custom
   // one. A root node leaves it that way; a subagent child, whose prompt is

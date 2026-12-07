@@ -225,7 +225,10 @@ describe("PermissionSession", () => {
   describe("shutdown", () => {
     it("clears session rules", () => {
       const { session, sessionRules } = createSession();
-      sessionRules.recordSessionApproval(SessionApproval.single("bash", "*"));
+      sessionRules.recordSessionApproval(
+        SessionApproval.single("bash", "*"),
+        "prompt",
+      );
       expect(sessionRules.getRuleset()).toHaveLength(1);
 
       session.shutdown();

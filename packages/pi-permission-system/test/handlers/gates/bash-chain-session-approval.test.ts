@@ -47,8 +47,8 @@ function sessionApprovingGate(permission: Permission) {
   });
   const { runner } = makeGateRunner({
     resolve: (intent) => resolver.resolve(intent),
-    recordSessionApproval: (approval) => {
-      rules.recordSessionApproval(approval);
+    recordSessionApproval: (approval, grantedBy) => {
+      rules.recordSessionApproval(approval, grantedBy);
     },
     escalate,
   });
@@ -174,8 +174,8 @@ function gateWithAssignmentLink(permission: Permission) {
   selection.activate(makeLocalCtx());
   const { runner } = makeGateRunner({
     resolve: (intent) => resolver.resolve(intent),
-    recordSessionApproval: (approval) => {
-      rules.recordSessionApproval(approval);
+    recordSessionApproval: (approval, grantedBy) => {
+      rules.recordSessionApproval(approval, grantedBy);
     },
     escalate: (details) => selection.escalate(details),
   });

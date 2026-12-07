@@ -9,6 +9,7 @@ import type {
   RuleOrigin,
   ScopedPolicyFile,
   ScopeName,
+  SessionGrantedBy,
 } from "#src/policy/rule";
 
 // The config-file shape types are derived from the zod schema
@@ -23,6 +24,7 @@ export type {
   RuleOrigin,
   ScopedPolicyFile,
   ScopeName,
+  SessionGrantedBy,
 };
 
 /**

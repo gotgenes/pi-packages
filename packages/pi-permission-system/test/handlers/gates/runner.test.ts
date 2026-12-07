@@ -165,14 +165,16 @@ describe("GateRunner — descriptor path", () => {
       const { runner, deps } = makeGateRunner({
         resolveResult: makeCheckResult({
           source: "session",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
           matchedPattern: "git *",
         }),
       });
       await runner.run(bashDescriptor(), null);
       expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
         "permission_request.session_approved",
-        expect.objectContaining({ origin: { layer: "session" } }),
+        expect.objectContaining({
+          origin: { layer: "session", grantedBy: "prompt" },
+        }),
       );
     });
 
@@ -327,6 +329,30 @@ describe("GateRunner — descriptor path", () => {
     );
     expect(deps.recordSessionApproval).toHaveBeenCalledWith(
       SessionApproval.single("read", "*"),
+      "prompt",
+    );
+  });
+
+  it("records a grant another session's human made for a forwarded ask as forwarded", async () => {
+    const { runner, deps } = makeGateRunner({
+      resolveResult: makeCheckResult({ state: "ask", matchedPattern: "*" }),
+      escalate: vi.fn().mockResolvedValue({
+        approved: true,
+        state: "approved_for_session",
+        decidedBy: {
+          kind: "forwarded",
+          responderSessionId: "parent-1",
+          decision: DECIDED_BY_HUMAN,
+        },
+      }),
+    });
+    await runner.run(
+      makeDescriptor({ sessionApproval: SessionApproval.single("read", "*") }),
+      null,
+    );
+    expect(deps.recordSessionApproval).toHaveBeenCalledWith(
+      SessionApproval.single("read", "*"),
+      "forwarded",
     );
   });
 
@@ -349,6 +375,7 @@ describe("GateRunner — descriptor path", () => {
     await runner.run(descriptor, null);
     expect(deps.recordSessionApproval).toHaveBeenCalledWith(
       SessionApproval.single("external_directory", "/outside/a/*"),
+      "prompt",
     );
   });
 
@@ -370,6 +397,7 @@ describe("GateRunner — descriptor path", () => {
     await runner.run(descriptor, null);
     expect(deps.recordSessionApproval).toHaveBeenCalledWith(
       SessionApproval.single("external_directory_write", "/outside/a/*"),
+      "prompt",
     );
   });
 
@@ -398,6 +426,7 @@ describe("GateRunner — descriptor path", () => {
       await runner.run(makeDescriptor({ sessionApproval: gateApproval }), null);
       expect(deps.recordSessionApproval).toHaveBeenCalledExactlyOnceWith(
         SessionApproval.single("bash", "git commit *"),
+        "prompt",
       );
     });
 
@@ -411,6 +440,7 @@ describe("GateRunner — descriptor path", () => {
       await runner.run(makeDescriptor({ sessionApproval: gateApproval }), null);
       expect(deps.recordSessionApproval).toHaveBeenCalledExactlyOnceWith(
         SessionApproval.single("external_directory", "/outside/a/*"),
+        "prompt",
       );
     });
 
@@ -438,7 +468,7 @@ describe("GateRunner — descriptor path", () => {
     const result = await runner.run(descriptor, null);
     expect(result).toEqual({ action: "allow" });
     expect(deps.recordSessionApproval).toHaveBeenCalledTimes(1);
-    expect(deps.recordSessionApproval).toHaveBeenCalledWith(approval);
+    expect(deps.recordSessionApproval).toHaveBeenCalledWith(approval, "prompt");
   });
 
   it("returns block and emits user_denied when ask + user denies", async () => {

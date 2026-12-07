@@ -75,6 +75,7 @@ export type {
   RuleOrigin,
   ScopedPolicyFile,
   ScopeName,
+  SessionGrantedBy,
 } from "./types";
 export type { PermissionCheckResult, PermissionState, ToolInputFormatter };
 

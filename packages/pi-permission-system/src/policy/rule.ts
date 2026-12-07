@@ -11,8 +11,16 @@ export interface ScopedPolicyFile {
 }
 
 /**
+ * How a session rule was granted: by the human at this node's own prompt, by
+ * an answer another session sent back for an ask this node forwarded, or by
+ * the human at this node's prompt while serving a subagent's forwarded ask.
+ */
+export type SessionGrantedBy = "prompt" | "forwarded" | "serving";
+
+/**
  * The policy source a rule came from, at the finest grain known: its layer
- * and, for a config rule, the scope and policy file that wrote it.
+ * and, for a config rule, the scope and policy file that wrote it, or, for a
+ * session rule, how it was granted.
  *
  * The default rule names the policy file that set the universal `"*"`, when
  * one did; scope and file are present together or not at all.
@@ -22,7 +30,7 @@ export type RuleOrigin =
   | ({ layer: "default" } & ScopedPolicyFile)
   | { layer: "baseline" }
   | ({ layer: "config" } & ScopedPolicyFile)
-  | { layer: "session" };
+  | { layer: "session"; grantedBy: SessionGrantedBy };
 
 /** The rule origin of the default rule. */
 export type DefaultRuleOrigin = Extract<RuleOrigin, { layer: "default" }>;

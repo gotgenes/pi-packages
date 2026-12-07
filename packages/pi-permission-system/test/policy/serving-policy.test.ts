@@ -188,6 +188,7 @@ describe("ResolverServingPolicy honors the floor the child raised", () => {
     const sessionRules = new SessionRules();
     sessionRules.recordSessionApproval(
       SessionApproval.single("bash", "sudo rm x"),
+      "prompt",
     );
     const result = servingPolicyOver(
       { "*": "allow" },
@@ -203,7 +204,10 @@ describe("ResolverServingPolicy judges every unit the child left asking", () => 
 
   function sessionGranting(pattern: string): SessionRules {
     const sessionRules = new SessionRules();
-    sessionRules.recordSessionApproval(SessionApproval.single("bash", pattern));
+    sessionRules.recordSessionApproval(
+      SessionApproval.single("bash", pattern),
+      "prompt",
+    );
     return sessionRules;
   }
 
@@ -338,6 +342,7 @@ describe("ResolverServingPolicy matches each unit in the spellings the child fix
     const sessionRules = new SessionRules();
     sessionRules.recordSessionApproval(
       SessionApproval.single("bash", "~/bin/tool"),
+      "prompt",
     );
     const result = servingPolicyOver({ "*": "ask" }, { sessionRules }).resolve(
       unitsIntent({

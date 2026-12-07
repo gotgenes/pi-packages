@@ -216,7 +216,12 @@ export class GateRunner {
         ? descriptor.sessionApproval
         : SessionApproval.forGrants(sessionGrant.grants);
     if (sessionGrant && approval?.isRecordable) {
-      this.recorder.recordSessionApproval(approval.atWidth(sessionGrant.width));
+      // Only a human's answer grants for the session: at this node's own
+      // dialog, or at another session's, for an ask this node forwarded.
+      this.recorder.recordSessionApproval(
+        approval.atWidth(sessionGrant.width),
+        gateResult.decidedBy.kind === "forwarded" ? "forwarded" : "prompt",
+      );
     }
 
     if (gateResult.action === "block") {

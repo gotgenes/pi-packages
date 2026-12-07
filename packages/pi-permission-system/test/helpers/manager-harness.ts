@@ -129,7 +129,12 @@ export function sessionRule(
   pattern: string,
   action: PermissionState = "allow",
 ): Rule {
-  return { surface, pattern, action, origin: { layer: "session" } };
+  return {
+    surface,
+    pattern,
+    action,
+    origin: { layer: "session", grantedBy: "prompt" },
+  };
 }
 
 export type CreateManagerOptions = {

@@ -197,7 +197,7 @@ describe("selectUncoveredExternalPaths", () => {
           makeCheckResult("allow", {
             source: "session",
             matchedPattern: "/outside/*",
-            origin: { layer: "session" },
+            origin: { layer: "session", grantedBy: "prompt" },
           }),
         ],
         [

@@ -1219,7 +1219,10 @@ permission:
           sessionRule("bash", "echo *"),
         ]);
         expect(result.state).toBe("allow");
-        expect(result.origin).toEqual({ layer: "session" });
+        expect(result.origin).toEqual({
+          layer: "session",
+          grantedBy: "prompt",
+        });
         expect(result.ruleFloor).toBeUndefined();
       });
 
@@ -1965,7 +1968,10 @@ permission:
         const result = checkTool(manager, "read", {}, undefined, sessionRules);
         expect(result.state).toBe("allow");
         expect(result.source).toBe("session");
-        expect(result.origin).toEqual({ layer: "session" });
+        expect(result.origin).toEqual({
+          layer: "session",
+          grantedBy: "prompt",
+        });
       });
     });
   });

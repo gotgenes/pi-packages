@@ -810,7 +810,7 @@ describe("describeBashExternalDirectoryGate — review-log provenance through th
 
   it("records a session approval when a session grant covers the path", async () => {
     const sessionRules = new SessionRules();
-    sessionRules.approve("external_directory_read", "/etc/*");
+    sessionRules.approve("external_directory_read", "/etc/*", "prompt");
     const result = await describeWithConfig({ "*": "allow" }, sessionRules);
     expect(isGateBypass(result)).toBe(true);
     const bypass = result as GateBypass;

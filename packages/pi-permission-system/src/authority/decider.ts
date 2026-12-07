@@ -1,4 +1,9 @@
-import type { RuleOrigin, ScopedPolicyFile, ScopeName } from "#src/types";
+import type {
+  RuleOrigin,
+  ScopedPolicyFile,
+  ScopeName,
+  SessionGrantedBy,
+} from "#src/types";
 
 /**
  * What decided a permission request, recorded at the site that decided it.
@@ -255,7 +260,10 @@ function narrowRuleOrigin(value: unknown): RuleOrigin | undefined {
     case "baseline":
       return { layer: "baseline" };
     case "session":
-      return { layer: "session" };
+      return typeof candidate.grantedBy === "string" &&
+        isSessionGrantedBy(candidate.grantedBy)
+        ? { layer: "session", grantedBy: candidate.grantedBy }
+        : undefined;
     case "config": {
       const policyFile = narrowScopedPolicyFile(candidate);
       return policyFile ? { layer: "config", ...policyFile } : undefined;
@@ -285,6 +293,10 @@ function narrowScopedPolicyFile(
 
 function isScopeName(value: string): value is ScopeName {
   return Object.hasOwn(SCOPE_NAMES, value);
+}
+
+function isSessionGrantedBy(value: string): value is SessionGrantedBy {
+  return Object.hasOwn(SESSION_GRANTED_BY, value);
 }
 
 function narrowSessionApproval(
@@ -353,6 +365,13 @@ const SCOPE_NAMES = {
   agent: true,
   "project-agent": true,
 } as const satisfies Record<ScopeName, true>;
+
+/** Every way a session rule is granted, exhaustive like {@link SCOPE_NAMES}. */
+const SESSION_GRANTED_BY = {
+  prompt: true,
+  forwarded: true,
+  serving: true,
+} as const satisfies Record<SessionGrantedBy, true>;
 
 const AUTO_APPROVE_SETTERS = [
   "flag",

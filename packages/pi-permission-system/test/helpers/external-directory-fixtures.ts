@@ -186,7 +186,7 @@ export function makeExtDirDedupCheck(
               state: "allow",
               toolName: surface,
               source: "session",
-              origin: { layer: "session" },
+              origin: { layer: "session", grantedBy: "prompt" },
               matchedPattern: match.pattern,
             };
           }

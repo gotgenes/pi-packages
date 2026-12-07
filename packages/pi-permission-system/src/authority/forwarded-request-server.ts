@@ -368,7 +368,7 @@ export class ForwardedRequestServer implements InboxProcessor {
       const approval = SessionApproval.forGrants(grants).atWidth(
         decision.sessionGrantWidth ?? "proven",
       );
-      this.recorder.recordSessionApproval(approval);
+      this.recorder.recordSessionApproval(approval, "serving");
       this.logger.review("forwarded_permission.session_recorded", {
         ...logDetails,
         grants: approval.grants,

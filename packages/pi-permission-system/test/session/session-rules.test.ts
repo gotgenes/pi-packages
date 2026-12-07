@@ -16,34 +16,34 @@ describe("SessionRules", () => {
 
     it("returns a ruleset containing approved rules", () => {
       const rules = new SessionRules();
-      rules.approve("bash", "git *");
+      rules.approve("bash", "git *", "prompt");
       expect(rules.getRuleset()).toEqual([
         {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
       ]);
     });
 
     it("returns a defensive copy — mutations do not affect internal state", () => {
       const rules = new SessionRules();
-      rules.approve("external_directory_read", "/other/project/*");
+      rules.approve("external_directory_read", "/other/project/*", "prompt");
       const copy = rules.getRuleset();
       copy.push({
         surface: "bash",
         pattern: "*",
         action: "deny",
-        origin: { layer: "session" },
+        origin: { layer: "session", grantedBy: "prompt" },
       });
       expect(rules.getRuleset()).toHaveLength(1);
     });
 
     it("accumulates multiple approved patterns", () => {
       const rules = new SessionRules();
-      rules.approve("external_directory_read", "/project-a/*");
-      rules.approve("external_directory_read", "/project-b/*");
+      rules.approve("external_directory_read", "/project-a/*", "prompt");
+      rules.approve("external_directory_read", "/project-b/*", "prompt");
       expect(rules.getRuleset()).toHaveLength(2);
     });
   });
@@ -51,32 +51,32 @@ describe("SessionRules", () => {
   describe("directional sugar expansion", () => {
     it("records an approval on a bare family surface as one rule per member", () => {
       const rules = new SessionRules();
-      rules.approve("external_directory", "/other/project/*");
+      rules.approve("external_directory", "/other/project/*", "prompt");
       expect(rules.getRuleset()).toEqual([
         {
           surface: "external_directory_read",
           pattern: "/other/project/*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
         {
           surface: "external_directory_write",
           pattern: "/other/project/*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
       ]);
     });
 
     it("records an approval on a directional surface as a single rule", () => {
       const rules = new SessionRules();
-      rules.approve("path_read", "/other/project/*");
+      rules.approve("path_read", "/other/project/*", "prompt");
       expect(rules.getRuleset()).toEqual([
         {
           surface: "path_read",
           pattern: "/other/project/*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
       ]);
     });
@@ -88,6 +88,7 @@ describe("SessionRules", () => {
           { surface: "path", pattern: "/a/*" },
           { surface: "path", pattern: "/b/*" },
         ]),
+        "prompt",
       );
       expect(
         rules.getRuleset().map(({ surface, pattern }) => [surface, pattern]),
@@ -101,7 +102,7 @@ describe("SessionRules", () => {
 
     it("covers both directions when evaluated, so an approval is not half-granted", () => {
       const session = new SessionRules();
-      session.approve("path", "/other/project/*");
+      session.approve("path", "/other/project/*", "prompt");
       for (const surface of ["path_read", "path_write"]) {
         expect(
           evaluate(
@@ -118,17 +119,17 @@ describe("SessionRules", () => {
   describe("clear", () => {
     it("removes all session rules", () => {
       const rules = new SessionRules();
-      rules.approve("external_directory_read", "/other/project/*");
-      rules.approve("external_directory_read", "/another/path/*");
+      rules.approve("external_directory_read", "/other/project/*", "prompt");
+      rules.approve("external_directory_read", "/another/path/*", "prompt");
       rules.clear();
       expect(rules.getRuleset()).toEqual([]);
     });
 
     it("allows new approvals after clearing", () => {
       const rules = new SessionRules();
-      rules.approve("external_directory_read", "/old/path/*");
+      rules.approve("external_directory_read", "/old/path/*", "prompt");
       rules.clear();
-      rules.approve("external_directory_read", "/new/path/*");
+      rules.approve("external_directory_read", "/new/path/*", "prompt");
       expect(rules.getRuleset()).toHaveLength(1);
       expect(rules.getRuleset()[0].pattern).toBe("/new/path/*");
     });
@@ -142,14 +143,33 @@ describe("SessionRules", () => {
 
     it("records a single-pattern approval as one rule", () => {
       const rules = new SessionRules();
-      rules.recordSessionApproval(SessionApproval.single("bash", "git *"));
+      rules.recordSessionApproval(
+        SessionApproval.single("bash", "git *"),
+        "prompt",
+      );
       expect(rules.getRuleset()).toEqual([
         {
           surface: "bash",
           pattern: "git *",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
+      ]);
+    });
+
+    it("names on each rule how its approval was granted", () => {
+      const rules = new SessionRules();
+      rules.recordSessionApproval(
+        SessionApproval.single("bash", "git *"),
+        "serving",
+      );
+      rules.recordSessionApproval(
+        SessionApproval.single("bash", "npm *"),
+        "forwarded",
+      );
+      expect(rules.getRuleset().map((rule) => rule.origin)).toEqual([
+        { layer: "session", grantedBy: "serving" },
+        { layer: "session", grantedBy: "forwarded" },
       ]);
     });
 
@@ -160,6 +180,7 @@ describe("SessionRules", () => {
           { surface: "external_directory_read", pattern: "/outside/a/*" },
           { surface: "external_directory_read", pattern: "/outside/b/*" },
         ]),
+        "prompt",
       );
       expect(rules.getRuleset()).toHaveLength(2);
       expect(rules.getRuleset()[0].pattern).toBe("/outside/a/*");
@@ -173,6 +194,7 @@ describe("SessionRules", () => {
           { surface: "external_directory_read", pattern: "/outside/a/*" },
           { surface: "external_directory_read", pattern: "/outside/b/*" },
         ]),
+        "prompt",
       );
       for (const rule of rules.getRuleset()) {
         expect(rule.surface).toBe("external_directory_read");
@@ -186,6 +208,7 @@ describe("SessionRules", () => {
           { surface: "external_directory_read", pattern: "/outside/*" },
           { surface: "external_directory_write", pattern: "/elsewhere/*" },
         ]),
+        "prompt",
       );
       expect(
         rules.getRuleset().map(({ surface, pattern }) => [surface, pattern]),
@@ -197,7 +220,7 @@ describe("SessionRules", () => {
 
     it("records nothing for an empty grant list", () => {
       const rules = new SessionRules();
-      rules.recordSessionApproval(SessionApproval.forGrants([]));
+      rules.recordSessionApproval(SessionApproval.forGrants([]), "prompt");
       expect(rules.getRuleset()).toEqual([]);
     });
   });
@@ -205,7 +228,7 @@ describe("SessionRules", () => {
   describe("evaluate() integration", () => {
     it("returns allow for a path under an approved directory", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/other/project/*");
+      session.approve("external_directory_read", "/other/project/*", "prompt");
       const result = evaluate(
         "external_directory_read",
         "/other/project/src/foo.ts",
@@ -217,7 +240,7 @@ describe("SessionRules", () => {
 
     it("returns ask (default) for a path outside approved directories", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/other/project/*");
+      session.approve("external_directory_read", "/other/project/*", "prompt");
       const result = evaluate(
         "external_directory_read",
         "/other/unrelated/file.ts",
@@ -230,7 +253,7 @@ describe("SessionRules", () => {
 
     it("does not match a sibling directory that shares a string prefix", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/other/project/*");
+      session.approve("external_directory_read", "/other/project/*", "prompt");
       const result = evaluate(
         "external_directory_read",
         "/other/project-b/foo.ts",
@@ -242,7 +265,11 @@ describe("SessionRules", () => {
 
     it("matches the directory itself (trailing slash)", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/other/project/src/*");
+      session.approve(
+        "external_directory_read",
+        "/other/project/src/*",
+        "prompt",
+      );
       // The * in wildcardMatch maps to .* which matches zero chars — so /src/ is covered.
       const result = evaluate(
         "external_directory_read",
@@ -255,8 +282,8 @@ describe("SessionRules", () => {
 
     it("handles multiple approved directories", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/project-a/*");
-      session.approve("external_directory_read", "/project-b/*");
+      session.approve("external_directory_read", "/project-a/*", "prompt");
+      session.approve("external_directory_read", "/project-b/*", "prompt");
       expect(
         evaluate(
           "external_directory_read",
@@ -285,7 +312,7 @@ describe("SessionRules", () => {
 
     it("does not match a different surface", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/other/project/*");
+      session.approve("external_directory_read", "/other/project/*", "prompt");
       const result = evaluate(
         "bash",
         "/other/project/foo.ts",
@@ -297,9 +324,9 @@ describe("SessionRules", () => {
 
     it("returns allow after clearing and re-approving", () => {
       const session = new SessionRules();
-      session.approve("external_directory_read", "/old/project/*");
+      session.approve("external_directory_read", "/old/project/*", "prompt");
       session.clear();
-      session.approve("external_directory_read", "/new/project/*");
+      session.approve("external_directory_read", "/new/project/*", "prompt");
       expect(
         evaluate(
           "external_directory_read",

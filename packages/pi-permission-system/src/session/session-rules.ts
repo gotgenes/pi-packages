@@ -1,5 +1,5 @@
 import { surfaceFamilyMembers } from "#src/access-intent/path-surfaces";
-import type { Ruleset } from "#src/policy/rule";
+import type { Ruleset, SessionGrantedBy } from "#src/policy/rule";
 import type { SessionApproval } from "./session-approval";
 import type { SessionApprovalRecorder } from "./session-approval-recorder";
 
@@ -23,13 +23,13 @@ export class SessionRules implements SessionApprovalRecorder {
    * single rule. Without the expansion an approval would sit on a surface no
    * query names, and the next ask for the same path would prompt again.
    */
-  approve(surface: string, pattern: string): void {
+  approve(surface: string, pattern: string, grantedBy: SessionGrantedBy): void {
     for (const target of surfaceFamilyMembers(surface) ?? [surface]) {
       this.rules.push({
         surface: target,
         pattern,
         action: "allow",
-        origin: { layer: "session" },
+        origin: { layer: "session", grantedBy },
       });
     }
   }
@@ -47,9 +47,12 @@ export class SessionRules implements SessionApprovalRecorder {
    * recorded on the surface it names, so an ask whose paths proved different
    * directions grants each path only its own (#810).
    */
-  recordSessionApproval(approval: SessionApproval): void {
+  recordSessionApproval(
+    approval: SessionApproval,
+    grantedBy: SessionGrantedBy,
+  ): void {
     for (const { surface, pattern } of approval.grants) {
-      this.approve(surface, pattern);
+      this.approve(surface, pattern, grantedBy);
     }
   }
 

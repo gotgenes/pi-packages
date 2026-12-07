@@ -19,7 +19,7 @@ function grantFor(
     flavor,
     isDirectory,
   )) {
-    session.approve(surface, pattern);
+    session.approve(surface, pattern, "prompt");
   }
   return session;
 }

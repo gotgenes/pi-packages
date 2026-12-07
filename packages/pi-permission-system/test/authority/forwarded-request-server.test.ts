@@ -1081,6 +1081,7 @@ describe("processInbox — grant-scope selection", () => {
       expect.objectContaining({
         grants: [{ surface: "bash", pattern: "git *" }],
       }),
+      "serving",
     );
     // Translated: the child receives a plain approve and records nothing.
     // The translation rewrites the scope, never the decider.

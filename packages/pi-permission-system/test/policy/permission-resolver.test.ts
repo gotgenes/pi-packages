@@ -58,6 +58,7 @@ describe("PermissionResolver", () => {
 
       sessionRules.recordSessionApproval(
         SessionApproval.single("bash", "git *"),
+        "prompt",
       );
       resolver.resolve({
         kind: "tool",
@@ -109,6 +110,7 @@ describe("PermissionResolver", () => {
 
       sessionRules.recordSessionApproval(
         SessionApproval.single("path", "src/*"),
+        "prompt",
       );
       resolver.resolve({
         kind: "access-path",
@@ -126,13 +128,13 @@ describe("PermissionResolver", () => {
           surface: "path_read",
           pattern: "src/*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
         {
           surface: "path_write",
           pattern: "src/*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
       ]);
     });
@@ -210,6 +212,7 @@ describe("PermissionResolver", () => {
 
       sessionRules.recordSessionApproval(
         SessionApproval.single("external_directory", "/tmp/*"),
+        "prompt",
       );
 
       resolver.resolve({
@@ -278,6 +281,7 @@ describe("PermissionResolver", () => {
       const { resolver } = makeResolver(pm, sessionRules);
       sessionRules.recordSessionApproval(
         SessionApproval.single("bash", "~/bin/x"),
+        "prompt",
       );
 
       resolver.resolve({
@@ -324,7 +328,7 @@ describe("PermissionResolver", () => {
           surface: "bash",
           pattern: "*",
           action: "allow",
-          origin: { layer: "session" },
+          origin: { layer: "session", grantedBy: "prompt" },
         },
       ];
 
@@ -491,7 +495,7 @@ describe("PermissionResolver", () => {
       const pm = makeSurfaceKeyedManager({});
       const sessionRules = new SessionRules();
       const { resolver } = makeResolver(pm, sessionRules);
-      sessionRules.approve("path", "/tmp/*");
+      sessionRules.approve("path", "/tmp/*", "prompt");
 
       resolver.resolve({
         kind: "path-values",
