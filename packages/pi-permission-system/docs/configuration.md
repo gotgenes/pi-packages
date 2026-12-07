@@ -43,7 +43,7 @@ The project `config.local.json` sits inside the repository, so add it to the rep
 
 To share a rule from it, move the rule into the project `config.json`.
 
-Each local file is its own scope: its rules are reported with the origin `global-local` or `project-local`, and a `commandEffects` declaration in it is attributed `declared-global-local` or `declared-project-local`.
+Each local file is its own scope: a rule from one is reported with a rule origin naming the scope `global-local` or `project-local` and the file itself, and a `commandEffects` declaration in it is attributed `declared-global-local` or `declared-project-local`.
 
 ## Merge Precedence
 
@@ -477,7 +477,7 @@ The status bar shows `auto-approve` while any scope is on.
 A subagent's asks are answered by the session serving it, so set auto-approve there; a subagent's own setting does not apply while it relays its asks, and the command warns when you set it in such a session.
 A session without a UI (`pi -p`, RPC) serves its subagents while auto-approve covers forwarded asks, so `pi -p --auto-approve` answers them.
 
-The review log records an auto-approved ask as `permission_request.waiting` then `permission_request.approved`, with `decidedBy: { "kind": "auto_approve", "setter": "flag" | "command", "scope": "own" | "forwarded" | "agent" }`; the `permissions:decision` event reports `resolution: "auto_approved"` and the origin of the rule that asked.
+The review log records an auto-approved ask as `permission_request.waiting` then `permission_request.approved`, with `decidedBy: { "kind": "auto_approve", "setter": "flag" | "command", "scope": "own" | "forwarded" | "agent" }`; the `permissions:decision` event reports `resolution: "auto_approved"`, the same `setter`, and the origin of the rule that asked.
 A served ask appears in the serving session's log as `forwarded_permission.prompted` then `forwarded_permission.approved` with the same `decidedBy`.
 
 Auto-approve replaced `yoloMode`, which rewrote every `ask` to `allow` before the links ran, so no link ever saw an ask under it, and which the modal saved to the global file, where it reached every running session.

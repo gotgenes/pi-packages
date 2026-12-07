@@ -108,23 +108,6 @@ Recheck that cadence before rereading this section as settled.
 ### Rule
 
 ```typescript
-/**
- * Provenance of a rule - which source contributed it.
- *
- * Config scopes: ScopeName, the scope a rule was loaded from.
- * Synthesized:   "builtin" (universal default / evaluate() fallback),
- *                "baseline" (conditional MCP metadata auto-allow).
- * Runtime:       "session" (session approvals).
- * Rewrite:       "fail-closed" (composition-stage allow→ask floor when an
- *                invalid non-global config scope is detected).
- */
-type RuleOrigin =
-  | ScopeName
-  | "builtin"
-  | "baseline"
-  | "session"
-  | "fail-closed";
-
 /** The name of a config scope; listed here in precedence order (lowest first). */
 type ScopeName =
   | "global"
@@ -133,6 +116,31 @@ type ScopeName =
   | "project-local"
   | "agent"
   | "project-agent";
+
+/** Where a policy file sits: the scope it fills and its path. */
+interface ScopedPolicyFile {
+  scope: ScopeName;
+  file: string;
+}
+
+/** How a session rule was granted. */
+type SessionGrantedBy = "prompt" | "forwarded" | "serving";
+
+/**
+ * The policy source a rule came from: its layer and, for a config rule, the
+ * scope and policy file that wrote it, or, for a session rule, how it was
+ * granted. The default rule names the file that set the universal "*", when
+ * one did.
+ */
+type RuleOrigin =
+  | { layer: "default" }
+  | ({ layer: "default" } & ScopedPolicyFile)
+  | { layer: "baseline" }
+  | ({ layer: "config" } & ScopedPolicyFile)
+  | { layer: "session"; grantedBy: SessionGrantedBy };
+
+/** Why a rule's action was rewritten: the fail-closed floor. */
+type RuleFloor = "fail-closed";
 
 interface Rule {
   /** The permission surface: "bash", "edit", "mcp", "skill", "external_directory", "path", etc. */
@@ -144,12 +152,12 @@ interface Rule {
   /** Custom denial reason for deny rules (optional). */
   reason?: string;
   /**
-   * Origin layer - used to derive PermissionCheckResult.source after evaluation.
-   * Not used by evaluate(); purely informational metadata.
+   * The policy source that contributed this rule. Not read by evaluate();
+   * its layer decides how a check result reports the rule.
    */
-  layer?: "default" | "baseline" | "config" | "session";
-  /** Which source contributed this rule. */
   origin: RuleOrigin;
+  /** Set when a floor rewrote this rule's action; the origin is kept. */
+  floor?: RuleFloor;
 }
 ```
 
@@ -213,21 +221,22 @@ Index position determines priority (higher index wins):
   │                                                                 │
   │  Index B+1..C: Config rules (global → global-local → project    │
   │                   → project-local → agent → project-agent,      │
-  │                   layer: "config", origin: the scope name)      │
+  │                   layer: "config", with scope and file)         │
   │    { surface: "bash",  pattern: "*",     action: "allow",       │
-  │      origin: "global" }                                         │
+  │      origin: { layer: "config", scope: "global", file } }       │
   │    { surface: "bash",  pattern: "git *", action: "allow",       │
-  │      origin: "global" }                                         │
+  │      origin: { layer: "config", scope: "global", file } }       │
   │    { surface: "read",  pattern: "*",     action: "allow",       │
-  │      origin: "global" }                                         │
+  │      origin: { layer: "config", scope: "global", file } }       │
   │    { surface: "bash",  pattern: "rm *",  action: "deny",        │
-  │      origin: "project" }                                        │
+  │      origin: { layer: "config", scope: "project", file } }      │
   │    { surface: "mcp",   pattern: "exa:*", action: "allow",       │
-  │      origin: "agent" }                                          │
+  │      origin: { layer: "config", scope: "agent", file } }        │
   │                                                                 │
   │  Index C+1..end: Session rules (layer: "session", highest)      │
   │    { surface: "external_directory", pattern: "/other/*",        │
-  │      action: "allow" }                                          │
+  │      action: "allow", origin: { layer: "session",               │
+  │      grantedBy: "prompt" } }                                    │
   │                                                                 │
   │  ◄── evaluate() scans from end, first match wins ──►            │
   └─────────────────────────────────────────────────────────────────┘
@@ -240,9 +249,9 @@ Per-surface catch-alls (e.g. `bash: { "*": "allow" }`) are expressed as regular 
 
 `composeRuleset()` concatenates: defaults + baseline + config rules.
 
-`composeScopes()` (`src/policy/scope-composition.ts`) builds the config band scope by scope: each scope's permission is expanded and normalized on its own, its rules are stamped with that scope's origin, and they are placed after every earlier scope's rules (ADR 0016 §2).
+`composeScopes()` (`src/policy/scope-composition.ts`) builds the config band scope by scope: each scope's permission is expanded and normalized on its own, its rules are stamped with a rule origin naming that scope and its policy file, and they are placed after every earlier scope's rules (ADR 0016 §2).
 A `(surface, pattern)` a later scope redefines is dropped from its earlier position rather than kept twice, since an identical later rule matches whenever the earlier one does; so `/permission-system show` lists it once, and the MCP baseline does not count a shadowed `mcp` allow.
-The universal `"*"` is not part of the band: the last scope that sets it decides the synthesized default.
+The universal `"*"` is not part of the band: the last scope that sets it decides the synthesized default, whose rule origin names that scope and file.
 
 Session rules are concatenated after config rules so `evaluate()` handles them via last-match-wins - no separate per-branch pre-check.
 
@@ -250,10 +259,11 @@ Session rules are concatenated after config rules so `evaluate()` handles them v
 
 ```typescript
 // Single universal catch-all from permission["*"].
-function synthesizeDefaults(universalDefault: PermissionState): Ruleset {
-  return [
-    { surface: "*", pattern: "*", action: universalDefault, layer: "default" },
-  ];
+function synthesizeDefaults(
+  universalDefault: PermissionState,
+  origin: DefaultRuleOrigin = { layer: "default" },
+): Ruleset {
+  return [{ surface: "*", pattern: "*", action: universalDefault, origin }];
 }
 
 // MCP metadata auto-allow - only synthesized when any config rule has
@@ -684,7 +694,7 @@ It is composed from [channels](../glossary.md#channel), each a path by which rul
 
 The config channels reach the manager as one ordered list.
 `PolicyLoader.loadScopes(agentName)` returns a `PolicyScope` per scope, lowest precedence first, each carrying its name (a `ScopeName`), its content (`ScopeConfig`), and whether an invalid file there floors the composed policy (`floorsWhenInvalid`).
-A scope's name becomes a [rule origin](../glossary.md#rule-origin) only when the manager stamps it onto the rules it merges from that scope; the `config.resolved` log entry reports each scope by the same `name`.
+A scope's name becomes part of a [rule origin](../glossary.md#rule-origin), with the scope's file, only when the manager stamps it onto the rules it merges from that scope; the `config.resolved` log entry reports each scope by the same `name`.
 `resolvePermissions` iterates that list to merge and to decide the [fail-closed floor](#fail-closed-on-an-invalid-non-global-scope), and names no scope; the cache stamp and the `config.resolved` log entry are built from the same list.
 So a per-channel decision (a slot, a strictness, a floor) is a property of one list entry, not an edit at every site that enumerates the scopes.
 
@@ -766,7 +776,7 @@ ask -> [ link ] --defer--> … --defer--> terminal
 The state is `AutoApproval`, held in memory per session and never read from or written to a file.
 Its scopes are `own` (an ask raised by this node's gates), `forwarded` (any ask a child forwarded here), and `agent <name>` (a forwarded ask from one requesting agent), each remembering its setter: the `--auto-approve` launch flag, which turns on `own` and `forwarded` at `session_start`, or the `/permission-system:auto-approve` command (or the `/permission-system` modal's toggle, which sets the same state).
 `AuthorizerSelection.escalate` asks it per ask which grant covers the ask, and records the grant on the decision as `decidedBy: { kind: "auto_approve", setter, scope }` with resolution `auto_approved`.
-No rule wins an auto-approved ask, so no origin names it: the decision event reports the origin of the rule that asked, as it does for a human approval.
+No rule wins an auto-approved ask, so no origin names it: the decision event reports the origin of the rule that asked, as it does for a human approval, and its `setter` names what turned auto-approve on.
 
 A relaying node never consults its own auto-approve: its ask is adjudicated by the serving node, which is where auto-approve is set and scoped by requester (one chain per node, ADR 0007 §7).
 It records `auto_approve_delegated` when its own auto-approve would have covered the ask, and the command warns when it is set there.
@@ -779,7 +789,7 @@ A deny-overriding mode is a different, separately named operation, unrestricted 
 ### Fail-closed on an invalid non-global scope
 
 When a config scope is present but fails to load or validate, the loader marks it invalid (`ScopeConfig.invalid`) instead of silently substituting an empty scope.
-When that scope is one marked `floorsWhenInvalid` (every scope but the global `config.json`), the manager floors every `allow` in the composed ruleset to `ask` at composition, tagged `origin: "fail-closed"`, so a permissive rule inherited from a lower-precedence scope cannot remain effective behind a higher scope that was meant to tighten it (#646).
+When that scope is one marked `floorsWhenInvalid` (every scope but the global `config.json`), the manager floors every `allow` in the composed ruleset to `ask` at composition, marked `floor: "fail-closed"` and keeping its origin (a check reports it as `ruleFloor`), so a permissive rule inherited from a lower-precedence scope cannot remain effective behind a higher scope that was meant to tighten it (#646).
 
 ```typescript
 const failClosedScopes = scopes
@@ -787,7 +797,7 @@ const failClosedScopes = scopes
   .map((scope) => scope.name);
 const effective =
   failClosedScopes.length > 0
-    ? composed.map((r) => (r.action === "allow" ? { ...r, action: "ask", origin: "fail-closed" } : r))
+    ? composed.map((r) => (r.action === "allow" ? { ...r, action: "ask", floor: "fail-closed" } : r))
     : composed;
 ```
 
@@ -949,24 +959,24 @@ src/
 │   ├── config-modal.ts      /permission-system slash command UI; a toggle saves only the knob it changed, since the store's current config is merged and would otherwise copy a trusted project's values into the global file; `path` names the global `config.json` and the `config.local.json` saves go to; its settings list, `show` summary, and `reset` all iterate `RUNTIME_KNOB_KEYS` (`extension-config.ts`), the one ordered list of the three boolean knobs; the list's first row and `show` also carry this session's auto-approve, driven through `SessionAutoApproveToggle` (which `AutoApproval` implements, so `config/` never imports `authority/`) and never written to a file
 │   ├── extension-config.ts  Runtime knobs (debugLog, permissionReviewLog, doublePressToConfirm, etc.)
 │   ├── extension-paths.ts   `ExtensionPaths` value object - immutable path constants derived from `agentDir` (and optional Pi `getPackageDir()`) at startup (`computeExtensionPaths`), including the forwarding directory (under an inherited `PI_CODING_AGENT_SESSION_DIR` when set, since parent and child rendezvous there and only the environment is guaranteed to agree between them), and the infrastructure read roots (only Pi's harness entries under `agentDir`, never `agentDir` itself, so credentials and session transcripts stay gated) and the excluded logs directory
-│   ├── policy-loader.ts     PolicyLoader interface + FilePolicyLoader (file I/O, mtime caching; config files are parsed through the `ConfigFileSource` `ConfigStore` shares, and each scope's `ScopeConfig` is cached on the stamp the reader returns). `loadScopes(agentName)` delivers the config scopes as one list of `PolicyScope` (`name`, `ScopeConfig`, `floorsWhenInvalid`), lowest precedence first, read from one ordered array of scope sources of two kinds: a config file and an agent's frontmatter (six scopes: `global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`; each `-local` source reads the `config.local.json` beside its scope's `config.json`, and `project-local` has no path when the project path is withheld); the cache stamp and the resolved-paths report map over the same array, so adding a scope is one source plus its `ScopeName` literal. A present-but-unloadable file marks its scope `invalid` (an absent file stays a plain empty scope), and every scope but the global `config.json` floors when invalid; reads MCP server names from the global `mcp.json` and, when given one, the trusted project's `.pi/mcp.json`
+│   ├── policy-loader.ts     PolicyLoader interface + FilePolicyLoader (file I/O, mtime caching; config files are parsed through the `ConfigFileSource` `ConfigStore` shares, and each scope's `ScopeConfig` is cached on the stamp the reader returns). `loadScopes(agentName)` delivers the config scopes as one list of `PolicyScope` (`name`, `ScopeConfig`, `floorsWhenInvalid`, and the `file` it is read from: a config file's path or the running agent's definition file, `null` for a scope with no location, which by construction holds no rules), lowest precedence first, read from one ordered array of scope sources of two kinds: a config file and an agent's frontmatter (six scopes: `global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`; each `-local` source reads the `config.local.json` beside its scope's `config.json`, and `project-local` has no path when the project path is withheld); the cache stamp and the resolved-paths report map over the same array, so adding a scope is one source plus its `ScopeName` literal. A present-but-unloadable file marks its scope `invalid` (an absent file stays a plain empty scope), and every scope but the global `config.json` floors when invalid; reads MCP server names from the global `mcp.json` and, when given one, the trusted project's `.pi/mcp.json`
 │   ├── policy-issue-reporter.ts `PolicyIssueReporter` + `PolicyIssueSource` / `PolicyIssueReporting` seams: tells the operator what composing policy revealed for an agent — the fail-closed clamp of a rejected non-global scope and the MCP tool-key port notice — with `ConfigIssueReporter`'s latch (per notice, one joined message per report, replaced each report). `report(agentName)` takes the name as an argument because the notices are agent-scoped and `AgentPrepHandler` reads the `<active_agent>` tag after turn prep. A config file's own schema errors are `ConfigIssueReporter`'s, never this one's, so each reaches the operator once. Driven at `session_start` and on every `before_agent_start`
 │   └── yaml-frontmatter.ts  Minimal YAML/frontmatter parsing (`parseSimpleYamlMap`, `extractFrontmatter`)
 ├── policy/               Policy domain: the rule model and the composition that turns configuration into a decision. Depends on `config/` for loading and on nothing above it
-│   ├── rule.ts                 Rule type, Ruleset type, evaluate() (takes an injected `PathFlavor` for win32 path-surface case-folding); exports `pathMatchOptions(surface, flavor)` and `isSurfaceFullyDenied(surface, rules, flavor)`, the reachability probe tool exposure asks (each configured pattern probed through evaluate, so last-match-wins shadowing is honored)
+│   ├── rule.ts                 Rule type (with its structured `RuleOrigin` and the `floor` marker), Ruleset type, `ConfigRule` + `isConfigRule`, `floorAllowsToAsk`, evaluate() (takes an injected `PathFlavor` for win32 path-surface case-folding); exports `pathMatchOptions(surface, flavor)` and `isSurfaceFullyDenied(surface, rules, flavor)`, the reachability probe tool exposure asks (each configured pattern probed through evaluate, so last-match-wins shadowing is honored)
 │   ├── normalize.ts            Config → Ruleset normalization (flat format); `expandDirectionalSugar` rewrites a scope's bare `path` / `external_directory` key into its directional members before composition, sugar entries first and explicit directional entries appended after, whatever the file's key order. Constraint: no rule survives on a bare family surface — the resolver's family fold is the read path (ADR 0013 §4). `relocateMcpToolKeyRules` copies a top-level key that can name a Pi MCP tool onto the `mcp` surface, appended after every other rule it is given (one scope's), and leaves the original in place
 │   ├── synthesize.ts           Universal default + MCP baseline → Ruleset
 │   ├── wildcard-matcher.ts     Compiled glob matching. `CompiledWildcardPattern.matches(value)` is the only match surface (no exposed `RegExp`). Constraint: the win32 `windowsSeparators` fold applies to the pattern and the matched value alike, and lives on the compiled pattern so it cannot be half-applied — folding only the pattern makes every forward-slash value unmatchable (#653). Constraint: the `~`/`$HOME`/`${HOME}` prefix is expanded on the pattern only; a value arrives already spelled by the producer that knows what the prefix means for it (`AccessPath` for a path, `ShellVariables.spellHomeAtStart` for a bash command unit), because a bash program can rebind `HOME`
-│   ├── scope-composition.ts    `composeScopes`: the config band, scope by scope in precedence order, each rule stamped with its scope; a pattern a later scope redefines moves to the later position. Also yields the universal fallback, the rules as written for the MCP baseline, and the relocated `mcp__` keys
+│   ├── scope-composition.ts    `composeScopes`: the config band, scope by scope in precedence order, each rule stamped with a rule origin naming its scope and policy file; a pattern a later scope redefines moves to the later position. Also yields the universal fallback, the rules as written for the MCP baseline, and the relocated `mcp__` keys
 │   ├── permission-merge.ts     `mergeFlatPermissions`, the runtime-config view's permission merge; read only by `detectPermissiveBashFallback`, so it agrees with the band on which surfaces carry a catch-all
 │   ├── restrictiveness.ts      The deny > ask > allow ordering, first-wins on ties: `mostRestrictiveOf` over a statically non-empty tuple (total, so the resolver's family fold has no `undefined` branch) and the empty-tolerant `pickMostRestrictive` the bash gates use. Core-layer, so `permission-resolver.ts` can depend on it
-│   ├── permission-manager.ts   Rule composition + `check(intent)` (single resolution entry point); delegates I/O to PolicyLoader (rebuilt per `configureForCwd` over the one `ConfigFileReader` it is given) and iterates its scope list, naming no scope; floors the composed ruleset `allow`→`ask` (origin `fail-closed`) when a scope marked `floorsWhenInvalid` is `invalid`, and answers that fail-closed notice, plus the MCP tool-key port notice, from `getPolicyIssues`; a config file's own schema errors are `ConfigStore`'s to report, never listed here. Constraint: stays string-based — must not import `AccessPath` (the ADR 0002 string boundary, lint-guarded by `no-restricted-imports`)
+│   ├── permission-manager.ts   Rule composition + `check(intent)` (single resolution entry point); delegates I/O to PolicyLoader (rebuilt per `configureForCwd` over the one `ConfigFileReader` it is given) and iterates its scope list, naming no scope; floors the composed ruleset `allow`→`ask` (each floored rule marked `floor: "fail-closed"`, reported as a check's `ruleFloor`) when a scope marked `floorsWhenInvalid` is `invalid`, and answers that fail-closed notice, plus the MCP tool-key port notice, from `getPolicyIssues`; a config file's own schema errors are `ConfigStore`'s to report, never listed here. Constraint: stays string-based — must not import `AccessPath` (the ADR 0002 string boundary, lint-guarded by `no-restricted-imports`)
 │   ├── permission-resolver.ts  `ScopedPermissionResolver` interface - the single `{ resolve(intent) }` role the gate factories / runner / pipeline depend on; `PermissionResolver` concrete class holds `ScopedPermissionManager` + `SessionRules`, owns `resolve(intent)` (unwraps an `access-path` `AccessIntent` via `matchValues()` before calling `manager.check`; the concrete class also accepts a pre-fixed `path-values` intent as a passthrough — the forwarded-serving wire's producer, #597 — while the gate-facing interface stays narrow to `AccessIntent`), the surface-family fold (an intent naming a bare `path` / `external_directory` surface is resolved against each directional member and combined most-restrictive, returning the losing member's own result). Constraint: the fold lives here, not in the gates — this is the one entry point the gates, `LocalPermissionsService`, and `ServingPolicy` share, and a serving node resolving a forwarded child request against an emptied bare surface would stop hard-denying what the parent's config denies (#712, #806). Also owns raw `checkPermission` (`implements SkillPermissionChecker`, no session rules), `getToolPermission`, `isToolFullyDenied`, and `getPolicyIssues`. `ResolverServingPolicy` (`serving-policy.ts`) is that composition, pinned over a filesystem-backed manager by `test/policy/serving-policy.test.ts`; every `ForwardedRequestServer` test stubs `policy`, so none of them would catch a regression there
 │   ├── serving-policy.ts       `ResolverServingPolicy` (`implements ServingPolicy`, a type-only edge into `authority/`) - the serving node's recorded authority over a forwarded request. When the intent carries `askingUnits`, each unit resolves as a `bash-command` intent carrying the spellings the child fixed for it, never recomputed here, with that unit's own floor honored, and the most restrictive answer decides; otherwise `resolveValue` judges the single value: `buildResolvedIntentFromMatchValues` over the child-fixed `ForwardedAccessIntent`, agent-scoped to `principal.agentName`, through `PermissionResolver.resolve`, then `honorChildFloor`: when the intent carries the child's bash `floor`, a rule `allow` is clamped to `ask` naming the floor's sentinel, which then escalates to this node's chain, where auto-approve may answer it. Constraint: a `deny`, an `ask`, and a `source: "session"` grant pass through untouched, each for the reason it stands on the child's own gate — the floor is computed only in the child's parse, so without it a permissive serving rule answers the ask the floor exists to raise
 │   └── permission-gate.ts      Pure deny/ask/allow gate (injected IO). Reports a whole-session grant as one optional field (`canGrantForSession` in, `sessionGrant` out) rather than echoing the suggestion, which the caller already holds and which has no single representative once an approval carries a surface per pattern. The field carries the width to record at rather than sitting beside a separate flag, so a width for a grant that never happened is unrepresentable. Both result arms carry the `Decider` that answered — the gate is the one place that knows whether recorded authority or an escalation decided, so the caller reads it rather than reconstructing it from a captured decision. The `sessionGrant` also carries `grants` when the decision names `narrowedGrants` (an answer to an ask a link narrowed), kept as given even when empty, since absence means the caller's own wider suggestion. Its `messages` bag holds one refusal factory, not one per outcome: which sentence a refusal earns follows from the decision's own decider, dispatched at the renderer
 ├── session/              Session domain: the state scoped to one session's lifetime — its lifecycle owner, its approvals, its identity, and its agent name
 │   ├── permission-session.ts         `PermissionSession` class - state/lifecycle owner: owns context lifecycle, session-rule lifecycle (`reset`/`shutdown`/`reload`), skill entries, the tool-surface baseline (`resolveExposedTools`), agent-name resolution, the config gateway (`refreshConfig` loads through the store once per prompt; between prompts the store follows the files' stamps), the Tell-Don't-Ask gate inputs, and `notify(message)` (UI warn over the owned context, no-op before activation); `implements ToolCallGateInputs`. The resolve role lives in `PermissionResolver`, the recorder role in `SessionRules`; handlers depend on the concrete class + `PermissionResolver`
-│   ├── session-rules.ts              Session approval store (Ruleset wrapper); records each grant on the surface that grant names, so an ask whose paths proved different directions grants each only its own; `implements SessionApprovalRecorder`; injected into `GateRunner` as the recorder role. `approve` expands a bare family surface into both directional members the same way `expandDirectionalSugar` does, because a session approval is a policy source under ADR 0013 §9
+│   ├── session-rules.ts              Session approval store (Ruleset wrapper); records each grant on the surface that grant names, so an ask whose paths proved different directions grants each only its own; `implements SessionApprovalRecorder`; injected into `GateRunner` as the recorder role. `approve` expands a bare family surface into both directional members the same way `expandDirectionalSugar` does, because a session approval is a policy source under ADR 0013 §9; each rule's origin names how it was granted (`grantedBy`: `prompt`, `forwarded`, or `serving`), which the recorder's caller states
 │   ├── session-approval.ts           SessionApproval value object - owns a list of `ApprovalGrant`s, built by `single`, `forPatterns` (one surface, several patterns — a directory's pair), or `forGrants`; exposes `isRecordable`, `toForwardedData()`, and `atWidth(width)`, which produces the approval as recorded at a chosen width so the runner never inspects a grant's surface
 │   ├── approval-grant.ts             `ApprovalGrant` interface - one pattern paired with the surface it was approved on - plus the `SessionGrantWidth` vocabulary over it: `widenGrant` folds a grant to its family, `provenDirectionOf` answers whether one direction describes a whole approval, `grantTargets` names an approval's distinct targets for a label (identical patterns collapse; a directory's exact `D` grant folds into its same-surface `D/*` sibling), `isSessionGrantWidth` guards the value off the forwarded wire. Its own module because both `session-approval.ts` and the forwarded wire type name it, and those two already import in one direction
 │   ├── session-approval-recorder.ts  `SessionApprovalRecorder` interface - records a granted session-scoped approval into the session ruleset; implemented by `SessionRules`
@@ -1029,7 +1039,7 @@ src/
 │   └── gates/            Pure descriptor factories + runner
 │       ├── types.ts                      GateOutcome, ToolCallContext
 │       ├── descriptor.ts                 GateDescriptor (carrying the `PromptPayload` as its single presentation fact), GateBypass, GateResult types, plus `DecisionEventFacts` (a decision event minus the `requestId` only the runner can supply — the type that routes every emit through the runner's stamping site); also `preResolvedCheckOf` (the one expression of the `preCheck` → `preResolved` precedence, shared with `GateRunner`), `isUnconditionalDeny`, and the stable `orderDenyFirst` partition. Constraint: `promptDetails` omits both `requestId` and `payload`, which the runner stamps, so a gate cannot supply either twice. Constraint: `isUnconditionalDeny` counts a session-sourced `deny`, because the runner's session fast path takes only a session `allow` and lets any other session-sourced check reach the deny/ask/allow gate (#899)
-│       ├── runner.ts                     GateRunner class — constructed with `ScopedPermissionResolver`, `SessionApprovalRecorder`, `AskEscalator` (the single-method ask-escalation seam), `DecisionReporter`; `run(gate, agentName)` dispatches null / bypass / descriptor and mints the request id before the branch, so a request that never prompts is identified exactly as one that does; its private `emitDecision` is the sole site stamping that id onto a `DecisionEventFacts`. A session grant records the descriptor's `sessionApproval`, or the gate's reported `grants` when a link narrowed the ask, and records nothing when those are empty
+│       ├── runner.ts                     GateRunner class — constructed with `ScopedPermissionResolver`, `SessionApprovalRecorder`, `AskEscalator` (the single-method ask-escalation seam), `DecisionReporter`; `run(gate, agentName)` dispatches null / bypass / descriptor and mints the request id before the branch, so a request that never prompts is identified exactly as one that does; its private `emitDecision` is the sole site stamping that id onto a `DecisionEventFacts`. A session grant records the descriptor's `sessionApproval`, or the gate's reported `grants` when a link narrowed the ask, and records nothing when those are empty; it is granted by `forwarded` when the decider is a `forwarded` hop and by `prompt` otherwise. The shared `logContext` carries the check's `origin`, and an ask's escalation carries the `origin` and any `ruleFloor` to the prompter's entries
 │       ├── tool-call-gate-pipeline.ts    `ToolCallGateInputs` interface (`getActiveSkillEntries`, `getInfrastructureReadScope`, `getToolPreviewLimits`, `getPathNormalizer`, `getShellToolAliases`, `getCommandEffects`, whose declarations it hands to `BashProgram.parse`) + `ToolCallGatePipeline` class — constructed with `ScopedPermissionResolver` + `ToolCallGateInputs`; owns bash-command extraction + the single `BashProgram.parse`, `ToolPreviewFormatter` construction, the infrastructure read scope, the six gate producers, and the run loop; `evaluate(tcc, runner)` produces every gate before running any, runs an unconditionally denying one ahead of the rest, and returns the first block outcome or allow. Constraint: the deny-first pass is what keeps an earlier gate's `ask` from suspending the call ahead of a later gate's `deny`, and it is deliberately not extended to `ask` — two asking gates ask two different questions (#899). A pre-empted call records the denial alone — a gate whose answer had no consequence emits no `permissions:decision` event
 │       ├── skill-input-gate-pipeline.ts  `SkillInputGateInputs` + `GateNotifier` interfaces + `SkillInputGatePipeline` class — owns the raw `checkPermission` pre-check, deny notify, `describeSkillInputGate` descriptor, and `runner.run`; `evaluate(skillName, agentName, notifier, runner)` makes the `input` path symmetric with the `tool_call` path
 │       ├── helpers.ts                    deriveDecisionValue, buildDecisionEvent
@@ -1045,8 +1055,8 @@ src/
 ├── authority/            Subagent detection, the Authorizer spine, and forwarded-permission escalation
 │   ├── authorizer.ts                   `Authorizer` (non-terminal chain link, `authorize(details, query, log): Promise<AuthorizerVerdict>` - handed a session-scoped `PermissionQuery` and an `AuthorizerLog` review-log seam per ADR 0007 §3) + `TerminalAuthorizer` (terminal, `authorize(details): Promise<PermissionPromptDecision>` - cannot defer, enforced type-level) + `AuthorizerVerdict` (`allow | deny | defer | allow_units`, the last a partial allow naming a bash chain's asking units by command text, ADR 0007 §9) + `SelectedAuthority` (`{ terminal, adjudicatesLocally, relayTarget? }`) + `AuthorizerSelectionDeps` (including the shared `dialogs` queue, which a terminal cannot own: a terminal is rebuilt on every activation, so a per-activation queue would serialize nothing) + `selectAuthorizer(ctx, deps): SelectedAuthority` - the per-activation local/relay/deny dispatch, returning the chain role that dispatch implies (`adjudicatesLocally: false` only for the relaying `ParentAuthorizer` arm, ADR 0007 §7). Constraint: a node with a UI relays only when a forwarding target resolves to another session **and** the private `resolveLiveRelayTarget` reads `serving.isServing(target) === true` - a human is present, so an unconfirmable target keeps the local dialog, the opposite burden of proof from `ParentAuthorizer.checkServingLiveness` (#909). It is re-evaluated on every activation, which is what returns a pane to its own dialog when its parent exits; `relayTarget` is the target that selection itself verified, absent on the headless arm where `ParentAuthorizer` resolves one per ask
 │   ├── authorizer-chain.ts             `composeAuthorizerChain(links, terminal, query, log)` - folds non-terminal `NamedAuthorizer` links ahead of the context-selected terminal (`defer` → next link, `allow`/`deny` → decision stamped `decidedBy: {kind: "authorizer", name, verdict, reason}` at the point the loop breaks, so a link that deferred is not credited), injecting `query` and the review-log `log` into each link; zero links returns the terminal instance (identity). An `allow_units` verdict goes through `narrowAsk`: the loop continues with the narrowed details (the next link and the terminal see only the units still asking), an ask with no unit left is allowed as the settling link, and one naming no asking unit defers, each narrowing writing `authorizer_units_allowed`; a session-scoped answer to a narrowed ask is stamped `narrowedGrants` (`[]` when no pattern is left, never absent). Constraint: a verdict kind the switch does not know falls to the `defer` arm, so a link built against a newer version is read fail-safe
-│   ├── decider.ts              `Decider` discriminated union (`user | authorizer | rule | session_approval | auto_approve | infrastructure_read | unavailable | gate_error | unanswered | forwarded`) + depth-bounded tolerant guard `asDecider` + `effectiveDecider` (unwraps a `forwarded` hop to the decider inside the responding session, so a reader asking *what* decided is not answered with *where*). Constraint: each variant is self-contained (it repeats its own surface/pattern/origin/name/reason) because the forwarded response file carries no such columns to lean on; the recursive `forwarded` variant is read off disk, so its guard is depth-bounded and rejects an over-deep chain whole rather than truncating it. Constraint: the record is stamped at the site that decides, never derived from the event name or the `resolution` value, and it is required on `PermissionPromptDecision` and `GateBypass` so a resolution path added later cannot omit it. It is not merged into `GateRunner`'s shared `logContext` — that context holds what every resolution of a gate shares, and the decider is by definition not shared — and because it is nested, both `writeLine` bounds reach it for free (pinned in `test/logging.test.ts`). The `permissions:decision` bus event does not carry it: the channel's consumers are unknown and it is the narrowest renderer under ADR 0011 §6
-│   ├── decision-resolution.ts          `resolutionFor(decidedBy, outcome)` — the one place a `Decider` becomes a `PermissionDecisionResolution`, shared by the gate runner and the serving node so the two records of one request cannot disagree. Constraint: exhaustive with no `default`, so a new decider variant is a compile error rather than a silent `user_approved`; `outcome` supplies only what the decider does not record (allowed, and whether the human scoped the grant to the session)
+│   ├── decider.ts              `Decider` discriminated union (`user | authorizer | rule | session_approval | auto_approve | infrastructure_read | unavailable | gate_error | unanswered | forwarded`) + depth-bounded tolerant guard `asDecider` + `effectiveDecider` (unwraps a `forwarded` hop to the decider inside the responding session, so a reader asking *what* decided is not answered with *where*). A `rule` decider's `origin` is the structured rule origin, narrowed off the wire with scope and grant tables typed `satisfies Record<…, true>` so a new member fails to compile; a string origin from an older serving node is rejected with the rest of the record. Constraint: each variant is self-contained (it repeats its own surface/pattern/origin/name/reason) because the forwarded response file carries no such columns to lean on; the recursive `forwarded` variant is read off disk, so its guard is depth-bounded and rejects an over-deep chain whole rather than truncating it. Constraint: the record is stamped at the site that decides, never derived from the event name or the `resolution` value, and it is required on `PermissionPromptDecision` and `GateBypass` so a resolution path added later cannot omit it. It is not merged into `GateRunner`'s shared `logContext` — that context holds what every resolution of a gate shares, and the decider is by definition not shared — and because it is nested, both `writeLine` bounds reach it for free (pinned in `test/logging.test.ts`). The `permissions:decision` bus event does not carry it: the channel's consumers are unknown and it is the narrowest renderer under ADR 0011 §6; the event carries one fact of it, the runtime mode's `setter`
+│   ├── decision-resolution.ts          `resolutionFor(decidedBy, outcome)` — the one place a `Decider` becomes a `PermissionDecisionResolution`, shared by the gate runner and the serving node so the two records of one request cannot disagree. `setterOf(decidedBy)` reads the effective decider's auto-approve `setter` for the event. Constraint: exhaustive with no `default`, so a new decider variant is a compile error rather than a silent `user_approved`; `outcome` supplies only what the decider does not record (allowed, and whether the human scoped the grant to the session)
 │   ├── authorizer-registry.ts          `AuthorizerRegistry` (+ `AuthorizerLookup`/`AuthorizerRegistrar` ISP interfaces) - name → link `authorize` map mirroring `ToolAccessExtractorRegistry`; one instance in `index.ts`, exposed cross-extension via `PermissionsService.registerAuthorizer`; throw-on-duplicate, identity-guarded disposer. `ObservedAuthorizerRegistrar` decorates the registrar side: a link registered on a relaying node is accepted (its chain never runs, ADR 0007 §7) and recorded as `authorizer_link_vacant` rather than refused
 │   ├── ask-narrowing.ts                `narrowAsk(details, units)` - pure over data, so it serves a local ask and one a serving node rebuilt from the wire: the ask a link's `allow_units` leaves, as `unchanged` (no named unit is asking), `settled` (none is left), or `narrowed` details describing the ask the gate would have raised had the named units never asked - the payload via `narrowBashAskPayload`, the access facts' `askingUnits`/`matchValues`/`floor`, and the session suggestion and label via `suggestBashChainSessionPatterns`, each rewritten only where the original carried it (a forwarded ask gains no `sessionLabel`). Constraint: units are matched by command text and a name the ask does not list is ignored, so a link can settle only what was asked; only an ask on the `bash` surface is narrowed, and a narrowed ask offers a session grant only if the original did
 │   ├── delegation-envelope.ts          `encloseInDelegationEnvelope(name, authorize)` + `DELEGATION_EXCLUDED_SURFACES` - the bounded-delegation checkpoint (ADR 0007 §5): caps a link's `allow`, or its partial `allow_units`, on an excluded surface **family** (`external_directory`/`path` and their directional members, or an undetermined surface, fail-safe) to `defer`; deny/defer pass through. The one exception is per ask, never per family (ADR 0007 §8): an `allow` on an `external_directory`-family ask whose gate-computed access facts carry `delegationLicense: "nothing-on-disk"` passes, and writes `authorizer_allow_licensed` (`requestId`, `link`, `license`) through the injected log; the `path` family takes no license, and a display surface never licenses. Constraint: membership is tested on `surfaceFamilyOf(surface)`, not the literal name, so a directional key cannot escape the envelope (ADR 0013 §4) while *which* families are excluded stays independently relaxable
@@ -1062,7 +1072,7 @@ src/
 │   ├── auto-approve-command.ts         `/permission-system:auto-approve [on|off] [own|forwarded|agent <name>] | status | help` - a pure argument parser plus the handler; bare `on` turns on `own` and `forwarded`, bare `off` turns every scope off (the flag's too); warns when the node relays its asks (`AdjudicationRole`), since its own auto-approve does not apply there
 │   ├── authorizer-selection.ts         `AuthorizerSelection` class - context-owning `AskEscalator` implementation (`escalate(details)`) and the `AdjudicationRole` seam (`adjudicatesLocally()`, read by the service lifecycle and the registration observer so neither re-derives the role from subagent detection); selects the authority once per activation, and per ask resolves the `authorizerChain` config to registered links (config order; unregistered names skipped fail-safe and handed to `AuthorizerChainAudit`; consulted names recorded as `authorizer_chain_resolved`; each wrapped in the delegation envelope), composes them via `composeAuthorizerChain` ahead of the terminal, which is `AutoApprovingAuthorizer` when this node adjudicates and its auto-approve covers the ask (`terminalFor`), and delegates via `PermissionPrompter`; a relaying node resolves none and records `authorizer_chain_delegated` instead, keeps its relaying terminal, and records `auto_approve_delegated` when its own auto-approve would have covered the ask (one chain per node, ADR 0007 §7), which is also what keeps a skipped-link report out of a node that was never going to run the link
 │   ├── authorizer-chain-audit.ts       `AuthorizerChainAudit` class (`UnregisteredLinkAuditor`) + `unregisteredLinkMessage(name)` - reports a configured `authorizerChain` name this node's registry could not resolve: the per-ask `authorizer_chain_unregistered_link` review record for the auditor, and a warning latched once per configured name for the operator answering the ask the link did not. The message names the likeliest cause and admits the other two, since an exclusion, a load failure, and a provider declining for lack of its own config leave the identical absence. Reached only from a locally-adjudicating node's chain resolution (ADR 0007 §7)
-│   ├── permission-prompter.ts          `PermissionPrompter` class (`PermissionPrompterApi`) - review-log bracketing (waiting → approved/denied) around `authorizer.authorize(details)`, recording the decision's `decidedBy` on the outcome entries only (the waiting entry has no decider yet); `PromptPermissionDetails` type (carries the child-fixed `accessIntent` facts a forwarded ask relays)
+│   ├── permission-prompter.ts          `PermissionPrompter` class (`PermissionPrompterApi`) - review-log bracketing (waiting → approved/denied) around `authorizer.authorize(details)`, recording the decision's `decidedBy` on the outcome entries only (the waiting entry has no decider yet), and on every entry the asking rule's `origin` and, when a floor rewrote it, `ruleFloor`; `PromptPermissionDetails` type (carries the child-fixed `accessIntent` facts a forwarded ask relays)
 │   ├── subagent-detection.ts           SubagentDetection class - single owner of subagent detection (SubagentDetector.isSubagent); delegates to subagent-context
 │   ├── subagent-context.ts             Pure subagent execution context detection (registry + env vars + filesystem)
 │   ├── subagent-registry.ts            SubagentSessionRegistry class + getSubagentSessionRegistry() process-global accessor - in-process subagent session tracking
@@ -1560,7 +1570,7 @@ Release: independent
 
 Release: independent
 
-#### [#1124] Each decision is attributed to the channel that produced it
+#### ✅ [#1124] Each decision is attributed to the channel that produced it
 
 **Cause:** `origin` names a scope and nothing finer, so the review log cannot say which file, which setter of a runtime mode, or which kind of session rule decided (ADR 0016 K5).
 
@@ -1572,6 +1582,8 @@ Release: independent
   Landed after it, the local files are attributed from the start, and the steps behind it ([#1123], [#1103], [#1119]) add their own detail as they land.
 - **Constraint:** the published `origin` string is replaced by the structured rule origin on the event, `PermissionCheckResult`, the review log, and `decidedBy` (ADR 0016 K5 as amended by [#1165]); an older child reading a newer parent's `decidedBy` loses the attribution, never the decision.
 - **Outcome:** a review-log record and a `permissions:decision` event name the file a rule came from, and a session rule says whether a prompt, a forwarded grant, or a human edit created it.
+  Landed: `RuleOrigin` is `{ layer }` plus a config rule's `scope` and `file` (`PolicyScope` now names its file), the default rule's file when one set `"*"`, or a session rule's `grantedBy` (`prompt`, `forwarded`, `serving`; the human edit is left to [#1103]); `Rule.layer` folded into it.
+  The fail-closed floor became a `floor` marker that keeps the origin, published as `ruleFloor`; the event gained `setter` (the decider stays off the bus); every runner-run gate's review-log entries name the asking rule's origin, the ask's entries through the prompter; the skill-read gate and the unparseable floor report a real rule origin instead of `builtin`; and `DecisionSource` became `Decider`.
 - **Commit type:** `feat!:` — the published `origin` changes from a string to a structured rule origin.
 - **Impact 3 / Risk 3 / Priority 9.**
 
@@ -1732,7 +1744,7 @@ flowchart TD
     S1125["✅ #1125<br/>Knobs at the next tool call"]
     S1122["✅ #1122<br/>config.local.json"]
     S1165["✅ #1165<br/>Domain vocabulary"]
-    S1124["#1124<br/>Channel attribution"]
+    S1124["✅ #1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
     S1164["#1164<br/>Wrapper's executed command denies"]
     S1123["#1123<br/>Save from the prompt"]

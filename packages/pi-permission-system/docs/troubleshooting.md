@@ -22,7 +22,7 @@ On every session start, the extension emits a `config.resolved` entry to both lo
 This makes it easy to verify which files the extension actually loaded.
 
 The `scopes` array is listed from lowest to highest precedence, so a later entry overrides an earlier one, and the last is the highest-precedence scope.
-A decision whose `origin` is a config scope names one of these entries.
+A decision whose `origin` is in the config layer (`"layer": "config"`) names one of these scopes as its `scope`, and the file it read as its `file`.
 The two agent scopes report their agents directory, since which agent's file loads is decided per check.
 A `path` of `null` means the scope has no location, such as the project scopes when no project is configured.
 

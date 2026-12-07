@@ -113,7 +113,7 @@ A file a [policy](#policy) is read from: a scope's `config.json` or [local confi
 ### Layer
 
 A band of the [composed policy](#composed-policy), in this order: `default` (the default policy), `baseline` (the baseline policy), `config` (every scope's policy, in scope order), and `session` (the session policy).
-Each rule records its layer (`Rule.layer`).
+Each rule records its layer as the `layer` of its [rule origin](#rule-origin).
 
 ### Composed policy
 
@@ -125,10 +125,12 @@ See [Composed ruleset](architecture/architecture.md#composed-ruleset).
 
 ### Rule origin
 
-The [policy source](#policy-source) a rule came from, recorded as the rule's `origin` string (`RuleOrigin`).
-For a config rule it is the name of the [scope](#scope) its policy file fills (`global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`); otherwise it is `baseline`, `session`, `fail-closed` (a floored rule, which no longer records its scope), or `builtin` (the default policy when no scope sets `"*"`, or a result a gate built without a rule).
-A scope has a name, not a rule origin; its name becomes one once it is stamped on the rules its policy file contributed.
-The `permissions:decision` event and the review log report it as `origin`, so a surprising outcome traces to its policy source.
+The [policy source](#policy-source) a rule came from, at the finest grain known, recorded as the rule's `origin` (`RuleOrigin`): its [layer](#layer), and the detail that layer knows.
+A config rule names the [scope](#scope) and the [policy file](#policy-file) that wrote it, `{ "layer": "config", "scope": "project-local", "file": "<cwd>/.pi/extensions/pi-permission-system/config.local.json" }`.
+The default rule names the scope and file that set the universal `"*"`, or nothing when none did (`{ "layer": "default" }`); a baseline rule is `{ "layer": "baseline" }`; and a [session rule](#session-rule) names how it was granted, `{ "layer": "session", "grantedBy": "prompt" }`.
+A [fail-closed floor](#fail-closed-floor) does not change a rule's origin; it marks the rule instead.
+A scope has a name, not a rule origin; its name becomes part of one once it is stamped on the rules its policy file contributed.
+The `permissions:decision` event, the review log, and a check result on the service API report it as `origin`, so a surprising outcome traces to its policy source.
 
 ### Scope
 
@@ -164,6 +166,7 @@ The same [combining rule](#combining-rule) joins a request's checks, a bash chai
 
 A rule in the session policy, created when a human answers "for this session" at a prompt; also called a session approval.
 The grant is made in one of three places: at this node's own prompt; at another session's prompt, for an ask this node [forwarded](#forwarding), recorded here when the answer comes back; or at this node's prompt while serving a subagent's forwarded ask, for the whole serving session ([ADR 0006](decisions/0006-forwarded-grant-scope-selection.md)).
+Its [rule origin](#rule-origin) names which, as `grantedBy`: `prompt`, `forwarded`, or `serving`.
 It is held in memory, in the session [layer](#layer) after every config rule, and cleared when the session ends.
 For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`).
 See [docs/session-approvals.md](session-approvals.md).
@@ -178,7 +181,8 @@ See [Auto-approve is a terminal](architecture/architecture.md#auto-approve-is-a-
 
 ### Fail-closed floor
 
-When a non-global scope is present but invalid, every `allow` in the default, baseline, and config [layers](#layer) becomes `ask` and its [rule origin](#rule-origin) becomes `fail-closed`, so a permissive lower scope cannot survive behind a broken higher one.
+When a non-global scope is present but invalid, every `allow` in the default, baseline, and config [layers](#layer) becomes `ask`, marked `fail-closed`, so a permissive lower scope cannot survive behind a broken higher one.
+The floored rule keeps its [rule origin](#rule-origin), and a check that resolves to it reports `ruleFloor: "fail-closed"` beside that origin.
 The session layer is not floored, so a session rule's `allow` still holds.
 Its asks reach live authority like any other, so auto-approve may answer them.
 See [Fail-closed on an invalid non-global scope](architecture/architecture.md#fail-closed-on-an-invalid-non-global-scope).
@@ -186,7 +190,7 @@ See [Fail-closed on an invalid non-global scope](architecture/architecture.md#fa
 ### Default and baseline
 
 The default policy is one synthesized catch-all rule, `* *`, taking its action from the universal `permission["*"]` (`ask` when no scope sets it) and placed first in the [composed policy](#composed-policy).
-Its [rule origin](#rule-origin) is the scope that set `"*"`, or `builtin` when none did.
+Its [rule origin](#rule-origin) names the scope and policy file that set `"*"`, or no file when none did.
 The baseline policy is a small set of synthesized MCP metadata allows, present only when some scope allows anything on `mcp`, placed after the default and before config, so a config rule overrides it.
 
 ### Runtime knob
@@ -241,7 +245,7 @@ The last rule matching any candidate value wins, so a catch-all matched by one s
 ### Matched rule
 
 The rule a [check](#check) resolved to: the last rule matching any of its candidate values, or the [default policy](#default-and-baseline)'s `* *` when no other rule matches.
-The review log and the `permissions:decision` event report its [rule origin](#rule-origin) as `origin`, and its pattern as `matchedPattern` when it is a config or session rule.
+The review log and the `permissions:decision` event report its [rule origin](#rule-origin) as `origin`, its pattern as `matchedPattern` when it is a config or session rule, and `ruleFloor` when a floor rewrote it.
 
 ### Resolved action
 
@@ -250,7 +254,7 @@ It can be `ask`; only a [decision](#decision) cannot.
 
 ### Check result
 
-What a [check](#check) returns: the [resolved action](#resolved-action), with the matched rule's pattern and [rule origin](#rule-origin).
+What a [check](#check) returns: the [resolved action](#resolved-action), with the matched rule's pattern and [rule origin](#rule-origin), and `ruleFloor` when a floor rewrote the matched rule.
 In code it is a `PermissionCheckResult`.
 
 ### Combining rule

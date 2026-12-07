@@ -215,6 +215,7 @@ The serving node records its decider on the response — a rule of its own (with
 
 That is the difference between a human approving a subagent's request and the parent's policy approving it on their behalf — two outcomes that were previously indistinguishable in the log.
 An older parent that sends no decider yields `"decision": null`: the hop is still recorded, and the answer is still honored.
+A rule decider's `origin` is a structured rule origin; a parent and child on either side of the version that made it one read each other's rule decider as none, so the child records `"decision": null` for that answer, and still honors it.
 
 ### Upgrading
 

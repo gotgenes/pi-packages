@@ -165,6 +165,22 @@ Third-party packages are maintained by their authors; review one before granting
 
 ## Upgrading
 
+### The major after 46.x — a decision's origin is a structured rule origin
+
+The `origin` a decision reports is no longer a scope name but an object naming the rule's layer and, for a rule a config file wrote, its scope and that file: `{ "layer": "config", "scope": "project-local", "file": "…/config.local.json" }`.
+It changes in the `permissions:decision` event, in `PermissionsService.checkPermission`'s result, in the review log, and in a rule decider's `decidedBy`.
+
+Four things a consumer matching the old string sees:
+
+- A config rule's scope is now `origin.scope`, and the file it came from is `origin.file`.
+- The `builtin` origin is gone: the universal default reports `{ "layer": "default" }`, plus the scope and file that set `"*"` when one did.
+- The `fail-closed` origin is gone: a rule the fail-closed floor rewrote keeps its own origin, and the floor is reported beside it as `ruleFloor: "fail-closed"`.
+- A session rule reports `{ "layer": "session", "grantedBy": "prompt" | "forwarded" | "serving" }`.
+
+The decision event also gains `setter`, which names what turned on the auto-approve that decided.
+A subagent and its parent on either side of this version read each other's rule decider as none; the answer is still honored.
+See [the decision event's rule origin](docs/cross-extension-api.md#rule-origin).
+
 ### The major after 45.x — the legacy config files are no longer read
 
 `~/.pi/agent/pi-permissions.jsonc` and `<cwd>/.pi/agent/pi-permissions.jsonc` are no longer read, and a `config.json` in the extension's install directory is no longer looked for.

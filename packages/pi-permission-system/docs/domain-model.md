@@ -105,13 +105,13 @@ Two policy files and one session grant:
 
 The composed policy, in order:
 
-| #   | Rule                       | Layer   | Rule origin reported            |
-| --- | -------------------------- | ------- | ------------------------------- |
-| 1   | `* *` → `ask`              | default | `builtin` (no scope sets `"*"`) |
-| 2   | `bash *` → `ask`           | config  | `global`                        |
-| 3   | `bash git *` → `allow`     | config  | `global`                        |
-| 4   | `bash git push *` → `deny` | config  | `project-local`                 |
-| 5   | `bash npm test*` → `allow` | session | `session`                       |
+| #   | Rule                       | Layer   | Rule origin reported                                   |
+| --- | -------------------------- | ------- | ------------------------------------------------------ |
+| 1   | `* *` → `ask`              | default | the default layer, no file (no scope sets `"*"`)       |
+| 2   | `bash *` → `ask`           | config  | scope `global`, the global `config.json`               |
+| 3   | `bash git *` → `allow`     | config  | scope `global`, the global `config.json`               |
+| 4   | `bash git push *` → `deny` | config  | scope `project-local`, the project `config.local.json` |
+| 5   | `bash npm test*` → `allow` | session | the session layer, granted at the prompt               |
 
 Four commands, each decided at the tool gate by one check:
 
@@ -122,12 +122,12 @@ Four commands, each decided at the tool gate by one check:
 | `npm test`        | #5, `session`       | `allow`         | the session rule                      | allow    |
 | `rm build`        | #2, `global`        | `ask`           | auto-approve, after every link defers | allow    |
 
-For `rm build`, the `permissions:decision` event reports `origin: "global"`, the asking rule's rule origin, and the review log names auto-approve as `decidedBy`.
+For `rm build`, the `permissions:decision` event reports the asking rule's rule origin, `{ "layer": "config", "scope": "global", "file": "~/.pi/agent/extensions/pi-permission-system/config.json" }` (the path written out in full), with `setter: "command"`, and the review log names auto-approve as `decidedBy`.
 
 ### With a floor
 
 If the project's `config.json` is present but invalid, the [fail-closed floor](glossary.md#fail-closed-floor) applies.
-Rule #3 becomes `bash git *` → `ask` and its rule origin becomes `fail-closed`, so `git status` now asks and the record no longer says the rule came from the global policy.
+Rule #3 becomes `bash git *` → `ask`, marked `fail-closed`, so `git status` now asks; the rule keeps its rule origin, so the record still names the global policy file, with `ruleFloor: "fail-closed"` beside it.
 Rule #4 is a `deny` and rule #5 is in the session layer, so `git push origin` is still denied and `npm test` still allowed.
 
 ### A bash chain
