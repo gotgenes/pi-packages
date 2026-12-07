@@ -1,9 +1,13 @@
 import type { AccessPath } from "#src/access-intent/access-path";
 import type { ToolPathSource } from "#src/access-intent/tool-input-path";
 import { classifyToolKind } from "#src/access-intent/tool-kind";
+import type { Decider } from "#src/authority/decider";
+import {
+  type DecisionOutcome,
+  resolutionFor,
+} from "#src/authority/decision-resolution";
 import type { ForwardedAccessFacts } from "#src/authority/permission-forwarding";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
-import type { PermissionDecisionResolution } from "#src/service/permission-events";
 import type { PermissionCheckResult } from "#src/types";
 import type { DecisionEventFacts } from "./descriptor";
 import type { ToolCallContext } from "./types";
@@ -133,19 +137,22 @@ export function deriveDecisionValue(
  * that is otherwise duplicated across the session-hit path and the gate-result
  * path in `runGateCheck`. The request id is stamped by the runner, which is
  * where it was minted.
+ *
+ * The result and the resolution are both read off the decider and the outcome
+ * here, so the two fields of one event cannot disagree.
  */
 export function buildDecisionEvent(
   decision: { surface: string; value: string },
   check: Pick<PermissionCheckResult, "origin" | "matchedPattern">,
   agentName: string | null,
-  result: "allow" | "deny",
-  resolution: PermissionDecisionResolution,
+  decidedBy: Decider,
+  outcome: DecisionOutcome,
 ): DecisionEventFacts {
   return {
     surface: decision.surface,
     value: decision.value,
-    result,
-    resolution,
+    result: outcome.approved ? "allow" : "deny",
+    resolution: resolutionFor(decidedBy, outcome),
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- ?? null normalises undefined to null for the log record
     origin: check.origin ?? null,
     agentName: agentName ?? null,

@@ -69,8 +69,8 @@ describe("buildDecisionEvent", () => {
       { surface: "read", value: "read" },
       makeCheck({ origin: "global", matchedPattern: "read" }),
       "test-agent",
-      "allow",
-      "policy_allow",
+      { kind: "rule", surface: "read", pattern: "read", origin: "global" },
+      { approved: true, forSession: false },
     );
     expect(event).toEqual({
       surface: "read",
@@ -88,8 +88,8 @@ describe("buildDecisionEvent", () => {
       { surface: "bash", value: "git status" },
       makeCheck({ origin: undefined }),
       null,
-      "allow",
-      "user_approved",
+      { kind: "user", via: "dialog" },
+      { approved: true, forSession: false },
     );
     expect(event.origin).toBeNull();
   });
@@ -99,8 +99,8 @@ describe("buildDecisionEvent", () => {
       { surface: "read", value: "read" },
       makeCheck(),
       null,
-      "deny",
-      "policy_deny",
+      { kind: "rule", surface: "read", pattern: "*", origin: "builtin" },
+      { approved: false, forSession: false },
     );
     expect(event.agentName).toBeNull();
   });
@@ -110,19 +110,19 @@ describe("buildDecisionEvent", () => {
       { surface: "read", value: "read" },
       makeCheck({ matchedPattern: undefined }),
       null,
-      "deny",
-      "policy_deny",
+      { kind: "rule", surface: "read", pattern: null, origin: "builtin" },
+      { approved: false, forSession: false },
     );
     expect(event.matchedPattern).toBeNull();
   });
 
-  it("passes result and resolution through", () => {
+  it("derives the result and the resolution from the decider and the outcome", () => {
     const event = buildDecisionEvent(
       { surface: "bash", value: "rm -rf /" },
       makeCheck(),
       null,
-      "deny",
-      "user_denied",
+      { kind: "user", via: "dialog" },
+      { approved: false, forSession: false },
     );
     expect(event.result).toBe("deny");
     expect(event.resolution).toBe("user_denied");

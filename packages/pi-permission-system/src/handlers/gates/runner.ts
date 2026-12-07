@@ -1,6 +1,5 @@
 import type { AskEscalator } from "#src/authority/authorizer-selection";
 import type { Decider } from "#src/authority/decider";
-import { resolutionFor } from "#src/authority/decision-resolution";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
 import type { DecisionReporter } from "#src/logging/decision-reporter";
 import { createPermissionRequestId } from "#src/permission-request-id";
@@ -116,25 +115,23 @@ export class GateRunner {
     // records nothing else, so a session-sourced ask or deny means something
     // clamped a grant, and it takes the gate below instead of riding the grant.
     if (check.source === "session" && check.state === "allow") {
+      const decidedBy: Decider = {
+        kind: "session_approval",
+        surface: descriptor.surface,
+        pattern: check.matchedPattern ?? null,
+      };
       this.reporter.writeReviewLog("permission_request.session_approved", {
         ...logContext,
         resolution: "session_approved",
         sessionApprovalPattern: check.matchedPattern,
-        decidedBy: {
-          kind: "session_approval",
-          surface: descriptor.surface,
-          pattern: check.matchedPattern ?? null,
-        },
+        decidedBy,
       });
       this.emitDecision(
         requestId,
-        buildDecisionEvent(
-          descriptor.decision,
-          check,
-          agentName,
-          "allow",
-          "session_approved",
-        ),
+        buildDecisionEvent(descriptor.decision, check, agentName, decidedBy, {
+          approved: true,
+          forSession: false,
+        }),
       );
       return { action: "allow" };
     }
@@ -196,11 +193,11 @@ export class GateRunner {
         descriptor.decision,
         check,
         agentName,
-        gateResult.action === "allow" ? "allow" : "deny",
-        resolutionFor(gateResult.decidedBy, {
+        gateResult.decidedBy,
+        {
           approved: gateResult.action === "allow",
           forSession: sessionGrant !== undefined,
-        }),
+        },
       ),
     );
 
