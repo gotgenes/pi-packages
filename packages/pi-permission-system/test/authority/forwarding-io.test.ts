@@ -897,7 +897,7 @@ describe("readForwardedPermissionResponse — decidedBy field", () => {
         kind: "rule",
         surface: "bash",
         pattern: "*",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       },
     } as const;
 

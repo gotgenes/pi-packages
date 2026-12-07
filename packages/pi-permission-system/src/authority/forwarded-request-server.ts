@@ -207,6 +207,7 @@ function buildServedDecisionEvent(
     origin: null,
     matchedPattern: null,
     setter: setterOf(decision.decidedBy),
+    ruleFloor: null,
     forwarding: details.forwarding ?? null,
   };
 }

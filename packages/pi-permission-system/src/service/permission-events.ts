@@ -10,6 +10,7 @@
 
 import type { AutoApproveSetter } from "#src/authority/decider";
 import type { PromptRequestFacts } from "#src/presentation/prompt-payload";
+import type { RuleFloor, RuleOrigin } from "#src/types";
 
 /** Minimal event bus interface required by the emit helpers. */
 export interface PermissionEventBus {
@@ -168,8 +169,14 @@ export interface PermissionDecisionEvent {
   result: "allow" | "deny";
   /** How the decision was reached. */
   resolution: PermissionDecisionResolution;
-  /** Which config scope contributed the winning rule (when available). */
-  origin: string | null;
+  /**
+   * The rule origin of the winning rule: its layer and, for a config rule, the
+   * scope and policy file that wrote it. `null` when no rule of this session
+   * produced the decision (a gate error, a served forwarded ask).
+   */
+  origin: RuleOrigin | null;
+  /** `"fail-closed"` when the fail-closed floor rewrote the winning rule. */
+  ruleFloor: RuleFloor | null;
   /** Agent name (when known). */
   agentName: string | null;
   /** Matched pattern from the winning rule (when available). */

@@ -40,9 +40,47 @@ describe("asDecider", () => {
         kind: "rule",
         surface: "external_directory",
         pattern: "/tmp/*",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       },
       { kind: "rule", surface: "bash", pattern: null, origin: null },
+      {
+        kind: "rule",
+        surface: "bash",
+        pattern: "git *",
+        origin: {
+          layer: "config",
+          scope: "project-agent",
+          file: "/project/.pi/agents/coder.md",
+        },
+      },
+      {
+        kind: "rule",
+        surface: "read",
+        pattern: null,
+        origin: { layer: "default" },
+      },
+      {
+        kind: "rule",
+        surface: "read",
+        pattern: null,
+        origin: {
+          layer: "default",
+          scope: "global-local",
+          file: "/config.local.json",
+        },
+      },
+      {
+        kind: "rule",
+        surface: "mcp",
+        pattern: "mcp_status",
+        origin: { layer: "baseline" },
+      },
+      {
+        kind: "rule",
+        surface: "bash",
+        pattern: "npm test*",
+        origin: { layer: "session" },
+      },
       {
         kind: "session_approval",
         surface: "external_directory",
@@ -105,6 +143,46 @@ describe("asDecider", () => {
       [
         "a non-nullable-string rule pattern",
         { kind: "rule", surface: "bash", pattern: 7, origin: null },
+      ],
+      [
+        "a string rule origin, from a serving node older than the structured origin",
+        { kind: "rule", surface: "bash", pattern: "git *", origin: "global" },
+      ],
+      [
+        "a rule origin in an unknown layer",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "x" },
+        },
+      ],
+      [
+        "a config rule origin naming an unknown scope",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "config", scope: "team", file: "/team.json" },
+        },
+      ],
+      [
+        "a config rule origin with no file",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "config", scope: "global" },
+        },
+      ],
+      [
+        "a default rule origin naming a scope but no file",
+        {
+          kind: "rule",
+          surface: "bash",
+          pattern: null,
+          origin: { layer: "default", scope: "global" },
+        },
       ],
       [
         "a missing session_approval surface",
@@ -224,7 +302,7 @@ describe("effectiveDecider", () => {
         kind: "rule",
         surface: "external_directory",
         pattern: "/tmp/*",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       };
 
       expect(effectiveDecider(nest(1, inner))).toEqual(inner);

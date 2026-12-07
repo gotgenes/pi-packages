@@ -95,7 +95,7 @@ describe("describePathGate", () => {
         state: "ask",
         matchedPattern: undefined,
         source: "special",
-        origin: "builtin",
+        origin: { layer: "default" },
       }),
     );
     const result = describePathGate(makeTcc(), resolver, normalizer);
@@ -108,7 +108,7 @@ describe("describePathGate", () => {
         state: "ask",
         matchedPattern: "*.env",
         source: "special",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       }),
     );
     const result = describePathGate(makeTcc(), resolver, normalizer);

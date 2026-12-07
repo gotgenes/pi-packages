@@ -186,7 +186,7 @@ export function makeExtDirDedupCheck(
               state: "allow",
               toolName: surface,
               source: "session",
-              origin: "session",
+              origin: { layer: "session" },
               matchedPattern: match.pattern,
             };
           }
@@ -195,7 +195,7 @@ export function makeExtDirDedupCheck(
           state: "ask",
           toolName: surface,
           source: "special",
-          origin: "global",
+          origin: { layer: "config", scope: "global", file: "/global.json" },
         };
       }
 
@@ -203,7 +203,7 @@ export function makeExtDirDedupCheck(
         state: "allow",
         toolName: surface,
         source: "tool",
-        origin: "builtin",
+        origin: { layer: "default" },
       };
     },
   );

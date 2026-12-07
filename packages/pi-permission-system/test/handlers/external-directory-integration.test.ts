@@ -416,14 +416,21 @@ describe("external_directory per-agent override", () => {
               state,
               toolName: surface,
               source: "tool",
-              origin: agentName === "special-agent" ? "agent" : "global",
+              origin:
+                agentName === "special-agent"
+                  ? {
+                      layer: "config",
+                      scope: "agent",
+                      file: "/agents/coder.md",
+                    }
+                  : { layer: "config", scope: "global", file: "/global.json" },
             };
           }
           return {
             state: "allow",
             toolName: surface,
             source: "tool",
-            origin: "builtin",
+            origin: { layer: "default" },
           };
         },
       );

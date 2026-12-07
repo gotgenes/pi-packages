@@ -59,7 +59,7 @@ function makeCheckResult(
     state,
     toolName: "external_directory",
     source: "special",
-    origin: "builtin",
+    origin: { layer: "default" },
     ...overrides,
   };
 }

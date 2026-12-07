@@ -107,7 +107,7 @@ export function makeFakePermissionManager() {
         state: "allow",
         toolName: "read",
         source: "tool",
-        origin: "builtin",
+        origin: { layer: "default" },
       }),
     getToolPermission: vi
       .fn<(toolName: string, agentName?: string) => PermissionState>()

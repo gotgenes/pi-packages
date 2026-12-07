@@ -58,7 +58,7 @@ describe("buildDecisionEvent", () => {
       state: "allow",
       toolName: "read",
       source: "tool",
-      origin: "builtin",
+      origin: { layer: "default" },
       matchedPattern: "*",
       ...overrides,
     };
@@ -67,9 +67,17 @@ describe("buildDecisionEvent", () => {
   it("builds a decision event with all fields populated", () => {
     const event = buildDecisionEvent(
       { surface: "read", value: "read" },
-      makeCheck({ origin: "global", matchedPattern: "read" }),
+      makeCheck({
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+        matchedPattern: "read",
+      }),
       "test-agent",
-      { kind: "rule", surface: "read", pattern: "read", origin: "global" },
+      {
+        kind: "rule",
+        surface: "read",
+        pattern: "read",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+      },
       { approved: true, forSession: false },
     );
     expect(event).toEqual({
@@ -77,10 +85,11 @@ describe("buildDecisionEvent", () => {
       value: "read",
       result: "allow",
       resolution: "policy_allow",
-      origin: "global",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
       agentName: "test-agent",
       matchedPattern: "read",
       setter: null,
+      ruleFloor: null,
     });
   });
 
@@ -94,6 +103,17 @@ describe("buildDecisionEvent", () => {
     );
     expect(event.resolution).toBe("auto_approved");
     expect(event.setter).toBe("flag");
+  });
+
+  it("names the floor that rewrote the winning rule", () => {
+    const event = buildDecisionEvent(
+      { surface: "bash", value: "git status" },
+      makeCheck({ state: "ask", ruleFloor: "fail-closed" }),
+      null,
+      { kind: "user", via: "dialog" },
+      { approved: true, forSession: false },
+    );
+    expect(event.ruleFloor).toBe("fail-closed");
   });
 
   it("normalises undefined origin to null", () => {
@@ -112,7 +132,12 @@ describe("buildDecisionEvent", () => {
       { surface: "read", value: "read" },
       makeCheck(),
       null,
-      { kind: "rule", surface: "read", pattern: "*", origin: "builtin" },
+      {
+        kind: "rule",
+        surface: "read",
+        pattern: "*",
+        origin: { layer: "default" },
+      },
       { approved: false, forSession: false },
     );
     expect(event.agentName).toBeNull();
@@ -123,7 +148,12 @@ describe("buildDecisionEvent", () => {
       { surface: "read", value: "read" },
       makeCheck({ matchedPattern: undefined }),
       null,
-      { kind: "rule", surface: "read", pattern: null, origin: "builtin" },
+      {
+        kind: "rule",
+        surface: "read",
+        pattern: null,
+        origin: { layer: "default" },
+      },
       { approved: false, forSession: false },
     );
     expect(event.matchedPattern).toBeNull();

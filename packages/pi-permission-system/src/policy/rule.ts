@@ -4,19 +4,6 @@ import type { PathFlavor } from "#src/path/path-flavor";
 import type { PermissionState } from "#src/types";
 import { type WildcardMatchOptions, wildcardMatch } from "./wildcard-matcher";
 
-/**
- * The published string a check result still reports as its `origin`: a config
- * scope's name, `builtin`, `baseline`, `session`, or `fail-closed`. Kept only
- * until the structured {@link RuleOrigin} is published; {@link legacyOriginString}
- * derives it from a rule.
- */
-export type LegacyRuleOrigin =
-  | ScopeName
-  | "builtin"
-  | "baseline"
-  | "session"
-  | "fail-closed";
-
 /** Where a policy file sits: the scope it fills and its path. */
 export interface ScopedPolicyFile {
   scope: ScopeName;
@@ -71,6 +58,16 @@ export interface Rule {
   floor?: RuleFloor;
 }
 
+/** A rule a policy file contributed: one in the config layer. */
+export type ConfigRule = Rule & {
+  origin: Extract<RuleOrigin, { layer: "config" }>;
+};
+
+/** Whether `rule` is in the config layer. */
+export function isConfigRule(rule: Rule): rule is ConfigRule {
+  return rule.origin.layer === "config";
+}
+
 /** An ordered list of rules. Later rules take priority (last-match-wins). */
 export type Ruleset = Rule[];
 
@@ -94,29 +91,6 @@ export function floorAllowsToAsk(rules: Ruleset): Ruleset {
       ? { ...rule, action: "ask", floor: "fail-closed" }
       : rule,
   );
-}
-
-/**
- * The string a check result still publishes as its `origin`, derived from a
- * rule: a config rule's scope, the scope that set the universal `"*"` for the
- * default rule (`builtin` when none did), `baseline`, `session`, or
- * `fail-closed` for a floored rule. Removed once the structured origin is
- * published.
- */
-export function legacyOriginString(
-  rule: Pick<Rule, "origin" | "floor">,
-): LegacyRuleOrigin {
-  if (rule.floor !== undefined) return rule.floor;
-  const { origin } = rule;
-  switch (origin.layer) {
-    case "config":
-      return origin.scope;
-    case "default":
-      return "scope" in origin ? origin.scope : "builtin";
-    case "baseline":
-    case "session":
-      return origin.layer;
-  }
 }
 
 /**

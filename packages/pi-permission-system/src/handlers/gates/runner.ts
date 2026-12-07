@@ -172,6 +172,9 @@ export class GateRunner {
           payload,
           ...descriptor.promptDetails,
           origin: check.origin,
+          ...(check.ruleFloor === undefined
+            ? {}
+            : { ruleFloor: check.ruleFloor }),
           ...(descriptor.sessionApproval
             ? { sessionApproval: descriptor.sessionApproval.toForwardedData() }
             : {}),

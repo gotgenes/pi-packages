@@ -51,7 +51,7 @@ describe("GateRunner — descriptor path", () => {
           kind: "rule",
           surface: "read",
           pattern: "*",
-          origin: "builtin",
+          origin: { layer: "default" },
         },
       }),
     );
@@ -148,14 +148,16 @@ describe("GateRunner — descriptor path", () => {
         resolveResult: makeCheckResult({
           state: "deny",
           source: "bash",
-          origin: "project",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
           matchedPattern: "git push",
         }),
       });
       await runner.run(bashDescriptor(), null);
       expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
         "permission_request.blocked",
-        expect.objectContaining({ origin: "project" }),
+        expect.objectContaining({
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+        }),
       );
     });
 
@@ -163,14 +165,14 @@ describe("GateRunner — descriptor path", () => {
       const { runner, deps } = makeGateRunner({
         resolveResult: makeCheckResult({
           source: "session",
-          origin: "session",
+          origin: { layer: "session" },
           matchedPattern: "git *",
         }),
       });
       await runner.run(bashDescriptor(), null);
       expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
         "permission_request.session_approved",
-        expect.objectContaining({ origin: "session" }),
+        expect.objectContaining({ origin: { layer: "session" } }),
       );
     });
 
@@ -184,14 +186,45 @@ describe("GateRunner — descriptor path", () => {
         resolveResult: makeCheckResult({
           state: "ask",
           source: "bash",
-          origin: "global-local",
+          origin: {
+            layer: "config",
+            scope: "global-local",
+            file: "/config.local.json",
+          },
           matchedPattern: "*",
         }),
         escalate,
       });
       await runner.run(bashDescriptor(), null);
       expect(escalate).toHaveBeenCalledWith(
-        expect.objectContaining({ origin: "global-local" }),
+        expect.objectContaining({
+          origin: {
+            layer: "config",
+            scope: "global-local",
+            file: "/config.local.json",
+          },
+        }),
+      );
+    });
+
+    it("names the floor that rewrote the rule that asked, for the prompter's entries", async () => {
+      const escalate = vi.fn().mockResolvedValue({
+        approved: true,
+        state: "approved",
+        decidedBy: DECIDED_BY_HUMAN,
+      });
+      const { runner } = makeGateRunner({
+        resolveResult: makeCheckResult({
+          state: "ask",
+          source: "bash",
+          matchedPattern: "git *",
+          ruleFloor: "fail-closed",
+        }),
+        escalate,
+      });
+      await runner.run(bashDescriptor(), null);
+      expect(escalate).toHaveBeenCalledWith(
+        expect.objectContaining({ ruleFloor: "fail-closed" }),
       );
     });
   });
@@ -524,7 +557,11 @@ describe("GateRunner — descriptor path", () => {
               kind: "rule",
               surface: "external_directory",
               pattern: "/tmp/*",
-              origin: "global",
+              origin: {
+                layer: "config",
+                scope: "global",
+                file: "/global.json",
+              },
             },
           },
         }),
@@ -562,7 +599,10 @@ describe("GateRunner — descriptor path", () => {
   it("uses preResolved.state instead of calling resolve", async () => {
     const { runner, deps } = makeGateRunner();
     const descriptor = makeDescriptor({
-      preResolved: { state: "deny", origin: "global" },
+      preResolved: {
+        state: "deny",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+      },
     });
     const result = await runner.run(descriptor, null);
     expect(result).toMatchObject({ action: "block" });
@@ -577,7 +617,10 @@ describe("GateRunner — descriptor path", () => {
   it("uses preResolved.state allow without calling resolve", async () => {
     const { runner, deps } = makeGateRunner();
     const descriptor = makeDescriptor({
-      preResolved: { state: "allow", origin: "global" },
+      preResolved: {
+        state: "allow",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+      },
     });
     const result = await runner.run(descriptor, null);
     expect(result).toEqual({ action: "allow" });
@@ -661,7 +704,7 @@ describe("GateRunner — descriptor path", () => {
     const descriptor = makeDescriptor({
       preCheck: makeCheckResult({
         state: "deny",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "rm *",
       }),
     });
@@ -671,7 +714,7 @@ describe("GateRunner — descriptor path", () => {
     expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
       expect.objectContaining({
         resolution: "policy_deny",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "rm *",
       }),
     );
@@ -825,7 +868,11 @@ describe("GateRunner — descriptor path", () => {
               kind: "rule",
               surface: "bash",
               pattern: "git push --force*",
-              origin: "project",
+              origin: {
+                layer: "config",
+                scope: "project",
+                file: "/project.json",
+              },
             },
           },
         }),
@@ -974,6 +1021,7 @@ describe("GateRunner.run — null and bypass dispatch", () => {
       agentName: null,
       matchedPattern: null,
       setter: null,
+      ruleFloor: null,
     };
     const bypass: GateBypass = {
       action: "allow",
@@ -1147,6 +1195,7 @@ describe("GateRunner — request identity", () => {
         agentName: null,
         matchedPattern: null,
         setter: null,
+        ruleFloor: null,
       },
     };
     await runner.run(bypass, null);

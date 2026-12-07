@@ -100,7 +100,7 @@ describe("PermissionManager", () => {
         const manager = createInMemoryManager();
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("ask");
-        expect(result.origin).toBe("builtin");
+        expect(result.origin).toEqual({ layer: "default" });
       });
 
       it("respects permission['*'] = 'allow' from global config", () => {
@@ -109,7 +109,11 @@ describe("PermissionManager", () => {
         });
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("global");
+        expect(result.origin).toEqual({
+          layer: "default",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
       });
 
       it("respects permission['*'] = 'deny' from global config", () => {
@@ -141,7 +145,7 @@ describe("PermissionManager", () => {
          */
         function managerWith(
           bash: Partial<Record<FileScope, Record<string, PermissionState>>>,
-        ): PermissionManager {
+        ): { manager: PermissionManager; baseDir: string } {
           const baseDir = fixture.dir("scope-order-");
           const config = (scope: FileScope): string =>
             JSON.stringify({ permission: { bash: bash[scope] ?? {} } });
@@ -170,51 +174,60 @@ describe("PermissionManager", () => {
             "coder.md",
             `---\npermission:\n  bash:\n${agentPatterns}\n---\n`,
           );
-          return createManagerFromPaths({
+          const manager = createManagerFromPaths({
             globalConfigPath,
             agentsDir,
             projectGlobalConfigPath,
             mcpServerNames: [],
           });
+          return { manager, baseDir };
         }
 
-        function checkGitStatus(
+        /** What `git status` resolves to for `coder`, and the scope that decided. */
+        function checkGitStatus(manager: PermissionManager): {
+          state: PermissionState;
+          scope: ScopeName | undefined;
+        } {
+          const { state, origin } = checkGitStatusFully(manager);
+          return { state, scope: "scope" in origin ? origin.scope : undefined };
+        }
+
+        function checkGitStatusFully(
           manager: PermissionManager,
-        ): Pick<PermissionCheckResult, "state" | "origin"> {
-          const { state, origin } = manager.check({
+        ): PermissionCheckResult {
+          return manager.check({
             kind: "tool",
             surface: "bash",
             input: { command: "git status" },
             agentName: "coder",
           });
-          return { state, origin };
         }
 
         it("places the global local file after the global config.json", () => {
-          const manager = managerWith({
+          const { manager } = managerWith({
             global: { "*": "allow" },
             "global-local": { "git *": "deny" },
           });
           expect(checkGitStatus(manager)).toEqual({
             state: "deny",
-            origin: "global-local",
+            scope: "global-local",
           });
         });
 
         it("places the project config.json after the global local file", () => {
-          const manager = managerWith({
+          const { manager } = managerWith({
             global: { "*": "allow" },
             "global-local": { "git *": "deny" },
             project: { "git status": "allow" },
           });
           expect(checkGitStatus(manager)).toEqual({
             state: "allow",
-            origin: "project",
+            scope: "project",
           });
         });
 
         it("places the project local file after the project config.json", () => {
-          const manager = managerWith({
+          const { manager } = managerWith({
             global: { "*": "allow" },
             "global-local": { "git *": "deny" },
             project: { "git status": "allow" },
@@ -222,19 +235,31 @@ describe("PermissionManager", () => {
           });
           expect(checkGitStatus(manager)).toEqual({
             state: "ask",
-            origin: "project-local",
+            scope: "project-local",
+          });
+        });
+
+        it("names the policy file the deciding rule came from", () => {
+          const { manager, baseDir } = managerWith({
+            global: { "*": "allow" },
+            "project-local": { "git status": "ask" },
+          });
+          expect(checkGitStatusFully(manager).origin).toEqual({
+            layer: "config",
+            scope: "project-local",
+            file: join(baseDir, "project", "config.local.json"),
           });
         });
 
         it("places agent frontmatter after the project local file", () => {
-          const manager = managerWith({
+          const { manager } = managerWith({
             global: { "*": "allow" },
             "project-local": { "git status": "ask" },
             agent: { "git *": "deny" },
           });
           expect(checkGitStatus(manager)).toEqual({
             state: "deny",
-            origin: "agent",
+            scope: "agent",
           });
         });
       });
@@ -254,7 +279,11 @@ describe("PermissionManager", () => {
         ]);
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
 
       it("agent overrides project", () => {
@@ -278,7 +307,11 @@ describe("PermissionManager", () => {
         ]);
         const result = checkTool(manager, "read", {}, "coder");
         expect(result.state).toBe("deny");
-        expect(result.origin).toBe("agent");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "agent",
+          file: "/in-memory/agent.json",
+        });
       });
 
       it("project-agent overrides agent", () => {
@@ -303,7 +336,11 @@ describe("PermissionManager", () => {
         ]);
         const result = checkTool(manager, "read", {}, "coder");
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project-agent");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "project-agent",
+          file: "/in-memory/project-agent.json",
+        });
       });
 
       it("keeps each scope's patterns, each attributed to its scope", () => {
@@ -323,13 +360,21 @@ describe("PermissionManager", () => {
           command: "git status",
         });
         expect(gitResult.state).toBe("allow");
-        expect(gitResult.origin).toBe("global");
+        expect(gitResult.origin).toEqual({
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
 
         const rmResult = checkTool(manager, "bash", {
           command: "rm -rf /",
         });
         expect(rmResult.state).toBe("deny");
-        expect(rmResult.origin).toBe("project");
+        expect(rmResult.origin).toEqual({
+          layer: "config",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
 
       it("a later string catch-all shadows an earlier scope's patterns", () => {
@@ -349,7 +394,11 @@ describe("PermissionManager", () => {
         ]);
         const result = checkTool(manager, "bash", { command: "anything" });
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
 
       it("Project-level config overrides base bash patterns", () => {
@@ -410,7 +459,11 @@ Locked.
             );
             expect(result.state).toBe("deny");
             expect(result.matchedPattern).toBe("*");
-            expect(result.origin).toBe("agent");
+            expect(result.origin).toEqual({
+              layer: "config",
+              scope: "agent",
+              file: expect.stringMatching(/\/agents\/locked\.md$/),
+            });
           } finally {
             cleanup();
           }
@@ -443,7 +496,11 @@ Locked.
           ]);
           const result = checkTool(manager, "bash", { command: "ls" });
           expect(result.state).toBe("allow");
-          expect(result.origin).toBe("global");
+          expect(result.origin).toEqual({
+            layer: "config",
+            scope: "global",
+            file: "/in-memory/global.json",
+          });
         });
 
         it("leaves the universal fallback below every scope's surface rules", () => {
@@ -467,11 +524,19 @@ Locked.
             "coder",
           );
           expect(git.state).toBe("allow");
-          expect(git.origin).toBe("global");
+          expect(git.origin).toEqual({
+            layer: "config",
+            scope: "global",
+            file: "/in-memory/global.json",
+          });
 
           const ls = checkTool(manager, "bash", { command: "ls" }, "coder");
           expect(ls.state).toBe("deny");
-          expect(ls.origin).toBe("agent");
+          expect(ls.origin).toEqual({
+            layer: "default",
+            scope: "agent",
+            file: "/in-memory/agent.json",
+          });
         });
 
         it("lets a later scope's own key order decide between its patterns", () => {
@@ -499,7 +564,11 @@ Locked.
           );
           expect(result.state).toBe("deny");
           expect(result.matchedPattern).toBe("*");
-          expect(result.origin).toBe("project-agent");
+          expect(result.origin).toEqual({
+            layer: "config",
+            scope: "project-agent",
+            file: "/in-memory/project-agent.json",
+          });
         });
 
         it("does not auto-allow mcp discovery from an mcp allow a later scope overrides", () => {
@@ -522,7 +591,7 @@ Locked.
             describe: "unconfigured_server_tool",
           });
           expect(result.state).toBe("ask");
-          expect(result.origin).toBe("builtin");
+          expect(result.origin).toEqual({ layer: "default" });
         });
       });
     });
@@ -534,7 +603,11 @@ Locked.
         });
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("global");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
       });
 
       it("single-scope global with pattern map: origin is 'global'", () => {
@@ -545,7 +618,11 @@ Locked.
         });
         const result = checkTool(manager, "bash", { command: "git status" });
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("global");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
       });
 
       it("both-object merge: project pattern overrides global pattern for same key", () => {
@@ -566,7 +643,11 @@ Locked.
           command: "git status",
         });
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
 
       it("a later pattern-map catch-all shadows an earlier string, with origin 'project'", () => {
@@ -585,10 +666,14 @@ Locked.
         ]);
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
 
-      it("universal fallback from project carries origin 'project'", () => {
+      it("universal fallback from project names the project file", () => {
         const manager = createInMemoryManager([
           {
             name: "global",
@@ -603,7 +688,11 @@ Locked.
         ]);
         const result = checkTool(manager, "read", {});
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("project");
+        expect(result.origin).toEqual({
+          layer: "default",
+          scope: "project",
+          file: "/in-memory/project.json",
+        });
       });
     });
 
@@ -1064,7 +1153,7 @@ permission:
     describe("an invalid non-global scope fails closed", () => {
       // When a non-global config scope (project, agent, or project-agent) is invalid,
       // the composed policy is floored so nothing resolves more permissively than
-      // `ask` (`allow` → `ask`, tagged `origin: "fail-closed"`). An invalid global
+      // `ask` (`allow` → `ask`, marked `ruleFloor: "fail-closed"`). An invalid global
       // scope never triggers the clamp; a hard `deny` survives.
       const bashCheck = {
         kind: "tool" as const,
@@ -1087,7 +1176,12 @@ permission:
         ]);
         const result = manager.check(bashCheck);
         expect(result.state).toBe("ask");
-        expect(result.origin).toBe("fail-closed");
+        expect(result.ruleFloor).toBe("fail-closed");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
       });
 
       it("preserves a lower-scope deny when a project scope is invalid", () => {
@@ -1105,7 +1199,28 @@ permission:
         ]);
         const result = manager.check(bashCheck);
         expect(result.state).toBe("deny");
-        expect(result.origin).not.toBe("fail-closed");
+        expect(result.ruleFloor).toBeUndefined();
+      });
+
+      it("leaves a session rule unfloored, with no floor marker", () => {
+        const manager = createInMemoryManager([
+          {
+            name: "global",
+            config: { permission: { bash: "ask" } },
+            floorsWhenInvalid: false,
+          },
+          {
+            name: "project",
+            config: { invalid: true },
+            floorsWhenInvalid: true,
+          },
+        ]);
+        const result = manager.check(bashCheck, [
+          sessionRule("bash", "echo *"),
+        ]);
+        expect(result.state).toBe("allow");
+        expect(result.origin).toEqual({ layer: "session" });
+        expect(result.ruleFloor).toBeUndefined();
       });
 
       it("floors when an agent scope is invalid", () => {
@@ -1124,7 +1239,7 @@ permission:
         ]);
         const result = manager.check({ ...bashCheck, agentName: "coder" });
         expect(result.state).toBe("ask");
-        expect(result.origin).toBe("fail-closed");
+        expect(result.ruleFloor).toBe("fail-closed");
       });
 
       it("does not floor for an invalid scope that is not marked to floor", () => {
@@ -1144,7 +1259,11 @@ permission:
         ]);
         const result = manager.check(bashCheck);
         expect(result.state).toBe("allow");
-        expect(result.origin).toBe("global");
+        expect(result.origin).toEqual({
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        });
         expect(manager.getPolicyIssues()).toEqual([]);
       });
 
@@ -1163,7 +1282,7 @@ permission:
         ]);
         const result = manager.check(bashCheck);
         expect(result.state).toBe("allow");
-        expect(result.origin).not.toBe("fail-closed");
+        expect(result.ruleFloor).toBeUndefined();
       });
 
       it("floors getToolPermission too (display parity)", () => {
@@ -1310,7 +1429,13 @@ permission:
           const manager = managerWithInvalid(invalid);
           const result = checkTool(manager, "read", {}, "coder");
           expect(result.state).toBe("ask");
-          expect(result.origin).toBe("fail-closed");
+          // The floor keeps the rule's origin: the global file still wrote it.
+          expect(result.ruleFloor).toBe("fail-closed");
+          expect(result.origin).toEqual({
+            layer: "config",
+            scope: "global",
+            file: expect.stringMatching(/\/config\.json$/),
+          });
           expect(manager.getPolicyIssues("coder")).toEqual([
             failClosedNotice(named),
           ]);
@@ -1320,7 +1445,7 @@ permission:
           const manager = managerWithInvalid(["global"]);
           const result = checkTool(manager, "read", {}, "coder");
           expect(result.state).toBe("ask");
-          expect(result.origin).toBe("builtin");
+          expect(result.origin).toEqual({ layer: "default" });
           expect(manager.getPolicyIssues("coder")).toEqual([]);
         });
       });
@@ -1332,10 +1457,10 @@ permission:
           permission: { "*": "ask", bash: { "git *": "allow" } },
         });
         const rules = manager.getComposedConfigRules();
-        expect(rules.every((r) => r.origin.layer === "config")).toBe(true);
-        expect(
-          rules.some((r) => r.surface === "bash" && r.pattern === "git *"),
-        ).toBe(true);
+        // The default rule the universal "*" set is not a config rule.
+        expect(rules.map((r) => [r.surface, r.pattern])).toEqual([
+          ["bash", "git *"],
+        ]);
       });
 
       it("lists a pattern two scopes define once, at the later scope's position", () => {
@@ -1701,7 +1826,11 @@ permission:
           state: "deny",
           matchedPattern: "*",
           source: "special",
-          origin: "global",
+          origin: {
+            layer: "config",
+            scope: "global",
+            file: "/in-memory/global.json",
+          },
         };
         expect(withEmpty).toEqual(expected);
         expect(withoutArg).toEqual(expected);
@@ -1836,7 +1965,7 @@ permission:
         const result = checkTool(manager, "read", {}, undefined, sessionRules);
         expect(result.state).toBe("allow");
         expect(result.source).toBe("session");
-        expect(result.origin).toBe("session");
+        expect(result.origin).toEqual({ layer: "session" });
       });
     });
   });
@@ -3094,7 +3223,11 @@ permission:
           const result = checkTool(manager, toolName, {}, "coder");
           expect(result.state).toBe("deny");
           expect(result.matchedPattern).toBe("*");
-          expect(result.origin).toBe("agent");
+          expect(result.origin).toEqual({
+            layer: "config",
+            scope: "agent",
+            file: "/in-memory/agent.json",
+          });
         });
       });
 
@@ -3965,7 +4098,7 @@ permission:
           manager.configureForCwd(cwd);
           expect(checkPath(manager, "foo.txt", {}, "read")).toMatchObject({
             state: "deny",
-            origin: "project-local",
+            origin: { layer: "config", scope: "project-local" },
           });
         } finally {
           cleanup();

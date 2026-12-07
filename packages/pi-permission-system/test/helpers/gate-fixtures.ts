@@ -268,7 +268,7 @@ export function makeGateCheckResult(
     toolName: "path",
     state: "allow",
     source: "special",
-    origin: "global",
+    origin: { layer: "config", scope: "global", file: "/global.json" },
     ...overrides,
   };
 }

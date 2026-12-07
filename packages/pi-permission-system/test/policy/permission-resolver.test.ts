@@ -80,7 +80,7 @@ describe("PermissionResolver", () => {
         state: "deny",
         toolName: "bash",
         source: "bash",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "rm *",
       });
       const { resolver } = makeResolver(pm);
@@ -95,7 +95,7 @@ describe("PermissionResolver", () => {
         state: "deny",
         toolName: "bash",
         source: "bash",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "rm *",
       });
     });
@@ -178,7 +178,7 @@ describe("PermissionResolver", () => {
         state: "deny",
         toolName: "external_directory",
         source: "special",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "/tmp/*",
       });
       const { resolver } = makeResolver(pm);
@@ -254,7 +254,7 @@ describe("PermissionResolver", () => {
         state: "allow",
         toolName: "path",
         source: "special",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "src/**",
       });
       const { resolver } = makeResolver(pm);
@@ -383,7 +383,7 @@ describe("PermissionResolver", () => {
         state: bySurface[intent.surface] ?? "ask",
         toolName: intent.surface,
         source: "special",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: `${intent.surface}-pattern`,
       }));
       return pm;
@@ -429,7 +429,7 @@ describe("PermissionResolver", () => {
         state: "deny",
         toolName: "path_write",
         source: "special",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
         matchedPattern: "path_write-pattern",
       });
     });
@@ -474,7 +474,7 @@ describe("PermissionResolver", () => {
         state: "ask",
         toolName: intent.surface,
         source: "special",
-        origin: "builtin",
+        origin: { layer: "default" },
       }));
       const { resolver } = makeResolver(pm);
 

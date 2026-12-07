@@ -364,17 +364,46 @@ describe("PermissionPrompter", () => {
 
       await prompter.prompt(
         makeAuthorizer(),
-        makeDetails({ origin: "project" }),
+        makeDetails({
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+        }),
       );
 
       expect(logger.review).toHaveBeenCalledWith(
         "permission_request.waiting",
-        expect.objectContaining({ origin: "project" }),
+        expect.objectContaining({
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+        }),
       );
       expect(logger.review).toHaveBeenCalledWith(
         "permission_request.approved",
-        expect.objectContaining({ origin: "project" }),
+        expect.objectContaining({
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+        }),
       );
+    });
+
+    it("names the floor that rewrote the rule that asked, and nothing when none did", async () => {
+      const logger = { review: vi.fn() };
+      const prompter = new PermissionPrompter(makeDeps({ logger }));
+
+      await prompter.prompt(
+        makeAuthorizer(),
+        makeDetails({ ruleFloor: "fail-closed" }),
+      );
+      await prompter.prompt(makeAuthorizer(), makeDetails());
+
+      expect(logger.review).toHaveBeenNthCalledWith(
+        1,
+        "permission_request.waiting",
+        expect.objectContaining({ ruleFloor: "fail-closed" }),
+      );
+      expect(logger.review).toHaveBeenNthCalledWith(
+        2,
+        "permission_request.approved",
+        expect.objectContaining({ ruleFloor: "fail-closed" }),
+      );
+      expect(logger.review.mock.calls[2]?.[1]).not.toHaveProperty("ruleFloor");
     });
 
     it("records the payload's request facts rather than its prompt wording", async () => {

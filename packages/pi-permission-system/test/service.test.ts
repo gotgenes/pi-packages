@@ -200,7 +200,7 @@ describe("service round-trip through the keyed locator", () => {
     state: "allow",
     matchedPattern: "git *",
     source: "bash",
-    origin: "global",
+    origin: { layer: "config", scope: "global", file: "/global.json" },
   };
 
   function makeResolver() {

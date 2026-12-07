@@ -71,6 +71,8 @@ export interface PromptPermissionDetails {
    * ask a serving node rebuilt from the wire: its own policy did not raise it.
    */
   origin?: PermissionCheckResult["origin"];
+  /** Set when the fail-closed floor rewrote the rule that asked. */
+  ruleFloor?: PermissionCheckResult["ruleFloor"];
   /** Override label for the "for this session" dialog option. */
   sessionLabel?: string;
   /** Explicit display-surface override (a forwarded ask carries the child's original). */
@@ -181,6 +183,7 @@ export class PermissionPrompter implements PermissionPrompterApi {
   ): void {
     this.deps.logger.review(event, {
       ...(details.decidedBy ? { decidedBy: details.decidedBy } : {}),
+      ...(details.ruleFloor ? { ruleFloor: details.ruleFloor } : {}),
       ...(details.sessionGrantWidth
         ? { sessionGrantWidth: details.sessionGrantWidth }
         : {}),

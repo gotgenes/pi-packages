@@ -4,7 +4,12 @@ import type {
   PatternValue,
   PermissionState,
 } from "#src/config/config-schema";
-import type { LegacyRuleOrigin } from "#src/policy/rule";
+import type {
+  RuleFloor,
+  RuleOrigin,
+  ScopedPolicyFile,
+  ScopeName,
+} from "#src/policy/rule";
 
 // The config-file shape types are derived from the zod schema
 // (config-schema.ts) — the single source of truth — and re-exported here so
@@ -14,6 +19,10 @@ export type {
   FlatPermissionConfig,
   PatternValue,
   PermissionState,
+  RuleFloor,
+  RuleOrigin,
+  ScopedPolicyFile,
+  ScopeName,
 };
 
 /**
@@ -89,8 +98,10 @@ export interface PermissionCheckResult {
   command?: string;
   target?: string;
   source: "tool" | "bash" | "mcp" | "skill" | "special" | "default" | "session";
-  /** Which source contributed the winning rule. */
-  origin: LegacyRuleOrigin;
+  /** The rule origin of the winning rule. */
+  origin: RuleOrigin;
+  /** Set when a floor rewrote the winning rule's action (the fail-closed floor). */
+  ruleFloor?: RuleFloor;
   /**
    * Execution context of the offending nested command, when the winning bash
    * unit came from a substitution or subshell. Absent for current-shell

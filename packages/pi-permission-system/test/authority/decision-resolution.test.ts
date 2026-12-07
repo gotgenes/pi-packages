@@ -12,7 +12,7 @@ describe("resolutionFor", () => {
       kind: "rule",
       surface: "bash",
       pattern: "git *",
-      origin: "project",
+      origin: { layer: "config", scope: "project", file: "/project.json" },
     };
 
     it("names a rule allow policy_allow", () => {
@@ -130,7 +130,7 @@ describe("resolutionFor", () => {
             kind: "rule",
             surface: "external_directory",
             pattern: "/tmp/*",
-            origin: "global",
+            origin: { layer: "config", scope: "global", file: "/global.json" },
           }),
           ALLOWED,
         ),
@@ -222,7 +222,12 @@ describe("setterOf", () => {
         verdict: "allow",
         reason: null,
       },
-      { kind: "rule", surface: "bash", pattern: "git *", origin: "project" },
+      {
+        kind: "rule",
+        surface: "bash",
+        pattern: "git *",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
+      },
       { kind: "session_approval", surface: "bash", pattern: "git *" },
       { kind: "infrastructure_read" },
       { kind: "unavailable", reason: "no-ui" },

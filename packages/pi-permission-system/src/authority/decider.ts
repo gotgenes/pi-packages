@@ -1,3 +1,5 @@
+import type { RuleOrigin, ScopedPolicyFile, ScopeName } from "#src/types";
+
 /**
  * What decided a permission request, recorded at the site that decided it.
  *
@@ -41,7 +43,7 @@ export type Decider =
       kind: "rule";
       surface: string;
       pattern: string | null;
-      origin: string | null;
+      origin: RuleOrigin | null;
     }
   /** A session-scoped grant the operator made earlier in this session. */
   | { kind: "session_approval"; surface: string; pattern: string | null }
@@ -224,10 +226,12 @@ function narrowAuthorizer(
 }
 
 function narrowRule(candidate: Record<string, unknown>): Decider | undefined {
+  const origin =
+    candidate.origin === null ? null : narrowRuleOrigin(candidate.origin);
   if (
     typeof candidate.surface !== "string" ||
     !isNullableString(candidate.pattern) ||
-    !isNullableString(candidate.origin)
+    origin === undefined
   ) {
     return undefined;
   }
@@ -235,8 +239,52 @@ function narrowRule(candidate: Record<string, unknown>): Decider | undefined {
     kind: "rule",
     surface: candidate.surface,
     pattern: candidate.pattern,
-    origin: candidate.origin,
+    origin,
   };
+}
+
+/**
+ * Narrow a rule origin read off the wire. A string, the shape a serving node
+ * older than the structured origin sends, is rejected with the rest of the
+ * record: the requesting node then records the answer without its decider.
+ */
+function narrowRuleOrigin(value: unknown): RuleOrigin | undefined {
+  const candidate = asObject(value);
+  if (!candidate) return undefined;
+  switch (candidate.layer) {
+    case "baseline":
+      return { layer: "baseline" };
+    case "session":
+      return { layer: "session" };
+    case "config": {
+      const policyFile = narrowScopedPolicyFile(candidate);
+      return policyFile ? { layer: "config", ...policyFile } : undefined;
+    }
+    case "default": {
+      if (candidate.scope === undefined && candidate.file === undefined) {
+        return { layer: "default" };
+      }
+      const policyFile = narrowScopedPolicyFile(candidate);
+      return policyFile ? { layer: "default", ...policyFile } : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+function narrowScopedPolicyFile(
+  candidate: Record<string, unknown>,
+): ScopedPolicyFile | undefined {
+  const { scope, file } = candidate;
+  return typeof scope === "string" &&
+    isScopeName(scope) &&
+    typeof file === "string"
+    ? { scope, file }
+    : undefined;
+}
+
+function isScopeName(value: string): value is ScopeName {
+  return Object.hasOwn(SCOPE_NAMES, value);
 }
 
 function narrowSessionApproval(
@@ -291,6 +339,20 @@ const USER_DECISION_SURFACES = [
 ] as const satisfies readonly UserDecisionSurface[];
 
 const AUTHORIZER_VERDICTS = ["allow", "deny"] as const;
+
+/**
+ * Every scope name, as a table that fails to compile when a scope is added to
+ * or removed from {@link ScopeName}; `authority/` may not import a runtime
+ * table from `policy/`, so the narrowing keeps its own.
+ */
+const SCOPE_NAMES = {
+  global: true,
+  "global-local": true,
+  project: true,
+  "project-local": true,
+  agent: true,
+  "project-agent": true,
+} as const satisfies Record<ScopeName, true>;
 
 const AUTO_APPROVE_SETTERS = [
   "flag",

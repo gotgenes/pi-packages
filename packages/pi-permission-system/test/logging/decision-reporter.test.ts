@@ -36,10 +36,11 @@ function makeDecisionEvent(
     value: "read",
     result: "allow",
     resolution: "policy_allow",
-    origin: "global",
+    origin: { layer: "config", scope: "global", file: "/global.json" },
     agentName: null,
     matchedPattern: null,
     setter: null,
+    ruleFloor: null,
     ...overrides,
   };
 }

@@ -228,7 +228,7 @@ describe("describeBashPathGate", () => {
           state: "ask",
           matchedPattern: undefined,
           source: "special",
-          origin: "builtin",
+          origin: { layer: "default" },
         }),
       ),
     );
@@ -243,7 +243,7 @@ describe("describeBashPathGate", () => {
         state: "ask",
         matchedPattern: undefined,
         source: "special",
-        origin: "builtin",
+        origin: { layer: "default" },
       }),
     );
     const result = await describeGate(
@@ -461,7 +461,7 @@ describe("describeBashPathGate", () => {
             state: "ask",
             matchedPattern: undefined,
             source: "special",
-            origin: "builtin",
+            origin: { layer: "default" },
           }),
         ),
       );

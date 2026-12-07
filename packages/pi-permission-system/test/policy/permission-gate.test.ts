@@ -15,7 +15,7 @@ const POLICY_RULE: Decider = {
   kind: "rule",
   surface: "bash",
   pattern: "*",
-  origin: "global",
+  origin: { layer: "config", scope: "global", file: "/global.json" },
 };
 
 function makeParams(
@@ -71,7 +71,7 @@ describe("applyPermissionGate", () => {
             kind: "rule",
             surface: "bash",
             pattern: "*",
-            origin: "global",
+            origin: { layer: "config", scope: "global", file: "/global.json" },
           },
         },
       );

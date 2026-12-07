@@ -24,7 +24,7 @@ function makeSkillCheckPermission(state: "allow" | "deny" | "ask") {
       state,
       toolName: "skill",
       source: "skill",
-      origin: "global",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
       matchedPattern: "*",
     }),
   );

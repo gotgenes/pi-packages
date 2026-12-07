@@ -9,7 +9,7 @@ import {
   type PermissionSystemExtensionConfig,
   type RuntimeKnobValues,
 } from "#src/config/extension-config";
-import type { Rule, Ruleset } from "#src/policy/rule";
+import type { ConfigRule } from "#src/policy/rule";
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
   getSettingsListTheme: () => ({}),
@@ -132,7 +132,7 @@ function makeAutoApprove(initial = false) {
 /** Register the command against a recorder and return what was registered. */
 function captureCommand(options: {
   store: CommandConfigStore;
-  rules?: Ruleset;
+  rules?: readonly ConfigRule[];
   configPath?: string;
   localConfigPath?: string;
   autoApprove?: SessionAutoApproveToggle;
@@ -208,8 +208,8 @@ describe("/permission-system command", () => {
       });
     });
 
-    it("lists each config rule with its origin", async () => {
-      const rules: Rule[] = [
+    it("lists each config rule with its scope, and a floored rule as floored", async () => {
+      const rules: ConfigRule[] = [
         {
           surface: "read",
           pattern: "*",
@@ -219,8 +219,9 @@ describe("/permission-system command", () => {
         {
           surface: "bash",
           pattern: "rm *",
-          action: "deny",
+          action: "ask",
           origin: { layer: "config", scope: "project", file: "/p.json" },
+          floor: "fail-closed",
         },
       ];
       const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
@@ -230,10 +231,10 @@ describe("/permission-system command", () => {
       await definition.handler("show", ctx);
 
       const msg = lastNotification(notifications).message;
-      expect(msg).toContain("global");
-      expect(msg).toContain("project");
-      expect(msg).toContain("read");
-      expect(msg).toContain("bash");
+      // The knob summary ahead of it is pinned by its own tests.
+      expect(msg).toContain(
+        '\n  rules: read=allow (global), bash["rm *"]=ask (project, fail-closed)',
+      );
     });
 
     it("omits the rule summary when no config rule applies", async () => {

@@ -171,7 +171,7 @@ describe("processInbox — recorded-authority resolution", () => {
       makeCheckResult({
         state: "allow",
         matchedPattern: "git *",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       }),
     );
     const escalate = vi.fn();
@@ -201,7 +201,7 @@ describe("processInbox — recorded-authority resolution", () => {
         kind: "rule",
         surface: "bash",
         pattern: "git *",
-        origin: "global",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
       },
     });
     expect(logger.review).toHaveBeenCalledWith(
@@ -230,7 +230,7 @@ describe("processInbox — recorded-authority resolution", () => {
       makeCheckResult({
         state: "deny",
         matchedPattern: "rm *",
-        origin: "project",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
       }),
     );
     const escalate = vi.fn();
@@ -259,7 +259,7 @@ describe("processInbox — recorded-authority resolution", () => {
         kind: "rule",
         surface: "bash",
         pattern: "rm *",
-        origin: "project",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
       },
     });
     // A rule with no reason carries none; `toMatchObject` cannot assert a
@@ -294,7 +294,11 @@ describe("processInbox — recorded-authority resolution", () => {
             makeCheckResult({
               state: "deny",
               matchedPattern: "git push --force*",
-              origin: "project",
+              origin: {
+                layer: "config",
+                scope: "project",
+                file: "/project.json",
+              },
               reason: "force pushes are blocked",
             }),
           ),
@@ -1677,6 +1681,7 @@ describe("processInbox — terminal decision broadcast", () => {
         origin: null,
         matchedPattern: null,
         setter: null,
+        ruleFloor: null,
         forwarding: {
           requesterAgentName: "Explore",
           requesterSessionId: "child-session",

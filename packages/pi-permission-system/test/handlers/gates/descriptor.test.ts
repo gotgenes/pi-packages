@@ -22,7 +22,10 @@ describe("preResolvedCheckOf", () => {
     const preCheck = makeCheckResult({ state: "deny", matchedPattern: "rm *" });
     const descriptor = makeDescriptor({
       preCheck,
-      preResolved: { state: "allow", origin: "global" },
+      preResolved: {
+        state: "allow",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+      },
     });
 
     expect(preResolvedCheckOf(descriptor)).toBe(preCheck);
@@ -31,14 +34,17 @@ describe("preResolvedCheckOf", () => {
   it("synthesizes a tool check reporting the origin preResolved carries", () => {
     const descriptor = makeDescriptor({
       surface: "skill",
-      preResolved: { state: "ask", origin: "project" },
+      preResolved: {
+        state: "ask",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
+      },
     });
 
     expect(preResolvedCheckOf(descriptor)).toEqual({
       state: "ask",
       toolName: "skill",
       source: "tool",
-      origin: "project",
+      origin: { layer: "config", scope: "project", file: "/project.json" },
     });
   });
 
@@ -59,7 +65,10 @@ describe("isUnconditionalDeny", () => {
   it("accepts a descriptor whose preResolved state denies", () => {
     const descriptor = makeDescriptor({
       surface: "skill",
-      preResolved: { state: "deny", origin: "global" },
+      preResolved: {
+        state: "deny",
+        origin: { layer: "config", scope: "global", file: "/global.json" },
+      },
     });
 
     expect(isUnconditionalDeny(descriptor)).toBe(true);

@@ -25,7 +25,7 @@ export function makePermissionCheckResult(
     toolName,
     state: "ask",
     source: "tool",
-    origin: "builtin",
+    origin: { layer: "default" },
     ...overrides,
   };
 }

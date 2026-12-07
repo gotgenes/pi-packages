@@ -41,7 +41,7 @@ function makeCheckResult(
     state,
     toolName: "read",
     source: "tool",
-    origin: "builtin",
+    origin: { layer: "default" },
     matchedPattern: "*",
     ...overrides,
   };

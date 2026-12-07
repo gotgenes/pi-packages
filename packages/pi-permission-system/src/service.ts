@@ -68,6 +68,14 @@ export {
   PERMISSIONS_READY_CHANNEL,
   PERMISSIONS_UI_PROMPT_CHANNEL,
 } from "#src/service/permission-events";
+// The rule origin a check result and a decision event report, named so a
+// consumer can annotate a value it narrows.
+export type {
+  RuleFloor,
+  RuleOrigin,
+  ScopedPolicyFile,
+  ScopeName,
+} from "./types";
 export type { PermissionCheckResult, PermissionState, ToolInputFormatter };
 
 /** Process-global key for the session-keyed service map (ADR 0012 decision 2). */

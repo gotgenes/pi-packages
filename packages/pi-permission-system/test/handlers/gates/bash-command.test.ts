@@ -169,14 +169,18 @@ describe("resolveBashCommandCheck", () => {
         source: "bash",
         command: "( rm x )",
         matchedPattern: "*",
-        origin: "project",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
       }),
     );
 
     const result = resolveBashCommandCheck("( rm x )", [], undefined, resolver);
 
     expect(result.state).toBe("ask");
-    expect(result.origin).toBe("project");
+    expect(result.origin).toEqual({
+      layer: "config",
+      scope: "project",
+      file: "/project.json",
+    });
   });
 
   it("returns the explicit deny when an unparseable command matches a deny rule", () => {

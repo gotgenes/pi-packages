@@ -1249,7 +1249,7 @@ describe("BashProgram", () => {
 
     describe("pattern-first commands", () => {
       it("leaves a sed address pattern alone, whatever it holds", async () => {
-        const command = `sed -i '' '/source: "tool",/{/origin:/!s/source: "tool",/source: "tool",\n      origin: "builtin",/;}' tests/tool-input-preview.test.ts`;
+        const command = `sed -i '' '/source: "tool",/{/origin:/!s/source: "tool",/source: "tool",\n      origin: { layer: "default" },/;}' tests/tool-input-preview.test.ts`;
         expect(await externalValuesOf(command)).toEqual([]);
       });
 

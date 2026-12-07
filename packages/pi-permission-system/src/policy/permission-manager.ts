@@ -22,11 +22,12 @@ import {
 import { type PathFlavor, posixPathFlavor } from "#src/path/path-flavor";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 import {
+  type ConfigRule,
   evaluate,
   evaluateAnyValue,
   floorAllowsToAsk,
+  isConfigRule,
   isSurfaceFullyDenied,
-  legacyOriginString,
   type Rule,
   type Ruleset,
   type ScopeName,
@@ -240,9 +241,9 @@ export class PermissionManager implements ScopedPermissionManager {
    * with their origin annotations.
    * Session rules are not included — they are runtime-only.
    */
-  getComposedConfigRules(agentName?: string): Ruleset {
+  getComposedConfigRules(agentName?: string): ConfigRule[] {
     const { composedRules } = this.resolvePermissions(agentName);
-    return composedRules.filter((r) => r.origin.layer === "config");
+    return composedRules.filter(isConfigRule);
   }
 
   /**
@@ -441,7 +442,8 @@ function evaluateCheck(
           ? rule.pattern
           : undefined,
       source: deriveSource(rule, normalizedToolName),
-      origin: legacyOriginString(rule),
+      origin: rule.origin,
+      ...(rule.floor === undefined ? {} : { ruleFloor: rule.floor }),
       ...extras,
     },
     matchedValue: value,

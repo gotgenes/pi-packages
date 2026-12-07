@@ -144,7 +144,7 @@ export function deriveDecisionValue(
  */
 export function buildDecisionEvent(
   decision: { surface: string; value: string },
-  check: Pick<PermissionCheckResult, "origin" | "matchedPattern">,
+  check: Pick<PermissionCheckResult, "origin" | "ruleFloor" | "matchedPattern">,
   agentName: string | null,
   decidedBy: Decider,
   outcome: DecisionOutcome,
@@ -159,5 +159,6 @@ export function buildDecisionEvent(
     agentName: agentName ?? null,
     matchedPattern: check.matchedPattern ?? null,
     setter: setterOf(decidedBy),
+    ruleFloor: check.ruleFloor ?? null,
   };
 }

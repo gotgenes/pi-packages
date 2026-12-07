@@ -167,7 +167,7 @@ export function makeCheckResult(
     state: "allow",
     toolName: "read",
     source: "tool",
-    origin: "builtin",
+    origin: { layer: "default" },
     ...overrides,
   };
 }
@@ -260,7 +260,7 @@ export function makeSurfaceCheck(
       return {
         toolName: surface,
         source: "tool",
-        origin: "builtin",
+        origin: { layer: "default" },
         ...base,
       };
     });

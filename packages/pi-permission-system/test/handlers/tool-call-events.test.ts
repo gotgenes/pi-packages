@@ -26,7 +26,7 @@ describe("handleToolCall decision events — policy_allow", () => {
         checkPermission: vi.fn().mockReturnValue(
           makeCheckResult({
             state: "allow",
-            origin: "global",
+            origin: { layer: "config", scope: "global", file: "/global.json" },
             matchedPattern: "*",
           }),
         ),
@@ -41,7 +41,7 @@ describe("handleToolCall decision events — policy_allow", () => {
       surface: "read",
       result: "allow",
       resolution: "policy_allow",
-      origin: "global",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
       matchedPattern: "*",
     });
   });
@@ -56,7 +56,11 @@ describe("handleToolCall decision events — policy_deny", () => {
         checkPermission: vi.fn().mockReturnValue(
           makeCheckResult({
             state: "deny",
-            origin: "project",
+            origin: {
+              layer: "config",
+              scope: "project",
+              file: "/project.json",
+            },
             matchedPattern: "read",
           }),
         ),

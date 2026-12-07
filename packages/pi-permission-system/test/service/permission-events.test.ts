@@ -157,10 +157,11 @@ describe("emitDecisionEvent", () => {
       value: "git status",
       result: "allow",
       resolution: "policy_allow",
-      origin: "global",
+      origin: { layer: "config", scope: "global", file: "/global.json" },
       agentName: null,
       matchedPattern: "*",
       setter: null,
+      ruleFloor: null,
       ...overrides,
     };
   }
@@ -186,7 +187,7 @@ describe("emitDecisionEvent", () => {
       value: "exa:search",
       result: "deny",
       resolution: "policy_deny",
-      origin: "project",
+      origin: { layer: "config", scope: "project", file: "/project.json" },
       agentName: "Worker",
       matchedPattern: "exa:*",
     });

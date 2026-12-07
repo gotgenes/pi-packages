@@ -4,7 +4,7 @@ import {
   getSettingsListTheme,
 } from "@earendil-works/pi-coding-agent";
 import { type SettingItem, SettingsList } from "@earendil-works/pi-tui";
-import { legacyOriginString, type Ruleset } from "#src/policy/rule";
+import type { ConfigRule } from "#src/policy/rule";
 import type { CommandConfigStore } from "./config-store";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -34,7 +34,7 @@ interface PermissionSystemConfigController {
   /** The global machine-local file the modal's settings are saved to. */
   localConfigPath: string;
   /** Returns the composed config-layer ruleset for the active agent scope. */
-  getActiveAgentConfigRules(): Ruleset;
+  getActiveAgentConfigRules(): readonly ConfigRule[];
   /** This session's auto-approve, shown and toggled beside the knobs. */
   autoApprove: SessionAutoApproveToggle;
 }
@@ -98,14 +98,14 @@ function toOnOff(value: boolean): string {
   return value ? "on" : "off";
 }
 
-function formatRulesSummary(rules: Ruleset): string {
-  const configRules = rules.filter((r) => r.origin.layer === "config");
-  if (configRules.length === 0) return "";
-  const formatted = configRules
+function formatRulesSummary(rules: readonly ConfigRule[]): string {
+  if (rules.length === 0) return "";
+  const formatted = rules
     .map((r) => {
       const key =
         r.pattern === "*" ? r.surface : `${r.surface}["${r.pattern}"]`;
-      return `${key}=${r.action} (${legacyOriginString(r)})`;
+      const floored = r.floor === undefined ? "" : `, ${r.floor}`;
+      return `${key}=${r.action} (${r.origin.scope}${floored})`;
     })
     .join(", ");
   return `\n  rules: ${formatted}`;
@@ -114,7 +114,7 @@ function formatRulesSummary(rules: Ruleset): string {
 function summarizeConfig(
   knobs: RuntimeKnobValues,
   autoApprove: SessionAutoApproveToggle,
-  rules?: Ruleset,
+  rules?: readonly ConfigRule[],
 ): string {
   const knobSummary = RUNTIME_KNOB_KEYS.map(
     (id) => `${id}=${toOnOff(knobs[id])}`,
