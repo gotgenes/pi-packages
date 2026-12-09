@@ -131,26 +131,6 @@ describe("describeToolGate", () => {
     expect(desc.payload.request.invokedToolName).toBe("exec_command");
   });
 
-  it("grants and labels a wrapped command by its inner command", () => {
-    const command = "nohup mytool argument";
-    const desc = describeToolGate(
-      makeTcc({ toolName: "bash", input: { command } }),
-      makeCheckResult("ask", {
-        toolName: "bash",
-        source: "bash",
-        command,
-        matchedPattern: "<indirection-bash-wrapper>",
-      }),
-      makeFormatter(),
-    );
-    expect(desc.sessionApproval?.grants).toEqual([
-      { surface: "bash", pattern: "nohup mytool *" },
-    ]);
-    expect(desc.promptDetails.sessionLabel).toBe(
-      'Yes, allow bash "nohup mytool *" for this session',
-    );
-  });
-
   it("returns mcp surface with target in decision.value for MCP tools", () => {
     const check = makeCheckResult("ask", {
       toolName: "mcp",
@@ -244,74 +224,6 @@ describe("describeToolGate", () => {
     expect(desc.payload.request.value).toBe("ls");
   });
 
-  it("populates sessionApproval via suggestSessionPattern", () => {
-    const check = makeCheckResult("ask", {
-      toolName: "bash",
-      command: "git status",
-    });
-    const desc = describeToolGate(
-      makeTcc({ toolName: "bash", input: { command: "git status" } }),
-      check,
-      makeFormatter(),
-    );
-    expect(desc.sessionApproval).toBeDefined();
-    expect(desc.sessionApproval?.grants[0]?.surface).toBe("bash");
-    expect(desc.sessionApproval?.grants).toHaveLength(1);
-  });
-
-  it("binds a current-directory file's session approval to the cwd subtree", () => {
-    const check = makeCheckResult("ask", { toolName: "edit" });
-    const desc = describeToolGate(
-      makeTcc({
-        toolName: "edit",
-        input: { path: "index.html" },
-        cwd: "/test/project",
-      }),
-      check,
-      makeFormatter(),
-      { pathAccess: pathAccessFor("index.html") },
-    );
-    expect(desc.sessionApproval?.grants[0]?.surface).toBe("edit");
-    expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
-      "/test/project/*",
-    ]);
-  });
-
-  it("resolves a sub-directory file's session approval to an absolute pattern", () => {
-    // The approval value derives from the AccessPath's lexical absolute form
-    // (`value()`), so sub-directory approvals are absolute too — the deliberate
-    // tradeoff that keeps the pattern aligned with the policy values it is
-    // matched against.
-    const check = makeCheckResult("ask", { toolName: "edit" });
-    const desc = describeToolGate(
-      makeTcc({
-        toolName: "edit",
-        input: { path: "src/foo.ts" },
-        cwd: "/test/project",
-      }),
-      check,
-      makeFormatter(),
-      { pathAccess: pathAccessFor("src/foo.ts") },
-    );
-    expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
-      "/test/project/src/*",
-    ]);
-  });
-
-  it("falls back to a wildcard session approval when no AccessPath is given", () => {
-    // A path-bearing tool with no `input.path` keeps the `tool` intent and gets
-    // no AccessPath, so the suggestion collapses to the catch-all.
-    const desc = describeToolGate(
-      makeTcc({ toolName: "read", input: {} }),
-      makeCheckResult("ask"),
-      makeFormatter(),
-    );
-    expect(desc.sessionApproval?.grants[0]?.surface).toBe("read");
-    expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
-      "*",
-    ]);
-  });
-
   it("populates promptDetails with correct fields", () => {
     const check = makeCheckResult("ask");
     const desc = describeToolGate(
@@ -346,44 +258,6 @@ describe("describeToolGate", () => {
       matchValues: pathAccess.path.matchValues(),
       boundaryValue: pathAccess.path.boundaryValue(),
     });
-  });
-
-  it("records the approval pattern the pipeline derived", () => {
-    const desc = describeToolGate(
-      makeTcc({ toolName: "edit", input: { path: "src/foo.ts" } }),
-      makeCheckResult("ask", { toolName: "edit" }),
-      makeFormatter(),
-      { pathAccess: pathAccessFor("src/foo.ts") },
-    );
-    expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
-      "/test/project/src/*",
-    ]);
-    expect(desc.promptDetails.sessionLabel).toBe(
-      'Yes, allow edit "/test/project/src/*" for this session',
-    );
-  });
-
-  it("derives the approval through the injected flavor, not the host", () => {
-    // A native Windows path carries backslash separators the *host* POSIX
-    // `node:path` cannot see, so an ambient derivation collapses it to `./*`
-    // and the recorded grant matches nothing (#655).
-    const win32Normalizer = new PathNormalizer(
-      win32PathFlavor,
-      "C:\\Projects\\App",
-    );
-    const desc = describeToolGate(
-      makeTcc({
-        toolName: "edit",
-        input: { path: "src\\foo.ts" },
-        cwd: "C:\\Projects\\App",
-      }),
-      makeCheckResult("ask", { toolName: "edit" }),
-      makeFormatter(),
-      { pathAccess: pathAccessFor("src\\foo.ts", win32Normalizer) },
-    );
-    expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
-      "c:\\projects\\app\\src\\*",
-    ]);
   });
 
   it("carries the single decision value on promptDetails for a non-path tool (bash)", () => {
@@ -487,63 +361,194 @@ describe("describeToolGate", () => {
     expect(desc.logContext.command).toBe("ls");
   });
 
-  describe("a bash chain's session option", () => {
-    function chainCheck(commands: string[]): PermissionCheckResult {
-      return makeCheckResult("ask", {
+  describe("session option", () => {
+    it("grants and labels a wrapped command by its inner command", () => {
+      const command = "nohup mytool argument";
+      const desc = describeToolGate(
+        makeTcc({ toolName: "bash", input: { command } }),
+        makeCheckResult("ask", {
+          toolName: "bash",
+          source: "bash",
+          command,
+          matchedPattern: "<indirection-bash-wrapper>",
+        }),
+        makeFormatter(),
+      );
+      expect(desc.sessionApproval?.grants).toEqual([
+        { surface: "bash", pattern: "nohup mytool *" },
+      ]);
+      expect(desc.promptDetails.sessionLabel).toBe(
+        'Yes, allow bash "nohup mytool *" for this session',
+      );
+    });
+
+    it("populates sessionApproval via suggestSessionPattern", () => {
+      const check = makeCheckResult("ask", {
         toolName: "bash",
-        source: "bash",
-        command: commands[0],
-        askingUnits: commands.map((command) => ({ command })),
+        command: "git status",
       });
-    }
-
-    it("grants one pattern per asking unit and names them all", () => {
       const desc = describeToolGate(
-        makeTcc({ toolName: "bash", input: { command: "cd sub && npm test" } }),
-        chainCheck(["cd sub", "npm test"]),
+        makeTcc({ toolName: "bash", input: { command: "git status" } }),
+        check,
         makeFormatter(),
       );
-      expect(desc.sessionApproval?.grants).toStrictEqual([
-        { surface: "bash", pattern: "cd sub*" },
-        { surface: "bash", pattern: "npm test*" },
-      ]);
-      expect(desc.promptDetails.sessionLabel).toBe(
-        'Yes, allow bash "cd sub*", "npm test*" for this session',
-      );
+      expect(desc.sessionApproval).toBeDefined();
+      expect(desc.sessionApproval?.grants[0]?.surface).toBe("bash");
+      expect(desc.sessionApproval?.grants).toHaveLength(1);
     });
 
-    it("grants the single unit exactly as before when it is the only one asking", () => {
-      const desc = describeToolGate(
-        makeTcc({ toolName: "bash", input: { command: "ls && npm test" } }),
-        chainCheck(["npm test"]),
-        makeFormatter(),
-      );
-      expect(desc.sessionApproval?.grants).toStrictEqual([
-        { surface: "bash", pattern: "npm test*" },
-      ]);
-      expect(desc.promptDetails.sessionLabel).toBe(
-        'Yes, allow bash "npm test*" for this session',
-      );
-    });
-
-    it("grants every asking unit of an aliased shell tool's chain", () => {
-      const shell: ShellInvocation = {
-        command: "cd sub && npm test",
-        workdir: undefined,
-      };
+    it("binds a current-directory file's session approval to the cwd subtree", () => {
+      const check = makeCheckResult("ask", { toolName: "edit" });
       const desc = describeToolGate(
         makeTcc({
-          toolName: "exec_command",
-          input: { cmd: "cd sub && npm test" },
+          toolName: "edit",
+          input: { path: "index.html" },
+          cwd: "/test/project",
         }),
-        chainCheck(["cd sub", "npm test"]),
+        check,
         makeFormatter(),
-        { shell },
+        { pathAccess: pathAccessFor("index.html") },
       );
-      expect(desc.sessionApproval?.grants).toStrictEqual([
-        { surface: "bash", pattern: "cd sub*" },
-        { surface: "bash", pattern: "npm test*" },
-      ]);
+      expect(desc.sessionApproval?.grants[0]?.surface).toBe("edit");
+      expect(
+        desc.sessionApproval?.grants.map((grant) => grant.pattern),
+      ).toEqual(["/test/project/*"]);
+    });
+
+    it("resolves a sub-directory file's session approval to an absolute pattern", () => {
+      // The approval value derives from the AccessPath's lexical absolute form
+      // (`value()`), so sub-directory approvals are absolute too — the deliberate
+      // tradeoff that keeps the pattern aligned with the policy values it is
+      // matched against.
+      const check = makeCheckResult("ask", { toolName: "edit" });
+      const desc = describeToolGate(
+        makeTcc({
+          toolName: "edit",
+          input: { path: "src/foo.ts" },
+          cwd: "/test/project",
+        }),
+        check,
+        makeFormatter(),
+        { pathAccess: pathAccessFor("src/foo.ts") },
+      );
+      expect(
+        desc.sessionApproval?.grants.map((grant) => grant.pattern),
+      ).toEqual(["/test/project/src/*"]);
+    });
+
+    it("falls back to a wildcard session approval when no AccessPath is given", () => {
+      // A path-bearing tool with no `input.path` keeps the `tool` intent and gets
+      // no AccessPath, so the suggestion collapses to the catch-all.
+      const desc = describeToolGate(
+        makeTcc({ toolName: "read", input: {} }),
+        makeCheckResult("ask"),
+        makeFormatter(),
+      );
+      expect(desc.sessionApproval?.grants[0]?.surface).toBe("read");
+      expect(
+        desc.sessionApproval?.grants.map((grant) => grant.pattern),
+      ).toEqual(["*"]);
+    });
+
+    it("records the approval pattern the pipeline derived", () => {
+      const desc = describeToolGate(
+        makeTcc({ toolName: "edit", input: { path: "src/foo.ts" } }),
+        makeCheckResult("ask", { toolName: "edit" }),
+        makeFormatter(),
+        { pathAccess: pathAccessFor("src/foo.ts") },
+      );
+      expect(
+        desc.sessionApproval?.grants.map((grant) => grant.pattern),
+      ).toEqual(["/test/project/src/*"]);
+      expect(desc.promptDetails.sessionLabel).toBe(
+        'Yes, allow edit "/test/project/src/*" for this session',
+      );
+    });
+
+    it("derives the approval through the injected flavor, not the host", () => {
+      // A native Windows path carries backslash separators the *host* POSIX
+      // `node:path` cannot see, so an ambient derivation collapses it to `./*`
+      // and the recorded grant matches nothing (#655).
+      const win32Normalizer = new PathNormalizer(
+        win32PathFlavor,
+        "C:\\Projects\\App",
+      );
+      const desc = describeToolGate(
+        makeTcc({
+          toolName: "edit",
+          input: { path: "src\\foo.ts" },
+          cwd: "C:\\Projects\\App",
+        }),
+        makeCheckResult("ask", { toolName: "edit" }),
+        makeFormatter(),
+        { pathAccess: pathAccessFor("src\\foo.ts", win32Normalizer) },
+      );
+      expect(
+        desc.sessionApproval?.grants.map((grant) => grant.pattern),
+      ).toEqual(["c:\\projects\\app\\src\\*"]);
+    });
+
+    describe("a bash chain's session option", () => {
+      function chainCheck(commands: string[]): PermissionCheckResult {
+        return makeCheckResult("ask", {
+          toolName: "bash",
+          source: "bash",
+          command: commands[0],
+          askingUnits: commands.map((command) => ({ command })),
+        });
+      }
+
+      it("grants one pattern per asking unit and names them all", () => {
+        const desc = describeToolGate(
+          makeTcc({
+            toolName: "bash",
+            input: { command: "cd sub && npm test" },
+          }),
+          chainCheck(["cd sub", "npm test"]),
+          makeFormatter(),
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "cd sub*" },
+          { surface: "bash", pattern: "npm test*" },
+        ]);
+        expect(desc.promptDetails.sessionLabel).toBe(
+          'Yes, allow bash "cd sub*", "npm test*" for this session',
+        );
+      });
+
+      it("grants the single unit exactly as before when it is the only one asking", () => {
+        const desc = describeToolGate(
+          makeTcc({ toolName: "bash", input: { command: "ls && npm test" } }),
+          chainCheck(["npm test"]),
+          makeFormatter(),
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "npm test*" },
+        ]);
+        expect(desc.promptDetails.sessionLabel).toBe(
+          'Yes, allow bash "npm test*" for this session',
+        );
+      });
+
+      it("grants every asking unit of an aliased shell tool's chain", () => {
+        const shell: ShellInvocation = {
+          command: "cd sub && npm test",
+          workdir: undefined,
+        };
+        const desc = describeToolGate(
+          makeTcc({
+            toolName: "exec_command",
+            input: { cmd: "cd sub && npm test" },
+          }),
+          chainCheck(["cd sub", "npm test"]),
+          makeFormatter(),
+          { shell },
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "cd sub*" },
+          { surface: "bash", pattern: "npm test*" },
+        ]);
+      });
     });
   });
 
