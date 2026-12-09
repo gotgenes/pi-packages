@@ -1718,15 +1718,114 @@ permission:
       });
     });
 
+    describe("a config deny", () => {
+      const GLOBAL_ORIGIN = {
+        layer: "config",
+        scope: "global",
+        file: "/in-memory/global.json",
+      } as const;
+
+      it("outranks a session rule covering it on a tool intent", () => {
+        const manager = createInMemoryGlobalManager({
+          permission: {
+            bash: { "*": "ask", "systemctl restart trader": "deny" },
+          },
+        });
+        const intent: ResolvedAccessIntent = {
+          kind: "tool",
+          surface: "bash",
+          input: { command: "systemctl restart trader" },
+        };
+        const withSession = manager.check(intent, [
+          sessionRule("bash", "systemctl restart *"),
+        ]);
+        const expected: PermissionCheckResult = {
+          toolName: "bash",
+          state: "deny",
+          matchedPattern: "systemctl restart trader",
+          source: "bash",
+          origin: GLOBAL_ORIGIN,
+          command: "systemctl restart trader",
+        };
+        expect(withSession).toEqual(expected);
+        expect(manager.check(intent)).toEqual(expected);
+      });
+
+      it("outranks a session rule covering it on a bash-command intent, matched on a spelling", () => {
+        const manager = createInMemoryGlobalManager({
+          permission: { bash: { "*": "ask", "rm /srv/*": "deny" } },
+        });
+        const intent: ResolvedAccessIntent = {
+          kind: "bash-command",
+          surface: "bash",
+          command: "rm x",
+          spellings: ["rm /srv/x"],
+        };
+        const withSession = manager.check(intent, [
+          sessionRule("bash", "rm *"),
+        ]);
+        expect(withSession).toEqual(manager.check(intent));
+        expect(withSession.state).toBe("deny");
+        expect(withSession.matchedPattern).toBe("rm /srv/*");
+        expect(withSession.matchedSpelling).toBe("rm /srv/x");
+      });
+
+      it("outranks a session rule covering it on a path-values intent", () => {
+        const manager = createInMemoryGlobalManager({
+          permission: {
+            path_write: { "*": "ask", "/proj/secrets/*": "deny" },
+          },
+        });
+        const intent: ResolvedAccessIntent = {
+          kind: "path-values",
+          surface: "path_write",
+          values: ["/proj/secrets/key"],
+        };
+        const withSession = manager.check(intent, [
+          sessionRule("path_write", "/proj/*"),
+        ]);
+        const expected: PermissionCheckResult = {
+          toolName: "path_write",
+          state: "deny",
+          matchedPattern: "/proj/secrets/*",
+          source: "special",
+          origin: GLOBAL_ORIGIN,
+        };
+        expect(withSession).toEqual(expected);
+        expect(manager.check(intent)).toEqual(expected);
+      });
+
+      it("leaves a session rule winning over a config ask beside it", () => {
+        const manager = createInMemoryGlobalManager({
+          permission: {
+            bash: { "*": "ask", "systemctl restart trader": "deny" },
+          },
+        });
+        const result = checkTool(
+          manager,
+          "bash",
+          { command: "systemctl restart nginx" },
+          undefined,
+          [sessionRule("bash", "systemctl restart *")],
+        );
+        expect(result.state).toBe("allow");
+        expect(result.matchedPattern).toBe("systemctl restart *");
+        expect(result.origin).toEqual({
+          layer: "session",
+          grantedBy: "prompt",
+        });
+      });
+    });
+
     describe("over a config rule", () => {
-      it("session rule wins over config", () => {
+      it("a universal deny outranks a session rule", () => {
         const manager = createInMemoryGlobalManager({
           permission: { "*": "deny" },
         });
         const sessionRules: Ruleset = [sessionRule("read", "*")];
         const result = checkTool(manager, "read", {}, undefined, sessionRules);
-        expect(result.state).toBe("allow");
-        expect(result.source).toBe("session");
+        expect(result.state).toBe("deny");
+        expect(result.source).toBe("tool");
       });
 
       it("returns source 'session' when session rules cover the external_directory path", () => {
@@ -1769,7 +1868,7 @@ permission:
         expect(result.source).toBe("special");
       });
 
-      it("session rules override config deny for external_directory", () => {
+      it("a config deny on external_directory outranks a session rule covering it", () => {
         const manager = createInMemoryGlobalManager({
           permission: { "*": "allow", external_directory: "deny" },
         });
@@ -1785,8 +1884,8 @@ permission:
           undefined,
           sessionRules,
         );
-        expect(result.state).toBe("allow");
-        expect(result.source).toBe("session");
+        expect(result.state).toBe("deny");
+        expect(result.source).toBe("special");
       });
 
       it("falls back to config for bash when session rules do not match the command", () => {
@@ -1839,7 +1938,7 @@ permission:
         expect(withoutArg).toEqual(expected);
       });
 
-      it("session rule for specific path overrides config deny", () => {
+      it("a config deny on a per-tool path outranks a session rule naming it", () => {
         const manager = createInMemoryGlobalManager({
           permission: {
             read: { "*": "allow", "*.env": "deny" },
@@ -1854,11 +1953,11 @@ permission:
           undefined,
           sessionRules,
         );
-        expect(result.state).toBe("allow");
-        expect(result.source).toBe("session");
+        expect(result.state).toBe("deny");
+        expect(result.matchedPattern).toBe("*.env");
       });
 
-      it("session approval on path surface overrides config deny", () => {
+      it("a config deny on the path surface outranks a session rule naming it", () => {
         const manager = createInMemoryGlobalManager({
           permission: {
             path: { "*": "allow", "*.env": "deny" },
@@ -1875,8 +1974,8 @@ permission:
           undefined,
           sessionRules,
         );
-        expect(result.state).toBe("allow");
-        expect(result.source).toBe("session");
+        expect(result.state).toBe("deny");
+        expect(result.matchedPattern).toBe("*.env");
       });
     });
 
@@ -2678,7 +2777,7 @@ permission:
       it("applies session rules via the tool intent", () => {
         const manager = createInMemoryGlobalManager({
           permission: {
-            bash: { "*": "deny" },
+            bash: { "*": "ask" },
           },
         });
         const sessionRules: Ruleset = [sessionRule("bash", "echo *")];
@@ -3002,9 +3101,25 @@ permission:
       });
 
       describe("session grants", () => {
-        it("honors a session grant matching a later candidate than the config rule", () => {
+        it("does not let a session grant on a later candidate override a config deny", () => {
           const manager = createInMemoryGlobalManager(
             { permission: { mcp: { exa_search: "deny" } } },
+            ["exa"],
+          );
+          const result = checkTool(
+            manager,
+            "mcp",
+            { tool: "exa_search" },
+            undefined,
+            [sessionRule("mcp", "mcp_call")],
+          );
+          expect(result.state).toBe("deny");
+          expect(result.matchedPattern).toBe("exa_search");
+        });
+
+        it("honors a session grant matching a later candidate than the config rule", () => {
+          const manager = createInMemoryGlobalManager(
+            { permission: { mcp: { exa_search: "ask" } } },
             ["exa"],
           );
           const result = checkTool(
@@ -4000,7 +4115,7 @@ permission:
       it("applies session rules via the path-values intent", () => {
         const manager = createInMemoryGlobalManager({
           permission: {
-            path: { "*": "ask", "src/*": "deny" },
+            path: { "*": "deny", "src/*": "ask" },
           },
         });
         const sessionRules: Ruleset = [sessionRule("path_read", "src/*")];

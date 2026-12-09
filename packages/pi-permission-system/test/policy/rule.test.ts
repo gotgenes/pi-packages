@@ -5,6 +5,7 @@ import {
   evaluate,
   evaluateAnyValue,
   evaluateMostRestrictive,
+  evaluateWithSessionLayer,
   floorAllowsToAsk,
   isSurfaceFullyDenied,
 } from "#src/policy/rule";
@@ -550,6 +551,94 @@ describe("evaluateAnyValue", () => {
   test("uses '*' as fallback value when values array is empty", () => {
     const result = evaluateAnyValue("path", [], [], posixPathFlavor);
     expect(result.value).toBe("*");
+  });
+});
+
+describe("evaluateWithSessionLayer", () => {
+  const SESSION = { layer: "session", grantedBy: "prompt" } as const;
+  const bashAsk = rule("bash", "*", "ask");
+  const traderDeny = rule("bash", "systemctl restart trader", "deny");
+  const restartSession = rule("bash", "systemctl restart *", "allow", SESSION);
+
+  test("a deny the composed rules resolve to outranks a session rule covering it", () => {
+    expect(
+      evaluateWithSessionLayer(
+        "bash",
+        ["systemctl restart trader"],
+        [bashAsk, traderDeny],
+        [restartSession],
+        posixPathFlavor,
+      ),
+    ).toEqual({ rule: traderDeny, value: "systemctl restart trader" });
+  });
+
+  test("a session rule overrides a composed ask", () => {
+    expect(
+      evaluateWithSessionLayer(
+        "bash",
+        ["systemctl restart nginx"],
+        [bashAsk, traderDeny],
+        [restartSession],
+        posixPathFlavor,
+      ),
+    ).toEqual({ rule: restartSession, value: "systemctl restart nginx" });
+  });
+
+  test("a deny matched on a later candidate outranks a session rule matching the first", () => {
+    const spelledDeny = rule("bash", "rm /srv/*", "deny");
+    const rmSession = rule("bash", "rm *", "allow", SESSION);
+    expect(
+      evaluateWithSessionLayer(
+        "bash",
+        ["rm ~/x", "rm /srv/x"],
+        [bashAsk, spelledDeny],
+        [rmSession],
+        posixPathFlavor,
+      ),
+    ).toEqual({ rule: spelledDeny, value: "rm /srv/x" });
+  });
+
+  test("a universal deny in the default layer is final", () => {
+    const universalDeny = rule("*", "*", "deny", {
+      layer: "default",
+      scope: "global",
+      file: "/global.json",
+    });
+    const readSession = rule("read", "*", "allow", SESSION);
+    expect(
+      evaluateWithSessionLayer(
+        "read",
+        ["/x"],
+        [universalDeny],
+        [readSession],
+        posixPathFlavor,
+      ),
+    ).toEqual({ rule: universalDeny, value: "/x" });
+  });
+
+  test("a session rule overrides an allow the fail-closed floor turned into an ask", () => {
+    const flooredAsk: Rule = {
+      ...rule("bash", "git *", "ask"),
+      floor: "fail-closed",
+    };
+    const gitSession = rule("bash", "git *", "allow", SESSION);
+    expect(
+      evaluateWithSessionLayer(
+        "bash",
+        ["git status"],
+        [flooredAsk],
+        [gitSession],
+        posixPathFlavor,
+      ),
+    ).toEqual({ rule: gitSession, value: "git status" });
+  });
+
+  test("an empty session layer answers what the composed rules answer", () => {
+    const values = ["systemctl restart nginx"];
+    const composed = [bashAsk, traderDeny];
+    expect(
+      evaluateWithSessionLayer("bash", values, composed, [], posixPathFlavor),
+    ).toEqual(evaluateAnyValue("bash", values, composed, posixPathFlavor));
   });
 });
 

@@ -25,6 +25,7 @@ import {
   type ConfigRule,
   evaluate,
   evaluateAnyValue,
+  evaluateWithSessionLayer,
   floorAllowsToAsk,
   isConfigRule,
   isSurfaceFullyDenied,
@@ -323,11 +324,14 @@ export class PermissionManager implements ScopedPermissionManager {
     sessionRules?: Ruleset,
   ): PermissionCheckResult {
     const { composedRules } = this.resolvePermissions(intent.agentName);
-    const fullRules: Ruleset = sessionRules?.length
-      ? [...composedRules, ...sessionRules]
-      : composedRules;
     const resolveMatch = (surface: string, values: string[]): RuleMatch =>
-      evaluateAnyValue(surface, values, fullRules, this.flavor);
+      evaluateWithSessionLayer(
+        surface,
+        values,
+        composedRules,
+        sessionRules ?? [],
+        this.flavor,
+      );
 
     if (intent.kind === "path-values") {
       const lookupValues =

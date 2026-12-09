@@ -262,3 +262,31 @@ export function evaluateAnyValue(
     value: fallbackValue,
   };
 }
+
+/**
+ * Evaluate a set of lookup values against the composed rules, then the session
+ * layer: a `deny` the composed rules resolve to is final, and only otherwise
+ * do session rules take part, last-match-wins as before (ADR 0016 §7).
+ *
+ * A session prompt fires only on an `ask`, so a session `allow` that covers a
+ * denied value is almost always a pattern wider than the human meant; this is
+ * the one place the session layer ranks below anything.
+ */
+export function evaluateWithSessionLayer(
+  surface: string,
+  values: string[],
+  composedRules: Ruleset,
+  sessionRules: Ruleset,
+  flavor: PathFlavor,
+): { rule: Rule; value: string } {
+  const composed = evaluateAnyValue(surface, values, composedRules, flavor);
+  if (composed.rule.action === "deny" || sessionRules.length === 0) {
+    return composed;
+  }
+  return evaluateAnyValue(
+    surface,
+    values,
+    [...composedRules, ...sessionRules],
+    flavor,
+  );
+}

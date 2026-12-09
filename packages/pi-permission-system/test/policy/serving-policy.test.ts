@@ -197,6 +197,25 @@ describe("ResolverServingPolicy honors the floor the child raised", () => {
     expect(result.state).toBe("allow");
     expect(result.source).toBe("session");
   });
+
+  test("does not let a whole-session grant override the serving node's config deny", () => {
+    const sessionRules = new SessionRules();
+    sessionRules.recordSessionApproval(
+      SessionApproval.single("bash", "systemctl restart *"),
+      "serving",
+    );
+    const result = servingPolicyOver(
+      { "*": "ask", "systemctl restart trader": "deny" },
+      { sessionRules },
+    ).resolve(
+      makeForwardedAccessIntent({
+        surface: "bash",
+        matchValues: ["systemctl restart trader"],
+      }),
+    );
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("systemctl restart trader");
+  });
 });
 
 describe("ResolverServingPolicy judges every unit the child left asking", () => {
