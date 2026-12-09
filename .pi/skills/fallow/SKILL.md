@@ -77,6 +77,7 @@ No zone sets `publicFiles` (a list of the only files other zones may import): 18
 - When the new edge is intended, extend that zone's `allow` list in the same commit and say why in the commit body.
   That commit is the answer to the `coupling-boundary` question `fallow decision-surface` will ask in review.
 - `allowTypeOnly` reads the `import type` **syntax**, not the imported symbol's kind: a plain `import { SomeType }` on a type-only edge is reported.
+- A rule sees through re-exports: importing a name from a `core` module that re-exports it from another zone (`#src/types` → `policy/rule.ts`) is an edge into that zone, so routing an import through `core` does not avoid the rule.
 
 ## The type-aware companion
 

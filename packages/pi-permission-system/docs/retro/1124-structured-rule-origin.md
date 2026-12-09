@@ -55,3 +55,61 @@ The `pi-permission-system` suite went from 6788 to 6838 tests.
   Round 1: an unrecorded authority-to-policy boundary edge, the skill-read gate dropping `ruleFloor`, an untested session origin on the unparseable floor, and a stale Phase 16 findings sentence.
   Round 2: the unparseable floor also dropping `ruleFloor`, plus two architecture-doc nits.
   Round 3: PASS.
+
+## Stage: Final Retrospective (2026-12-09T02:02:35Z)
+
+### Session summary
+
+One trunk session ran all four stages: planning (a five-question design gate and a Tidy-First assessment), twelve TDD steps plus five review-driven commits, a ship that ran a live check in a restarted Pi session before closing #1124 and releasing `pi-permission-system-v47.0.0`, and this retro.
+The published `origin` became a structured rule origin, the decision event gained `setter` and `ruleFloor`, and the suite went from 6788 to 6838 tests.
+
+### Observations
+
+#### What went well
+
+- The expand–contract split the Tidy-First assessor proposed held: step 9 swapped the internal `RuleOrigin` behind a temporary `legacyOriginString` adapter, so the manager suite's ~40 `result.origin` assertions verified the refactor unchanged, and step 10 changed only what is published.
+- Two throwaway scripts kept the type flip tractable: one rewrote `origin: "<scope>"` literals into the structured shape (skipping the unrelated `inherited`/`local`/`top-level` registration origins), and one read `tsc`'s `TS2554 Expected N arguments, but got N-1` positions and appended the new argument at each flagged call (27 sites in step 11).
+  `tsc` and the full suite checked both.
+- The live check at ship time exercised the deny, ask, and session-grant paths through the restarted session's own tool calls; no subprocess `pi -p` run was needed once the session itself ran the new code.
+
+#### What caused friction
+
+- `judgment` — the plan stamped the review log's `origin` in `GateRunner`'s shared `logContext` and assumed that reached an ask's entries; the `waiting`/`approved`/`denied` entries are written by `PermissionPrompter` from `PromptPermissionDetails`, an explicit field list.
+  Planning named the shared downstream point but never opened what it writes.
+  Self-identified at step 7's red.
+  Impact: a deviation absorbed in the step (`PromptPermissionDetails` gained `origin`, later `ruleFloor`); no rework.
+- `judgment` — the design listed where `origin` is stamped but not that every site building a check result by hand must also carry the new `ruleFloor`; the skill-read gate and the unparseable floor each dropped it.
+  Reviewer-caught, one site per round.
+  Impact: two `fix:` commits and two extra review rounds.
+  No earlier retro records the same call, so no rule is proposed.
+- `fact` — `fallow` traces an import through a re-export: `decider.ts` importing `RuleOrigin` from `#src/types` (which re-exports it from `policy/rule.ts`) counts as an `authority/` → `policy/` edge.
+  Planning ran `fallow guard` on `decider.ts`, saw `policy/` forbidden, and routed the import through `core` on the assumption that this avoided the rule.
+  Reviewer-caught (a `boundary-violation` warning in `fallow dead-code`, which exits 0).
+  Impact: one `chore:` commit declaring `allowTypeOnly` and one review round.
+- `other` (orphaned test processes) — a full `vitest` run hung past the 300 s bash timeout mid-step 11, and a retry under `timeout 600` hung again; `pkill -9 -f vitest` cleared it, after which the suite ran in 35 s and a single file showed ~200 ms per test until then.
+  Self-identified.
+  Impact: about 20 minutes of wall time; no rework.
+- `slip` (mechanism fired) — the pre-commit ESLint hook rejected two commits on `@typescript-eslint/no-unnecessary-condition` (an assertion the new `ConfigRule` return type made vacuous, and an optional chain on a destructured array element); `pnpm run check` does not run ESLint.
+  Impact: two re-commits, and the first finding replaced a vacuous assertion with a real one.
+- `slip` (mechanism fired) — the ship's live-check `ask_user` was blocked for a message with no text block; the briefing had gone into reasoning.
+  `docs/retro/1138-adopt-fallow-3-46-features.md`, `docs/retro/1137-refresh-tooling.md`, and `packages/pi-permission-system/docs/retro/1165-domain-vocabulary.md` record the same slip, each caught by the `ask-user-text-first.ts` guard.
+  Impact: one retry as plain text.
+- `slip` — during the live check the agent ran the second `pnpm add --help` immediately after the first without reading the log, so an "allow once" answer cost a second prompt before the miss was noticed.
+  Impact: two extra prompts for the operator.
+
+#### What the operator steered
+
+- `steer:fact`: "I just restarted Pi dere.", after the agent had started a `pi -p` print-mode subprocess for the live check; the restarted session ran the new code, so the check moved into it.
+- `steer:fact`: "Oh, I chose Yes, not Yes for this session.", after the agent asked whether the dialog had offered a session option at all.
+
+Every gate answer (the five design questions, and the ship's live check) took the recommended option, so none is a `steer:choice`.
+
+### Diagnostic details
+
+- **Model-performance correlation** — every turn and all four subagent runs (one `tidy-first-assessor`, three `pre-completion-reviewer` rounds) ran on `anthropic/claude-opus-5-5`, read from each transcript's labels; all four were judgment-heavy reads of real code, so the model fits.
+- **Escalation-delay tracking** — the vitest hang took three consecutive calls before `pkill`; no other stretch exceeded five calls on one error.
+- **Feedback-loop gap analysis** — `pnpm run check` ran after every step and the full suite before every commit, but ESLint ran only through the pre-commit hook until step 11, which is where both lint rejections surfaced.
+
+### Changes made
+
+1. `.pi/skills/fallow/SKILL.md` § Architecture boundaries: a rule sees through re-exports, so routing an import through a `core` module that re-exports another zone's name does not avoid the rule.
