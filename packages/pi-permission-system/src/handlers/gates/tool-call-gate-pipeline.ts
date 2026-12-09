@@ -60,6 +60,14 @@ export interface ToolCallGateInputs {
   getCommandEffects(): DeclaredCommandEffects;
 }
 
+/** The pipeline's optional collaborators, each absent when nothing registered one. */
+interface ToolCallGatePipelineOptions {
+  /** Formatters other extensions registered for their tools' previews. */
+  formatters?: ToolInputFormatterLookup;
+  /** Extractors other extensions registered for their tools' paths. */
+  extractors?: ToolAccessExtractorLookup;
+}
+
 /**
  * Owns the ordered tool-call gate-producer assembly and the run loop.
  *
@@ -76,8 +84,7 @@ export class ToolCallGatePipeline {
   constructor(
     private readonly resolver: ScopedPermissionResolver,
     private readonly inputs: ToolCallGateInputs,
-    private readonly customFormatters?: ToolInputFormatterLookup,
-    private readonly customExtractors?: ToolAccessExtractorLookup,
+    private readonly options: ToolCallGatePipelineOptions = {},
   ) {}
 
   async evaluate(
@@ -103,7 +110,7 @@ export class ToolCallGatePipeline {
 
     const formatter = new ToolPreviewFormatter(
       this.inputs.getToolPreviewLimits(),
-      this.customFormatters,
+      this.options.formatters,
     );
 
     const infraScope = this.inputs.getInfrastructureReadScope();
@@ -114,14 +121,19 @@ export class ToolCallGatePipeline {
           this.inputs.getActiveSkillEntries(),
         ),
       () =>
-        describePathGate(tcc, this.resolver, normalizer, this.customExtractors),
+        describePathGate(
+          tcc,
+          this.resolver,
+          normalizer,
+          this.options.extractors,
+        ),
       () =>
         describeExternalDirectoryGate(
           tcc,
           infraScope,
           this.resolver,
           normalizer,
-          this.customExtractors,
+          this.options.extractors,
         ),
       () =>
         describeBashExternalDirectoryGate(

@@ -402,15 +402,16 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     subagentRegistry,
     getPermissionsService,
   );
-  const toolCallGatePipeline = new ToolCallGatePipeline(
-    resolver,
-    session,
-    new InheritingToolInputFormatterLookup(formatterRegistry, ancestorNodes),
-    new InheritingToolAccessExtractorLookup(
+  const toolCallGatePipeline = new ToolCallGatePipeline(resolver, session, {
+    formatters: new InheritingToolInputFormatterLookup(
+      formatterRegistry,
+      ancestorNodes,
+    ),
+    extractors: new InheritingToolAccessExtractorLookup(
       accessExtractorRegistry,
       ancestorNodes,
     ),
-  );
+  });
   const skillInputGatePipeline = new SkillInputGatePipeline(resolver);
   const gates = new PermissionGateHandler(
     session,

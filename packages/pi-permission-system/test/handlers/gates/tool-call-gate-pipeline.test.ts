@@ -477,12 +477,9 @@ describe("ToolCallGatePipeline", () => {
       const resolver = makeSurfaceDenyingResolver("path");
       const inputs = makeGateInputs();
       const { runner } = makeGateRunner();
-      const pipeline = new ToolCallGatePipeline(
-        resolver,
-        inputs,
-        undefined,
+      const pipeline = new ToolCallGatePipeline(resolver, inputs, {
         extractors,
-      );
+      });
 
       const result = await pipeline.evaluate(
         makeTcc({
