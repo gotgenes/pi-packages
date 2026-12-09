@@ -37,11 +37,7 @@ export interface SessionApprovalSuggestion {
  *   wildcard (`watch mytool x`).
  */
 export function suggestBashPattern(command: string): string {
-  const trimmed = command.trim();
-  if (!trimmed) return "";
-  // Strip leading shell comment lines so the suggestion is based on the
-  // actual command, not a `# description` prefix agents often prepend.
-  const stripped = stripBashCommentLines(trimmed);
+  const stripped = exactBashCommand(command);
   if (!stripped) return "";
   const tokens = stripped.split(/\s+/);
   if (tokens.length === 1) return stripped;
@@ -56,6 +52,16 @@ export function suggestBashPattern(command: string): string {
     return `${stripped}*`;
   }
   return `${meaningful.join(" ")} *`;
+}
+
+/**
+ * The command as the matcher sees it: trimmed, with leading shell comment
+ * lines stripped, so a suggestion reads the actual command rather than a
+ * `# description` prefix agents often prepend. Empty when nothing is left.
+ */
+function exactBashCommand(command: string): string {
+  const trimmed = command.trim();
+  return trimmed ? stripBashCommentLines(trimmed) : "";
 }
 
 /** The blanks bash splits a command's words on. */
