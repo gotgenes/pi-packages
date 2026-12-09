@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [47.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.1.1...pi-permission-system-v47.0.0) (2026-12-09)
+
+
+### Features
+
+* **pi-permission-system:** the decision event names what turned on auto-approve ([94e449f](https://github.com/gotgenes/pi-packages/commit/94e449fe7927e8db38dc9a03aec84bf089a83329)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+* **pi-permission-system:** every gate's review-log record names the asking rule's origin ([773db06](https://github.com/gotgenes/pi-packages/commit/773db06ffcb4403d82133113a8f2eac882c0995c)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+* **pi-permission-system:** **breaking:** a decision's origin names its layer, scope, and policy file ([f3ffbff](https://github.com/gotgenes/pi-packages/commit/f3ffbff0a6fbe4b37216f547ae1d6c94cd912514)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+* **pi-permission-system:** a session rule's origin names how it was granted ([d681312](https://github.com/gotgenes/pi-packages/commit/d681312d979fd0b124b9402c76520e69989ca036)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+
+### Bug Fixes
+
+* **pi-permission-system:** skill reads and unparseable commands report the rule they resolved ([a8e531d](https://github.com/gotgenes/pi-packages/commit/a8e531da9794b7790a437975246b744e13f1377e)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+* **pi-permission-system:** a skill read names the fail-closed floor that rewrote its rule ([e7dc65c](https://github.com/gotgenes/pi-packages/commit/e7dc65c44e2b9c42a0a388d844d85c1557dd87a8)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+* **pi-permission-system:** an unparseable command names the fail-closed floor of the rule it overrode ([d9c3267](https://github.com/gotgenes/pi-packages/commit/d9c326739c8eeaf1dbb54ae8ac183320fe651003)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+
+### Documentation
+
+* **pi-permission-system:** describe the structured rule origin ([8191c5d](https://github.com/gotgenes/pi-packages/commit/8191c5d9476874da47dc61970611e60815ad7300)), closes [#1124](https://github.com/gotgenes/pi-packages/issues/1124)
+
 ## [46.1.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.1.0...pi-permission-system-v46.1.1) (2026-12-02)
 
 
