@@ -151,6 +151,14 @@ function suggestValueSessionPattern(
   );
 }
 
+/** What else the per-tool gate knows about the call, when the pipeline resolved it. */
+interface ToolGateOptions {
+  /** The path-bearing tool's resolved path and the session scope it grants. */
+  pathAccess?: ToolPathAccess;
+  /** The shell invocation, when the tool is native `bash` or an aliased shell tool. */
+  shell?: ShellInvocation | null;
+}
+
 /**
  * Build a pure descriptor for the normal tool permission gate.
  *
@@ -161,8 +169,7 @@ export function describeToolGate(
   tcc: ToolCallContext,
   check: PermissionCheckResult,
   formatter: ToolPreviewFormatter,
-  pathAccess?: ToolPathAccess,
-  shell?: ShellInvocation | null,
+  { pathAccess, shell }: ToolGateOptions = {},
 ): GateDescriptor {
   const gateSurface = gateSurfaceOf(tcc.toolName, shell);
 

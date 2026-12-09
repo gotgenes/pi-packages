@@ -111,8 +111,7 @@ describe("describeToolGate", () => {
       makeTcc({ toolName: "exec_command", input: { cmd: "npm install" } }),
       check,
       makeFormatter(),
-      undefined,
-      shell,
+      { shell },
     );
     // Gated as bash: decision, surface, and session rule are bash-shaped.
     expect(desc.surface).toBe("bash");
@@ -270,7 +269,7 @@ describe("describeToolGate", () => {
       }),
       check,
       makeFormatter(),
-      pathAccessFor("index.html"),
+      { pathAccess: pathAccessFor("index.html") },
     );
     expect(desc.sessionApproval?.grants[0]?.surface).toBe("edit");
     expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
@@ -292,7 +291,7 @@ describe("describeToolGate", () => {
       }),
       check,
       makeFormatter(),
-      pathAccessFor("src/foo.ts"),
+      { pathAccess: pathAccessFor("src/foo.ts") },
     );
     expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
       "/test/project/src/*",
@@ -340,7 +339,7 @@ describe("describeToolGate", () => {
       }),
       check,
       makeFormatter(),
-      pathAccess,
+      { pathAccess },
     );
     expect(desc.promptDetails.accessIntent).toEqual({
       surface: "edit",
@@ -354,7 +353,7 @@ describe("describeToolGate", () => {
       makeTcc({ toolName: "edit", input: { path: "src/foo.ts" } }),
       makeCheckResult("ask", { toolName: "edit" }),
       makeFormatter(),
-      pathAccessFor("src/foo.ts"),
+      { pathAccess: pathAccessFor("src/foo.ts") },
     );
     expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
       "/test/project/src/*",
@@ -380,7 +379,7 @@ describe("describeToolGate", () => {
       }),
       makeCheckResult("ask", { toolName: "edit" }),
       makeFormatter(),
-      pathAccessFor("src\\foo.ts", win32Normalizer),
+      { pathAccess: pathAccessFor("src\\foo.ts", win32Normalizer) },
     );
     expect(desc.sessionApproval?.grants.map((grant) => grant.pattern)).toEqual([
       "c:\\projects\\app\\src\\*",
@@ -539,8 +538,7 @@ describe("describeToolGate", () => {
         }),
         chainCheck(["cd sub", "npm test"]),
         makeFormatter(),
-        undefined,
-        shell,
+        { shell },
       );
       expect(desc.sessionApproval?.grants).toStrictEqual([
         { surface: "bash", pattern: "cd sub*" },
@@ -592,7 +590,7 @@ describe("describeToolGate", () => {
       makeTcc({ toolName: "edit", input: { path: "/a.ts" } }),
       makeCheckResult("ask", { toolName: "edit" }),
       makeFormatter(),
-      pathAccessFor("/a.ts"),
+      { pathAccess: pathAccessFor("/a.ts") },
     );
     expect(desc.surface).toBe("edit");
     expect(desc.input).toEqual({ path: "/a.ts" });

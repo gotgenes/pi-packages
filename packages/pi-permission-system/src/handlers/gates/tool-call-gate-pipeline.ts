@@ -150,13 +150,10 @@ export class ToolCallGatePipeline {
           bashProgram,
           normalizer,
         );
-        const toolDescriptor = describeToolGate(
-          tcc,
-          toolCheck,
-          formatter,
+        const toolDescriptor = describeToolGate(tcc, toolCheck, formatter, {
           pathAccess,
           shell,
-        );
+        });
         toolDescriptor.preCheck = toolCheck;
         return toolDescriptor;
       },
