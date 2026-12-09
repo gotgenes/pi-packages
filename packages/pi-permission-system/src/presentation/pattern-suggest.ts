@@ -325,9 +325,44 @@ export function suggestPathSessionPattern(
 }
 
 /**
+ * The config `deny` patterns a session pattern would cover, on the surface the
+ * caller bound. This module holds no policy, so the caller supplies the lookup.
+ */
+export type CoveredDenies = (pattern: string) => readonly string[];
+
+/**
+ * The lookup for a caller that cannot see the policy: nothing is reported
+ * covered, so the arity pattern stands.
+ */
+export const NO_COVERED_DENIES: CoveredDenies = () => [];
+
+/**
+ * Suggest a bash session approval that says when it would cover a config deny
+ * (ADR 0016 §7).
+ *
+ * The arity pattern ({@link suggestBashPattern}) is probed first; when it
+ * covers a deny, the grant becomes the exact command and the label names the
+ * deny, so a wider grant is never offered as though it reached the denied
+ * command. The deny still outranks the grant either way.
+ */
+export function suggestBashSessionPattern(
+  command: string,
+  coveredDenies: CoveredDenies,
+): SessionApprovalSuggestion {
+  const { pattern, denies } = denyAwareBashPattern(command, coveredDenies);
+  return {
+    surface: "bash",
+    pattern,
+    label: withCoveredDenies(buildLabel(pattern, "bash"), denies),
+  };
+}
+
+/**
  * Build the suggestion for a bash chain whose units each still ask: one pattern
  * per unit, so approving the chain for the session covers what the prompt named
- * and nothing else.
+ * and nothing else. Each unit's pattern is chosen as
+ * {@link suggestBashSessionPattern} chooses it, so only a unit whose arity
+ * pattern covers a deny falls back to its exact command.
  *
  * Patterns two units share are recorded once, before the label is built, so a
  * chain whose units all suggest one pattern reads exactly as a single unit's
@@ -337,19 +372,37 @@ export function suggestPathSessionPattern(
  */
 export function suggestBashChainSessionPatterns(
   commands: readonly string[],
+  coveredDenies: CoveredDenies,
 ): SessionPatternsSuggestion {
-  const patterns = [
-    ...new Set(
-      commands
-        .map((command) => suggestBashPattern(command))
-        .filter((pattern) => pattern !== ""),
-    ),
-  ];
+  const choices = commands
+    .map((command) => denyAwareBashPattern(command, coveredDenies))
+    .filter((choice) => choice.pattern !== "");
+  const patterns = [...new Set(choices.map((choice) => choice.pattern))];
+  const denies = choices.flatMap((choice) => choice.denies);
   return {
     surface: "bash",
     patterns,
-    label: buildLabel(patterns.join('", "'), "bash"),
+    label: withCoveredDenies(buildLabel(patterns.join('", "'), "bash"), denies),
   };
+}
+
+/** One command's session pattern, and the config denies its arity pattern would cover. */
+function denyAwareBashPattern(
+  command: string,
+  coveredDenies: CoveredDenies,
+): { pattern: string; denies: readonly string[] } {
+  const arityPattern = suggestBashPattern(command);
+  const denies = arityPattern === "" ? [] : coveredDenies(arityPattern);
+  return denies.length === 0
+    ? { pattern: arityPattern, denies }
+    : { pattern: exactBashCommand(command), denies };
+}
+
+/** A session label with the covered config denies named after it, each once. */
+function withCoveredDenies(label: string, denies: readonly string[]): string {
+  if (denies.length === 0) return label;
+  const named = [...new Set(denies)].map((deny) => `"${deny}"`).join(", ");
+  return `${label} (config denies ${named})`;
 }
 
 /**

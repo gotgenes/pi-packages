@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ShellInvocation } from "#src/access-intent/tool-kind";
-import type { ToolPathAccess } from "#src/handlers/gates/tool";
+import type { DenyCoverage, ToolPathAccess } from "#src/handlers/gates/tool";
 import { describeToolGate } from "#src/handlers/gates/tool";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
@@ -548,6 +548,101 @@ describe("describeToolGate", () => {
           { surface: "bash", pattern: "cd sub*" },
           { surface: "bash", pattern: "npm test*" },
         ]);
+      });
+    });
+
+    describe("a bash suggestion that would cover a config deny", () => {
+      /** Reports `systemctl restart trader` as covered by `systemctl restart *`. */
+      function traderDenyCoverage() {
+        return {
+          denyPatternsCoveredBy: vi.fn(
+            (_surface: string, pattern: string): readonly string[] =>
+              pattern === "systemctl restart *"
+                ? ["systemctl restart trader"]
+                : [],
+          ),
+        } satisfies DenyCoverage;
+      }
+
+      it("grants the exact command and names the deny", () => {
+        const command = "systemctl restart nginx";
+        const denyCoverage = traderDenyCoverage();
+        const desc = describeToolGate(
+          makeTcc({ toolName: "bash", input: { command }, agentName: "ops" }),
+          makeCheckResult("ask", { toolName: "bash", source: "bash", command }),
+          makeFormatter(),
+          { denyCoverage },
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "systemctl restart nginx" },
+        ]);
+        expect(desc.promptDetails.sessionLabel).toBe(
+          'Yes, allow bash "systemctl restart nginx" for this session (config denies "systemctl restart trader")',
+        );
+        expect(denyCoverage.denyPatternsCoveredBy).toHaveBeenCalledWith(
+          "bash",
+          "systemctl restart *",
+          "ops",
+        );
+      });
+
+      it("grants the exact command only for the chain unit whose pattern covers it", () => {
+        const desc = describeToolGate(
+          makeTcc({
+            toolName: "bash",
+            input: { command: "npm test && systemctl restart nginx" },
+          }),
+          makeCheckResult("ask", {
+            toolName: "bash",
+            source: "bash",
+            command: "npm test",
+            askingUnits: [
+              { command: "npm test" },
+              { command: "systemctl restart nginx" },
+            ],
+          }),
+          makeFormatter(),
+          { denyCoverage: traderDenyCoverage() },
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "npm test*" },
+          { surface: "bash", pattern: "systemctl restart nginx" },
+        ]);
+        expect(desc.promptDetails.sessionLabel).toBe(
+          'Yes, allow bash "npm test*", "systemctl restart nginx" for this session (config denies "systemctl restart trader")',
+        );
+      });
+
+      it("keeps the arity pattern when no deny coverage is given", () => {
+        const command = "systemctl restart nginx";
+        const desc = describeToolGate(
+          makeTcc({ toolName: "bash", input: { command } }),
+          makeCheckResult("ask", { toolName: "bash", source: "bash", command }),
+          makeFormatter(),
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "bash", pattern: "systemctl restart *" },
+        ]);
+      });
+
+      it("leaves an mcp suggestion to its own pattern", () => {
+        const denyCoverage = {
+          denyPatternsCoveredBy: vi.fn((): readonly string[] => ["exa:delete"]),
+        } satisfies DenyCoverage;
+        const desc = describeToolGate(
+          makeTcc({ toolName: "mcp", input: { tool: "exa:search" } }),
+          makeCheckResult("ask", {
+            toolName: "mcp",
+            source: "mcp",
+            target: "exa:search",
+          }),
+          makeFormatter(),
+          { denyCoverage },
+        );
+        expect(desc.sessionApproval?.grants).toStrictEqual([
+          { surface: "mcp", pattern: "exa:*" },
+        ]);
+        expect(denyCoverage.denyPatternsCoveredBy).not.toHaveBeenCalled();
       });
     });
   });

@@ -6,9 +6,12 @@ import {
   type ShellInvocation,
 } from "#src/access-intent/tool-kind";
 import {
+  type CoveredDenies,
+  NO_COVERED_DENIES,
   type SessionApprovalSuggestion,
   type SessionPatternsSuggestion,
   suggestBashChainSessionPatterns,
+  suggestBashSessionPattern,
   suggestExactSessionPattern,
   suggestPathSessionPattern,
   suggestSessionPattern,
@@ -118,12 +121,20 @@ function valueSessionOption(
   toolName: string,
   gateSurface: string,
   check: PermissionCheckResult,
+  coveredDenies: CoveredDenies,
 ): SessionOption {
   const askingCommands = check.askingUnits?.map((unit) => unit.command) ?? [];
   if (gateSurface === "bash" && askingCommands.length > 1) {
-    return optionFromPatterns(suggestBashChainSessionPatterns(askingCommands));
+    return optionFromPatterns(
+      suggestBashChainSessionPatterns(askingCommands, coveredDenies),
+    );
   }
-  const suggestion = suggestValueSessionPattern(toolName, gateSurface, check);
+  const suggestion = suggestValueSessionPattern(
+    toolName,
+    gateSurface,
+    check,
+    coveredDenies,
+  );
   return {
     approval: SessionApproval.single(suggestion.surface, suggestion.pattern),
     label: suggestion.label,
@@ -135,20 +146,40 @@ function valueSessionOption(
  *
  * A Pi MCP tool is approved by its own full name, which is one of its `mcp`
  * candidates: exactly the tool asked about, never the wider server prefix the
- * proxy target heuristic would suggest.
+ * proxy target heuristic would suggest. A bash command's suggestion says when
+ * its arity pattern would cover a config deny.
  */
 function suggestValueSessionPattern(
   toolName: string,
   gateSurface: string,
   check: PermissionCheckResult,
+  coveredDenies: CoveredDenies,
 ): SessionApprovalSuggestion {
   if (classifyToolKind(toolName) === "mcp-tool") {
     return suggestExactSessionPattern(gateSurface, toolName.trim());
+  }
+  if (gateSurface === "bash") {
+    return suggestBashSessionPattern(
+      deriveSuggestionValue(gateSurface, check),
+      coveredDenies,
+    );
   }
   return suggestSessionPattern(
     gateSurface,
     deriveSuggestionValue(gateSurface, check),
   );
+}
+
+/**
+ * What the per-tool gate asks of the policy to make a bash session suggestion
+ * deny-aware: the config `deny` patterns a session `pattern` would cover.
+ */
+export interface DenyCoverage {
+  denyPatternsCoveredBy(
+    surface: string,
+    pattern: string,
+    agentName?: string,
+  ): readonly string[];
 }
 
 /** What else the per-tool gate knows about the call, when the pipeline resolved it. */
@@ -157,6 +188,12 @@ interface ToolGateOptions {
   pathAccess?: ToolPathAccess;
   /** The shell invocation, when the tool is native `bash` or an aliased shell tool. */
   shell?: ShellInvocation | null;
+  /**
+   * The policy's deny coverage; absent, no deny is reported covered. A config
+   * deny outranks every session rule regardless, so its absence costs the
+   * label's accuracy, never a bypass.
+   */
+  denyCoverage?: DenyCoverage;
 }
 
 /**
@@ -169,9 +206,17 @@ export function describeToolGate(
   tcc: ToolCallContext,
   check: PermissionCheckResult,
   formatter: ToolPreviewFormatter,
-  { pathAccess, shell }: ToolGateOptions = {},
+  { pathAccess, shell, denyCoverage }: ToolGateOptions = {},
 ): GateDescriptor {
   const gateSurface = gateSurfaceOf(tcc.toolName, shell);
+  const coveredDenies: CoveredDenies = denyCoverage
+    ? (pattern) =>
+        denyCoverage.denyPatternsCoveredBy(
+          "bash",
+          pattern,
+          tcc.agentName ?? undefined,
+        )
+    : NO_COVERED_DENIES;
 
   const permissionLogContext = formatter.getPermissionLogContext(
     check,
@@ -182,7 +227,7 @@ export function describeToolGate(
   // The session approval and label for the "for this session" option.
   const sessionOption = pathAccess
     ? pathSessionOption(gateSurface, pathAccess.approvalPatterns)
-    : valueSessionOption(tcc.toolName, gateSurface, check);
+    : valueSessionOption(tcc.toolName, gateSurface, check, coveredDenies);
 
   const payload = buildToolAskPayload({
     check,

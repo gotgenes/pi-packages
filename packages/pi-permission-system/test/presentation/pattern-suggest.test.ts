@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildDirectionalSessionLabels,
   buildForwardedScopeLabels,
+  type CoveredDenies,
   describeGrantTarget,
+  NO_COVERED_DENIES,
   suggestBashChainSessionPatterns,
   suggestBashPattern,
+  suggestBashSessionPattern,
   suggestMcpPattern,
   suggestPathSessionPattern,
   suggestSessionPattern,
@@ -288,7 +291,12 @@ describe("suggestPathSessionPattern", () => {
 
 describe("suggestBashChainSessionPatterns", () => {
   it("records one pattern per asking unit and names them all", () => {
-    expect(suggestBashChainSessionPatterns(["cd sub", "npm test"])).toEqual({
+    expect(
+      suggestBashChainSessionPatterns(
+        ["cd sub", "npm test"],
+        NO_COVERED_DENIES,
+      ),
+    ).toEqual({
       surface: "bash",
       patterns: ["cd sub*", "npm test*"],
       label: 'Yes, allow bash "cd sub*", "npm test*" for this session',
@@ -296,7 +304,9 @@ describe("suggestBashChainSessionPatterns", () => {
   });
 
   it("records a pattern two units share once, under the single-unit label", () => {
-    expect(suggestBashChainSessionPatterns(["echo a", "echo b"])).toEqual({
+    expect(
+      suggestBashChainSessionPatterns(["echo a", "echo b"], NO_COVERED_DENIES),
+    ).toEqual({
       surface: "bash",
       patterns: ["echo *"],
       label: suggestSessionPattern("bash", "echo a").label,
@@ -305,11 +315,117 @@ describe("suggestBashChainSessionPatterns", () => {
 
   it("drops a unit that suggests no pattern", () => {
     expect(
-      suggestBashChainSessionPatterns(["# just a comment", "npm test"]),
+      suggestBashChainSessionPatterns(
+        ["# just a comment", "npm test"],
+        NO_COVERED_DENIES,
+      ),
     ).toEqual({
       surface: "bash",
       patterns: ["npm test*"],
       label: 'Yes, allow bash "npm test*" for this session',
+    });
+  });
+});
+
+describe("deny-aware bash session suggestions", () => {
+  /** A lookup reporting `denies` for exactly the patterns named in `covers`. */
+  function covering(covers: Record<string, readonly string[]>): CoveredDenies {
+    return (pattern) => covers[pattern] ?? [];
+  }
+
+  describe("suggestBashSessionPattern", () => {
+    it("keeps the arity pattern when it covers no deny", () => {
+      expect(
+        suggestBashSessionPattern("systemctl restart nginx", NO_COVERED_DENIES),
+      ).toEqual({
+        surface: "bash",
+        pattern: "systemctl restart *",
+        label: 'Yes, allow bash "systemctl restart *" for this session',
+      });
+    });
+
+    it("grants the exact command and names the deny the arity pattern would cover", () => {
+      expect(
+        suggestBashSessionPattern(
+          "systemctl restart nginx",
+          covering({ "systemctl restart *": ["systemctl restart trader"] }),
+        ),
+      ).toEqual({
+        surface: "bash",
+        pattern: "systemctl restart nginx",
+        label:
+          'Yes, allow bash "systemctl restart nginx" for this session (config denies "systemctl restart trader")',
+      });
+    });
+
+    it("names every covered deny once, in the order reported", () => {
+      expect(
+        suggestBashSessionPattern(
+          "rm -rf build",
+          covering({ "rm *": ["rm -rf /srv/*", "rm -rf /", "rm -rf /srv/*"] }),
+        ).label,
+      ).toBe(
+        'Yes, allow bash "rm -rf build" for this session (config denies "rm -rf /srv/*", "rm -rf /")',
+      );
+    });
+
+    it("keeps the pattern and still names the deny when the exact command is the pattern", () => {
+      expect(
+        suggestBashSessionPattern("reboot", covering({ reboot: ["reboot"] })),
+      ).toEqual({
+        surface: "bash",
+        pattern: "reboot",
+        label:
+          'Yes, allow bash "reboot" for this session (config denies "reboot")',
+      });
+    });
+
+    it("grants an exact command holding a wildcard verbatim, which is still a glob", () => {
+      expect(
+        suggestBashSessionPattern(
+          "rm -rf build/*",
+          covering({ "rm *": ["rm -rf /srv/*"] }),
+        ).pattern,
+      ).toBe("rm -rf build/*");
+    });
+
+    it("grants the command without a leading comment line", () => {
+      expect(
+        suggestBashSessionPattern(
+          "# restart the web tier\nsystemctl restart nginx",
+          covering({ "systemctl restart *": ["systemctl restart trader"] }),
+        ).pattern,
+      ).toBe("systemctl restart nginx");
+    });
+  });
+
+  describe("suggestBashChainSessionPatterns", () => {
+    it("falls back to the exact command only for the unit whose pattern covers a deny", () => {
+      expect(
+        suggestBashChainSessionPatterns(
+          ["git status --short", "rm -rf build"],
+          covering({ "rm *": ["rm -rf /srv/*"] }),
+        ),
+      ).toEqual({
+        surface: "bash",
+        patterns: ["git status *", "rm -rf build"],
+        label:
+          'Yes, allow bash "git status *", "rm -rf build" for this session (config denies "rm -rf /srv/*")',
+      });
+    });
+
+    it("deduplicates after each unit's choice, so two exact units stay apart", () => {
+      expect(
+        suggestBashChainSessionPatterns(
+          ["rm a", "rm b"],
+          covering({ "rm *": ["rm -rf /srv/*"] }),
+        ),
+      ).toEqual({
+        surface: "bash",
+        patterns: ["rm a", "rm b"],
+        label:
+          'Yes, allow bash "rm a", "rm b" for this session (config denies "rm -rf /srv/*")',
+      });
     });
   });
 });
