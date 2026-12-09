@@ -377,6 +377,29 @@ describe("PermissionResolver", () => {
     });
   });
 
+  describe("denyPatternsCoveredBy", () => {
+    it("delegates to permissionManager.denyPatternsCoveredBy", () => {
+      const pm = makePermissionManager();
+      vi.mocked(pm.denyPatternsCoveredBy).mockReturnValue([
+        "systemctl restart trader",
+      ]);
+      const { resolver } = makeResolver(pm);
+
+      const result = resolver.denyPatternsCoveredBy(
+        "bash",
+        "systemctl restart *",
+        "ops",
+      );
+
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledWith(
+        "bash",
+        "systemctl restart *",
+        "ops",
+      );
+      expect(result).toEqual(["systemctl restart trader"]);
+    });
+  });
+
   describe("resolve — surface-family fold", () => {
     /** A manager whose verdict is keyed by the surface it is asked about. */
     function makeSurfaceKeyedManager(

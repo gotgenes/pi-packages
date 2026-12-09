@@ -115,6 +115,9 @@ export function makeFakePermissionManager() {
     isToolFullyDenied: vi
       .fn<(toolName: string, agentName?: string) => boolean>()
       .mockReturnValue(false),
+    denyPatternsCoveredBy: vi.fn(
+      (_surface: string, _pattern: string, _agentName?: string): string[] => [],
+    ),
     getPolicyIssues: vi.fn((): string[] => []),
   };
 }

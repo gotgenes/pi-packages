@@ -1,7 +1,9 @@
+import { homedir } from "node:os";
 import { describe, expect, test } from "vitest";
 import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
 import type { Rule, Ruleset } from "#src/policy/rule";
 import {
+  denyPatternsCoveredBy,
   evaluate,
   evaluateAnyValue,
   evaluateMostRestrictive,
@@ -639,6 +641,95 @@ describe("evaluateWithSessionLayer", () => {
     expect(
       evaluateWithSessionLayer("bash", values, composed, [], posixPathFlavor),
     ).toEqual(evaluateAnyValue("bash", values, composed, posixPathFlavor));
+  });
+});
+
+describe("denyPatternsCoveredBy", () => {
+  const bashAsk = rule("bash", "*", "ask");
+
+  describe("a session pattern against one config deny", () => {
+    test.each([
+      ["systemctl restart *", "systemctl restart trader", true],
+      ["rm *", "rm -rf /srv/*", true],
+      ["git push *", "git push --force *", true],
+      ["docker rm *", "docker rm db", true],
+      ["sudo systemctl restart *", "sudo systemctl restart trader", true],
+      ["git push *", "* --force *", false],
+      ["npm run build*", "npm publish", false],
+    ])("%s against deny %s covers it: %s", (pattern, deny, covered) => {
+      expect(
+        denyPatternsCoveredBy(
+          "bash",
+          pattern,
+          [bashAsk, rule("bash", deny, "deny")],
+          posixPathFlavor,
+        ),
+      ).toEqual(covered ? [deny] : []);
+    });
+  });
+
+  test("does not report a deny a later allow shadows", () => {
+    expect(
+      denyPatternsCoveredBy(
+        "bash",
+        "git push *",
+        [
+          bashAsk,
+          rule("bash", "git push --force *", "deny"),
+          rule("bash", "git push *", "allow"),
+        ],
+        posixPathFlavor,
+      ),
+    ).toEqual([]);
+  });
+
+  test("probes a home-prefixed deny by its expanded value", () => {
+    expect(
+      denyPatternsCoveredBy(
+        "path_write",
+        `${homedir()}/*`,
+        [rule("path_write", "~/secrets/*", "deny")],
+        posixPathFlavor,
+      ),
+    ).toEqual(["~/secrets/*"]);
+  });
+
+  test("does not report a deny on another surface", () => {
+    expect(
+      denyPatternsCoveredBy(
+        "bash",
+        "rm *",
+        [bashAsk, rule("read", "rm -rf /srv/*", "deny")],
+        posixPathFlavor,
+      ),
+    ).toEqual([]);
+  });
+
+  test("does not report a covered rule that is not a deny", () => {
+    expect(
+      denyPatternsCoveredBy(
+        "bash",
+        "rm *",
+        [bashAsk, rule("bash", "rm -rf /srv/*", "ask")],
+        posixPathFlavor,
+      ),
+    ).toEqual([]);
+  });
+
+  test("reports every covered deny once, in rule order", () => {
+    expect(
+      denyPatternsCoveredBy(
+        "bash",
+        "rm *",
+        [
+          bashAsk,
+          rule("bash", "rm -rf /srv/*", "deny"),
+          rule("bash", "rm -rf /", "deny"),
+          rule("bash", "rm -rf /srv/*", "deny"),
+        ],
+        posixPathFlavor,
+      ),
+    ).toEqual(["rm -rf /srv/*", "rm -rf /"]);
   });
 });
 

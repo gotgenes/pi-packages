@@ -23,6 +23,7 @@ import { type PathFlavor, posixPathFlavor } from "#src/path/path-flavor";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 import {
   type ConfigRule,
+  denyPatternsCoveredBy,
   evaluate,
   evaluateAnyValue,
   evaluateWithSessionLayer,
@@ -89,6 +90,11 @@ export interface ScopedPermissionManager {
   ): PermissionCheckResult;
   getToolPermission(toolName: string, agentName?: string): PermissionState;
   isToolFullyDenied(toolName: string, agentName?: string): boolean;
+  denyPatternsCoveredBy(
+    surface: string,
+    pattern: string,
+    agentName?: string,
+  ): string[];
   getPolicyIssues(agentName?: string): string[];
 }
 
@@ -282,6 +288,20 @@ export class PermissionManager implements ScopedPermissionManager {
       return this.resolvePiMcpTool(name, composedRules) === "deny";
     }
     return isSurfaceFullyDenied(name, composedRules, this.flavor);
+  }
+
+  /**
+   * The config `deny` patterns on `surface` that a session `pattern` would
+   * cover, under the composed policy for `agentName` (see
+   * {@link denyPatternsCoveredBy}).
+   */
+  denyPatternsCoveredBy(
+    surface: string,
+    pattern: string,
+    agentName?: string,
+  ): string[] {
+    const { composedRules } = this.resolvePermissions(agentName);
+    return denyPatternsCoveredBy(surface, pattern, composedRules, this.flavor);
   }
 
   /**

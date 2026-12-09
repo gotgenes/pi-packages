@@ -1817,6 +1817,38 @@ permission:
       });
     });
 
+    describe("the denies a session pattern would cover", () => {
+      const manager = createInMemoryManager([
+        {
+          name: "global",
+          config: {
+            permission: {
+              bash: { "*": "ask", "systemctl restart trader": "deny" },
+            },
+          },
+          floorsWhenInvalid: false,
+        },
+        {
+          name: "agent",
+          config: { permission: { bash: { "systemctl restart db": "deny" } } },
+          floorsWhenInvalid: true,
+          agentName: "ops",
+        },
+      ]);
+
+      it("reads the composed denies of the session with no agent", () => {
+        expect(
+          manager.denyPatternsCoveredBy("bash", "systemctl restart *"),
+        ).toEqual(["systemctl restart trader"]);
+      });
+
+      it("adds the denies of the agent named", () => {
+        expect(
+          manager.denyPatternsCoveredBy("bash", "systemctl restart *", "ops"),
+        ).toEqual(["systemctl restart trader", "systemctl restart db"]);
+      });
+    });
+
     describe("over a config rule", () => {
       it("a universal deny outranks a session rule", () => {
         const manager = createInMemoryGlobalManager({

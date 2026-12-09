@@ -25,6 +25,22 @@ export interface ScopedPermissionResolver {
 }
 
 /**
+ * What the per-tool gate asks of the policy to make a bash session suggestion
+ * deny-aware: the config `deny` patterns a session `pattern` would cover.
+ *
+ * A separate role from {@link ScopedPermissionResolver}, which stays
+ * single-method so a fixture cannot stub one resolution method and forget
+ * another.
+ */
+export interface DenyCoverage {
+  denyPatternsCoveredBy(
+    surface: string,
+    pattern: string,
+    agentName?: string,
+  ): readonly string[];
+}
+
+/**
  * Reduce a gate-emitted {@link AccessIntent} to the string-based
  * {@link ResolvedAccessIntent} the manager consumes.
  *
@@ -65,7 +81,11 @@ function toResolvedIntent(
  * - `sessionRules` — narrowed to `getRuleset` (ISP: the resolver only reads, never records)
  */
 export class PermissionResolver
-  implements ScopedPermissionResolver, SkillPermissionChecker, PolicyIssueSource
+  implements
+    ScopedPermissionResolver,
+    DenyCoverage,
+    SkillPermissionChecker,
+    PolicyIssueSource
 {
   constructor(
     private readonly permissionManager: ScopedPermissionManager,
@@ -138,6 +158,19 @@ export class PermissionResolver
 
   isToolFullyDenied(toolName: string, agentName?: string): boolean {
     return this.permissionManager.isToolFullyDenied(toolName, agentName);
+  }
+
+  /** The config `deny` patterns a session `pattern` would cover. */
+  denyPatternsCoveredBy(
+    surface: string,
+    pattern: string,
+    agentName?: string,
+  ): string[] {
+    return this.permissionManager.denyPatternsCoveredBy(
+      surface,
+      pattern,
+      agentName,
+    );
   }
 
   getPolicyIssues(agentName?: string): string[] {

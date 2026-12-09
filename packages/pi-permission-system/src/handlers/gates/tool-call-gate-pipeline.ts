@@ -9,7 +9,10 @@ import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
-import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
+import type {
+  DenyCoverage,
+  ScopedPermissionResolver,
+} from "#src/policy/permission-resolver";
 import type { ToolAccessExtractorLookup } from "#src/tool-input/tool-access-extractor-registry";
 import type { ToolInputFormatterLookup } from "#src/tool-input/tool-input-formatter-registry";
 import {
@@ -66,6 +69,8 @@ interface ToolCallGatePipelineOptions {
   formatters?: ToolInputFormatterLookup;
   /** Extractors other extensions registered for their tools' paths. */
   extractors?: ToolAccessExtractorLookup;
+  /** The policy's deny coverage, for the per-tool gate's bash suggestion. */
+  denyCoverage?: DenyCoverage;
 }
 
 /**
@@ -153,6 +158,7 @@ export class ToolCallGatePipeline {
         const toolDescriptor = describeToolGate(tcc, toolCheck, formatter, {
           pathAccess,
           shell,
+          denyCoverage: this.options.denyCoverage,
         });
         toolDescriptor.preCheck = toolCheck;
         return toolDescriptor;

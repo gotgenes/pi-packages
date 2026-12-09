@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ShellInvocation } from "#src/access-intent/tool-kind";
-import type { DenyCoverage, ToolPathAccess } from "#src/handlers/gates/tool";
+import type { ToolPathAccess } from "#src/handlers/gates/tool";
 import { describeToolGate } from "#src/handlers/gates/tool";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
+import type { DenyCoverage } from "#src/policy/permission-resolver";
 import {
   TOOL_INPUT_PREVIEW_MAX_LENGTH,
   TOOL_TEXT_SUMMARY_MAX_LENGTH,

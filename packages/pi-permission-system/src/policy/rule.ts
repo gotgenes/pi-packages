@@ -185,19 +185,61 @@ export function isSurfaceFullyDenied(
 /**
  * The representative values {@link isSurfaceFullyDenied} probes: the catch-all,
  * plus every pattern configured on a rule whose surface reaches `surface`.
- *
- * Each pattern is home-expanded because {@link compileWildcardPattern} expands
- * the *pattern* side only; an unexpanded `~/notes/*` probe would fail to match
- * its own rule and report the surface denied.
  */
 function probeValuesForSurface(surface: string, rules: Ruleset): Set<string> {
   const values = new Set<string>(["*"]);
   for (const rule of rules) {
     if (wildcardMatch(rule.surface, surface)) {
-      values.add(expandHomePath(rule.pattern));
+      values.add(probeValueOf(rule));
     }
   }
   return values;
+}
+
+/**
+ * A rule's pattern taken as a representative value.
+ *
+ * Home-expanded because {@link compileWildcardPattern} expands the *pattern*
+ * side only; an unexpanded `~/notes/*` probe would fail to match its own rule.
+ */
+function probeValueOf(rule: Rule): string {
+  return expandHomePath(rule.pattern);
+}
+
+/**
+ * The `deny` patterns on `surface` that a session `pattern` would cover, so a
+ * suggestion can say so before it is offered (ADR 0016 §7).
+ *
+ * Each deny rule's pattern is probed as a value, the technique
+ * {@link isSurfaceFullyDenied} uses: it is covered when `pattern` matches it
+ * and `rules` still resolve it to `deny`, so a deny a later rule shadows is not
+ * reported. Returned in rule order, each pattern once.
+ *
+ * An approximation, not a decision procedure: a deny whose pattern leads with a
+ * wildcard (`* --force *`) is not matched by a literal-led session pattern, and
+ * goes unreported. The deny outranks the session layer regardless.
+ */
+export function denyPatternsCoveredBy(
+  surface: string,
+  pattern: string,
+  rules: Ruleset,
+  flavor: PathFlavor,
+): string[] {
+  const matchOptions = pathMatchOptions(surface, flavor);
+  const covered = new Set<string>();
+  for (const rule of rules) {
+    if (rule.action !== "deny" || !wildcardMatch(rule.surface, surface)) {
+      continue;
+    }
+    const value = probeValueOf(rule);
+    if (
+      wildcardMatch(pattern, value, matchOptions) &&
+      evaluate(surface, value, rules, flavor).action === "deny"
+    ) {
+      covered.add(rule.pattern);
+    }
+  }
+  return [...covered];
 }
 
 /**

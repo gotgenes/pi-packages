@@ -5,6 +5,7 @@ import {
   classifyToolKind,
   type ShellInvocation,
 } from "#src/access-intent/tool-kind";
+import type { DenyCoverage } from "#src/policy/permission-resolver";
 import {
   type CoveredDenies,
   NO_COVERED_DENIES,
@@ -168,18 +169,6 @@ function suggestValueSessionPattern(
     gateSurface,
     deriveSuggestionValue(gateSurface, check),
   );
-}
-
-/**
- * What the per-tool gate asks of the policy to make a bash session suggestion
- * deny-aware: the config `deny` patterns a session `pattern` would cover.
- */
-export interface DenyCoverage {
-  denyPatternsCoveredBy(
-    surface: string,
-    pattern: string,
-    agentName?: string,
-  ): readonly string[];
 }
 
 /** What else the per-tool gate knows about the call, when the pipeline resolved it. */

@@ -1442,6 +1442,51 @@ describe("runtime knobs take effect at the next tool call", () => {
   });
 });
 
+describe("the bash session suggestion reads the policy's denies", () => {
+  // The gate's deny-aware suggestion needs the policy, which only the
+  // composition root hands the pipeline; a unit test of the gate passes its own.
+  it("offers the exact command and names the deny its arity pattern would cover", async () => {
+    writeGlobalConfig({
+      permission: {
+        bash: { "*": "ask", "systemctl restart trader": "deny" },
+      },
+    });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-deny-aware-cwd-"));
+    const pi = makeFakePi({ toolNames: ["bash"] });
+    bootExtension(pi);
+    const offered: string[][] = [];
+    const ctx = makeBaseCtx(cwd, "ui-session", {
+      select: async (_title: string, options: string[]) => {
+        offered.push(options);
+        return "No";
+      },
+    });
+    await fireSessionStart(pi, ctx);
+
+    await pi.fire(
+      "tool_call",
+      {
+        toolName: "bash",
+        toolCallId: "restart-1",
+        input: { command: "systemctl restart nginx" },
+      },
+      ctx,
+    );
+
+    expect(offered).toEqual([
+      [
+        "Yes",
+        'Yes, allow bash "systemctl restart nginx" for this session (config denies "systemctl restart trader")',
+        "No",
+        "No, provide reason",
+      ],
+    ]);
+
+    await pi.fire("session_shutdown");
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
 describe("the nothing-on-disk license reaches the delegation envelope", () => {
   // End to end through the bash gate, the escalation, the chain, and the
   // envelope: an allowing link is honored on a bash external_directory ask only

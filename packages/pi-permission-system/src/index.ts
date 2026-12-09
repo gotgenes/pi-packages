@@ -411,6 +411,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       accessExtractorRegistry,
       ancestorNodes,
     ),
+    denyCoverage: resolver,
   });
   const skillInputGatePipeline = new SkillInputGatePipeline(resolver);
   const gates = new PermissionGateHandler(
