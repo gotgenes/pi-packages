@@ -1295,6 +1295,12 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   [#1124]'s design could not be stated until its words were chosen, and the choice replaces the published `origin` string, so [#1124] gains a hard dependency on it and becomes `feat!:`.
 - [#1166] — filed by [#1124]'s planning; out of scope for the roadmap (operator decision).
   A review-log record's session is where a decision was made, a fact ADR 0016 K5 does not cover, so it ships on its own schedule.
+- [#1172] — filed by [#1120]'s planning; becomes a new step after [#1120] (operator decision).
+  ADR 0016 §7's deny-aware suggestions reach the path-family surfaces, reusing the probe [#1120] adds; [#1120] scoped its first cut to `bash`.
+- [#1173] — filed by [#1120]'s planning; deferred to a later phase with the one-MCP-call-identity group ([#1014]) (operator decision).
+  The MCP half needs the call's most specific candidate and a probe across its spellings, which is that group's question; a config `deny` already outranks the session layer meanwhile.
+- [#1174] — filed by [#1120]'s planning; becomes a new step after [#1120] (operator decision).
+  A link's `allow_units` narrowing rebuilds the remaining units' session patterns without the deny probe, [#1120]'s own residual on the same suggestion path.
 
 #### Deferred tidyings swept
 
@@ -1607,6 +1613,31 @@ Release: independent
 
 Release: independent
 
+#### [#1172] Path-family session suggestions say when they cover a config deny
+
+**Cause:** a path ask's directory-level session suggestion is built without reading the config denies it would cover, and the directional label is rebuilt from the grants in the authorizer, so it cannot name one (ADR 0016 §7).
+
+- **Smell:** Category C (a suggestion built without reading the denies it would cover).
+- **Target:** `src/handlers/gates/` (the four path gates and the per-tool gate's path branch), `src/authority/local-user-authorizer.ts` (the directional labels), `src/presentation/pattern-suggest.ts`.
+- **Hard dependency:** [#1120].
+  It adds the `denyPatternsCoveredBy` probe and the bash label this step extends.
+- **Outcome:** a path session suggestion that would cover a config deny names it and defaults to the exact path.
+- **Commit type:** `feat:`.
+
+Release: independent
+
+#### [#1174] A narrowed bash chain ask keeps the gate's deny-aware session patterns
+
+**Cause:** `narrowAsk` re-derives the remaining units' session patterns from command text, on a node that may not hold the child's rules, so a narrowed ask drops the deny-aware choice the gate made.
+
+- **Smell:** Category C (a child-fixed choice recomputed downstream).
+- **Target:** `src/authority/ask-narrowing.ts`, possibly `AskingBashUnit` (`src/types.ts`) and the forwarded-request reader.
+- **Hard dependency:** [#1120].
+- **Outcome:** a narrowed ask grants, for each remaining unit, the pattern the gate chose, and its label still names the covered denies.
+- **Commit type:** `fix:`.
+
+Release: independent
+
 #### [#1164] A deny on a wrapper's executed command denies the wrapper
 
 **Cause:** a wrapper's executed command is never a command unit, and `resolveCommandUnit` checks it only when the wrapper's own rule allows and an exemption holds, so a `deny` on it never reaches the fold.
@@ -1748,6 +1779,8 @@ flowchart TD
     S1165["✅ #1165<br/>Domain vocabulary"]
     S1124["✅ #1124<br/>Channel attribution"]
     S1120["#1120<br/>Config deny outranks session"]
+    S1172["#1172<br/>Path suggestions name denies"]
+    S1174["#1174<br/>Narrowed asks keep deny-aware patterns"]
     S1164["#1164<br/>Wrapper's executed command denies"]
     S1123["#1123<br/>Save from the prompt"]
     S1127["#1127<br/>Strict frontmatter block"]
@@ -1766,6 +1799,8 @@ flowchart TD
     S1118 --> S1121
     S1122 --> S1121
     S1120 --> S1103
+    S1120 --> S1172
+    S1120 --> S1174
     S1165 --> S1124
 
     S1133 -.soft.-> S1134
@@ -1788,7 +1823,7 @@ flowchart TD
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
-- **Track D — the session layer:** [#1120] → [#1103].
+- **Track D — the session layer:** [#1120] → [#1103], [#1172], [#1174].
   Owns `src/session/session-rules.ts` and `src/presentation/pattern-suggest.ts`; [#1120] edits `PermissionManager.check`, which [#1108] and [#1119] also touch.
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
@@ -1960,3 +1995,6 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1164]: https://github.com/gotgenes/pi-packages/issues/1164
 [#1165]: https://github.com/gotgenes/pi-packages/issues/1165
 [#1166]: https://github.com/gotgenes/pi-packages/issues/1166
+[#1172]: https://github.com/gotgenes/pi-packages/issues/1172
+[#1173]: https://github.com/gotgenes/pi-packages/issues/1173
+[#1174]: https://github.com/gotgenes/pi-packages/issues/1174
