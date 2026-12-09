@@ -326,18 +326,18 @@ export class PermissionManager implements ScopedPermissionManager {
     const fullRules: Ruleset = sessionRules?.length
       ? [...composedRules, ...sessionRules]
       : composedRules;
+    const resolveMatch = (surface: string, values: string[]): RuleMatch =>
+      evaluateAnyValue(surface, values, fullRules, this.flavor);
 
     if (intent.kind === "path-values") {
       const lookupValues =
         intent.values.length > 0 ? [...intent.values] : ["*"];
-      return buildCheckResult(
+      return shapeCheckResult(
+        resolveMatch(intent.surface, lookupValues),
         intent.surface,
-        lookupValues,
         {},
         intent.surface,
         intent.surface,
-        fullRules,
-        this.flavor,
       );
     }
 
@@ -346,21 +346,20 @@ export class PermissionManager implements ScopedPermissionManager {
         intent.command,
         intent.spellings,
       );
-      const { result, matchedValue } = evaluateCheck(
+      const match = resolveMatch(surface, values);
+      const result = shapeCheckResult(
+        match,
         surface,
-        values,
         resultExtras,
         surface,
         surface,
-        fullRules,
-        this.flavor,
       );
       // `values[0]` is the unit as typed, and the evaluator reports the first
       // value the winning rule matches, so any other value is a spelling the
       // typed text did not match.
-      return matchedValue === values[0]
+      return match.value === values[0]
         ? result
-        : { ...result, matchedSpelling: matchedValue };
+        : { ...result, matchedSpelling: match.value };
     }
 
     // kind === "tool"
@@ -370,61 +369,33 @@ export class PermissionManager implements ScopedPermissionManager {
       intent.input,
       this.loader.getConfiguredMcpServerNames(),
     );
-    return buildCheckResult(
+    return shapeCheckResult(
+      resolveMatch(surface, values),
       surface,
-      values,
       resultExtras,
       toolName,
       intent.surface,
-      fullRules,
-      this.flavor,
     );
   }
 }
 
+/** The rule that decided a check, and the candidate value it was reported under. */
+type RuleMatch = { rule: Rule; value: string };
+
 /**
- * Evaluate a normalized surface/values triple and shape the result.
+ * Shape the rule that decided a check into its result.
  *
  * Every surface resolves through {@link evaluateAnyValue}, so a rule's position
- * in the config decides and the candidate list only determines which name the
- * decision is reported under. Shared by the `"tool"` and `"path-values"`
- * branches of {@link PermissionManager.check}.
+ * decides and the candidate list only determines which name the decision is
+ * reported under. Shared by every branch of {@link PermissionManager.check}.
  */
-function buildCheckResult(
+function shapeCheckResult(
+  { rule, value }: RuleMatch,
   surface: string,
-  values: string[],
   resultExtras: Record<string, unknown>,
   normalizedToolName: string,
   toolName: string,
-  fullRules: Ruleset,
-  flavor: PathFlavor,
 ): PermissionCheckResult {
-  return evaluateCheck(
-    surface,
-    values,
-    resultExtras,
-    normalizedToolName,
-    toolName,
-    fullRules,
-    flavor,
-  ).result;
-}
-
-/**
- * {@link buildCheckResult}, plus the candidate value the decision was reported
- * under — for a caller that knows what that value means on its own surface.
- */
-function evaluateCheck(
-  surface: string,
-  values: string[],
-  resultExtras: Record<string, unknown>,
-  normalizedToolName: string,
-  toolName: string,
-  fullRules: Ruleset,
-  flavor: PathFlavor,
-): { result: PermissionCheckResult; matchedValue: string } {
-  const { rule, value } = evaluateAnyValue(surface, values, fullRules, flavor);
-
   // For MCP, replace the normalizer's fallback target with the actual
   // matched candidate value so PermissionCheckResult.target is accurate.
   const extras =
@@ -433,20 +404,17 @@ function evaluateCheck(
       : resultExtras;
 
   return {
-    result: {
-      toolName,
-      state: rule.action,
-      reason: rule.reason,
-      matchedPattern:
-        rule.origin.layer === "config" || rule.origin.layer === "session"
-          ? rule.pattern
-          : undefined,
-      source: deriveSource(rule, normalizedToolName),
-      origin: rule.origin,
-      ...(rule.floor === undefined ? {} : { ruleFloor: rule.floor }),
-      ...extras,
-    },
-    matchedValue: value,
+    toolName,
+    state: rule.action,
+    reason: rule.reason,
+    matchedPattern:
+      rule.origin.layer === "config" || rule.origin.layer === "session"
+        ? rule.pattern
+        : undefined,
+    source: deriveSource(rule, normalizedToolName),
+    origin: rule.origin,
+    ...(rule.floor === undefined ? {} : { ruleFloor: rule.floor }),
+    ...extras,
   };
 }
 
