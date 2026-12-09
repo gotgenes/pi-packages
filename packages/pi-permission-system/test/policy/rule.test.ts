@@ -17,6 +17,16 @@ const ANY_CONFIG_ORIGIN = {
   origin: { layer: "config", scope: "global", file: "/global.json" },
 } as const satisfies Pick<Rule, "origin">;
 
+/** A fixture rule; a config rule unless `origin` says otherwise. */
+function rule(
+  surface: string,
+  pattern: string,
+  action: Rule["action"],
+  origin: Rule["origin"] = ANY_CONFIG_ORIGIN.origin,
+): Rule {
+  return { surface, pattern, action, origin };
+}
+
 describe("evaluate", () => {
   const allowBashGit: Rule = {
     surface: "bash",
@@ -700,14 +710,6 @@ describe("floorAllowsToAsk", () => {
 });
 
 describe("isSurfaceFullyDenied", () => {
-  function rule(
-    surface: string,
-    pattern: string,
-    action: Rule["action"],
-  ): Rule {
-    return { surface, pattern, action, ...ANY_CONFIG_ORIGIN };
-  }
-
   const denyBashAll = rule("bash", "*", "deny");
   const askBashGit = rule("bash", "git *", "ask");
   const universalDeny = rule("*", "*", "deny");
