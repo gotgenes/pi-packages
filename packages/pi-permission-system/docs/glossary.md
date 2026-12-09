@@ -119,7 +119,7 @@ Each rule records its layer as the `layer` of its [rule origin](#rule-origin).
 
 Every [policy](#policy) in [layer](#layer) order, for one agent at one moment: the agent running decides which agent policies join, and session grants accumulate as the session goes on.
 It includes rewrites: while a [fail-closed floor](#fail-closed-floor) applies, it holds the floored rules in place of the rules as written.
-Evaluation is [last-match-wins](#last-match-wins), so a later layer overrides an earlier one.
+Evaluation is [last-match-wins](#last-match-wins), so a later layer overrides an earlier one, except that the session layer never overrides a `deny` from the layers before it.
 The code holds it as a `Ruleset`, an ordered list of rules.
 See [Composed ruleset](architecture/architecture.md#composed-ruleset).
 
@@ -168,7 +168,8 @@ A rule in the session policy, created when a human answers "for this session" at
 The grant is made in one of three places: at this node's own prompt; at another session's prompt, for an ask this node [forwarded](#forwarding), recorded here when the answer comes back; or at this node's prompt while serving a subagent's forwarded ask, for the whole serving session ([ADR 0006](decisions/0006-forwarded-grant-scope-selection.md)).
 Its [rule origin](#rule-origin) names which, as `grantedBy`: `prompt`, `forwarded`, or `serving`.
 It is held in memory, in the session [layer](#layer) after every config rule, and cleared when the session ends.
-For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`).
+It ranks below every config `deny`: a `deny` the rest of the composed policy resolves to is final, whatever session rule also matches ([ADR 0016](decisions/0016-policy-channels.md) §7).
+For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`), unless that pattern would cover a config `deny`; then the suggestion is the exact command, and the prompt names the deny.
 See [docs/session-approvals.md](session-approvals.md).
 
 ### Auto-approve

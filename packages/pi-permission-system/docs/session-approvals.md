@@ -13,6 +13,9 @@ A file-access ask adds a fifth option — see [Grant direction](#grant-direction
 
 Session approvals are ephemeral — they are never persisted to disk and are cleared on `session_shutdown`.
 
+A session approval never overrides a config `deny`.
+When the config denies a value, that `deny` is final, whatever session rule also matches it ([ADR 0016](decisions/0016-policy-channels.md) §7).
+
 ## Grant Direction
 
 The `path` and `external_directory` surfaces carry a read/write axis, and the two directions are independent permissions rather than tiers: a write grant does not imply a read.
@@ -86,6 +89,25 @@ A forwarded chain's whole-session scope names the same patterns.
 
 An [authorizer link](configuration.md#authorizer-chain--case-by-case-decision-links) can settle some commands of a chain itself (`allow_units`).
 The prompt then names only the commands still undecided, and its session option grants only their patterns.
+Those patterns are the arity patterns, without the check in [When a suggestion would cover a deny](#when-a-suggestion-would-cover-a-deny), because the link may run on a serving node that does not hold the requesting session's rules.
+
+### When a suggestion would cover a deny
+
+Before a bash session option is offered, its arity pattern is checked against the config `deny` rules on the `bash` surface.
+When the pattern would cover one, the option grants the exact command instead, and its label names the deny:
+
+```text
+// config: "bash": { "*": "ask", "systemctl restart trader": "deny" }
+(s) Yes, allow bash "systemctl restart nginx" for this session (config denies "systemctl restart trader")
+```
+
+In a chain, only the command whose pattern would cover a deny falls back to its exact text.
+The deny holds either way; the check only keeps the option from claiming a reach it does not have.
+
+The check takes each deny's pattern as a value, so a deny that starts with a wildcard (`* --force *`) is not seen.
+For a forwarded ask, it reads the requesting session's denies, not the serving session's.
+The exact command is still a pattern: a `*` or `?` in it matches as a wildcard.
+Path, `mcp`, and skill suggestions are not checked yet.
 
 ## Bash Arity Table
 
