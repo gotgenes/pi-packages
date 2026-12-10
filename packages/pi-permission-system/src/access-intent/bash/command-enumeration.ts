@@ -751,14 +751,7 @@ function collectHostedCommands(
     // units carry the mark regardless, so the verdict is unchanged (#840).
     descendCommandChildren(
       contextNode,
-      {
-        context,
-        writesViaRedirect: false,
-        parseUnresolved: false,
-        salvaged: scope.salvaged,
-        words: scope.words,
-        speller: scope.speller,
-      },
+      { ...scope, context, writesViaRedirect: false, parseUnresolved: false },
       out,
     );
   });
