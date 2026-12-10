@@ -234,12 +234,13 @@ Index position determines priority (higher index wins):
   │    { surface: "mcp",   pattern: "exa:*", action: "allow",       │
   │      origin: { layer: "config", scope: "agent", file } }        │
   │                                                                 │
-  │  Index C+1..end: Session rules (layer: "session", highest)      │
+  │  Index C+1..end: Session rules (layer: "session", ranks below   │
+  │    every composed deny)                                         │
   │    { surface: "external_directory", pattern: "/other/*",        │
   │      action: "allow", origin: { layer: "session",               │
   │      grantedBy: "prompt" } }                                    │
   │                                                                 │
-  │  ◄── evaluate() scans from end, first match wins ──►            │
+  │  ◄── composed deny is final; else last match wins ──►           │
   └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -309,7 +310,7 @@ flowchart TD
     end
 
     subgraph Eval["Pure evaluation (no IO)"]
-        Concat --> E["evaluateWithSessionLayer(surface, values, composedRules, sessionRules)<br/>composed deny is final; else composed + session, last match wins"]
+        Concat --> E["evaluateWithSessionLayer(surface, values, composedRules, sessionRules)<br/>composed deny is final, else composed + session, last match wins"]
         SA --> E
         E --> Decision["Rule { surface, pattern, action }"]
     end
@@ -480,7 +481,7 @@ sequenceDiagram
 
     Note over Gate,Session: Next similar call - cache hit
     Gate->>Eval: evaluateWithSessionLayer("bash", "git status --short", composedRules, session)
-    Eval-->>Gate: { action: "allow" } (composed rules did not deny; matched session rule)
+    Eval-->>Gate: { action: "allow" } (composed rules did not deny, matched session rule)
     Note over Gate: No prompt needed
 ```
 
