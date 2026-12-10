@@ -166,6 +166,28 @@ describe("resolveBashAdvisoryCheck", () => {
       expect(result.matchedPattern).toBe("<indirection-bash-wrapper>");
     });
 
+    it("denies a wrapper whose executed command a rule denies", () => {
+      const deny = makeCheckResult({
+        state: "deny",
+        toolName: "bash",
+        source: "bash",
+        command: "rm x",
+        matchedPattern: "rm *",
+      });
+      const resolver = makeBashResolver({ "rm x": deny });
+
+      const result = resolveBashAdvisoryCheck(
+        "sudo rm x",
+        undefined,
+        resolver,
+        normalizer,
+      );
+
+      expect(result.state).toBe("deny");
+      expect(result.matchedPattern).toBe("rm *");
+      expect(result.command).toBe("sudo rm x");
+    });
+
     it("floors a command whose parse could not be resolved", () => {
       // Valid bash the grammar cannot parse (a heredoc redirect with `2>&1`
       // and a pipe). The advisory path shares `resolveBashCommandCheck`, so

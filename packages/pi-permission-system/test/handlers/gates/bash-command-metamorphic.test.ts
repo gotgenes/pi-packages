@@ -417,8 +417,8 @@ describe("bash command gate — an execution modifier inherits the verdict", () 
     },
   );
 
-  // The modifier's floor holds, and the command the wrapper runs is one the
-  // `rm` rule denies.
+  // The modifier's floor holds, but the command the wrapper runs is one the
+  // `rm` rule denies, and that deny reaches the wrapper.
   it.each([
     "time sudo rm -rf x",
     "timeout 5 bash -c 'rm x'",
@@ -427,11 +427,49 @@ describe("bash command gate — an execution modifier inherits the verdict", () 
     "nice -n 1 -- timeout -- 5 sudo rm x",
     "timeout {5,sudo} rm x",
     "timeout $(echo 5 sudo) rm x",
-  ])("floors %s, whose executed command a rule denies", async (command) => {
+  ])("denies %s, whose executed command a rule denies", async (command) => {
     const resolver = makePrefixResolver("rm", "deny");
 
-    expect(await decide(command, resolver)).toBe("ask");
+    expect(await decide(command, resolver)).toBe("deny");
   });
+});
+
+/**
+ * A deny on a command reaches every wrapper that runs it (#1164).
+ *
+ * The wrapper's own text never matches the rule for the command it runs, so
+ * the deny can only arrive through the wrapper unit's executed command.
+ */
+describe("bash command gate — a wrapper never weakens a deny on the command it runs", () => {
+  const wrappers = [
+    (cmd: string) => `sudo ${cmd}`,
+    (cmd: string) => `xargs ${cmd}`,
+    (cmd: string) => `find . -exec ${cmd} \\;`,
+    (cmd: string) => `env FOO=1 ${cmd}`,
+    (cmd: string) => `nohup ${cmd}`,
+    (cmd: string) => `doas ${cmd}`,
+    (cmd: string) => `time ${cmd}`,
+    (cmd: string) => `timeout 5 ${cmd}`,
+    (cmd: string) => `bash -c '${cmd}'`,
+    (cmd: string) => `eval '${cmd}'`,
+    (cmd: string) => `sudo bash -c 'cd /tmp && ${cmd}'`,
+  ];
+
+  const cases = [
+    { bare: "rm -rf x", prefix: "rm" },
+    { bare: "git push --force", prefix: "git push" },
+  ];
+
+  for (const wrap of wrappers) {
+    for (const { bare, prefix } of cases) {
+      it(`denies "${wrap(bare)}" as "${bare}" is denied`, async () => {
+        const resolver = makePrefixResolver(prefix, "deny");
+
+        expect(await decide(bare, resolver)).toBe("deny");
+        expect(await decide(wrap(bare), resolver)).toBe("deny");
+      });
+    }
+  }
 });
 
 /**

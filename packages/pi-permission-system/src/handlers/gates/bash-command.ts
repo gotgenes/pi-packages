@@ -32,6 +32,11 @@ import type { PermissionCheckResult } from "#src/types";
  * decided by the command it runs instead, or by its own rule when it names no
  * command (a bare `env`).
  *
+ * Whatever the wrapper's own rule or a session grant says, a rule that denies
+ * the command a wrapper unit runs denies the unit (#1164): the enumerator gives
+ * the unit that command's units, and only a `deny` is read from them, so the
+ * check can tighten and never relieve.
+ *
  * A trivially-empty command (an empty, whitespace-only, or comment-only line)
  * has genuinely nothing to gate, so the whole `command` is resolved as before.
  *
@@ -188,9 +193,10 @@ function withChainFloor(
 }
 
 /**
- * Resolve one command unit of the chain: its own `bash`-surface rule, floored
- * where the enumerator established a reason to floor it, then tagged with the
- * facts the prompt and the session-approval suggestion read off the winner.
+ * Resolve one command unit of the chain: its own `bash`-surface rule, denied
+ * when a rule denies the command a wrapper unit runs, otherwise floored where
+ * the enumerator established a reason to floor it, then tagged with the facts
+ * the prompt and the session-approval suggestion read off the winner.
  *
  * Paired with the unit's spellings: a plain unit and a wrapper unit both keep
  * the unit's own text as `command`, so its spellings still apply.
@@ -207,12 +213,54 @@ function resolveCommandUnit(
     agentName,
     resolver,
   );
-  const floored = resolveWrapperUnit(cmd, base, agentName, resolver);
+  const decided =
+    (base.state === "deny"
+      ? undefined
+      : executedCommandDeny(cmd, agentName, resolver)) ??
+    resolveWrapperUnit(cmd, base, agentName, resolver);
   const unit = floorUnparsedUnit(cmd, command, {
-    check: floored,
+    check: decided,
     spellings: cmd.spellings ?? [],
   });
   return { ...unit, check: tagWithUnitFacts(cmd, unit.check) };
+}
+
+/**
+ * The deny a rule gives the command a wrapper unit runs, named on the wrapper
+ * unit, or `undefined` when no rule denies it (ADR 0013 §10's wrapper
+ * combinator, its tightening half).
+ *
+ * Walks the executed command's units depth-first in source order, so a payload
+ * holding a wrapper reaches the command that wrapper runs in turn, and the
+ * first deny decides. Only a `deny` is read: an `ask` or `allow` there, and the
+ * floors and exemptions those units would carry, never reach the wrapper. So a
+ * misread executed command can deny too much and never relieve anything, which
+ * is what lets this read a text that looks past an inline shell.
+ *
+ * It overrides the wrapper's own `allow` or `ask` and a session grant alike: a
+ * config deny outranks the session layer, and the units it reads resolve
+ * through that same rule. The wrapper unit's text is the `command`, as an
+ * exempt wrapper's is, so the decision value names what runs.
+ */
+function executedCommandDeny(
+  cmd: BashCommand,
+  agentName: string | undefined,
+  resolver: ScopedPermissionResolver,
+): PermissionCheckResult | undefined {
+  for (const unit of cmd.executedCommandUnits ?? []) {
+    const own = resolveOnBashSurface(
+      unit.text,
+      unit.spellings ?? [],
+      agentName,
+      resolver,
+    );
+    const denied =
+      own.state === "deny"
+        ? own
+        : executedCommandDeny(unit, agentName, resolver);
+    if (denied) return { ...denied, command: cmd.text };
+  }
+  return undefined;
 }
 
 /**
@@ -318,9 +366,10 @@ function floorToAsk(
  * command and runs nothing so (`"no-command"`, a bare `env`) has no inner
  * command to resolve, so its own rule, already in `base`, decides.
  *
- * Only an `allow` reaches here, which is what makes the exemption unable to
- * weaken anything: an explicit `deny` or `ask` on the wrapper is decided before
- * this function is consulted, and no inner rule is read at all.
+ * Only an `allow` is resolved here, which is what makes the exemption unable to
+ * weaken anything: an explicit `deny` or `ask` on the wrapper is returned as it
+ * stands, and no inner rule is read for relief. A deny on the command the
+ * wrapper runs is decided before this function, by `executedCommandDeny`.
  */
 function resolveWrapperUnit(
   cmd: BashCommand,
