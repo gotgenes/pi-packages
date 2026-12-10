@@ -1294,6 +1294,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A project-local `mutate` tool for `/tdd-plan`'s killing mutations is repo tooling under `.pi/extensions/`, unrelated to the channel cause, and touches no file in this package.
 - [#1164] — filed by [#1124]'s planning; becomes a new step after [#1120] (operator decision).
   A wrapper's executed command is never checked against its own rules, so a `deny` on it reaches auto-approve as an `ask`; the step restores ADR 0016 §5's "a deny still holds", which [#1118] relies on.
+- [#1176] — filed by [#1164]'s planning; becomes a new step after [#1164] (operator decision).
+  It is the forwarded half of ADR 0016 §5's "a deny still holds": the serving node cannot see the command a forwarded wrapper unit runs, and the fix changes the forwarding wire, which [#1164] leaves alone.
 - [#1165] — filed by [#1124]'s planning; becomes a new step before [#1124] (operator decision).
   [#1124]'s design could not be stated until its words were chosen, and the choice replaces the published `origin` string, so [#1124] gains a hard dependency on it and becomes `feat!:`.
 - [#1166] — filed by [#1124]'s planning; out of scope for the roadmap (operator decision).
@@ -1659,6 +1661,20 @@ Since [#1118] made auto-approve a terminal, `sudo rm x` runs under `rm *: deny`,
 
 Release: independent
 
+#### [#1176] A serving node's deny on a forwarded wrapper unit's executed command denies it
+
+**Cause:** a forwarded asking unit carries the wrapper's own text and spellings and nothing naming the command it runs, so the serving node's `deny` on that command never matches, and its auto-approve answers the ask.
+
+- **Smell:** Category C (a child-fixed fact the local gate reads that the forwarding wire does not carry).
+- **Target:** `src/types.ts` (`AskingBashUnit`), `src/handlers/gates/bash-command.ts` (`withAskingUnits`), `src/authority/forwarded-request-schema.ts` (`askingUnitSchema`), `src/policy/serving-policy.ts`.
+- **Hard dependency:** [#1164].
+  It adds the executed-command units the child would forward.
+- **Constraint:** the executed-command units are child-fixed, never re-derived at the serving node, and read deny-only there; an older serving node must still read a newer child's request.
+- **Outcome:** a parent `deny` on the command a forwarded wrapper unit runs denies that unit, so the parent's auto-approve never answers it.
+- **Commit type:** `fix!:`.
+
+Release: independent
+
 #### [#1123] An approval or a denial can be saved from the prompt
 
 **Cause:** a human's ruling cannot outlive the session, so principle 8's "persistence determines lifetime" has only two of its three lifetimes.
@@ -1789,6 +1805,7 @@ flowchart TD
     S1172["#1172<br/>Path suggestions name denies"]
     S1174["#1174<br/>Narrowed asks keep deny-aware patterns"]
     S1164["#1164<br/>Wrapper's executed command denies"]
+    S1176["#1176<br/>Forwarded wrapper's executed command denies"]
     S1123["#1123<br/>Save from the prompt"]
     S1127["#1127<br/>Strict frontmatter block"]
     S1119["#1119<br/>Unrestricted mode"]
@@ -1808,6 +1825,7 @@ flowchart TD
     S1120 --> S1103
     S1120 --> S1172
     S1120 --> S1174
+    S1164 --> S1176
     S1165 --> S1124
 
     S1133 -.soft.-> S1134
@@ -1835,7 +1853,7 @@ flowchart TD
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
 - **Track F — independent:** [#1110], [#780].
-- **Track G — the bash projection:** [#1164].
+- **Track G — the bash projection:** [#1164] → [#1176].
   Owns `src/handlers/gates/bash-command.ts` and `src/access-intent/bash/wrapper-analysis.ts`; disjoint from every other track's files.
 
 ### Release batches
@@ -1843,7 +1861,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2005,3 +2023,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1172]: https://github.com/gotgenes/pi-packages/issues/1172
 [#1173]: https://github.com/gotgenes/pi-packages/issues/1173
 [#1174]: https://github.com/gotgenes/pi-packages/issues/1174
+[#1176]: https://github.com/gotgenes/pi-packages/issues/1176
