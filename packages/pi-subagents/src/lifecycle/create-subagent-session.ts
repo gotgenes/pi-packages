@@ -17,6 +17,7 @@ import {
   type AgentSession,
   type InlineExtension,
   type SettingsManager,
+  type SettingsManagerCreateOptions,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { AgentConfigLookup } from "#src/config/agent-types";
@@ -122,7 +123,11 @@ export interface EnvironmentIO {
 export interface SessionFactoryIO {
   createResourceLoader: (opts: ResourceLoaderOptions) => ResourceLoaderLike;
   createSessionManager: (cwd: string, sessionDir: string) => SessionManagerLike;
-  createSettingsManager: (cwd: string, agentDir: string) => SettingsManager;
+  createSettingsManager: (
+    cwd: string,
+    agentDir: string,
+    options?: SettingsManagerCreateOptions,
+  ) => SettingsManager;
   /**
    * Settings view the child's resource loader resolves packages from.
    * The composition root decides whether any package extensions are excluded;
@@ -252,7 +257,9 @@ export async function createSubagentSession(
   }
 
   const agentDir = deps.io.getAgentDir();
-  const sessionSettings = deps.io.createSettingsManager(cfg.effectiveCwd, agentDir);
+  const sessionSettings = deps.io.createSettingsManager(cfg.effectiveCwd, agentDir, {
+    projectTrusted: snapshot.projectTrusted,
+  });
   const loaderSettings = deps.io.createLoaderSettingsManager(sessionSettings);
 
   // Children inherit the parent's skills and every extension the composition

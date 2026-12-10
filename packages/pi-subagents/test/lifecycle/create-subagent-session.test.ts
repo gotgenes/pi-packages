@@ -101,7 +101,9 @@ describe("createSubagentSession — assembly", () => {
     expect(io.createResourceLoader).toHaveBeenCalledWith(
       expect.objectContaining({ cwd: "/tmp/worktree", agentDir: "/mock/agent-dir" }),
     );
-    expect(io.createSettingsManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/agent-dir");
+    expect(io.createSettingsManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/agent-dir", {
+      projectTrusted: true,
+    });
     expect(io.createSessionManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/session-dir/tasks");
     expect(io.createSession).toHaveBeenCalledWith(
       expect.objectContaining({ cwd: "/tmp/worktree", agentDir: "/mock/agent-dir" }),
@@ -136,6 +138,55 @@ describe("createSubagentSession — assembly", () => {
 
     expect(io.createSettingsManager).toHaveBeenCalledTimes(1);
     expect(io.createLoaderSettingsManager).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes projectTrusted: false to io.createSettingsManager when the parent snapshot is untrusted", async () => {
+    await createSubagentSession(
+      {
+        snapshot: { ...STUB_SNAPSHOT, projectTrusted: false },
+        type: "Explore",
+      },
+      createSubagentSessionDeps({ io, exec, registry: mockAgentLookup }),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith(
+      "/test",
+      "/mock/agent-dir",
+      { projectTrusted: false },
+    );
+  });
+
+  it("passes projectTrusted: true to io.createSettingsManager when the parent snapshot is trusted", async () => {
+    await createSubagentSession(
+      {
+        snapshot: { ...STUB_SNAPSHOT, projectTrusted: true },
+        type: "Explore",
+      },
+      createSubagentSessionDeps({ io, exec, registry: mockAgentLookup }),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith(
+      "/test",
+      "/mock/agent-dir",
+      { projectTrusted: true },
+    );
+  });
+
+  it("preserves the parent snapshot's projectTrusted even when cwd is relocated", async () => {
+    await createSubagentSession(
+      {
+        snapshot: { ...STUB_SNAPSHOT, projectTrusted: false },
+        type: "Explore",
+        cwd: "/tmp/worktree",
+      },
+      createSubagentSessionDeps({ io, exec, registry: mockAgentLookup }),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith(
+      "/tmp/worktree",
+      "/mock/agent-dir",
+      { projectTrusted: false },
+    );
   });
 
   it("suppresses AGENTS.md/CLAUDE.md/APPEND_SYSTEM.md for subagents", async () => {
