@@ -389,6 +389,18 @@ describe("deny-aware bash session suggestions", () => {
       ).toBe("rm -rf build/*");
     });
 
+    it("grants the command with its own separators, as typed", () => {
+      // The arity pattern rejoins tokens with single spaces, so for a
+      // tab-separated command it never matched the command itself; the exact
+      // fallback keeps the tab, so the grant matches what was asked about.
+      expect(
+        suggestBashSessionPattern(
+          "rm\t-rf build",
+          covering({ "rm *": ["rm -rf /srv/*"] }),
+        ).pattern,
+      ).toBe("rm\t-rf build");
+    });
+
     it("grants the command without a leading comment line", () => {
       expect(
         suggestBashSessionPattern(
