@@ -1393,8 +1393,6 @@ describe("resolveBashCommandCheck: a sudo layer's own options", () => {
       ["sudo -ne cat", "a cluster carrying e is sudoedit"],
       ["sudo --ed cat", "an abbreviation of --edit is sudoedit"],
       ["timeout 5 sudo -e cat", "sudoedit behind an outer wrapper"],
-      ["sudo -nu cat rm x", "the cluster's -u takes cat, so rm runs"],
-      ["sudo --user cat rm x", "--user takes cat, so rm runs"],
       ["sudo -D /etc cat shadow", "cat reads /etc/shadow, not ./shadow"],
       ["sudo -s cat x", "a root shell runs the operand"],
     ])("for %s (%s)", (command) => {
@@ -1431,12 +1429,6 @@ describe("resolveBashCommandCheck: env, xargs, and doas option grammars", () => 
     it.each([
       ["xargs -J cat rm x", "-J takes cat as its replstr, so rm runs"],
       ["xargs -J % cat %", "-J may put input in the utility position"],
-      ["xargs -i rm cat x", "GNU -i takes no following word, so rm runs"],
-      ["xargs -l rm cat x", "GNU -l takes no following word, so rm runs"],
-      [
-        "xargs --max-lines rm cat x",
-        "GNU --max-lines takes no following word, so rm runs",
-      ],
       ["env -P cat rm x", "rm runs, searched for in cat"],
       ["env --unset rm cat x", "BSD env reads -u nset, so rm runs"],
       ["env -Srm cat", "-S splits rm into the command"],
@@ -1476,6 +1468,101 @@ describe("resolveBashCommandCheck: env, xargs, and doas option grammars", () => 
       expect(result.state).toBe("allow");
       expect(result.matchedPattern).toBe("*");
       expect(result.floorExemption).toBe("core-reader");
+    });
+  });
+});
+
+describe("resolveBashCommandCheck: a wrapper whose executed command a rule denies", () => {
+  beforeAll(async () => {
+    await warmBashParser();
+  });
+
+  describe("a peel that names the denied command", () => {
+    const policy: Record<string, PermissionState> = {
+      "*": "allow",
+      "rm *": "deny",
+    };
+
+    it.each([
+      ["sudo -nu cat rm x", "the cluster's -u takes cat, so rm runs"],
+      ["sudo --user cat rm x", "--user takes cat, so rm runs"],
+      ["xargs -i rm cat x", "GNU -i takes no following word, so rm runs"],
+      ["xargs -l rm cat x", "GNU -l takes no following word, so rm runs"],
+      [
+        "xargs --max-lines rm cat x",
+        "GNU --max-lines takes no following word, so rm runs",
+      ],
+    ])("keeps the floor for %s (%s)", (command) => {
+      const result = decide(policy, command);
+      expect(result.state).toBe("ask");
+      expect(result.matchedPattern).toBe("<indirection-bash-wrapper>");
+    });
+  });
+
+  describe("under a catch-all ask", () => {
+    const policy: Record<string, PermissionState> = {
+      "*": "ask",
+      "rm *": "deny",
+      "git status": "allow",
+    };
+
+    it.each([
+      ["rm x", "deny", "rm *"],
+      ["for f in a; do rm $f; done", "deny", "rm *"],
+      ["echo $(rm x)", "deny", "rm *"],
+      ["git status", "allow", "git status"],
+      ["time git status", "ask", "*"],
+      ["bash -c 'git status'", "ask", "*"],
+    ])("decides %s as %s (%s)", (command, state, pattern) => {
+      const result = decide(policy, command);
+      expect(result.state).toBe(state);
+      expect(result.matchedPattern).toBe(pattern);
+    });
+
+    it.each([
+      "sudo rm x",
+      "xargs rm",
+      "find . -exec rm {} \\;",
+      "bash -c 'rm x'",
+      "time rm x",
+      "bash -c 'cd /tmp && rm x'",
+      "sudo bash -c 'ls; rm x'",
+    ])("asks for %s on the catch-all", (command) => {
+      const result = decide(policy, command);
+      expect(result.state).toBe("ask");
+      expect(result.matchedPattern).toBe("*");
+    });
+  });
+
+  describe("under a catch-all allow", () => {
+    const policy: Record<string, PermissionState> = {
+      "*": "allow",
+      "rm *": "deny",
+    };
+
+    it.each([
+      ["rm x", "deny", "rm *"],
+      ["time rm x", "deny", "rm *"],
+      ["git status", "allow", "*"],
+      ["time git status", "allow", "*"],
+      ["bash -c 'git status'", "ask", "<opaque-bash-wrapper>"],
+    ])("decides %s as %s (%s)", (command, state, pattern) => {
+      const result = decide(policy, command);
+      expect(result.state).toBe(state);
+      expect(result.matchedPattern).toBe(pattern);
+    });
+
+    it.each([
+      ["sudo rm x", "<indirection-bash-wrapper>"],
+      ["xargs rm", "<indirection-bash-wrapper>"],
+      ["find . -exec rm {} \\;", "<indirection-bash-wrapper>"],
+      ["bash -c 'rm x'", "<opaque-bash-wrapper>"],
+      ["bash -c 'cd /tmp && rm x'", "<opaque-bash-wrapper>"],
+      ["sudo bash -c 'ls; rm x'", "<indirection-bash-wrapper>"],
+    ])("floors %s to ask (%s)", (command, pattern) => {
+      const result = decide(policy, command);
+      expect(result.state).toBe("ask");
+      expect(result.matchedPattern).toBe(pattern);
     });
   });
 });

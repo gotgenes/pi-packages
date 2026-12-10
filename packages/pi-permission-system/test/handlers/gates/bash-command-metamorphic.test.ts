@@ -404,17 +404,10 @@ describe("bash command gate — an execution modifier inherits the verdict", () 
   it.each([
     "timeout --sig KILL 5 rm -rf /",
     "nice --adj 5 rm -rf /",
-    "time sudo rm -rf x",
     "time { rm -rf /tmp/x; }",
-    "timeout 5 bash -c 'rm x'",
-    "timeout -- 5 sudo rm x",
-    "timeout -s KILL -- 5 bash -c 'rm x'",
-    "nice -n 1 -- timeout -- 5 sudo rm x",
-    "timeout {5,sudo} rm x",
     // `D="5 sudo"` splits into a duration and a wrapper the gate never sees.
     "timeout $D pnpm test",
     "nice -n $N pnpm test",
-    "timeout $(echo 5 sudo) rm x",
   ])(
     "floors %s rather than resolving a misread inner command",
     async (command) => {
@@ -423,6 +416,22 @@ describe("bash command gate — an execution modifier inherits the verdict", () 
       expect(await decide(command, resolver)).toBe("ask");
     },
   );
+
+  // The modifier's floor holds, and the command the wrapper runs is one the
+  // `rm` rule denies.
+  it.each([
+    "time sudo rm -rf x",
+    "timeout 5 bash -c 'rm x'",
+    "timeout -- 5 sudo rm x",
+    "timeout -s KILL -- 5 bash -c 'rm x'",
+    "nice -n 1 -- timeout -- 5 sudo rm x",
+    "timeout {5,sudo} rm x",
+    "timeout $(echo 5 sudo) rm x",
+  ])("floors %s, whose executed command a rule denies", async (command) => {
+    const resolver = makePrefixResolver("rm", "deny");
+
+    expect(await decide(command, resolver)).toBe("ask");
+  });
 });
 
 /**
