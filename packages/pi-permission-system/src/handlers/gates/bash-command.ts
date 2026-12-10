@@ -207,10 +207,7 @@ function resolveCommandUnit(
     agentName,
     resolver,
   );
-  const floored =
-    cmd.wrapperKind && base.state === "allow" && !isSessionGrant(base)
-      ? resolveWrapperUnit(cmd, cmd.wrapperKind, base, agentName, resolver)
-      : base;
+  const floored = resolveWrapperUnit(cmd, base, agentName, resolver);
   const unit = floorUnparsedUnit(cmd, command, {
     check: floored,
     spellings: cmd.spellings ?? [],
@@ -307,7 +304,10 @@ function floorToAsk(
 }
 
 /**
- * Resolve a wrapper unit whose own text resolved to `allow`.
+ * Resolve a wrapper unit whose own text resolved to `allow`, or return `base`
+ * unchanged for any other unit: an ordinary command, a wrapper whose own rule
+ * denied or asked, and a session grant, which the user gave for this exact
+ * command.
  *
  * A wrapper hides or indirects the command that should be gated, so its `allow`
  * is clamped up to a synthetic `ask` naming the kind that caused it — unless
@@ -324,11 +324,14 @@ function floorToAsk(
  */
 function resolveWrapperUnit(
   cmd: BashCommand,
-  wrapperKind: WrapperKind,
   base: PermissionCheckResult,
   agentName: string | undefined,
   resolver: ScopedPermissionResolver,
 ): PermissionCheckResult {
+  const { wrapperKind } = cmd;
+  if (!wrapperKind || base.state !== "allow" || isSessionGrant(base)) {
+    return base;
+  }
   if (cmd.floorExemption === "no-command") {
     return { ...base, floorExemption: cmd.floorExemption };
   }
