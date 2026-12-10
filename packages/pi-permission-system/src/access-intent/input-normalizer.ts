@@ -117,8 +117,8 @@ function buildInputForSurface(
 }
 
 /**
- * Surface-normalized representation of a tool invocation used by
- * `checkPermission()` to feed a single `evaluateAnyValue()` call.
+ * Surface-normalized representation of a tool invocation, the surface and
+ * candidate values `PermissionManager.check()` evaluates as one access.
  */
 export interface NormalizedInput {
   /** The permission surface for `evaluate()` (e.g. "bash", "mcp", "skill"). */

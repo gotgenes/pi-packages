@@ -457,9 +457,9 @@ describe("ToolCallGatePipeline", () => {
     });
   });
 
-  // ── customExtractors threading (#352) ────────────────────────────────────
+  // ── extractors option threading (#352) ───────────────────────────────────
 
-  describe("evaluate — customExtractors threading (#352)", () => {
+  describe("evaluate — extractors option threading (#352)", () => {
     const extractors = {
       resolve: (name: string) =>
         name === "ffgrep"

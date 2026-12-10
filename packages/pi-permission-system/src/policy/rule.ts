@@ -79,6 +79,12 @@ export function isConfigRule(rule: Rule): rule is ConfigRule {
 /** An ordered list of rules. Later rules take priority (last-match-wins). */
 export type Ruleset = Rule[];
 
+/** The rule that decided an access, and the candidate value it was reported under. */
+export interface RuleMatch {
+  rule: Rule;
+  value: string;
+}
+
 /**
  * Floor every `allow` rule to `ask`, marked `floor: "fail-closed"`.
  *
@@ -286,7 +292,7 @@ export function evaluateAnyValue(
   values: string[],
   rules: Ruleset,
   flavor: PathFlavor,
-): { rule: Rule; value: string } {
+): RuleMatch {
   const fallbackValue = values[0] ?? "*";
   const rule = rules.findLast((r) =>
     values.some((value) => ruleMatches(r, surface, value, flavor)),
@@ -320,7 +326,7 @@ export function evaluateWithSessionLayer(
   composedRules: Ruleset,
   sessionRules: Ruleset,
   flavor: PathFlavor,
-): { rule: Rule; value: string } {
+): RuleMatch {
   const composed = evaluateAnyValue(surface, values, composedRules, flavor);
   if (composed.rule.action === "deny" || sessionRules.length === 0) {
     return composed;

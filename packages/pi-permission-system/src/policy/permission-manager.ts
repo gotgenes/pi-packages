@@ -31,6 +31,7 @@ import {
   isConfigRule,
   isSurfaceFullyDenied,
   type Rule,
+  type RuleMatch,
   type Ruleset,
   type ScopeName,
 } from "./rule";
@@ -403,15 +404,13 @@ export class PermissionManager implements ScopedPermissionManager {
   }
 }
 
-/** The rule that decided a check, and the candidate value it was reported under. */
-type RuleMatch = { rule: Rule; value: string };
-
 /**
  * Shape the rule that decided a check into its result.
  *
- * Every surface resolves through {@link evaluateAnyValue}, so a rule's position
- * decides and the candidate list only determines which name the decision is
- * reported under. Shared by every branch of {@link PermissionManager.check}.
+ * Every surface resolves through {@link evaluateWithSessionLayer}: a composed
+ * `deny` is final, otherwise a rule's position decides, and the candidate list
+ * only determines which name the decision is reported under. Shared by every
+ * branch of {@link PermissionManager.check}.
  */
 function shapeCheckResult(
   { rule, value }: RuleMatch,
