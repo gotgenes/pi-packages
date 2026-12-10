@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [48.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v47.0.0...pi-permission-system-v48.0.0) (2026-12-10)
+
+
+### Features
+
+* **pi-permission-system:** a bash session suggestion that would cover a config deny names it and grants the exact command ([ac92218](https://github.com/gotgenes/pi-packages/commit/ac92218989f34bd70435c8d5b25c36f9ce090884)), closes [#1120](https://github.com/gotgenes/pi-packages/issues/1120)
+
+### Bug Fixes
+
+* **pi-permission-system:** **breaking:** a config deny outranks every session rule ([89119b9](https://github.com/gotgenes/pi-packages/commit/89119b95e1eee10b8ce4aae6a961f1fb9ad396a6)), closes [#1120](https://github.com/gotgenes/pi-packages/issues/1120)
+
+### Documentation
+
+* **pi-permission-system:** session rules rank below every config deny ([3f02b18](https://github.com/gotgenes/pi-packages/commit/3f02b18fb955d57153978f80721752fe1acedca3))
+
 ## [47.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v46.1.1...pi-permission-system-v47.0.0) (2026-12-09)
 
 
