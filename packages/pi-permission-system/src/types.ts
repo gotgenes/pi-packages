@@ -112,8 +112,9 @@ export interface PermissionCheckResult {
   commandContext?: BashCommandContext;
   /**
    * The command the winning bash unit actually runs, when it is a wrapper whose
-   * inner command differs from the unit text (#713). Display-only: the gate
-   * decides on `command`, and on `executedUnit`'s rules only when
+   * inner command differs from the unit text (#713). Display-only on the
+   * result: the gate decides on `command`, on a `deny` of this command's
+   * units (#1164), and on its rules otherwise only when
    * {@link floorExemption} says the wrapper's floor has no reason to hold.
    */
   executedUnit?: string;
