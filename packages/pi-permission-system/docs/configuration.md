@@ -708,9 +708,14 @@ The bash gate fails closed: when in doubt it blocks or prompts, never silently a
   So `sudo aws s3 rm s3://bucket` prompts rather than riding an `aws *: allow`, while a bare `find . -name '*.py'` search (no exec flag) is unaffected.
   An `allow` is clamped to `ask`, and an explicit `deny` still denies.
   The [three exceptions](#wrapper-transparency) are a wrapper running a pure-reader command, whose direction is provable however unknown its argument feed is; a wrapper that only modifies how a command runs (`time`, `timeout`, `nice`, `stdbuf`, `setsid`), which is decided exactly as the command it runs; and an `env` that names no command at all, which is decided by its own rule.
+- A `deny` on the command a wrapper runs denies the wrapper, for both kinds of wrapper and whatever the wrapper's own rule or a session grant says.
+  Under `bash: {"*": "ask", "rm *": "deny"}`, `sudo rm x`, `xargs rm`, `find . -exec rm {} \;`, `time rm x`, and `bash -c 'cd /tmp && rm x'` are all denied, as `rm x` is; an inline shell's payload is read command by command for this.
+  Only a `deny` is read from the command the wrapper runs, so an `allow` there never lifts the floor (only the three exceptions do) and an `ask` there adds nothing to the prompt.
+  To let one wrapped command through, allow the command itself (`"rm /tmp/cache/*": "allow"` after `"rm *": "deny"`); the wrapper's floor still asks for it.
+  Where the wrapper's own words hide which command runs (`watch cat x \; rm y`, `timeout --sig KILL 5 rm …`, `env -a cat rm x`), nothing is denied this way and the floor still asks.
 
 Every synthetic `ask` above — the two parse sentinels and both wrapper floors — reaches the authorizer chain and the prompt like any other ask, so [auto-approve](#auto-approve) answers it when it covers the ask.
-An explicit `deny` still denies under auto-approve, and with auto-approve off the floors are unaffected.
+An explicit `deny` still denies under auto-approve, including one on the command a wrapper runs, and with auto-approve off the floors are unaffected.
 Approving one for the session works normally: the floors clamp the decision and leave the grant's provenance intact, so a command you have already approved does not prompt again.
 
 A subagent's floored ask keeps its floor when it is forwarded to the parent session.
@@ -1325,8 +1330,8 @@ Three things this does **not** change:
 
 - An explicit `deny` or `ask` on the wrapper is never weakened.
   Only a unit whose own text already resolved to `allow` is affected, so `bash: {"xargs *": "ask"}` still asks.
-- A `deny` on the inner command now reaches the wrapper.
-  Under `bash: {"*": "allow", "grep *": "deny"}`, `xargs grep foo` is denied rather than merely prompted.
+- A `deny` on the inner command reaches the wrapper.
+  Under `bash: {"*": "allow", "grep *": "deny"}`, `xargs grep foo` is denied rather than merely prompted; that holds for every wrapper, exempt or not (see [Fail-closed behavior](#fail-closed-behavior)).
 - Path gating is untouched.
   The exemption decides the `bash` surface only, and every path token the command projects still goes through `path` and `external_directory` with the direction its command proved.
   Clause 5 is what keeps that from being a weaker promise than it sounds: a redirect destination the parse cannot resolve (`> $OUT`, `> $(mktemp)`) is not projected onto those surfaces either, so the wrapper keeps its floor rather than relying on a gate that would not see the write.

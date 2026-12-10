@@ -80,13 +80,13 @@ tool call                 one model invocation (Pi's tool_call)
 
 Each level of that tree combines its results by one [combining rule](glossary.md#combining-rule):
 
-| Level                                      | Combines                                                                 | Rule                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| a check                                    | the rules matching any candidate value                                   | [last-match-wins](glossary.md#last-match-wins)                      |
-| a surface family                           | a path's `_read` and `_write` checks                                     | [most-restrictive-wins](glossary.md#most-restrictive-wins)          |
-| a bash chain                               | its [command units](glossary.md#command-unit)                            | most-restrictive-wins                                               |
-| a request                                  | its checks                                                               | most-restrictive-wins                                               |
-| a [wrapper unit](glossary.md#wrapper-unit) | its own `allow` and its [executed command](glossary.md#executed-command) | floored to `ask`, kept, or replaced by the executed command's check |
+| Level                                      | Combines                                                               | Rule                                                                                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| a check                                    | the rules matching any candidate value                                 | [last-match-wins](glossary.md#last-match-wins)                                                                                |
+| a surface family                           | a path's `_read` and `_write` checks                                   | [most-restrictive-wins](glossary.md#most-restrictive-wins)                                                                    |
+| a bash chain                               | its [command units](glossary.md#command-unit)                          | most-restrictive-wins                                                                                                         |
+| a request                                  | its checks                                                             | most-restrictive-wins                                                                                                         |
+| a [wrapper unit](glossary.md#wrapper-unit) | its own check and its [executed command](glossary.md#executed-command) | denied when the executed command is; otherwise an `allow` floored to `ask`, kept, or replaced by the executed command's check |
 
 ## A worked example
 
@@ -144,6 +144,7 @@ Most-restrictive-wins makes the request `ask`, reported under the first asking u
 
 `time git status` is a wrapper unit, but its own check lands on #2 and resolves `ask`, so the wrapper's rule does not apply: that rule acts only on an `allow`.
 Had a rule allowed `time *`, a check of the executed command, `git status`, would have replaced the wrapper's result, because `time` only changes how its command runs.
+`time git push origin` is decided by its executed command whatever the wrapper's own check says: `git push origin` lands on #4, and a `deny` there denies the wrapper unit, so auto-approve never sees it.
 
 ## Comparison with other systems
 

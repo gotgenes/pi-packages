@@ -1,14 +1,14 @@
 ---
 status: accepted
 date: 2026-08-22
-amended: 2026-11-16
+amended: 2026-12-10
 ---
 
 # 0013 — The permission policy model: capability as an axis
 
 ## Status
 
-Accepted, as amended through 2026-11-16 (the amendments below).
+Accepted, as amended through 2026-12-10 (the amendments below).
 
 This decision settles the shape of the deterministic policy model: whether access capability (reading versus writing a path) becomes first-class, how it is spelled in config, what composes with what, and where the enforcement boundary of this package lies.
 It composes with `docs/decisions/0009-bash-path-projection-completeness-contract.md`, whose layering asymmetry it preserves and whose per-command-table rejection it deliberately re-scopes (§7), and with `docs/decisions/0007-model-judge-authorizer-chain-adr.md`, to which it routes judgment the deterministic layer cannot supply and whose delegation exclusions it restates as surface families (§4) so they survive the new key names unamended.
@@ -260,6 +260,23 @@ The blame source is `declared-global` or `declared-project`, the scope of the fi
 The handoffs to [#799] in this record (the status above, §7's agent-frontmatter channel, and §9) are answered by `docs/decisions/0016-policy-channels.md`.
 It adopts §9 verbatim as criterion K2, adding that a channel delivers its content per scope, and keeps agent frontmatter closed to `commandEffects` (its §10).
 Nothing in this record changes.
+
+### Amendment, 2026-12-10 — the wrapper combinator's tightening half
+
+§10's *wrapper* clause says to evaluate the executed inner unit; until [#1164] it was evaluated only when the wrapper's own rule allowed and a §11 exemption held, so a `deny` on the executed command never reached the fold.
+Under `bash: {"*": "ask", "rm *": "deny"}`, `sudo rm x` asked, and since [#1118] made auto-approve a terminal, it ran under auto-approve against ADR 0016 §5's "denies never escalate".
+
+**A rule that denies a wrapper unit's executed command denies the wrapper unit, whatever the wrapper's own rule or a session grant says.**
+The enumerator re-parses the executed command (`executedUnitOf`'s text) and gives the wrapper unit that command's units; an inline-shell payload's program is read command by command, so `bash -c 'cd /tmp && rm x'` is denied.
+The executed command's units nest, so a payload holding a wrapper reaches the command that wrapper runs in turn.
+
+Only a `deny` is read from them.
+That is what lets this half read a text that looks past `sh -c`, which no relief may do: a misread executed command can deny too much and never relieve anything, and the units never join the chain, its asking units, or its session suggestion.
+The opaque-payload floor on an `allow` is unchanged, so `bash -c 'git status'` still asks under a permissive policy.
+
+§11's relief keeps the reading it shipped with: an exemption replaces the wrapper's result only where the wrapper's own rule allows.
+So `time git status` under `{"*": "ask", "git status": "allow"}` still asks; whether an execution modifier should inherit its inner command's verdict past a catch-all is the question [#926] carries.
+The serving node's half, a parent's `deny` on the command a forwarded wrapper unit runs, needs that command on the forwarding wire and is [#1176].
 
 ## Context
 
@@ -887,3 +904,7 @@ Issue [#620] carries the judgment slice the chain retains under §7.
 [#880]: https://github.com/gotgenes/pi-packages/issues/880
 [#881]: https://github.com/gotgenes/pi-packages/issues/881
 [openai/codex#28732]: https://github.com/openai/codex/issues/28732
+[#926]: https://github.com/gotgenes/pi-packages/issues/926
+[#1118]: https://github.com/gotgenes/pi-packages/issues/1118
+[#1164]: https://github.com/gotgenes/pi-packages/issues/1164
+[#1176]: https://github.com/gotgenes/pi-packages/issues/1176

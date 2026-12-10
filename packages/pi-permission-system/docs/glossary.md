@@ -286,13 +286,16 @@ Its check result records where it sat (`commandContext`).
 ### Wrapper unit
 
 A command that runs another: an indirection such as `sudo`, `env`, `xargs`, `time`, or `find -exec`, or an opaque payload such as `eval` or `bash -c`.
-Its rule applies only when the unit's own check resolves `allow`, and not by a session grant.
-The `allow` is floored to `ask`, unless the wrapper names no command at all (`env` alone), which keeps it, or the wrapper only changes how its [executed command](#executed-command) runs or that command is a pure reader, in which case a check of the executed command replaces it.
+A rule that denies its [executed command](#executed-command) denies the unit, whatever the unit's own check resolves.
+Otherwise its rule applies only when the unit's own check resolves `allow`, and not by a session grant.
+The `allow` is floored to `ask`, unless the wrapper names no command at all (`env` alone), which keeps it, or the wrapper only changes how its executed command runs or that command is a pure reader, in which case a check of the executed command replaces it.
 
 ### Executed command
 
 The command a [wrapper unit](#wrapper-unit) runs: `rm x` in `sudo rm x`.
-It is checked only when the wrapper's rule hands it the decision, and it is never a command unit of its own.
+For an inline shell (`bash -c 'cd /tmp && rm x'`) it is the payload program, and each of its commands is checked.
+It is always checked for a `deny`, which denies the wrapper unit; any other result is read only when the wrapper's rule hands it the decision.
+It is never a command unit of the chain, so it adds no [asking unit](#asking-unit).
 
 ### Asking unit
 
