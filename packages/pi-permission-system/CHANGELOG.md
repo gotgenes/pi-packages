@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v48.0.0...pi-permission-system-v49.0.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** **breaking:** a deny on the command a wrapper runs denies the wrapper ([384b7d3](https://github.com/gotgenes/pi-packages/commit/384b7d3381b6af812036023779e48604ae481be1)), closes [#1164](https://github.com/gotgenes/pi-packages/issues/1164)
+
+### Documentation
+
+* **pi-permission-system:** a deny on the command a wrapper runs denies the wrapper ([1d3e0ad](https://github.com/gotgenes/pi-packages/commit/1d3e0ad5b9bc6c93d618cac5092c86e9dcccfd52))
+* **pi-permission-system:** a wrapper's executed command now decides a deny at the gate ([2f2c5b7](https://github.com/gotgenes/pi-packages/commit/2f2c5b7799dda092509def20a0f1533cb147e5c2))
+
 ## [48.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v47.0.0...pi-permission-system-v48.0.0) (2026-12-10)
 
 
