@@ -41,6 +41,7 @@ describe("BashProgram.parseSync commands", () => {
           text: 'xargs find "$HOME"',
           wrapperKind: "indirection",
           executedUnit: 'find "$HOME"',
+          executedCommandUnits: [{ text: 'find "$HOME"' }],
           floorExemption: "core-reader",
         },
       ]);
@@ -50,6 +51,7 @@ describe("BashProgram.parseSync commands", () => {
           text: 'xargs find "$HOME"',
           wrapperKind: "indirection",
           executedUnit: 'find "$HOME"',
+          executedCommandUnits: [{ text: 'find "$HOME"' }],
         },
       ]);
     });
@@ -78,6 +80,7 @@ describe("BashProgram.parseSync commands", () => {
           text: 'bash -c "rm -rf /"',
           wrapperKind: "opaque-payload",
           executedUnit: "rm -rf /",
+          executedCommandUnits: [{ text: "rm -rf /" }],
           // The path projection reads the payload as a relative path, so its
           // absolute spelling is spelled; the wrapper floor holds either way.
           spellings: ["bash -c /test/cwd/rm -rf "],

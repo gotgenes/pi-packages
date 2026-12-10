@@ -120,8 +120,10 @@ export class BashProgram {
         return new BashProgram(
           command,
           [
-            ...collectCommands(tree.rootNode, words, argumentSpellings),
-            ...salvaged.flatMap((root) => collectSalvagedCommands(root, words)),
+            ...collectCommands(tree.rootNode, words, parser, argumentSpellings),
+            ...salvaged.flatMap((root) =>
+              collectSalvagedCommands(root, words, parser),
+            ),
           ],
           externalAccesses,
           ruleCandidates,

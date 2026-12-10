@@ -7,7 +7,7 @@ import {
 } from "./nested-execution";
 import type { WordReader } from "./node-text";
 import { parseUnresolvedWithin } from "./parse-health";
-import type { TSNode } from "./parser";
+import type { BashReparser, TSNode } from "./parser";
 import { REDIRECT_NODE_TYPES, redirectMayWriteFile } from "./redirect-analysis";
 import {
   type CommandWord,
@@ -15,6 +15,7 @@ import {
   executedUnitOf,
   floorExemptionOf,
   inlineShellPayloadIndex,
+  MAX_UNWRAP_DEPTH,
   type WrapperKind,
 } from "./wrapper-analysis";
 
@@ -47,11 +48,21 @@ export interface BashCommand {
    * The command this wrapper unit actually runs (#713). Absent for an ordinary
    * command, and for a wrapper whose inner command cannot be established.
    *
-   * Display-only, and deliberately looks past an `sh -c` layer the gate must
-   * not look past — {@link floorExemption} is the gateable answer, established
-   * by its own walk rather than read off this string (#803).
+   * Read for display and to tighten, never to relieve: it deliberately looks
+   * past an `sh -c` layer, so {@link floorExemption} is the answer that may
+   * lift the floor, established by its own walk rather than read off this
+   * string (#803).
    */
   readonly executedUnit?: string;
+  /**
+   * The command units of the command this wrapper unit runs, enumerated from a
+   * re-parse of {@link executedUnit}: one unit for a peeled indirection, the
+   * payload program's units for an inline shell. Read only to tighten: a deny
+   * among them denies the wrapper unit. Absent for an ordinary command, a
+   * wrapper with no established executed command, and a `time ( … )` unit,
+   * whose subshell's commands are units of their own.
+   */
+  readonly executedCommandUnits?: readonly BashCommand[];
   /**
    * Set when this wrapper unit's floor has no reason left to hold, naming the
    * reason (#803). Only ever present alongside `wrapperKind: "indirection"`
@@ -143,14 +154,23 @@ interface UnitScope {
    * What an argument word's absolute spelling is, from the party that resolved
    * the program's paths. Relayed unchanged, including into nested executions:
    * it answers by node, so each unit asks about its own words. Absent for a
-   * salvaged region, whose nodes are not the primary tree's.
+   * salvaged region or an executed command's re-parse, whose nodes are not the
+   * primary tree's.
    */
   readonly speller?: ArgumentSpeller;
+  /**
+   * The parser a wrapper unit's executed command is re-parsed with. Relayed
+   * unchanged.
+   */
+  readonly reparser: BashReparser;
+  /** How many executed-command re-parses enclose this walk; 0 at the top. */
+  readonly executedDepth: number;
 }
 
 /** A top-level command in the current shell, writing no file, fully parsed. */
 function topLevelScope(
   words: WordReader,
+  reparser: BashReparser,
   speller: ArgumentSpeller | undefined,
 ): UnitScope {
   const scope: UnitScope = {
@@ -158,6 +178,8 @@ function topLevelScope(
     parseUnresolved: false,
     salvaged: false,
     words,
+    reparser,
+    executedDepth: 0,
   };
   return speller === undefined ? scope : { ...scope, speller };
 }
@@ -171,12 +193,34 @@ function topLevelScope(
  * {@link collectHostedCommands} resets it: a redirect established outside the
  * region is the enclosing statement's, not the region's.
  */
-function salvagedScope(words: WordReader): UnitScope {
+function salvagedScope(words: WordReader, reparser: BashReparser): UnitScope {
   return {
     writesViaRedirect: false,
     parseUnresolved: true,
     salvaged: true,
     words,
+    reparser,
+    executedDepth: 0,
+  };
+}
+
+/**
+ * The scope an executed command's re-parse is walked under, one level deeper
+ * than the unit that runs it.
+ *
+ * It starts fresh, as a salvaged region's does: the re-parse is a program of
+ * its own, so no enclosing context, redirect, or parse failure is its, and it
+ * carries no `ArgumentSpeller`, whose answers name the primary tree's nodes.
+ * Nothing here can relieve: the units are read only for a deny.
+ */
+function executedScope(scope: UnitScope): UnitScope {
+  return {
+    writesViaRedirect: false,
+    parseUnresolved: false,
+    salvaged: false,
+    words: scope.words,
+    reparser: scope.reparser,
+    executedDepth: scope.executedDepth + 1,
   };
 }
 
@@ -299,10 +343,11 @@ const STATEMENT_TYPES = new Set([
 export function collectCommands(
   node: TSNode,
   words: WordReader,
+  reparser: BashReparser,
   speller?: ArgumentSpeller,
 ): BashCommand[] {
   const out: BashCommand[] = [];
-  collectCommandsInto(node, topLevelScope(words, speller), out);
+  collectCommandsInto(node, topLevelScope(words, reparser, speller), out);
   return out;
 }
 
@@ -319,9 +364,10 @@ export function collectCommands(
 export function collectSalvagedCommands(
   node: TSNode,
   words: WordReader,
+  reparser: BashReparser,
 ): BashCommand[] {
   const out: BashCommand[] = [];
-  collectCommandsInto(node, salvagedScope(words), out);
+  collectCommandsInto(node, salvagedScope(words, reparser), out);
   return out;
 }
 
@@ -453,7 +499,12 @@ function collectTimedSubshell(
   scope: UnitScope,
   out: BashCommand[],
 ): void {
-  out.push(makeCommandUnit(node, scope, "execution-modifier"));
+  out.push(
+    makeCommandUnit(node, scope, {
+      floorExemption: "execution-modifier",
+      executedCommandEnumerated: true,
+    }),
+  );
   for (let i = 0; i < node.childCount; i++) {
     const child = node.child(i);
     if (child && child.startIndex !== subshell.startIndex) {
@@ -498,6 +549,7 @@ interface UnitFacts {
   readonly wrapperKind?: WrapperKind;
   readonly executedUnit?: string;
   readonly floorExemption?: FloorExemption;
+  readonly executedCommandUnits?: readonly BashCommand[];
   readonly spellings?: readonly string[];
 }
 
@@ -506,7 +558,13 @@ function makeUnit(
   scope: UnitScope,
   facts: UnitFacts = {},
 ): BashCommand {
-  const { wrapperKind, executedUnit, floorExemption, spellings } = facts;
+  const {
+    wrapperKind,
+    executedUnit,
+    floorExemption,
+    executedCommandUnits,
+    spellings,
+  } = facts;
   const scoped: BashCommand = scope.context
     ? { text, context: scope.context }
     : { text };
@@ -515,9 +573,13 @@ function makeUnit(
     executedUnit === undefined ? flagged : { ...flagged, executedUnit };
   const exempted =
     floorExemption === undefined ? named : { ...named, floorExemption };
+  const running =
+    executedCommandUnits === undefined
+      ? exempted
+      : { ...exempted, executedCommandUnits };
   const marked: BashCommand = scope.parseUnresolved
-    ? { ...exempted, parseUnresolved: true }
-    : exempted;
+    ? { ...running, parseUnresolved: true }
+    : running;
   const salvaged: BashCommand = scope.salvaged
     ? { ...marked, salvaged: true }
     : marked;
@@ -527,28 +589,71 @@ function makeUnit(
 /**
  * Build the unit for a `command` node, reading its words once to answer all
  * three wrapper questions: whether the unit is floored, what it actually runs,
- * and whether the floor still has a reason to hold.
+ * and whether the floor still has a reason to hold — and enumerating what it
+ * runs into units of its own.
  *
  * The floor question also reads the command's own redirects: one written
  * before or between the words (`>/tmp/o xargs grep foo`) writes a file as
  * surely as one on the enclosing statement.
+ *
+ * A caller that already enumerates what the unit runs (`time ( … )`, whose
+ * subshell is descended) says so, and the unit carries no executed-command
+ * units: re-parsing them would make the wrapper tie with, and outrank, the
+ * very units it runs.
  */
 function makeCommandUnit(
   node: TSNode,
   scope: UnitScope,
-  floorExemption?: FloorExemption,
+  known: {
+    readonly floorExemption?: FloorExemption;
+    readonly executedCommandEnumerated?: true;
+  } = {},
 ): BashCommand {
   const { text, words, argumentSpelling } = readCommandUnit(node, scope);
+  const executedUnit = executedUnitOf(text, words) ?? undefined;
   return makeUnit(text, scope, {
     spellings: distinctSpellings(text, [
       scope.words.spellHomeAtStart(text),
       argumentSpelling,
     ]),
     wrapperKind: classifyWrapperWords(words),
-    executedUnit: executedUnitOf(text, words) ?? undefined,
+    executedUnit,
     floorExemption:
-      floorExemption ?? floorExemptionOf(words, redirectedScope(node, scope)),
+      known.floorExemption ??
+      floorExemptionOf(words, redirectedScope(node, scope)),
+    executedCommandUnits:
+      executedUnit === undefined || known.executedCommandEnumerated
+        ? undefined
+        : executedCommandUnitsOf(executedUnit, scope),
   });
+}
+
+/**
+ * The command units of the command a wrapper unit runs, enumerated from a
+ * re-parse of its text, or `undefined` when it has none.
+ *
+ * The text is the peeled slice of an indirection or the unquoted payload of an
+ * inline shell, so the re-parse reads what the wrapper runs, including a
+ * payload program the primary parse holds as one opaque word. Bounded at
+ * {@link MAX_UNWRAP_DEPTH} nested re-parses; each reads a strict substring of
+ * the one before, so the bound caps cost rather than ensuring termination.
+ *
+ * The tree is deleted before returning: the units it yields are plain strings.
+ */
+function executedCommandUnitsOf(
+  text: string,
+  scope: UnitScope,
+): BashCommand[] | undefined {
+  if (scope.executedDepth >= MAX_UNWRAP_DEPTH) return undefined;
+  const tree = scope.reparser.parse(text);
+  if (!tree) return undefined;
+  try {
+    const out: BashCommand[] = [];
+    collectCommandsInto(tree.rootNode, executedScope(scope), out);
+    return out.length === 0 ? undefined : out;
+  } finally {
+    tree.delete();
+  }
 }
 
 /**

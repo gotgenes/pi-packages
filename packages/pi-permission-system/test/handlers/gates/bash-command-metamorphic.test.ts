@@ -621,7 +621,7 @@ describe("bash command gate — a parse it could not resolve fails closed", () =
           normalizer,
           words,
         ).resolve(tree.rootNode, [], command);
-        return collectCommands(tree.rootNode, words, argumentSpellings);
+        return collectCommands(tree.rootNode, words, parser, argumentSpellings);
       } finally {
         tree.delete();
       }

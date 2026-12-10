@@ -125,9 +125,11 @@ function directPayloadIndex(words: readonly CommandWord[]): number {
  * The command a wrapper unit actually runs, or `null` when it cannot be
  * established or adds nothing over the unit itself.
  *
- * Display-only (ADR 0011 §3.5, #713): the result names what runs, including
- * the payload of an inline shell, so it deliberately looks *past* a `sh -c`
- * layer that the gate must not look past. Because it is shown on a decision
+ * Read for display (ADR 0011 §3.5, #713) and to tighten, never to relieve: the
+ * result names what runs, including the payload of an inline shell, so it
+ * deliberately looks *past* a `sh -c` layer that no relief may look past. The
+ * enumerator re-parses it into the units a deny is read from, where a misread
+ * can only deny too much. Because it is shown on a decision
  * surface, the rule is to fail to `null` rather than to a guess — an
  * unrecognized option shape yields nothing rather than a remainder that might
  * name the wrong command.
@@ -516,8 +518,11 @@ function unwrapIndirection(
   return { kind: "peeled", text, words: current, peeled };
 }
 
-/** How many wrapper layers to unwrap before giving up. */
-const MAX_UNWRAP_DEPTH = 4;
+/**
+ * How many wrapper layers to unwrap before giving up; the enumerator bounds its
+ * nested executed-command re-parses by the same count.
+ */
+export const MAX_UNWRAP_DEPTH = 4;
 
 /**
  * The extracted text, or `null` when it establishes nothing new — it is absent
