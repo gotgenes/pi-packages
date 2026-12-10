@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { inlineShellPayloadNode } from "#src/access-intent/bash/command-enumeration";
+import {
+  collectCommands,
+  inlineShellPayloadNode,
+} from "#src/access-intent/bash/command-enumeration";
 import { WordReader } from "#src/access-intent/bash/node-text";
-import { getParser, type TSNode } from "#src/access-intent/bash/parser";
+import {
+  type BashReparser,
+  getParser,
+  type TSNode,
+} from "#src/access-intent/bash/parser";
 import { ShellVariables } from "#src/access-intent/bash/shell-variable-expansion";
 
 /**
@@ -73,5 +80,75 @@ describe("inlineShellPayloadNode", () => {
     ])("answers null for %s (%s)", async (command) => {
       await expect(payloadOf(command)).resolves.toBeNull();
     });
+  });
+});
+
+describe("collectCommands: the executed-command trees it re-parses", () => {
+  /** Enumerate `command` with `reparser`, releasing the primary tree after. */
+  async function enumerate(command: string, reparser: BashReparser) {
+    const parser = await getParser();
+    const tree = parser.parse(command);
+    if (!tree) throw new Error("parser.parse returned null");
+    try {
+      return collectCommands(
+        tree.rootNode,
+        new WordReader(ShellVariables.UNREBOUND),
+        reparser,
+      );
+    } finally {
+      tree.delete();
+    }
+  }
+
+  it("deletes every tree before returning", async () => {
+    const parser = await getParser();
+    let parsed = 0;
+    let deleted = 0;
+    const counting: BashReparser = {
+      parse: (input) => {
+        const tree = parser.parse(input);
+        if (!tree) return null;
+        parsed += 1;
+        return {
+          rootNode: tree.rootNode,
+          delete: () => {
+            deleted += 1;
+            tree.delete();
+          },
+        };
+      },
+    };
+
+    await enumerate("bash -c 'sudo rm x'", counting);
+
+    // `sudo rm x` out of the payload, then `rm x` out of `sudo`.
+    expect(parsed).toBe(2);
+    expect(deleted).toBe(2);
+  });
+
+  it("deletes them even when the walk throws", async () => {
+    const parser = await getParser();
+    let deleted = 0;
+    const throwing: BashReparser = {
+      parse: (input) => {
+        const tree = parser.parse(input);
+        if (!tree) return null;
+        return {
+          // A root the walk cannot read, standing in for any failure inside it.
+          rootNode: {
+            get isNamed(): boolean {
+              throw new Error("boom");
+            },
+          } as unknown as TSNode,
+          delete: () => {
+            deleted += 1;
+            tree.delete();
+          },
+        };
+      },
+    };
+
+    await expect(enumerate("sudo rm x", throwing)).rejects.toThrow("boom");
+    expect(deleted).toBe(1);
   });
 });
