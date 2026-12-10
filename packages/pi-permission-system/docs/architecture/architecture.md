@@ -1294,6 +1294,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A project-local `mutate` tool for `/tdd-plan`'s killing mutations is repo tooling under `.pi/extensions/`, unrelated to the channel cause, and touches no file in this package.
 - [#1164] — filed by [#1124]'s planning; becomes a new step after [#1120] (operator decision).
   A wrapper's executed command is never checked against its own rules, so a `deny` on it reaches auto-approve as an `ask`; the step restores ADR 0016 §5's "a deny still holds", which [#1118] relies on.
+- [#1177] — filed by the #1164 retrospective; out of scope for the roadmap (operator decision).
+  A deny on a substitution inside a wrapper is reported on the wrapper rather than the substituted command; the decision is unchanged, so it is a reporting defect worked from the triage lane, not a channel.
 - [#1176] — filed by [#1164]'s planning; becomes a new step after [#1164] (operator decision).
   It is the forwarded half of ADR 0016 §5's "a deny still holds": the serving node cannot see the command a forwarded wrapper unit runs, and the fix changes the forwarding wire, which [#1164] leaves alone.
 - [#1165] — filed by [#1124]'s planning; becomes a new step before [#1124] (operator decision).
@@ -2025,3 +2027,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1173]: https://github.com/gotgenes/pi-packages/issues/1173
 [#1174]: https://github.com/gotgenes/pi-packages/issues/1174
 [#1176]: https://github.com/gotgenes/pi-packages/issues/1176
+[#1177]: https://github.com/gotgenes/pi-packages/issues/1177
