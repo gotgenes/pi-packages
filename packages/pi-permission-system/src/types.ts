@@ -171,6 +171,19 @@ export interface AskingBashUnit {
   floor?: string;
 }
 
+/**
+ * A command a wrapper unit runs, as the child's parse enumerated it: the
+ * command as typed, the other spellings it runs by, and the commands it runs in
+ * turn when it is itself a wrapper. Read only for a `deny`.
+ */
+export interface ExecutedBashCommand {
+  command: string;
+  /** Absent when there are none; never an empty list. */
+  spellings?: readonly string[];
+  /** Absent when there are none; never an empty list. */
+  executedCommands?: readonly ExecutedBashCommand[];
+}
+
 export function isPermissionState(value: unknown): value is PermissionState {
   return value === "allow" || value === "deny" || value === "ask";
 }
