@@ -63,5 +63,56 @@ The plan's marker is `**Release:** ship independently`; the release vehicle is t
 - One session ran planning, TDD, and this sync; the planning gate reopened the forwarding design itself (the operator's "the receiver should evaluate the facts" question), which became [#1183].
 - The pre-completion reviewer's final verdict is PASS (round 1 WARN fixed in the docs follow-up commit); its two remaining notes were judged not to need a fix.
 
+## Stage: Final Retrospective (2026-12-11T17:28:58Z)
+
+### Session summary
+
+One peer session planned, implemented, and synced the fix: every forwarded asking unit now carries the floor its `allow` takes, in the existing `AskingBashUnit.floor`, shipped as the breaking `fix(pi-permission-system)!:` commit plus a `fix:` for the `forwarded_permission.prompted` review entry.
+The root `/ship` fast-forward-merged the branch, passed CI, closed the issue, released `pi-permission-system-v51.0.0`, and tore down the worktree with no friction.
+Planning also filed [#1182] (the exempt-wrapper residual) and [#1183] (revisit ADR 0008 §3 for bash), both deferred out of Phase 16.
+
+### Observations
+
+#### What went well
+
+- The planning spike ran the parent's own gate as a control column beside the served decision, and that control showed the issue's headline row (`sudo ls`) does not reproduce, since it is floor-exempt.
+  It also measured the parse-unresolved case as the same gap, so the fix folded it in rather than leaving a second issue, and the roadmap `Outcome:` example was corrected in the docs step.
+- The operator's question about the design class ("it's the forwarding ask that's controlling the behavior") produced a six-row table of every forwarded-bash bug since the forwarding redesign, all with the same shape: a restricting fact the child must stamp, whose absence reads permissive.
+  That table became the body of [#1183], and the fix still landed small, per principle 6.
+- The cross-node parity table (12 commands × 3 parent policies) compares the served decision with the parent's own gate on the same command, so it pins the goal itself rather than a field value; the "floor every wrapper" mutation turned the [#1182] `test.fails` row green, confirming the residual's mechanism.
+
+#### What caused friction
+
+- `rule-ignored` — the first design gate bundled three questions, and the briefing before it covered the spike's findings but not the reuse-`floor`-versus-new-field trade-off; that question's substance lived only in its option labels.
+  `clarification-gates` ("In a bundled gate the substance requirement is per question") was read two turns before the gate.
+  Operator-caught ("I need more information.
+  Tell me more about these two options.").
+  Impact: one extra gate round; the other two questions were answered in the same submission.
+- `judgment` — the follow-up briefing illustrated both options with a child that asked by rule, the one case where `floor` is absent, so option 2's claimed redundant field never appeared in its example.
+  Operator-caught ("Option 2 would lead to a newly unused `floor` field?
+  But you didn't show that in the example."); the agent conceded it should have shown the floor-raised case first.
+  Its "decides nothing on the serving node" wording then prompted "`honorChildFloor`, is this dead code now?", which the agent answered in a visible message without re-gating.
+  Impact: two more explanation rounds before the operator chose; no rework.
+- `rule-ignored` (mechanism fired) — the Phase 16 sweep-disposition `ask_user` was blocked because its briefing sat in a thinking block; the agent re-posted it as reply text and the operator answered in chat ("Defer 1182 and 1183, I think.").
+  Self-identified via the guard.
+  Impact: one blocked call.
+- `slip` — planning's first source read ran `cd packages/pi-permission-system && …`, which errored; the retry used a path variable.
+  Self-identified.
+  Impact: one call.
+
+#### What the operator steered
+
+- `steer:choice`: "Would it make more sense for the node that receives that forwarded ask to make its own evaluation about the floor?", after the agent had explained the field options for a child-side stamp.
+  It widened planning from the fix to the forwarding design class; the operator then took the agent's recommendation to land small and file the redesign ("Proceed here and file a new issue to revisit our ADR.
+  I may have been wrong."), adding the doubt that became [#1183]'s central question ("I'm not sure how the receiver of the forwarded ask could reliably ascertain the facts itself.").
+  Reach unstated.
+  No earlier `steer:choice` records the same choice.
+- Every other gate answer took the recommended option: reuse `floor`, file the exempt residual, log the floor that clamped, narrowing option (a), and defer both follow-ups.
+
+### Diagnostic details
+
+- **Model-performance correlation** — the peer session and all three subagents (the `tidy-first-assessor` and two `pre-completion-reviewer` rounds) ran on `anthropic/claude-opus-5-5`, matching their judgment-heavy work; the root ship and this retro ran on the same model.
+- **Feedback-loop gap analysis** — TDD ran the touched test files and the package `check` after every step, a scripted mutation battery per step, and the root `check`/`lint`/`test`/`fallow` before review; nothing was deferred to the end.
+
 [#1182]: https://github.com/gotgenes/pi-packages/issues/1182
 [#1183]: https://github.com/gotgenes/pi-packages/issues/1183
