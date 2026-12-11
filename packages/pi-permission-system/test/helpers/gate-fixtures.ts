@@ -3,6 +3,7 @@
  */
 import { vi } from "vitest";
 import type { AccessIntent } from "#src/access-intent/access-intent";
+import { type BashCommand, BashProgram } from "#src/access-intent/bash/program";
 import type { AskEscalator } from "#src/authority/authorizer-selection";
 import {
   type DeclaredCommandEffects,
@@ -10,6 +11,7 @@ import {
 } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
+import { resolveBashCommandCheck } from "#src/handlers/gates/bash-command";
 import type { GateDescriptor } from "#src/handlers/gates/descriptor";
 import { GateRunner } from "#src/handlers/gates/runner";
 import type { SkillInputGateInputs } from "#src/handlers/gates/skill-input-gate-pipeline";
@@ -19,12 +21,17 @@ import type { DecisionReporter } from "#src/logging/decision-reporter";
 import { pathFlavorForPlatform } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
-import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
+import {
+  PermissionResolver,
+  type ScopedPermissionResolver,
+} from "#src/policy/permission-resolver";
+import type { Ruleset } from "#src/policy/rule";
 import type { SessionApprovalRecorder } from "#src/session/session-approval-recorder";
 import type { ToolPreviewFormatterOptions } from "#src/tool-input/tool-preview-formatter";
-import type { PermissionCheckResult } from "#src/types";
+import type { PermissionCheckResult, PermissionState } from "#src/types";
 import { DECIDED_BY_HUMAN } from "./decision-fixtures";
 import { makeCheckResult } from "./handler-fixtures";
+import { createInMemoryGlobalManager } from "./manager-harness";
 import {
   makeGatePromptDetails,
   makePromptPayload,
@@ -354,4 +361,48 @@ export function makeNotifier() {
   return {
     warn: vi.fn<(message: string) => void>(),
   };
+}
+
+/**
+ * A real resolver over a global `bash` policy, with `sessionGrants` as the
+ * session layer.
+ */
+export function bashResolverOver(
+  bash: Record<string, PermissionState>,
+  sessionGrants: Ruleset = [],
+): PermissionResolver {
+  return new PermissionResolver(
+    createInMemoryGlobalManager({ permission: { bash } }),
+    { getRuleset: () => sessionGrants },
+  );
+}
+
+/**
+ * The bash gate's decision on `command` under a global `bash` policy, through
+ * the real parse. Throws while the parser is cold: call `warmBashParser` in a
+ * `beforeAll` first.
+ */
+export function decideBashChain(
+  bash: Record<string, PermissionState>,
+  command: string,
+  sessionGrants: Ruleset = [],
+): PermissionCheckResult {
+  const units = bashCommandsOf(command);
+  if (units === null) throw new Error("parser not warm");
+  return resolveBashCommandCheck(
+    command,
+    units,
+    undefined,
+    bashResolverOver(bash, sessionGrants),
+  );
+}
+
+const bashNormalizer = new PathNormalizer(
+  pathFlavorForPlatform(process.platform),
+  process.cwd(),
+);
+
+/** The units the synchronous parse enumerates, or `null` while cold. */
+export function bashCommandsOf(command: string): BashCommand[] | null {
+  return BashProgram.parseSync(command, bashNormalizer)?.commands() ?? null;
 }

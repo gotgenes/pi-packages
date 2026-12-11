@@ -2,21 +2,20 @@ import { homedir } from "node:os";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { warmBashParser } from "#src/access-intent/bash/parser";
-import { type BashCommand, BashProgram } from "#src/access-intent/bash/program";
+import type { BashCommand } from "#src/access-intent/bash/program";
 import { resolveBashCommandCheck } from "#src/handlers/gates/bash-command";
-import { pathFlavorForPlatform } from "#src/path/path-flavor";
-import { PathNormalizer } from "#src/path/path-normalizer";
-import { PermissionResolver } from "#src/policy/permission-resolver";
 import type { Ruleset } from "#src/policy/rule";
 import { suggestBashPattern } from "#src/presentation/pattern-suggest";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 
-import { bashCommandOf, makeResolver } from "#test/helpers/gate-fixtures";
-import { makeCheckResult } from "#test/helpers/handler-fixtures";
 import {
-  createInMemoryGlobalManager,
-  sessionRule,
-} from "#test/helpers/manager-harness";
+  bashCommandOf,
+  decideBashChain as decide,
+  makeResolver,
+  bashResolverOver as resolverOver,
+} from "#test/helpers/gate-fixtures";
+import { makeCheckResult } from "#test/helpers/handler-fixtures";
+import { sessionRule } from "#test/helpers/manager-harness";
 
 /** Build a bash-surface check result for a single command unit. */
 function bashResult(
@@ -1022,20 +1021,6 @@ describe("resolveBashCommandCheck: home-prefixed rules and commands", () => {
     await warmBashParser();
   });
 
-  function decide(
-    bash: Record<string, PermissionState>,
-    command: string,
-    sessionGrants: Ruleset = [],
-  ): PermissionCheckResult {
-    const manager = createInMemoryGlobalManager({ permission: { bash } });
-    const resolver = new PermissionResolver(manager, {
-      getRuleset: () => sessionGrants,
-    });
-    const units = commandsOf(command);
-    if (units === null) throw new Error("parser not warm");
-    return resolveBashCommandCheck(command, units, undefined, resolver);
-  }
-
   describe("a rule written with ~ matches the command however its home is spelled", () => {
     it.each([
       "~/.pi/agent/bin/memory-index",
@@ -2026,38 +2011,3 @@ describe("resolveBashCommandCheck: a wrapper's session grant", () => {
     });
   });
 });
-
-function resolverOver(
-  bash: Record<string, PermissionState>,
-  sessionGrants: Ruleset = [],
-): PermissionResolver {
-  return new PermissionResolver(
-    createInMemoryGlobalManager({ permission: { bash } }),
-    { getRuleset: () => sessionGrants },
-  );
-}
-
-function decide(
-  bash: Record<string, PermissionState>,
-  command: string,
-  sessionGrants: Ruleset = [],
-): PermissionCheckResult {
-  const units = commandsOf(command);
-  if (units === null) throw new Error("parser not warm");
-  return resolveBashCommandCheck(
-    command,
-    units,
-    undefined,
-    resolverOver(bash, sessionGrants),
-  );
-}
-
-const normalizer = new PathNormalizer(
-  pathFlavorForPlatform(process.platform),
-  process.cwd(),
-);
-
-/** The units the synchronous parse enumerates, or `null` while cold. */
-function commandsOf(command: string): BashCommand[] | null {
-  return BashProgram.parseSync(command, normalizer)?.commands() ?? null;
-}
