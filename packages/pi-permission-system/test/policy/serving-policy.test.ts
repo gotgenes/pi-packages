@@ -160,6 +160,20 @@ describe("ResolverServingPolicy honors the floor the child raised", () => {
     const result = servingPolicyOver({ "*": "allow" }).resolve(flooredIntent);
     expect(result.state).toBe("ask");
     expect(result.matchedPattern).toBe(WRAPPER);
+    expect(result.floor).toBe(WRAPPER);
+  });
+
+  test("clamps an asking unit's allow to an ask naming that unit's floor", () => {
+    const result = servingPolicyOver({ "*": "allow" }).resolve(
+      unitsIntent({
+        command: "sudo rm x",
+        matchedPattern: "*",
+        floor: WRAPPER,
+      }),
+    );
+    expect(result.state).toBe("ask");
+    expect(result.matchedPattern).toBe(WRAPPER);
+    expect(result.floor).toBe(WRAPPER);
   });
 
   test("answers the same intent from the allow rule when no floor was raised", () => {
@@ -182,6 +196,7 @@ describe("ResolverServingPolicy honors the floor the child raised", () => {
     const result = servingPolicyOver({ "*": "ask" }).resolve(flooredIntent);
     expect(result.state).toBe("ask");
     expect(result.matchedPattern).toBe("*");
+    expect(result.floor).toBeUndefined();
   });
 
   test("approves a command the serving session already granted", () => {

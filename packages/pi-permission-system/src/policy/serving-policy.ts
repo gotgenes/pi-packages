@@ -102,6 +102,10 @@ export class ResolverServingPolicy implements ServingPolicy {
  * and a session grant names a command the user already approved, which the
  * local gate honors through its session fast path. The floored ask escalates
  * to this node's chain, where auto-approve may answer it.
+ *
+ * The clamped check names the floor in `floor` as well as `matchedPattern`, as
+ * a local floor does, so what records this answer can tell the floor decided
+ * it.
  */
 function honorChildFloor(
   check: PermissionCheckResult,
@@ -114,5 +118,5 @@ function honorChildFloor(
   ) {
     return check;
   }
-  return { ...check, state: "ask", matchedPattern: floor };
+  return { ...check, state: "ask", matchedPattern: floor, floor };
 }
