@@ -289,6 +289,7 @@ A command that runs another: an indirection such as `sudo`, `env`, `xargs`, `tim
 A rule that denies its [executed command](#executed-command) denies the unit, whatever the unit's own check resolves.
 Otherwise its rule applies only when the unit's own check resolves `allow`, and not by a session grant.
 The `allow` is floored to `ask`, unless the wrapper names no command at all (`env` alone), which keeps it, or the wrapper only changes how its executed command runs or that command is a pure reader, in which case a check of the executed command replaces it.
+A forwarded wrapper unit carries the floor its `allow` takes, whatever rule the child asked on, so the serving node floors its own `allow` the same way.
 
 ### Executed command
 

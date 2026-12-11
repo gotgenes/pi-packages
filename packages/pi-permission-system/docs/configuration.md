@@ -718,10 +718,11 @@ Every synthetic `ask` above — the two parse sentinels and both wrapper floors 
 An explicit `deny` still denies under auto-approve, including one on the command a wrapper runs, and with auto-approve off the floors are unaffected.
 Approving one for the session works normally: the floors clamp the decision and leave the grant's provenance intact, so a command you have already approved does not prompt again.
 
-A subagent's floored ask keeps its floor when it is forwarded to the parent session.
-The parent's `allow` rule does not answer it, so `sudo rm x` from a subagent prompts in the parent even under a parent `bash: *` allow.
+A subagent's wrapper or partly parsed command keeps its floor when it is forwarded to the parent session, whatever rule the subagent's own policy asked on.
+The parent's `allow` rule does not answer it, so `sudo rm x` from a subagent prompts in the parent even under a parent `bash: *` allow, whether the subagent's policy allowed `sudo rm x` (and floored it) or asked about it by rule.
+A wrapper whose floor does not hold (a pure reader such as `xargs grep -l foo`, or a bare `env`) carries none, as on the parent's own gate.
 The parent's `deny` still denies, a grant for the whole parent session still approves, and so does the parent's auto-approve when it covers forwarded asks.
-A subagent's chained command (`ls && rm -rf /tmp/x`) is judged by the parent command by command: every command the subagent's own policy left asking is forwarded with its floor, and the parent's `deny` or `ask` on any one of them decides, not only on the first.
+A subagent's chained command (`ls && rm -rf /tmp/x`) is judged by the parent command by command: every command the subagent's own policy left asking is forwarded with the floor its `allow` takes, and the parent's `deny` or `ask` on any one of them decides, not only on the first.
 The parent's rules and session grants match each forwarded command in the same spellings the subagent's own rules do: the [home-expanded form](#home-directory-expansion-in-patterns) and the form with every path argument made absolute against the subagent's working directory.
 So a parent `"~/bin/tool *": "deny"` denies a subagent's `$HOME/bin/tool --now`, and a parent `"rm /tmp/builds/*": "deny"` denies `rm builds/x` from a subagent working in `/tmp`.
 A forwarded wrapper command carries the commands it runs, so a parent `deny` on the command a wrapper runs denies it too: a parent `"rm *": "deny"` denies a subagent's `sudo rm x` or `bash -c 'cd /tmp && rm x'` even when the subagent's own policy only asked about it.

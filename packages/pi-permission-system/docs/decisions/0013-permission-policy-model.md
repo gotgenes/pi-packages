@@ -291,6 +291,18 @@ The serving node keeps the local order: the unit's own deny first, then a deny o
 The subagent's gate and the serving node read the executed commands through one walk, so the two cannot disagree about which deny decides.
 Only a `deny` is read, so the serving node gains no relief from the wire, and an older peer on either side keeps the earlier behavior: an older child sends no executed commands, and an older serving node drops the field.
 
+### Amendment, 2026-12-11 — a forwarded unit's floor is the one its allow takes
+
+The child named a floor on a forwarded asking unit only when its own rule allowed the unit and the floor raised the ask.
+A wrapper or a partly parsed command it asked about by rule reached the serving node with no floor, so a serving `"*": "allow"` approved what the serving node's own gate floors ([#1178]).
+
+**A forwarded asking unit names the floor its `allow` takes, decided by the parse alone, whatever rule the child asked on.**
+That is a covered wrapper's floor, else the unresolved-subtree floor for a unit the parse could not resolve, else none; the child's gate and its stamp read one decision of what a wrapper's `allow` becomes, so the two cannot drift.
+Where the floor raised the ask the value is the one already sent, so an older serving node, which clamps on the unit's floor, honors the new floors at once, and an older child keeps the earlier behavior.
+
+The serving node's order is unchanged: the unit's own deny, then a deny on a command it runs, then the unit's floor.
+A floor-exempt wrapper still carries none, and its `allow` still stands on the serving node where the serving node's own gate would hand it to the inner command's rule; that residual ([#1182]) is an instance of the question [#1183] raises, whether the serving node should derive these facts itself rather than read them off the wire.
+
 ## Context
 
 ### The reported gap
@@ -921,3 +933,6 @@ Issue [#620] carries the judgment slice the chain retains under §7.
 [#1118]: https://github.com/gotgenes/pi-packages/issues/1118
 [#1164]: https://github.com/gotgenes/pi-packages/issues/1164
 [#1176]: https://github.com/gotgenes/pi-packages/issues/1176
+[#1178]: https://github.com/gotgenes/pi-packages/issues/1178
+[#1182]: https://github.com/gotgenes/pi-packages/issues/1182
+[#1183]: https://github.com/gotgenes/pi-packages/issues/1183
