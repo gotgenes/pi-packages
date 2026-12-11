@@ -374,6 +374,106 @@ describe("ResolverServingPolicy matches each unit in the spellings the child fix
   });
 });
 
+describe("ResolverServingPolicy denies a unit whose executed command its rules deny", () => {
+  /** `sudo rm x` as a child under `bash: {"*": "ask"}` forwards it. */
+  const sudoRm = {
+    command: "sudo rm x",
+    matchedPattern: "*",
+    executedCommands: [{ command: "rm x" }],
+  };
+
+  test.each<[string, Record<string, PermissionState>]>([
+    ["a permissive catch-all", { "*": "allow", "rm *": "deny" }],
+    ["an asking catch-all", { "*": "ask", "rm *": "deny" }],
+  ])("denies under %s, named on the unit", (_, bash) => {
+    const result = servingPolicyOver(bash).resolve(unitsIntent(sudoRm));
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("rm *");
+    expect(result.command).toBe("sudo rm x");
+  });
+
+  test("denies before the floor the child raised is honored", () => {
+    const result = servingPolicyOver({ "*": "allow", "rm *": "deny" }).resolve(
+      unitsIntent({ ...sudoRm, floor: WRAPPER }),
+    );
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("rm *");
+  });
+
+  test("denies past the serving session's grant on the unit", () => {
+    const result = servingPolicyOver(
+      { "*": "ask", "rm *": "deny" },
+      { sessionRules: sessionGranting("sudo rm x") },
+    ).resolve(unitsIntent(sudoRm));
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("rm *");
+  });
+
+  test("reports the unit's own deny when its own rule denies too", () => {
+    const result = servingPolicyOver({
+      "*": "allow",
+      "sudo *": "deny",
+      "rm *": "deny",
+    }).resolve(unitsIntent(sudoRm));
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("sudo *");
+  });
+
+  test("denies through a command an executed command runs in turn", () => {
+    const result = servingPolicyOver({ "*": "allow", "rm *": "deny" }).resolve(
+      unitsIntent({
+        command: "bash -c 'sudo rm x'",
+        executedCommands: [
+          { command: "sudo rm x", executedCommands: [{ command: "rm x" }] },
+        ],
+      }),
+    );
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("rm *");
+  });
+
+  test("matches an executed command in the spellings the child fixed", () => {
+    const result = servingPolicyOver({
+      "*": "allow",
+      "/child-home/bin/*": "deny",
+    }).resolve(
+      unitsIntent({
+        command: "sudo ~/bin/tool",
+        executedCommands: [
+          { command: "~/bin/tool", spellings: ["/child-home/bin/tool"] },
+        ],
+      }),
+    );
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("/child-home/bin/*");
+  });
+
+  test("keeps the floor's ask when the parent only asks about the executed command", () => {
+    const result = servingPolicyOver({ "*": "allow", "rm *": "ask" }).resolve(
+      unitsIntent({ ...sudoRm, floor: WRAPPER }),
+    );
+    expect(result.state).toBe("ask");
+    expect(result.matchedPattern).toBe(WRAPPER);
+  });
+
+  test("denies a chain whose wrapper unit runs a denied command", () => {
+    const result = servingPolicyOver({ "*": "allow", "rm *": "deny" }).resolve(
+      unitsIntent({ command: "ls", matchedPattern: "*" }, sudoRm),
+    );
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("rm *");
+  });
+
+  test("answers a unit from an older child, which carries no executed commands, as before", () => {
+    const { executedCommands: _executedCommands, ...olderChild } = sudoRm;
+    const result = servingPolicyOver({ "*": "allow", "rm *": "deny" }).resolve(
+      unitsIntent(olderChild),
+    );
+    expect(result.state).toBe("allow");
+    expect(result.matchedPattern).toBe("*");
+  });
+});
+
 /** A forwarded bash intent whose value is its first asking unit. */
 function unitsIntent(
   ...askingUnits: NonNullable<ForwardedAccessIntent["askingUnits"]>

@@ -2,6 +2,7 @@ import { buildResolvedIntentFromMatchValues } from "#src/access-intent/input-nor
 import type { ServingPolicy } from "#src/authority/forwarded-request-server";
 import type { ForwardedAccessIntent } from "#src/authority/permission-forwarding";
 import type { AskingBashUnit, PermissionCheckResult } from "#src/types";
+import { firstExecutedCommandDeny } from "./executed-command-deny";
 import type { PermissionResolver } from "./permission-resolver";
 import { mostRestrictiveOf } from "./restrictiveness";
 
@@ -17,8 +18,11 @@ import { mostRestrictiveOf } from "./restrictiveness";
  * restrictive answer decides (#1030). Each unit is matched in the spellings the
  * child fixed for it (the home-expanded form, path arguments made absolute
  * against the child's cwd), never recomputed here, since only the child's parse
- * knows them (#1019). A request without units (an older child, or an ask raised
- * without a chain) is judged on its single value.
+ * knows them (#1019). A wrapper unit's executed commands, child-fixed for the
+ * same reason, are read for a deny only: a rule here that denies a command the
+ * unit runs denies the unit, as the child's own gate does (#1176). A request
+ * without units (an older child, or an ask raised without a chain) is judged on
+ * its single value.
  *
  * The `matchValues` are used as the child fixed them, never re-derived through
  * this session's `PathNormalizer`/cwd. The resolver's surface-family fold is
@@ -44,6 +48,11 @@ export class ResolverServingPolicy implements ServingPolicy {
    * it, spellings included, so a serving rule matches the unit exactly as a
    * local one would. A unit from an older child carries none and is matched as
    * typed.
+   *
+   * In the local gate's order: the unit's own deny, then a deny on a command
+   * it runs, which overrides the unit's own `allow` or `ask`, a session grant
+   * (a config deny outranks the session layer), and the child's floor; then
+   * the floor.
    */
   private resolveUnit(
     unit: AskingBashUnit,
@@ -56,7 +65,15 @@ export class ResolverServingPolicy implements ServingPolicy {
       spellings: unit.spellings ?? [],
       agentName,
     });
-    return honorChildFloor(check, unit.floor);
+    if (check.state === "deny") return check;
+    const denied = firstExecutedCommandDeny(
+      unit.executedCommands ?? [],
+      agentName,
+      this.resolver,
+    );
+    return denied
+      ? { ...denied, command: unit.command }
+      : honorChildFloor(check, unit.floor);
   }
 
   /**
