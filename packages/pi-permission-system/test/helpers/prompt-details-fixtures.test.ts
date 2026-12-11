@@ -32,6 +32,23 @@ describe("makeBashChainPromptDetails", () => {
     expect(details.command).toBe("cd sub");
   });
 
+  it("takes the chain floor only from a unit whose floor raised its ask", () => {
+    const wrapper = "<indirection-bash-wrapper>";
+    const ruleAsked = {
+      command: "sudo ls",
+      matchedPattern: "*",
+      floor: wrapper,
+    };
+    const floored = { ...ruleAsked, matchedPattern: wrapper };
+
+    expect(
+      makeBashChainPromptDetails([ruleAsked]).accessIntent,
+    ).not.toHaveProperty("floor");
+    expect(
+      makeBashChainPromptDetails([ruleAsked, floored]).accessIntent?.floor,
+    ).toBe(wrapper);
+  });
+
   it("carries a forwarded ask's display value and no gate-local label", () => {
     const details = makeBashChainPromptDetails(units, { forwarded: true });
 

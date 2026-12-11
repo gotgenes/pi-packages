@@ -59,7 +59,11 @@ export function makeBashChainPromptDetails(
   }
   const command =
     options.command ?? units.map((unit) => unit.command).join(" && ");
-  const floor = units.find((unit) => unit.floor !== undefined)?.floor;
+  // The gate's chain floor is one that raised an ask (`withChainFloor`), and a
+  // unit's floor raised its ask exactly when the unit asked on it.
+  const floor = units.find(
+    (unit) => unit.floor !== undefined && unit.matchedPattern === unit.floor,
+  )?.floor;
   const check = makePermissionCheckResult("bash", {
     source: "bash",
     command: winner.command,

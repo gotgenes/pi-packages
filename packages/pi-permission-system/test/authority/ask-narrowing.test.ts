@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { narrowAsk } from "#src/authority/ask-narrowing";
+import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import type { AskingBashUnit } from "#src/types";
 import {
   makeBashChainPromptDetails,
@@ -28,6 +29,18 @@ function askFor(
     command: commandLine,
     ...options,
   });
+}
+
+/**
+ * The ask without its chain-level floor: a narrowed ask leaves each floor on
+ * the unit that carries it, so its oracle is the gate's ask without one.
+ */
+function withoutChainFloor(
+  details: PromptPermissionDetails,
+): PromptPermissionDetails {
+  if (details.accessIntent === undefined) return details;
+  const { floor: _floor, ...accessIntent } = details.accessIntent;
+  return { ...details, accessIntent };
 }
 
 describe("narrowAsk", () => {
@@ -117,16 +130,28 @@ describe("narrowAsk", () => {
       });
     });
 
-    it("carries the floor of a unit still asking", () => {
+    it("leaves the floor of a unit still asking on that unit alone", () => {
       const narrowed = narrowAsk(askFor([assignment, wrapper]), [
         assignment.command,
       ]);
       expect(narrowed).toStrictEqual({
         kind: "narrowed",
-        details: askFor([wrapper]),
+        details: withoutChainFloor(askFor([wrapper])),
         allowedUnits: [assignment.command],
         remainingUnits: [wrapper.command],
       });
+    });
+
+    it("names no chain floor for a unit whose floor raised nothing", () => {
+      const ruleAsked = { ...wrapper, matchedPattern: "*" };
+      const narrowed = narrowAsk(askFor([assignment, ruleAsked]), [
+        assignment.command,
+      ]);
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(narrowed.details.accessIntent).not.toHaveProperty("floor");
+      expect(narrowed.details.accessIntent?.askingUnits).toStrictEqual([
+        ruleAsked,
+      ]);
     });
 
     it("drops the floor of the unit settled", () => {

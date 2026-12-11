@@ -110,8 +110,13 @@ function narrowedDetails(
 }
 
 /**
- * The access facts of the narrowed ask: the head unit is the value, and the
- * floor is the first one a unit still asking raised, as the gate carries it.
+ * The access facts of the narrowed ask: the head unit is the value, and each
+ * unit still asking keeps its own floor.
+ *
+ * The chain-level floor is left out rather than recomputed: it names a floor
+ * that raised the ask, and a unit's floor is the one its `allow` takes, which
+ * may have raised nothing. Nothing reads it while units are listed, and a
+ * narrowed ask always lists at least one.
  */
 function narrowedAccessFacts(
   facts: ForwardedAccessFacts,
@@ -119,11 +124,9 @@ function narrowedAccessFacts(
   remaining: readonly AskingBashUnit[],
 ): ForwardedAccessFacts {
   const { floor: _floor, askingUnits: _askingUnits, ...rest } = facts;
-  const floor = remaining.find((unit) => unit.floor !== undefined)?.floor;
   return {
     ...rest,
     matchValues: [head.command],
-    ...(floor === undefined ? {} : { floor }),
     askingUnits: [...remaining],
   };
 }
