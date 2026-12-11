@@ -490,9 +490,10 @@ export class ForwardedRequestServer implements InboxProcessor {
         : { ...createDeniedPermissionDecision(check.reason), decidedBy };
     }
 
-    // The child's floor is why an ask this node's `allow` would once have
-    // answered reached a human instead, so the entry says so.
-    const floor = request.accessIntent?.floor;
+    // A floor that clamped this node's `allow` is why an ask that rule would
+    // once have answered reached a human instead, so the entry says so; an ask
+    // this node's own rule raised names none, whatever floor the child sent.
+    const floor = check?.floor;
     this.logger.review(
       "forwarded_permission.prompted",
       floor === undefined ? logDetails : { ...logDetails, floor },

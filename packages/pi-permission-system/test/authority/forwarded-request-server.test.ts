@@ -31,6 +31,7 @@ import {
 import type { PermissionQuery } from "#src/service";
 import type { PermissionDecisionEvent } from "#src/service/permission-events";
 import { SessionRules } from "#src/session/session-rules";
+import type { PermissionCheckResult } from "#src/types";
 import {
   makeAuthorizerSelectionDeps,
   registerLink,
@@ -123,37 +124,124 @@ async function escalateForwardedAsk(
   return escalator.lastDetails();
 }
 
-describe("processInbox — recorded-authority resolution", () => {
-  test("records the child's floor on the prompted entry of an ask it escalates", async () => {
-    temp = createForwardingTempDir("parent-session");
-    temp.writeRequest({
-      id: "req-floored",
-      source: "tool_call",
-      surface: "bash",
-      value: "sudo rm x",
-      accessIntent: makeForwardedAccessIntent({
-        matchValues: ["sudo rm x"],
-        floor: "<indirection-bash-wrapper>",
-      }),
-    });
-    const logger = { review: vi.fn(), debug: vi.fn() };
+/**
+ * Drive one forwarded request to escalation under a policy answering `served`,
+ * and return the details of its `forwarded_permission.prompted` entry.
+ *
+ * The entry also carries the request's log context (paths, session ids), so
+ * the tests below match the fields they pin and assert `floor`'s absence
+ * separately.
+ */
+async function promptedEntryFor(
+  request: Partial<ForwardedPermissionRequest>,
+  served: PermissionCheckResult,
+): Promise<unknown> {
+  temp = createForwardingTempDir("parent-session");
+  temp.writeRequest(request);
+  const logger = { review: vi.fn(), debug: vi.fn() };
+  const server = new ForwardedRequestServer(
+    makeServerDeps({
+      forwardingDir: temp.forwardingDir,
+      logger,
+      policy: { resolve: vi.fn(() => served) },
+    }),
+  );
 
-    const server = new ForwardedRequestServer(
-      makeServerDeps({ forwardingDir: temp.forwardingDir, logger }),
-    );
-    await server.processInbox(
-      makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
-    );
+  await server.processInbox(
+    makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
+  );
 
-    expect(logger.review).toHaveBeenCalledWith(
-      "forwarded_permission.prompted",
-      expect.objectContaining({
-        requestId: "req-floored",
-        floor: "<indirection-bash-wrapper>",
-      }),
-    );
+  return logger.review.mock.calls.find(
+    ([event]) => event === "forwarded_permission.prompted",
+  )?.[1];
+}
+
+describe("processInbox — the floor on the prompted entry", () => {
+  const WRAPPER = "<indirection-bash-wrapper>";
+  const flooredCheck = makeCheckResult({
+    state: "ask",
+    source: "bash",
+    matchedPattern: WRAPPER,
+    floor: WRAPPER,
+  });
+  const ownRuleCheck = makeCheckResult({
+    state: "ask",
+    source: "bash",
+    matchedPattern: "*",
   });
 
+  test("names the floor that clamped this node's allow", async () => {
+    const entry = await promptedEntryFor(
+      {
+        id: "req-floored",
+        source: "tool_call",
+        surface: "bash",
+        value: "sudo rm x",
+        accessIntent: makeForwardedAccessIntent({
+          matchValues: ["sudo rm x"],
+          floor: WRAPPER,
+        }),
+      },
+      flooredCheck,
+    );
+
+    expect(entry).toMatchObject({ requestId: "req-floored", floor: WRAPPER });
+  });
+
+  test("names the floor a unit carried when the child raised none", async () => {
+    const entry = await promptedEntryFor(
+      {
+        id: "req-unit-floor",
+        source: "tool_call",
+        surface: "bash",
+        value: "sudo rm x",
+        accessIntent: makeForwardedAccessIntent({
+          matchValues: ["sudo rm x"],
+          askingUnits: [
+            { command: "sudo rm x", matchedPattern: "*", floor: WRAPPER },
+          ],
+        }),
+      },
+      flooredCheck,
+    );
+
+    expect(entry).toMatchObject({
+      requestId: "req-unit-floor",
+      floor: WRAPPER,
+    });
+  });
+
+  test("names no floor when this node asked by its own rule", async () => {
+    const entry = await promptedEntryFor(
+      {
+        id: "req-own-rule",
+        source: "tool_call",
+        surface: "bash",
+        value: "sudo rm x",
+        accessIntent: makeForwardedAccessIntent({
+          matchValues: ["sudo rm x"],
+          floor: WRAPPER,
+        }),
+      },
+      ownRuleCheck,
+    );
+
+    expect(entry).toMatchObject({ requestId: "req-own-rule" });
+    expect(entry).not.toHaveProperty("floor");
+  });
+
+  test("names no floor when the request carries no access intent", async () => {
+    const entry = await promptedEntryFor(
+      { id: "req-legacy-floor", source: "tool_call", surface: "bash" },
+      flooredCheck,
+    );
+
+    expect(entry).toMatchObject({ requestId: "req-legacy-floor" });
+    expect(entry).not.toHaveProperty("floor");
+  });
+});
+
+describe("processInbox — recorded-authority resolution", () => {
   test("auto-approves and writes an approved response when the serving policy allows", async () => {
     temp = createForwardingTempDir("parent-session");
     const accessIntent = makeForwardedAccessIntent({
