@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [51.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v50.0.0...pi-permission-system-v51.0.0) (2026-12-11)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** a forwarded ask's review entry names a floor only when it decided ([f5af2d7](https://github.com/gotgenes/pi-packages/commit/f5af2d778ae5c17d9142298fc77e45a7e0a30bb5)), closes [#1178](https://github.com/gotgenes/pi-packages/issues/1178)
+* **pi-permission-system:** **breaking:** a parent's allow no longer approves a subagent's forwarded wrapper its own gate would prompt for ([8ec5062](https://github.com/gotgenes/pi-packages/commit/8ec5062a3fed3c7168b6e810c6c56eddf7165202)), closes [#1178](https://github.com/gotgenes/pi-packages/issues/1178)
+
+### Documentation
+
+* **pi-permission-system:** a forwarded wrapper keeps its floor whatever rule the subagent asked on ([b5b7300](https://github.com/gotgenes/pi-packages/commit/b5b7300b7f20ac9fe5853750447436709f07aa66)), closes [#1178](https://github.com/gotgenes/pi-packages/issues/1178)
+* **pi-permission-system:** name a forwarded unit's floor as the one its allow takes ([6017664](https://github.com/gotgenes/pi-packages/commit/6017664fc554884daf22411ed2e0f98dea81922c)), closes [#1178](https://github.com/gotgenes/pi-packages/issues/1178)
+
 ## [50.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v49.0.0...pi-permission-system-v50.0.0) (2026-12-11)
 
 
