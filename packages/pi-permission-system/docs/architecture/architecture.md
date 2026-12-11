@@ -1298,6 +1298,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A deny on a substitution inside a wrapper is reported on the wrapper rather than the substituted command; the decision is unchanged, so it is a reporting defect worked from the triage lane, not a channel.
 - [#1176] — filed by [#1164]'s planning; becomes a new step after [#1164] (operator decision).
   It is the forwarded half of ADR 0016 §5's "a deny still holds": the serving node cannot see the command a forwarded wrapper unit runs, and the fix changes the forwarding wire, which [#1164] leaves alone.
+- [#1178] — filed by [#1176]'s planning; becomes a new step after [#1176] (operator decision).
+  A forwarded wrapper unit the child asked about by rule carries no floor, so a serving `allow` approves a wrapper the serving node's own gate would floor; it edits the same asking-unit wire and serving policy as [#1176], so it follows it on Track G.
 - [#1165] — filed by [#1124]'s planning; becomes a new step before [#1124] (operator decision).
   [#1124]'s design could not be stated until its words were chosen, and the choice replaces the published `origin` string, so [#1124] gains a hard dependency on it and becomes `feat!:`.
 - [#1166] — filed by [#1124]'s planning; out of scope for the roadmap (operator decision).
@@ -1678,6 +1680,20 @@ Release: independent
 
 Release: independent
 
+#### [#1178] A forwarded wrapper unit keeps its floor whatever rule the child asked on
+
+**Cause:** the child raises a wrapper floor only when the wrapper's own rule allows, so a unit it asked about by rule is forwarded with no floor, and a serving `allow` approves a wrapper the serving node's own gate would floor to `ask`.
+
+- **Smell:** Category C (a child-fixed fact the serving node needs is stamped only on one branch of the child's decision).
+- **Target:** `src/handlers/gates/bash-command.ts` (`resolveWrapperUnit`, `withAskingUnits`), `src/types.ts` (`AskingBashUnit`), `src/authority/forwarded-request-schema.ts`, `src/policy/serving-policy.ts` (`honorChildFloor`).
+- **Soft dependency:** [#1176].
+  Both edit the asking-unit wire and the serving node's unit check, so this one follows it.
+- **Design question the step must settle:** whether the floor that *would* apply rides `floor` (changing its meaning from "the floor that raised it") or a field of its own.
+- **Outcome:** a forwarded non-exempt wrapper unit is floored on the serving node exactly as that node's own gate floors it, so a parent `"*": "allow"` asks for a child's forwarded `sudo ls`.
+- **Commit type:** `fix!:` — a forwarded wrapper a serving `allow` approved now asks.
+
+Release: independent
+
 #### [#1123] An approval or a denial can be saved from the prompt
 
 **Cause:** a human's ruling cannot outlive the session, so principle 8's "persistence determines lifetime" has only two of its three lifetimes.
@@ -1809,6 +1825,7 @@ flowchart TD
     S1174["#1174<br/>Narrowed asks keep deny-aware patterns"]
     S1164["✅ #1164<br/>Wrapper's executed command denies"]
     S1176["#1176<br/>Forwarded wrapper's executed command denies"]
+    S1178["#1178<br/>Forwarded wrapper keeps its floor"]
     S1123["#1123<br/>Save from the prompt"]
     S1127["#1127<br/>Strict frontmatter block"]
     S1119["#1119<br/>Unrestricted mode"]
@@ -1841,6 +1858,7 @@ flowchart TD
     S1119 -.soft.-> S1121
     S1115 -.soft.-> S1121
     S1124 -.soft.-> S1103
+    S1176 -.soft.-> S1178
 ```
 
 ### Parallel tracks
@@ -1856,7 +1874,7 @@ flowchart TD
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
 - **Track F — independent:** [#1110], [#780].
-- **Track G — the bash projection:** [#1164] → [#1176].
+- **Track G — the bash projection:** [#1164] → [#1176] → [#1178].
   Owns `src/handlers/gates/bash-command.ts` and `src/access-intent/bash/wrapper-analysis.ts`; disjoint from every other track's files.
 
 ### Release batches
@@ -1864,7 +1882,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2028,3 +2046,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1174]: https://github.com/gotgenes/pi-packages/issues/1174
 [#1176]: https://github.com/gotgenes/pi-packages/issues/1176
 [#1177]: https://github.com/gotgenes/pi-packages/issues/1177
+[#1178]: https://github.com/gotgenes/pi-packages/issues/1178
