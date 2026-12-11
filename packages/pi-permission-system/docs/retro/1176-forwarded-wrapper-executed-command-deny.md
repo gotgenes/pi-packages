@@ -32,5 +32,25 @@ The plan has six steps: the shared `firstExecutedCommandDeny` extraction, a serv
 - `test/handlers/gates/bash-command.test.ts`: `resolverByCommand` is defined twice, identically (lines ~452 and ~636); not needed by this plan's tests.
 - `test/composition-root.test.ts`: the four parent/child forwarding setups repeat about 20 lines each.
 
+## Stage: Implementation — TDD (2026-12-11T01:45:19Z)
+
+### Session summary
+
+All six planned steps landed as their own commits: the shared `firstExecutedCommandDeny` extraction, the serving-policy helper hoist, the wire reader, the child's stamping, the `fix!:` on `ResolverServingPolicy`, and the docs (glossary, configuration, subagent integration, an ADR 0013 amendment, the architecture tree and roadmap `✅`, the package skill).
+The `pi-permission-system` suite went from 6,957 to 6,984 tests (+27), and every planned killing mutation reddened exactly its predicted tests.
+
+### Observations
+
+- Deviation: the innermost level of `executedCommandsSchema` uses `z.never().optional()`, not the plan's `z.undefined()`; under zod 4 a `z.undefined()` key is required, so a leaf node without the key was rejected and the four-level round trip dropped the whole intent.
+  The recursive builder also needed an explicit `z.ZodType<ExecutedBashCommand[]>` return type (TS7023).
+- Deviation: the planned parse-unresolved test used a plain `sudo` wrapper, which `resolveWrapperUnit` floors before `floorUnparsedUnit` can run; the test uses an execution-modifier `time rm x` instead, whose exempt `allow` reaches the unresolved-subtree floor.
+- Deviation: the docs commit also updates two `src/` doc comments the plan did not list (`ForwardedAccessFacts.askingUnits` in `permission-forwarding.ts`, `ServingPolicy` in `forwarded-request-server.ts`), found by the planned grep.
+- `WRAPPER` had to sit at the top of `serving-policy.test.ts`, not beside the hoisted helper functions at the bottom, because the `describe` bodies that read it run during module evaluation.
+- Three step-5 tests were green at Red, as pins of today's behavior: the unit's own deny, the floor's ask when the parent only asks about the executed command, and the older child with no `executedCommands`.
+  The first two are killed by a mutation (consulting executed commands before the unit's own deny; making the shared walk return the first non-`allow`); the older-child row is a version-skew pin no single-line mutation reaches.
+- Pre-completion reviewer: WARN.
+  Reviewer warnings: the plan's "full verdict tree on the wire" follow-up has no issue number; it is deliberately left as an open question until that change is scoped.
+  The reviewer's re-derivation found the step-1 refactor decision-equivalent over its own inputs, no empty-list construction site, and the reader's depth bound equal to the enumerator's.
+
 [#1164]: https://github.com/gotgenes/pi-packages/issues/1164
 [#1178]: https://github.com/gotgenes/pi-packages/issues/1178
