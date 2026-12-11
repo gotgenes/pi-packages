@@ -151,6 +151,7 @@ A session without a UI polls too while its [auto-approve](configuration.md#auto-
 A parent `allow`/`deny` rule governs a child's escalation directly (the serving node resolves it as recorded authority before prompting), and a "whole session" grant recorded on the parent auto-approves later forwards of the same pattern.
 For a chained bash command, the parent judges every command the child left asking, not only the first, and the most restrictive answer decides.
 The parent matches each of those commands in the spellings the child computed for it (the home-expanded form and absolute path arguments), since only the child knows its working directory and whether the command rebinds `HOME`.
+A wrapper command (`sudo rm x`, `bash -c 'cd /tmp && rm x'`) also carries the commands it runs, as the child's parse found them, and a parent `deny` on any of them denies it, as the child's own gate does.
 The exception is a bash ask the child raised through a [synthetic floor](configuration.md#fail-closed-behavior) (a wrapper such as `sudo` or `bash -c`, or a command the parser could not resolve): the child forwards the floor with the ask, and a parent `allow` rule escalates it to the parent's prompt instead of approving it.
 
 This keeps `ask` policies usable even when the original permission check happens inside a non-UI execution context.

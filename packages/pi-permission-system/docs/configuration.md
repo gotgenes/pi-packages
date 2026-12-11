@@ -724,6 +724,8 @@ The parent's `deny` still denies, a grant for the whole parent session still app
 A subagent's chained command (`ls && rm -rf /tmp/x`) is judged by the parent command by command: every command the subagent's own policy left asking is forwarded with its floor, and the parent's `deny` or `ask` on any one of them decides, not only on the first.
 The parent's rules and session grants match each forwarded command in the same spellings the subagent's own rules do: the [home-expanded form](#home-directory-expansion-in-patterns) and the form with every path argument made absolute against the subagent's working directory.
 So a parent `"~/bin/tool *": "deny"` denies a subagent's `$HOME/bin/tool --now`, and a parent `"rm /tmp/builds/*": "deny"` denies `rm builds/x` from a subagent working in `/tmp`.
+A forwarded wrapper command carries the commands it runs, so a parent `deny` on the command a wrapper runs denies it too: a parent `"rm *": "deny"` denies a subagent's `sudo rm x` or `bash -c 'cd /tmp && rm x'` even when the subagent's own policy only asked about it.
+As on the subagent, only a `deny` is read from those commands.
 
 Because of this, set an explicit `bash` policy rather than relying on a permissive top-level `*`.
 A config whose top-level `*` is `"allow"` with no `bash` `*` policy lets every bash command silently inherit `allow`; the extension emits a startup warning in that case.

@@ -1,14 +1,14 @@
 ---
 status: accepted
 date: 2026-08-22
-amended: 2026-12-10
+amended: 2026-12-11
 ---
 
 # 0013 — The permission policy model: capability as an axis
 
 ## Status
 
-Accepted, as amended through 2026-12-10 (the amendments below).
+Accepted, as amended through 2026-12-11 (the amendments below).
 
 This decision settles the shape of the deterministic policy model: whether access capability (reading versus writing a path) becomes first-class, how it is spelled in config, what composes with what, and where the enforcement boundary of this package lies.
 It composes with `docs/decisions/0009-bash-path-projection-completeness-contract.md`, whose layering asymmetry it preserves and whose per-command-table rejection it deliberately re-scopes (§7), and with `docs/decisions/0007-model-judge-authorizer-chain-adr.md`, to which it routes judgment the deterministic layer cannot supply and whose delegation exclusions it restates as surface families (§4) so they survive the new key names unamended.
@@ -276,7 +276,20 @@ The opaque-payload floor on an `allow` is unchanged, so `bash -c 'git status'` s
 
 §11's relief keeps the reading it shipped with: an exemption replaces the wrapper's result only where the wrapper's own rule allows.
 So `time git status` under `{"*": "ask", "git status": "allow"}` still asks; whether an execution modifier should inherit its inner command's verdict past a catch-all is the question [#926] carries.
-The serving node's half, a parent's `deny` on the command a forwarded wrapper unit runs, needs that command on the forwarding wire and is [#1176].
+The serving node's half, a parent's `deny` on the command a forwarded wrapper unit runs, needs that command on the forwarding wire; the 2026-12-11 amendment below records it.
+
+### Amendment, 2026-12-11 — the wrapper combinator on the serving node
+
+The tightening half above held only where the gate ran: a subagent whose own policy left `sudo rm x` asking forwarded one asking unit naming the wrapper's text, and the serving node, which cannot re-parse what the child parsed, never saw `rm x`.
+So a parent `"rm *": "deny"` did not deny it, and a parent `"*": "allow"` approved it ([#1176]).
+
+**A forwarded asking unit carries the commands it runs, child-fixed, and the serving node denies the unit when its own rules deny one of them.**
+The wire mirrors the enumerator's nesting: each executed command carries its spellings and the commands it runs in turn, bounded at the enumerator's own re-parse depth, and a reader rejects a malformed or deeper list by dropping the access intent, so the ask escalates.
+The nested shape is the first relation of §10's verdict tree (a node and the commands it runs); wrapper kinds, contexts, and per-node verdicts stay off the wire until the tree itself is built.
+
+The serving node keeps the local order: the unit's own deny first, then a deny on a command it runs, which overrides the unit's own `allow` or `ask`, a serving session grant, and the floor the child raised, then the floor.
+The subagent's gate and the serving node read the executed commands through one walk, so the two cannot disagree about which deny decides.
+Only a `deny` is read, so the serving node gains no relief from the wire, and an older peer on either side keeps the earlier behavior: an older child sends no executed commands, and an older serving node drops the field.
 
 ## Context
 

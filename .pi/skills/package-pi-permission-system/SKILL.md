@@ -289,6 +289,7 @@ When investigating a reported bug:
 5. A bypass claim is reproduced live and a gate change is priced against the review log: `docs/architecture/investigating-a-report.md`.
 
 The gate fails closed: every `tool_call` goes through `createFailClosedToolCall` (`src/handlers/tool-call-boundary.ts`), a thrown gate is blocked, an unparseable or partially parsed bash command floors to `ask`, and a wrapper unit floors to `ask` unless its inner command is a proven pure reader or every wrapper layer only modifies how that command runs (`time`/`timeout`/`nice`/`stdbuf`/`setsid`), while a `deny` on the command a wrapper runs (an inline shell's payload re-parsed command by command) denies the wrapper unit whatever its own rule says.
+A forwarded wrapper unit carries those executed commands child-fixed, so a serving node's `deny` on one denies it too; both sides read them through `firstExecutedCommandDeny` (`src/policy/executed-command-deny.ts`), and a change to which deny decides lands there once.
 Only a `deny` is read from that command: it looks past `sh -c`, which a fact that relieves an ask must never do.
 The boundary, the salvage, the floors, and the enumerator's node-type sets are the `tool-call-boundary.ts`, `bash-command.ts`, `unresolved-salvage.ts`, `command-enumeration.ts`, `wrapper-analysis.ts`, and `redirect-analysis.ts` entries in `docs/architecture/architecture.md`; ADR 0009 and ADR 0013 §10–§11 govern them.
 

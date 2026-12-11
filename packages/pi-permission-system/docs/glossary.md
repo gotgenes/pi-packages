@@ -296,6 +296,7 @@ The command a [wrapper unit](#wrapper-unit) runs: `rm x` in `sudo rm x`.
 For an inline shell (`bash -c 'cd /tmp && rm x'`) it is the payload program, and each of its commands is checked.
 It is always checked for a `deny`, which denies the wrapper unit; any other result is read only when the wrapper's rule hands it the decision.
 It is never a command unit of the chain, so it adds no [asking unit](#asking-unit).
+A forwarded asking unit carries the executed commands the child's parse found, so the serving node checks them for a `deny` against its own rules too.
 
 ### Asking unit
 
