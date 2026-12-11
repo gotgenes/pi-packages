@@ -1299,6 +1299,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A deny on a substitution inside a wrapper is reported on the wrapper rather than the substituted command; the decision is unchanged, so it is a reporting defect worked from the triage lane, not a channel.
 - [#1176] — filed by [#1164]'s planning; becomes a new step after [#1164] (operator decision).
   It is the forwarded half of ADR 0016 §5's "a deny still holds": the serving node cannot see the command a forwarded wrapper unit runs, and the fix changes the forwarding wire, which [#1164] leaves alone.
+- [#1181] — filed by the #1176 retrospective; deferred to a later phase (operator decision).
+  ADR 0013 §10's recursive verdict tree on the gate and the forwarding wire is a phase-sized redesign of the bash fold, the natural spine of a bash-evaluation phase that would gather the wrapper group, [#1177], and [#804]; it shares nothing with the channel cause.
 - [#1178] — filed by [#1176]'s planning; becomes a new step after [#1176] (operator decision).
   A forwarded wrapper unit the child asked about by rule carries no floor, so a serving `allow` approves a wrapper the serving node's own gate would floor; it edits the same asking-unit wire and serving policy as [#1176], so it follows it on Track G.
 - [#1165] — filed by [#1124]'s planning; becomes a new step before [#1124] (operator decision).
@@ -2049,3 +2051,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1176]: https://github.com/gotgenes/pi-packages/issues/1176
 [#1177]: https://github.com/gotgenes/pi-packages/issues/1177
 [#1178]: https://github.com/gotgenes/pi-packages/issues/1178
+[#1181]: https://github.com/gotgenes/pi-packages/issues/1181
