@@ -1313,6 +1313,10 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   The MCP half needs the call's most specific candidate and a probe across its spellings, which is that group's question; a config `deny` already outranks the session layer meanwhile.
 - [#1174] — filed by [#1120]'s planning; becomes a new step after [#1120] (operator decision).
   A link's `allow_units` narrowing rebuilds the remaining units' session patterns without the deny probe, [#1120]'s own residual on the same suggestion path.
+- [#1182] — filed by [#1178]'s planning; deferred to a later phase with [#1183] (operator decision).
+  A forwarded floor-exempt wrapper the child asked about by rule is approved by a parent `allow` its own gate would ask, because the wire carries no exemption or inner command; it is another child-fixed fact on the forwarding wire, the class [#1183] asks whether to keep.
+- [#1183] — filed by [#1178]'s planning; deferred to a later phase, beside [#1181] (operator decision).
+  Whether a serving node re-derives a forwarded bash command's structure rather than trusting child-projected facts amends ADR 0008 §3 and decides which way the forwarding wire grows, the design question of a bash-evaluation phase; it shares nothing with the channel cause.
 
 #### Deferred tidyings swept
 
@@ -2052,3 +2056,5 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1177]: https://github.com/gotgenes/pi-packages/issues/1177
 [#1178]: https://github.com/gotgenes/pi-packages/issues/1178
 [#1181]: https://github.com/gotgenes/pi-packages/issues/1181
+[#1182]: https://github.com/gotgenes/pi-packages/issues/1182
+[#1183]: https://github.com/gotgenes/pi-packages/issues/1183
