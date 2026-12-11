@@ -49,5 +49,19 @@ The `pi-permission-system` suite went from 6,984 to 7,038 passing tests (+54) an
   Reviewer warnings left as noted: the prompted entry's `floor` is that of the first asking unit `mostRestrictiveOf` picks, so in a chain it depends on unit order; `promptedEntryFor` reads `mock.calls` rather than `toHaveBeenCalledWith`, to assert a key's absence.
   The reviewer also noted that `PermissionsService.checkPermission` returns `askingUnits` with the widened `floor` meaning to cross-extension callers; `docs/cross-extension-api.md` does not document `askingUnits`, and no in-repo consumer reads it.
 
+## Stage: Sync (worktree) (2026-12-11T05:41:19Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` pass before the rebase onto local `main`.
+The plan's marker is `**Release:** ship independently`; the release vehicle is the `fix(pi-permission-system)!:` commit (a major bump), with a second `fix:` for the prompted review-log entry; follow-ups [#1182] and [#1183] are filed and deferred.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1178--/2026-12-11T04-27-21-263Z_01a2635b-0d2e-7013-b3bf-b58e816c8c6d.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- One session ran planning, TDD, and this sync; the planning gate reopened the forwarding design itself (the operator's "the receiver should evaluate the facts" question), which became [#1183].
+- The pre-completion reviewer's final verdict is PASS (round 1 WARN fixed in the docs follow-up commit); its two remaining notes were judged not to need a fix.
+
 [#1182]: https://github.com/gotgenes/pi-packages/issues/1182
 [#1183]: https://github.com/gotgenes/pi-packages/issues/1183
