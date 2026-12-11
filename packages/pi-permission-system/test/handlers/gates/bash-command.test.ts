@@ -740,6 +740,7 @@ describe("resolveBashCommandCheck", () => {
           command: "sudo rm x",
           matchedPattern: "<indirection-bash-wrapper>",
           floor: "<indirection-bash-wrapper>",
+          executedCommands: [{ command: "rm x" }],
         },
       ]);
     });
@@ -1347,6 +1348,7 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           command: "sudo rm y",
           matchedPattern: "<indirection-bash-wrapper>",
           floor: "<indirection-bash-wrapper>",
+          executedCommands: [{ command: "rm y" }],
         },
       ]);
     });
@@ -1414,6 +1416,9 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           spellings: [`sudo ${home}/bin/x`],
           matchedPattern: "<indirection-bash-wrapper>",
           floor: "<indirection-bash-wrapper>",
+          executedCommands: [
+            { command: "~/bin/x", spellings: [`${home}/bin/x`] },
+          ],
         },
       ]);
     });
@@ -1428,6 +1433,7 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           command: "time rm builds/x",
           spellings: [`time rm ${cwd}/builds/x`],
           matchedPattern: "rm *",
+          executedCommands: [{ command: "rm builds/x" }],
         },
       ]);
     });
@@ -1444,6 +1450,61 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           command: "~/bin/x (",
           matchedPattern: "<unparsed-bash-subtree>",
           floor: "<unparsed-bash-subtree>",
+        },
+      ]);
+    });
+  });
+
+  describe("each wrapper unit carries the commands it runs", () => {
+    it("nested where a command it runs is a wrapper in turn", () => {
+      const result = decide({ "*": "ask" }, "bash -c 'sudo rm x'");
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "bash -c 'sudo rm x'",
+          matchedPattern: "*",
+          executedCommands: [
+            { command: "sudo rm x", executedCommands: [{ command: "rm x" }] },
+          ],
+        },
+      ]);
+    });
+
+    it("only on the wrapper unit of a chain", () => {
+      const result = decide({ "*": "ask" }, "ls && sudo rm x");
+      expect(result.askingUnits).toStrictEqual([
+        { command: "ls", matchedPattern: "*" },
+        {
+          command: "sudo rm x",
+          matchedPattern: "*",
+          executedCommands: [{ command: "rm x" }],
+        },
+      ]);
+    });
+
+    it("still, on an unresolved subtree that names the whole command", () => {
+      // An exempt wrapper keeps its `allow`, so the unresolved-subtree floor,
+      // not the wrapper floor, raises the ask.
+      const result = resolveBashCommandCheck(
+        "time rm x (",
+        [
+          {
+            text: "time rm x",
+            parseUnresolved: true,
+            wrapperKind: "indirection",
+            executedUnit: "rm x",
+            floorExemption: "execution-modifier",
+            executedCommandUnits: [{ text: "rm x" }],
+          },
+        ],
+        undefined,
+        resolverOver({ "*": "allow" }),
+      );
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "time rm x (",
+          matchedPattern: "<unparsed-bash-subtree>",
+          floor: "<unparsed-bash-subtree>",
+          executedCommands: [{ command: "rm x" }],
         },
       ]);
     });

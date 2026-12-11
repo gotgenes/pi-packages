@@ -676,6 +676,12 @@ describe("processInbox — child-fixed access facts on the escalated ask", () =>
             command: "sudo ~/y",
             spellings: ["sudo /h/y"],
             floor: "<indirection-bash-wrapper>",
+            executedCommands: [
+              {
+                command: "bash -c 'rm x'",
+                executedCommands: [{ command: "rm x" }],
+              },
+            ],
           },
         ],
       }),
@@ -691,6 +697,12 @@ describe("processInbox — child-fixed access facts on the escalated ask", () =>
           command: "sudo ~/y",
           spellings: ["sudo /h/y"],
           floor: "<indirection-bash-wrapper>",
+          executedCommands: [
+            {
+              command: "bash -c 'rm x'",
+              executedCommands: [{ command: "rm x" }],
+            },
+          ],
         },
       ],
     });

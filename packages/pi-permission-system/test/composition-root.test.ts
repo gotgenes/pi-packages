@@ -392,6 +392,16 @@ describe("subagent registry sharing across factory instances", () => {
     expect(request.accessIntent?.surface).toBe("bash");
     expect(request.accessIntent?.matchValues).toEqual(["sudo rm x"]);
     expect(request.accessIntent?.floor).toBe("<indirection-bash-wrapper>");
+    // Only the child's parse knows what the wrapper runs, so a parent deny on
+    // it needs the command on the request.
+    expect(request.accessIntent?.askingUnits).toStrictEqual([
+      {
+        command: "sudo rm x",
+        matchedPattern: "<indirection-bash-wrapper>",
+        floor: "<indirection-bash-wrapper>",
+        executedCommands: [{ command: "rm x" }],
+      },
+    ]);
 
     await firePromise;
     rmSync(childCwd, { recursive: true, force: true });

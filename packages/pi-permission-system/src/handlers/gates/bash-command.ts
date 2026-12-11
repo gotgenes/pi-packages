@@ -141,10 +141,16 @@ export function resolveBashCommandCheck(
  * spellings describe one text only: a site that changes the command decides
  * its spellings in the same expression, so they can never ride beside a text
  * they do not spell.
+ *
+ * The commands the unit runs ride beside them, empty for a unit that runs
+ * none: they are what the unit's text runs, and still run under any command a
+ * site names in its place, so a site that replaces `command` states whether to
+ * keep them.
  */
 interface ResolvedUnit {
   check: PermissionCheckResult;
   spellings: readonly string[];
+  executedCommands: readonly ExecutedBashCommand[];
 }
 
 /**
@@ -153,8 +159,10 @@ interface ResolvedUnit {
  * The winner names one command, but a forwarded ask's answer approves the
  * whole tool call, so the serving node has to judge every unit the child could
  * not resolve, each with its own floor (#1030) and in the spellings the child
- * matched it in, which only the child's parse can produce (#1019). A unit the
- * child's rules or the session allowed stays home.
+ * matched it in, which only the child's parse can produce (#1019). A wrapper
+ * unit also carries the commands it runs, which only the child's parse can
+ * produce either, so a serving deny on one of them denies the unit (#1176). A
+ * unit the child's rules or the session allowed stays home.
  */
 function withAskingUnits(
   winner: PermissionCheckResult,
@@ -163,13 +171,16 @@ function withAskingUnits(
   if (winner.state !== "ask") return winner;
   const askingUnits = units
     .filter(({ check }) => check.state === "ask")
-    .map(({ check, spellings }) => ({
+    .map(({ check, spellings, executedCommands }) => ({
       command: check.command ?? "",
       ...(spellings.length === 0 ? {} : { spellings: [...spellings] }),
       ...(check.matchedPattern === undefined
         ? {}
         : { matchedPattern: check.matchedPattern }),
       ...(check.floor === undefined ? {} : { floor: check.floor }),
+      ...(executedCommands.length === 0
+        ? {}
+        : { executedCommands: [...executedCommands] }),
     }));
   return askingUnits.length === 0 ? winner : { ...winner, askingUnits };
 }
@@ -214,16 +225,18 @@ function resolveCommandUnit(
     agentName,
     resolver,
   );
+  const executedCommands = executedCommandsOf(cmd);
   const denied =
     base.state === "deny"
       ? undefined
-      : firstExecutedCommandDeny(executedCommandsOf(cmd), agentName, resolver);
+      : firstExecutedCommandDeny(executedCommands, agentName, resolver);
   const decided = denied
     ? { ...denied, command: cmd.text }
     : resolveWrapperUnit(cmd, base, agentName, resolver);
   const unit = floorUnparsedUnit(cmd, command, {
     check: decided,
     spellings: cmd.spellings ?? [],
+    executedCommands,
   });
   return { ...unit, check: tagWithUnitFacts(cmd, unit.check) };
 }
@@ -288,7 +301,8 @@ function tagWithUnitFacts(
  * approve the whole chain through `GateRunner`'s session fast path (#1033).
  *
  * Naming the whole command drops the unit's spellings: they spell the unit's
- * text, and no unit owns the whole command line.
+ * text, and no unit owns the whole command line. It keeps the commands the unit
+ * runs, which still run under the whole command and are read only for a deny.
  */
 function floorUnparsedUnit(
   cmd: BashCommand,
@@ -306,6 +320,7 @@ function floorUnparsedUnit(
   return {
     check: { ...floorToAsk(check, UNPARSED_SUBTREE_SENTINEL), command },
     spellings: [],
+    executedCommands: resolved.executedCommands,
   };
 }
 
