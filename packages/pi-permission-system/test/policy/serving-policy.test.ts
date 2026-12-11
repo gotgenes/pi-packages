@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
+import { warmBashParser } from "#src/access-intent/bash/parser";
 import type { ForwardedAccessIntent } from "#src/authority/permission-forwarding";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import { ResolverServingPolicy } from "#src/policy/serving-policy";
@@ -7,6 +8,7 @@ import { SessionApproval } from "#src/session/session-approval";
 import { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 import { makeForwardedAccessIntent } from "#test/helpers/forwarding-fixtures";
+import { decideBashChain } from "#test/helpers/gate-fixtures";
 import {
   createInMemoryGlobalManager,
   createManagerWithConfig,
@@ -486,6 +488,71 @@ describe("ResolverServingPolicy denies a unit whose executed command its rules d
     );
     expect(result.state).toBe("allow");
     expect(result.matchedPattern).toBe("*");
+  });
+});
+
+describe("a forwarded unit is floored as the serving node's own gate floors it", () => {
+  // The child's real gate under a catch-all ask forwards its asking units; the
+  // serving node's answer to them must be the answer its own gate gives the
+  // same command.
+  beforeAll(async () => {
+    await warmBashParser();
+  });
+
+  function servedFromChild(
+    command: string,
+    parent: Record<string, PermissionState>,
+  ): PermissionCheckResult {
+    const child = decideBashChain({ "*": "ask" }, command);
+    return servingPolicyOver(parent).resolve(
+      unitsIntent(...(child.askingUnits ?? [])),
+    );
+  }
+
+  const commands = [
+    "sudo rm x",
+    "xargs rm",
+    "bash -c 'git status'",
+    "eval ls",
+    "git commit -F - <<'MSG' 2>&1 | tail -4\nmsg\nMSG",
+    "cat <<EOF ; rm -rf /tmp/x\nb\nEOF",
+    "sudo ls",
+    "xargs grep -l foo",
+    "time rm x",
+    "env",
+    "ls",
+    "ls && sudo rm x",
+  ];
+  const parents: Record<string, PermissionState>[] = [
+    { "*": "allow" },
+    { "*": "ask" },
+    { "*": "allow", "sudo *": "deny" },
+  ];
+
+  test.each(
+    commands.flatMap((command) =>
+      parents.map((parent) => ({ command, parent })),
+    ),
+  )("$command under $parent", ({ command, parent }) => {
+    const own = decideBashChain(parent, command);
+    const served = servedFromChild(command, parent);
+    expect({
+      state: served.state,
+      matchedPattern: served.matchedPattern,
+    }).toStrictEqual({ state: own.state, matchedPattern: own.matchedPattern });
+  });
+
+  // An exempt wrapper's allow is handed to the command it runs, which the
+  // wire does not carry, so a serving `allow` stands where the serving node's
+  // own gate asks on the inner command's rule. Tracked as a residual of its own.
+  test.fails("time rm x under a parent that asks on rm", () => {
+    const parent: Record<string, PermissionState> = {
+      "*": "allow",
+      "rm *": "ask",
+    };
+    expect(servedFromChild("time rm x", parent).state).toBe(
+      decideBashChain(parent, "time rm x").state,
+    );
   });
 });
 

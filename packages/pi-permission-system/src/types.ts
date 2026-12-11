@@ -150,7 +150,7 @@ export interface PermissionCheckResult {
 /**
  * One unit of a bash chain the gate left asking, as the serving node of a
  * forwarded ask needs it: the unit as typed, the other spellings it was matched
- * in, and the floor that raised it — plus the rule it asked on, so an ask a
+ * in, and the floor its `allow` takes — plus the rule it asked on, so an ask a
  * link narrows to this unit can name that rule.
  */
 export interface AskingBashUnit {
@@ -168,6 +168,14 @@ export interface AskingBashUnit {
    * when there are none.
    */
   spellings?: readonly string[];
+  /**
+   * The synthetic pattern of the floor this unit's `allow` takes wherever it
+   * is resolved: a covered wrapper's, or `<unparsed-bash-subtree>` for a unit
+   * the parse could not resolve. Set whatever rule the child asked on, since
+   * the serving node's own rule may allow; it equals {@link matchedPattern}
+   * when the floor raised the ask. Child-fixed: only the child's parse knows
+   * it. Absent for a unit no floor covers.
+   */
   floor?: string;
   /**
    * The commands this unit runs, when it is a wrapper, as the child's parse

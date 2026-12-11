@@ -56,12 +56,12 @@ export interface InboxProcessor {
  * (`principal.agentName`, ADR 0008 §3) — the child-fixed `matchValues` are
  * used as-is, never re-derived through this session's `PathNormalizer`/cwd.
  *
- * The answer honors the floor the child raised (`intent.floor`): a serving
- * `allow` rule does not answer an ask the child's own gate floored. A bash
- * chain is judged on every unit the child left asking (`intent.askingUnits`),
- * each with its own floor and in the spellings the child fixed for it, and
- * denied when a serving rule denies a command a wrapper unit runs, since this
- * answer approves the whole tool call.
+ * The answer honors the child's floor: a serving `allow` rule does not answer
+ * a command this node's own gate would floor. A bash chain is judged on every
+ * unit the child left asking (`intent.askingUnits`), each with the floor its
+ * `allow` takes and in the spellings the child fixed for it, and denied when a
+ * serving rule denies a command a wrapper unit runs, since this answer
+ * approves the whole tool call.
  *
  * Narrow by design (ISP): the server needs one decision, not the whole
  * resolver. The composition root satisfies it with `ResolverServingPolicy`

@@ -150,11 +150,15 @@ export function resolveBashCommandCheck(
  * none: they are what the unit's text runs, and still run under any command a
  * site names in its place, so a site that replaces `command` states whether to
  * keep them.
+ *
+ * So does the floor the unit's `allow` takes, whatever its verdict: a fact of
+ * the parse, which a site that rebuilds the unit states as well.
  */
 interface ResolvedUnit {
   check: PermissionCheckResult;
   spellings: readonly string[];
   executedCommands: readonly ExecutedBashCommand[];
+  allowFloor: string | undefined;
 }
 
 /**
@@ -162,11 +166,16 @@ interface ResolvedUnit {
  *
  * The winner names one command, but a forwarded ask's answer approves the
  * whole tool call, so the serving node has to judge every unit the child could
- * not resolve, each with its own floor (#1030) and in the spellings the child
- * matched it in, which only the child's parse can produce (#1019). A wrapper
- * unit also carries the commands it runs, which only the child's parse can
- * produce either, so a serving deny on one of them denies the unit (#1176). A
- * unit the child's rules or the session allowed stays home.
+ * not resolve (#1030), in the spellings the child matched it in, which only
+ * the child's parse can produce (#1019). A wrapper unit also carries the
+ * commands it runs, which only the child's parse can produce either, so a
+ * serving deny on one of them denies the unit (#1176). A unit the child's
+ * rules or the session allowed stays home.
+ *
+ * Each unit names the floor its `allow` takes, whatever rule the child asked
+ * on: the serving node's own rule may allow what the child's asked about, and
+ * without the floor that `allow` would approve a wrapper or a partly parsed
+ * command the serving node's own gate floors.
  */
 function withAskingUnits(
   winner: PermissionCheckResult,
@@ -175,13 +184,13 @@ function withAskingUnits(
   if (winner.state !== "ask") return winner;
   const askingUnits = units
     .filter(({ check }) => check.state === "ask")
-    .map(({ check, spellings, executedCommands }) => ({
+    .map(({ check, spellings, executedCommands, allowFloor }) => ({
       command: check.command ?? "",
       ...(spellings.length === 0 ? {} : { spellings: [...spellings] }),
       ...(check.matchedPattern === undefined
         ? {}
         : { matchedPattern: check.matchedPattern }),
-      ...(check.floor === undefined ? {} : { floor: check.floor }),
+      ...(allowFloor === undefined ? {} : { floor: allowFloor }),
       ...(executedCommands.length === 0
         ? {}
         : { executedCommands: [...executedCommands] }),
@@ -241,6 +250,7 @@ function resolveCommandUnit(
     check: decided,
     spellings: cmd.spellings ?? [],
     executedCommands,
+    allowFloor: allowFloorOf(cmd),
   });
   return { ...unit, check: tagWithUnitFacts(cmd, unit.check) };
 }
@@ -325,7 +335,23 @@ function floorUnparsedUnit(
     check: { ...floorToAsk(check, UNPARSED_SUBTREE_SENTINEL), command },
     spellings: [],
     executedCommands: resolved.executedCommands,
+    allowFloor: resolved.allowFloor,
   };
+}
+
+/**
+ * The floor `cmd`'s `allow` takes wherever it is resolved, decided by the
+ * parse alone: a covered wrapper's floor, else the unresolved-subtree floor
+ * for a unit the parse could not resolve, else none.
+ *
+ * Equal to the floor the gate raises whenever it raises one, since both read
+ * {@link wrapperAllowOf} and `parseUnresolved`; it differs only in being
+ * named for a unit whose own rule did not allow.
+ */
+function allowFloorOf(cmd: BashCommand): string | undefined {
+  const wrapper = wrapperAllowOf(cmd);
+  if (wrapper?.kind === "floored") return wrapper.sentinel;
+  return cmd.parseUnresolved ? UNPARSED_SUBTREE_SENTINEL : undefined;
 }
 
 /**

@@ -1447,6 +1447,7 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
         {
           command: "bash -c 'sudo rm x'",
           matchedPattern: "*",
+          floor: "<opaque-bash-wrapper>",
           executedCommands: [
             { command: "sudo rm x", executedCommands: [{ command: "rm x" }] },
           ],
@@ -1461,6 +1462,7 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
         {
           command: "sudo rm x",
           matchedPattern: "*",
+          floor: "<indirection-bash-wrapper>",
           executedCommands: [{ command: "rm x" }],
         },
       ]);
@@ -1489,6 +1491,119 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           command: "time rm x (",
           matchedPattern: "<unparsed-bash-subtree>",
           floor: "<unparsed-bash-subtree>",
+          executedCommands: [{ command: "rm x" }],
+        },
+      ]);
+    });
+  });
+
+  describe("each asking unit carries the floor its allow takes", () => {
+    it("names an indirection wrapper's floor though its own rule asked", () => {
+      const result = decide({ "*": "ask" }, "sudo rm x");
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "sudo rm x",
+          matchedPattern: "*",
+          floor: "<indirection-bash-wrapper>",
+          executedCommands: [{ command: "rm x" }],
+        },
+      ]);
+    });
+
+    it.each([
+      ["bash -c 'git status'", "git status"],
+      ["eval ls", "ls"],
+    ])(
+      "names an opaque payload's floor on %s though its own rule asked",
+      (command, executed) => {
+        const result = decide({ "*": "ask" }, command);
+        expect(result.askingUnits).toStrictEqual([
+          {
+            command,
+            matchedPattern: "*",
+            floor: "<opaque-bash-wrapper>",
+            executedCommands: [{ command: executed }],
+          },
+        ]);
+      },
+    );
+
+    it("names the unresolved-subtree floor on every unit of a partly parsed command", () => {
+      const result = decide(
+        { "*": "ask" },
+        "git commit -F - <<'MSG' 2>&1 | tail -4\nmsg\nMSG",
+      );
+      const floors = new Set(result.askingUnits?.map((unit) => unit.floor));
+      expect(floors).toStrictEqual(new Set(["<unparsed-bash-subtree>"]));
+    });
+
+    it.each(["xargs grep -l foo", "sudo ls", "time rm x", "env", "ls"])(
+      "names no floor on %s, which the floor does not cover",
+      (command) => {
+        const result = decide({ "*": "ask" }, command);
+        expect(result.askingUnits).toHaveLength(1);
+        expect(result.askingUnits?.[0]).not.toHaveProperty("floor");
+      },
+    );
+
+    it("names the wrapper floor on a covered wrapper the parse left unresolved", () => {
+      const result = resolveBashCommandCheck(
+        "sudo rm x (",
+        [
+          {
+            text: "sudo rm x",
+            parseUnresolved: true,
+            wrapperKind: "indirection",
+            executedUnit: "rm x",
+            executedCommandUnits: [{ text: "rm x" }],
+          },
+        ],
+        undefined,
+        resolverOver({ "*": "ask" }),
+      );
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "sudo rm x",
+          matchedPattern: "*",
+          floor: "<indirection-bash-wrapper>",
+          executedCommands: [{ command: "rm x" }],
+        },
+      ]);
+    });
+
+    it("names the unresolved-subtree floor on an exempt wrapper the parse left unresolved", () => {
+      const result = resolveBashCommandCheck(
+        "time rm x (",
+        [
+          {
+            text: "time rm x",
+            parseUnresolved: true,
+            wrapperKind: "indirection",
+            executedUnit: "rm x",
+            floorExemption: "execution-modifier",
+            executedCommandUnits: [{ text: "rm x" }],
+          },
+        ],
+        undefined,
+        resolverOver({ "*": "ask" }),
+      );
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "time rm x",
+          matchedPattern: "*",
+          floor: "<unparsed-bash-subtree>",
+          executedCommands: [{ command: "rm x" }],
+        },
+      ]);
+    });
+
+    it("keeps the floor the child's allow raised as it was", () => {
+      const result = decide({ "*": "allow" }, "sudo rm x");
+      expect(result.askingUnits).toStrictEqual([
+        {
+          command: "sudo rm x",
+          matchedPattern: "<indirection-bash-wrapper>",
+          floor: "<indirection-bash-wrapper>",
           executedCommands: [{ command: "rm x" }],
         },
       ]);
