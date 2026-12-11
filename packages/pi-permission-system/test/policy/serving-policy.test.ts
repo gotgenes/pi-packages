@@ -12,6 +12,8 @@ import {
   createManagerWithConfig,
 } from "#test/helpers/manager-harness";
 
+const WRAPPER = "<indirection-bash-wrapper>";
+
 describe("ResolverServingPolicy over real recorded authority", () => {
   // The serving composition index.ts constructs, over a filesystem-backed
   // PermissionManager: the surface-family fold is what keeps a parent's
@@ -148,8 +150,6 @@ describe("ResolverServingPolicy over real recorded authority", () => {
 });
 
 describe("ResolverServingPolicy honors the floor the child raised", () => {
-  const WRAPPER = "<indirection-bash-wrapper>";
-
   const flooredIntent = makeForwardedAccessIntent({
     surface: "bash",
     matchValues: ["sudo rm x"],
@@ -219,17 +219,6 @@ describe("ResolverServingPolicy honors the floor the child raised", () => {
 });
 
 describe("ResolverServingPolicy judges every unit the child left asking", () => {
-  const WRAPPER = "<indirection-bash-wrapper>";
-
-  function sessionGranting(pattern: string): SessionRules {
-    const sessionRules = new SessionRules();
-    sessionRules.recordSessionApproval(
-      SessionApproval.single("bash", pattern),
-      "prompt",
-    );
-    return sessionRules;
-  }
-
   const chainIntent = makeForwardedAccessIntent({
     surface: "bash",
     matchValues: ["ls"],
@@ -307,18 +296,6 @@ describe("ResolverServingPolicy judges every unit the child left asking", () => 
 });
 
 describe("ResolverServingPolicy matches each unit in the spellings the child fixed", () => {
-  const WRAPPER = "<indirection-bash-wrapper>";
-
-  function unitsIntent(
-    ...askingUnits: NonNullable<ForwardedAccessIntent["askingUnits"]>
-  ): ForwardedAccessIntent {
-    return makeForwardedAccessIntent({
-      surface: "bash",
-      matchValues: [askingUnits[0]?.command ?? ""],
-      askingUnits,
-    });
-  }
-
   // A home no host has, so a match proves the spelling was used as the child
   // fixed it rather than recomputed on this node.
   const spelledTool = {
@@ -396,6 +373,27 @@ describe("ResolverServingPolicy matches each unit in the spellings the child fix
     expect(result.matchedPattern).toBe("/child-home/bin/*");
   });
 });
+
+/** A forwarded bash intent whose value is its first asking unit. */
+function unitsIntent(
+  ...askingUnits: NonNullable<ForwardedAccessIntent["askingUnits"]>
+): ForwardedAccessIntent {
+  return makeForwardedAccessIntent({
+    surface: "bash",
+    matchValues: [askingUnits[0]?.command ?? ""],
+    askingUnits,
+  });
+}
+
+/** Serving session rules holding one `bash` grant for `pattern`. */
+function sessionGranting(pattern: string): SessionRules {
+  const sessionRules = new SessionRules();
+  sessionRules.recordSessionApproval(
+    SessionApproval.single("bash", pattern),
+    "prompt",
+  );
+  return sessionRules;
+}
 
 function servingPolicyOver(
   bash: Record<string, PermissionState>,
