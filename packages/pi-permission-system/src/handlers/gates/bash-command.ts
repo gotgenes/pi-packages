@@ -5,7 +5,11 @@ import type {
 import { firstExecutedCommandDeny } from "#src/policy/executed-command-deny";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { pickMostRestrictive } from "#src/policy/restrictiveness";
-import type { ExecutedBashCommand, PermissionCheckResult } from "#src/types";
+import type {
+  ExecutedBashCommand,
+  FloorExemption,
+  PermissionCheckResult,
+} from "#src/types";
 
 /**
  * Resolve the bash command-pattern decision for a (possibly chained) command.
@@ -379,26 +383,59 @@ function resolveWrapperUnit(
   agentName: string | undefined,
   resolver: ScopedPermissionResolver,
 ): PermissionCheckResult {
-  const { wrapperKind } = cmd;
-  if (!wrapperKind || base.state !== "allow" || isSessionGrant(base)) {
+  const wrapper = wrapperAllowOf(cmd);
+  if (!wrapper || base.state !== "allow" || isSessionGrant(base)) {
     return base;
   }
-  if (cmd.floorExemption === "no-command") {
-    return { ...base, floorExemption: cmd.floorExemption };
+  switch (wrapper.kind) {
+    case "floored":
+      return floorToAsk(base, wrapper.sentinel);
+    case "own-rule":
+      return { ...base, floorExemption: "no-command" };
+    case "inner-rule":
+      // The inner command's rule decides, but the unit is still what runs: the
+      // prompt, the decision value, and the session-approval suggestion all
+      // read `command`, and naming a fragment of the command line there would
+      // offer a grant that does not cover what the user is looking at.
+      return {
+        ...resolveOnBashSurface(wrapper.inner, [], agentName, resolver),
+        command: base.command,
+        floorExemption: wrapper.exemption,
+      };
   }
-  const inner = cmd.floorExemption && cmd.executedUnit;
-  if (!inner) {
-    return floorToAsk(base, WRAPPER_SENTINEL[wrapperKind]);
+}
+
+/**
+ * What a wrapper unit's `allow` becomes, decided by the parse alone: clamped
+ * to the floor of its kind, kept on its own rule because it names no command
+ * (`env` alone), or handed to the rule of the command it runs, for the other
+ * exemptions (ADR 0013 §11).
+ */
+type WrapperAllow =
+  | { kind: "floored"; sentinel: string }
+  | { kind: "own-rule" }
+  | { kind: "inner-rule"; exemption: FloorExemption; inner: string };
+
+/**
+ * What `cmd`'s `allow` becomes when it is a wrapper unit, or `undefined` for a
+ * unit that is not one.
+ *
+ * An exemption with no inner command to resolve is floored: the enumerator
+ * never produces that pair, and the gate must not resolve an absent command
+ * text if it ever did.
+ */
+function wrapperAllowOf(cmd: BashCommand): WrapperAllow | undefined {
+  const { wrapperKind, floorExemption, executedUnit } = cmd;
+  if (!wrapperKind) return undefined;
+  if (floorExemption === "no-command") return { kind: "own-rule" };
+  if (floorExemption && executedUnit) {
+    return {
+      kind: "inner-rule",
+      exemption: floorExemption,
+      inner: executedUnit,
+    };
   }
-  // The inner command's rule decides, but the unit is still what runs: the
-  // prompt, the decision value, and the session-approval suggestion all read
-  // `command`, and naming a fragment of the command line there would offer a
-  // grant that does not cover what the user is looking at.
-  return {
-    ...resolveOnBashSurface(inner, [], agentName, resolver),
-    command: base.command,
-    floorExemption: cmd.floorExemption,
-  };
+  return { kind: "floored", sentinel: WRAPPER_SENTINEL[wrapperKind] };
 }
 
 /**
