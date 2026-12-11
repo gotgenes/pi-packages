@@ -169,6 +169,12 @@ export interface AskingBashUnit {
    */
   spellings?: readonly string[];
   floor?: string;
+  /**
+   * The commands this unit runs, when it is a wrapper, as the child's parse
+   * enumerated them. Child-fixed: only the child's parse can produce them, and
+   * the serving node reads only a `deny` from them. Absent when there are none.
+   */
+  executedCommands?: readonly ExecutedBashCommand[];
 }
 
 /**

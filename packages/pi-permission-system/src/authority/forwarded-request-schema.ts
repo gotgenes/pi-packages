@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { MAX_UNWRAP_DEPTH } from "#src/access-intent/bash/wrapper-analysis";
 import { isFilenameSafeRequestId } from "#src/permission-request-id";
 import { asPromptPayload } from "#src/presentation/prompt-payload";
 import type { PermissionUiPromptSource } from "#src/service/permission-events";
+import type { ExecutedBashCommand } from "#src/types";
 import type { ForwardedPermissionRequest } from "./permission-forwarding";
 
 /**
@@ -30,17 +32,45 @@ export const approvalGrantSchema = z.object({
 });
 
 /**
+ * The commands a wrapper unit runs, nested at most `levels` lists deep.
+ *
+ * Built level by level rather than recursively, so the reader accepts exactly
+ * the depth the child's enumerator can produce ({@link MAX_UNWRAP_DEPTH}
+ * nested re-parses) and a forged deeper nesting fails instead of recursing.
+ * Every present list is non-empty, as `spellings` is.
+ */
+function executedCommandsSchema(
+  levels: number,
+): z.ZodType<ExecutedBashCommand[]> {
+  return z
+    .array(
+      z.object({
+        command: z.string(),
+        spellings: z.array(z.string()).min(1).optional(),
+        executedCommands:
+          levels > 1
+            ? executedCommandsSchema(levels - 1).optional()
+            : z.never().optional(),
+      }),
+    )
+    .min(1);
+}
+
+/**
  * One unit of a bash chain the child left asking.
  *
  * A present `spellings` is a non-empty list: the child omits the key when it
  * has none, and an empty list must never read as "no spellings", which would
- * let a serving `deny` written against one miss.
+ * let a serving `deny` written against one miss. The same holds for
+ * `executedCommands`, which a serving `deny` on the command a wrapper runs
+ * reads.
  */
 const askingUnitSchema = z.object({
   command: z.string(),
   spellings: z.array(z.string()).min(1).optional(),
   matchedPattern: z.string().optional(),
   floor: z.string().optional(),
+  executedCommands: executedCommandsSchema(MAX_UNWRAP_DEPTH).optional(),
 });
 
 /**

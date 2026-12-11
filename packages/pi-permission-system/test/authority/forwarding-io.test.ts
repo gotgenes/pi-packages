@@ -29,6 +29,7 @@ import {
   type ForwardedPermissionRequest,
 } from "#src/authority/permission-forwarding";
 import type { DebugReviewLogger } from "#src/logging/session-logger";
+import type { ExecutedBashCommand } from "#src/types";
 import { makePromptPayload } from "#test/helpers/prompt-details-fixtures";
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -339,6 +340,28 @@ describe("readForwardedPermissionRequest", () => {
         expect(parsed?.accessIntent).toStrictEqual(accessIntent);
       });
 
+      it("round-trips the commands a wrapper unit runs, nested as deep as the child enumerates them", () => {
+        const accessIntent: ForwardedAccessIntent = {
+          surface: "bash",
+          matchValues: ["sudo ~/y"],
+          boundaryValue: null,
+          askingUnits: [
+            {
+              command: "sudo ~/y",
+              matchedPattern: "*",
+              executedCommands: [
+                { command: "~/y", spellings: ["/h/y"] },
+                ...executedChain(4),
+              ],
+            },
+          ],
+          requesterCwd: "/repo",
+          principal: { sessionId: "child-session", agentName: "reviewer" },
+        };
+        const parsed = writeAndRead({ ...baseRequest(), accessIntent });
+        expect(parsed?.accessIntent).toStrictEqual(accessIntent);
+      });
+
       it.each([
         ["not an array", "ls"],
         ["an empty list", []],
@@ -360,6 +383,42 @@ describe("readForwardedPermissionRequest", () => {
         [
           "a unit with a spelling that is not a string",
           [{ command: "ls", spellings: [42] }],
+        ],
+        [
+          "a unit whose executed commands are not an array",
+          [{ command: "sudo rm x", executedCommands: "rm x" }],
+        ],
+        [
+          "a unit whose executed commands are empty",
+          [{ command: "sudo rm x", executedCommands: [] }],
+        ],
+        [
+          "an executed command whose command is not a string",
+          [{ command: "sudo rm x", executedCommands: [{ command: 42 }] }],
+        ],
+        [
+          "an executed command whose spellings are empty",
+          [
+            {
+              command: "sudo rm x",
+              executedCommands: [{ command: "rm x", spellings: [] }],
+            },
+          ],
+        ],
+        [
+          "an executed command whose own executed commands are empty",
+          [
+            {
+              command: "bash -c 'sudo rm x'",
+              executedCommands: [
+                { command: "sudo rm x", executedCommands: [] },
+              ],
+            },
+          ],
+        ],
+        [
+          "executed commands nested deeper than the child enumerates",
+          [{ command: "sudo rm x", executedCommands: executedChain(5) }],
         ],
       ])("drops the access intent for %s, so the ask escalates", (_, units) => {
         const parsed = writeAndRead({
@@ -1141,3 +1200,14 @@ describe("cleanupPermissionForwardingLocationIfEmpty", () => {
     expect(existsSync(location.sessionRootDir)).toBe(true);
   });
 });
+
+/**
+ * A chain of executed commands `levels` lists deep: `sudo` running `sudo`
+ * running … `rm x`, one command per level.
+ */
+function executedChain(levels: number): ExecutedBashCommand[] {
+  const command = `${"sudo ".repeat(levels - 1)}rm x`;
+  return levels === 1
+    ? [{ command }]
+    : [{ command, executedCommands: executedChain(levels - 1) }];
+}
