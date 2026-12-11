@@ -139,6 +139,7 @@ function makeSessionStartCtx(
       getSessionFile: vi.fn(() => "/sessions/parent.jsonl"),
       getBranch: vi.fn(() => []),
     },
+    isProjectTrusted: vi.fn(() => true),
     getSystemPrompt: vi.fn(() => "parent prompt"),
   } as any;
 }

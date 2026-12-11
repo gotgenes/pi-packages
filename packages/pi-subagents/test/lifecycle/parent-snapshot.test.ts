@@ -20,6 +20,7 @@ function makeCtx(overrides: Record<string, unknown> = {}) {
     getSystemPrompt: () => "parent system prompt",
     model: { id: "claude-sonnet" },
     modelRegistry: { find: vi.fn(), getAvailable: vi.fn(() => []) },
+    isProjectTrusted: () => true,
     sessionManager: { getBranch: vi.fn(() => []) },
     ...overrides,
   } as unknown as ExtensionContext;
@@ -46,6 +47,16 @@ describe("buildParentSnapshot", () => {
     const registry = { find: vi.fn(), getAvailable: vi.fn(() => []) };
     const snapshot = buildParentSnapshot(makeCtx({ modelRegistry: registry }));
     expect(snapshot.modelRegistry).toBe(registry);
+  });
+
+  it("captures projectTrusted as true when ctx.isProjectTrusted() returns true", () => {
+    const snapshot = buildParentSnapshot(makeCtx({ isProjectTrusted: () => true }));
+    expect(snapshot.projectTrusted).toBe(true);
+  });
+
+  it("captures projectTrusted as false when ctx.isProjectTrusted() returns false", () => {
+    const snapshot = buildParentSnapshot(makeCtx({ isProjectTrusted: () => false }));
+    expect(snapshot.projectTrusted).toBe(false);
   });
 
   it("sets parentContext to undefined when inheritContext is false", () => {

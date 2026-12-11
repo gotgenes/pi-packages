@@ -110,6 +110,7 @@ export interface SessionContext {
   readonly model: Model<any> | undefined;
   readonly modelRegistry: ModelRegistry;
   getSystemPrompt(): string;
+  isProjectTrusted(): boolean;
   readonly sessionManager: {
     getSessionFile(): string | undefined;
     getSessionId(): string;

@@ -42,6 +42,8 @@ export interface ParentSnapshot {
   model: Model<any> | undefined;
   /** Model registry for resolving config.model strings and creating sessions. */
   modelRegistry: ModelRegistry;
+  /** Whether the parent session trusts the project directory. */
+  projectTrusted: boolean;
   /** Pre-built parent conversation text (when inheritContext was requested). */
   parentContext?: string;
   /**
@@ -72,6 +74,7 @@ export function buildParentSnapshot(
     systemPrompt: ctx.getSystemPrompt(),
     model: ctx.model,
     modelRegistry: ctx.modelRegistry,
+    projectTrusted: ctx.isProjectTrusted(),
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- || intentional: converts empty string to undefined as well as null/undefined
     parentContext: parentContext || undefined,
     portablePrompt: buildPortablePrompt(promptOptions),
