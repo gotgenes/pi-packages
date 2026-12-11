@@ -30,5 +30,24 @@ The plan has seven steps: extract `wrapperAllowOf`, share the bash chain test he
 - `src/access-intent/bash/command-enumeration.ts` lines 66-70: the `floorExemption` doc says the exemption is only present alongside `executedUnit`, which `no-command` contradicts; the change does not touch the file.
 - Optional, not taken: moving `floorToAsk` into `policy/` so `honorChildFloor` reuses it; step 3 adds `floor` to `honorChildFloor`'s literal instead.
 
+## Stage: Implementation — TDD (2026-12-11T05:35:52Z)
+
+### Session summary
+
+All seven planned steps landed as their own commits: the `wrapperAllowOf` extraction, the shared bash chain test helpers, the served check's `floor`, the prompted-log fix, the narrowed ask without a chain floor, the `fix!:` stamp with its cross-node parity table, and the docs (configuration, subagent integration, glossary, an ADR 0013 amendment, the architecture entries and roadmap `✅`, the package skill), plus a docs follow-up for two reviewer WARNs.
+The `pi-permission-system` suite went from 6,984 to 7,038 passing tests (+54) and one expected-fail row, and every planned killing mutation reddened its predicted tests.
+
+### Observations
+
+- Deviation: step 2 also deleted a second, identical private `decide` inside `bash-command.test.ts`'s home-prefixed `describe`, which now uses the shared `decideBashChain` too.
+- Deviation: step 5 added a fixture test (`prompt-details-fixtures.test.ts`, "takes the chain floor only from a unit whose floor raised its ask"), because the fixture's new derivation was otherwise unpinned: no existing test fed it a unit whose floor raised nothing.
+- Step 4's "no access intent" row was green at Red, a pin of today's behavior (a request without an intent is never resolved, so no check carries a floor); no single-line mutation reaches it.
+- Step 6's "floor every wrapper" mutation also turned the `test.fails` row for [#1182] into a pass, which confirms the residual is exactly the exemption's inner-rule hand-off.
+- The parity table runs 36 rows (12 commands × 3 parents); the plan's matched-pattern comparison held on every row, including the partly parsed commands.
+- Pre-completion reviewer: WARN, then PASS on the delta.
+  Reviewer warnings fixed: the package skill's new sentence split "that command" from its referent and overstated that every unit names a floor; the `PermissionCheckResult.askingUnits` doc kept "each with its own floor".
+  Reviewer warnings left as noted: the prompted entry's `floor` is that of the first asking unit `mostRestrictiveOf` picks, so in a chain it depends on unit order; `promptedEntryFor` reads `mock.calls` rather than `toHaveBeenCalledWith`, to assert a key's absence.
+  The reviewer also noted that `PermissionsService.checkPermission` returns `askingUnits` with the widened `floor` meaning to cross-extension callers; `docs/cross-extension-api.md` does not document `askingUnits`, and no in-repo consumer reads it.
+
 [#1182]: https://github.com/gotgenes/pi-packages/issues/1182
 [#1183]: https://github.com/gotgenes/pi-packages/issues/1183
