@@ -415,3 +415,19 @@ Provider inheritance needs no configuration, and every Pi release this package s
 
 One thing the child does still share with the parent: when a provider's API key is a shell command (`"apiKey": "!my-command"`), Pi caches the command's resolved output process-wide, so parent and children reuse one result rather than re-running it per agent.
 That cache is Pi's, not this extension's, and it predates provider inheritance.
+
+## Project trust in child sessions
+
+A subagent inherits the parent session's project-trust decision; it never asks for or resolves its own.
+When you decline Pi's trust prompt, launch with `--no-approve`, or run headless in a project with no saved decision, the parent ignores the project's `.pi/settings.json`, `.pi/extensions/`, and project skills (`.pi/skills/` and project or ancestor `.agents/skills/`), and so does every child it spawns.
+A child of an untrusted parent also reports `ctx.isProjectTrusted() === false` to the extensions running inside it, so an extension that gates project-scoped config on trust (such as `@gotgenes/pi-permission-system`) keeps its project config out of the child too.
+A child of a trusted parent loads the project's settings, extensions, and skills exactly as the parent does.
+
+The decision is captured when the agent spawns, like the rest of the parent state a child inherits.
+A queued agent keeps the decision from its spawn request, and a resumed agent keeps the session it was created with.
+An agent a workspace provider relocated to another directory, such as a git worktree, inherits the parent's decision rather than resolving one for that directory.
+
+To give children a project's resources, trust the project in the parent: accept Pi's trust prompt, or launch with `--approve`.
+
+Two files this extension reads itself are not gated on trust yet: custom agent definitions in `.pi/agents/` and the project `subagents.json`.
+Whether they should be is tracked in [#1184](https://github.com/gotgenes/pi-packages/issues/1184).

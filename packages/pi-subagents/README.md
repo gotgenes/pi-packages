@@ -306,6 +306,7 @@ The earlier `isolation: "worktree"` spawn flag and `isolation:` frontmatter key 
 
 Persistent agent memory (the `memory:` frontmatter key) and skill preloading (the `skills:` frontmatter key) were removed when the core was slimmed down.
 Children inherit the parent's skills and extensions by default, so the `isolated`, `extensions`, and `skills` frontmatter keys no longer exist.
+They inherit the parent's [project-trust decision](./docs/configuration.md#project-trust-in-child-sessions) too: a child of an untrusted parent loads none of the project's own extensions, skills, or settings.
 Package-level extension opt-outs live in the [`excludedExtensionPackages`](./docs/configuration.md#excluding-package-extensions-from-children) setting rather than agent frontmatter.
 
 ## Migrating from `disallowed_tools`

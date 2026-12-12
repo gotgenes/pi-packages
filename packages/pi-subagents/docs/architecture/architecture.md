@@ -245,7 +245,9 @@ classDiagram
         +systemPrompt: string
         +model: Model~any~ | undefined
         +modelRegistry: ModelRegistry
+        +projectTrusted: boolean
         +parentContext?: string
+        +portablePrompt?: string
     }
 
     class SubagentsService {
