@@ -16,6 +16,12 @@ import {
 } from "./helpers";
 import type { ToolCallContext } from "./types";
 
+/** What else the external-directory gate is handed, when the pipeline has it. */
+interface ExternalDirectoryGateOptions {
+  /** Extractors other extensions registered for their tools' paths. */
+  extractors?: ToolAccessExtractorLookup;
+}
+
 /**
  * Build a pure descriptor for the external-directory permission gate.
  *
@@ -30,7 +36,7 @@ export function describeExternalDirectoryGate(
   infraScope: InfrastructureReadScope,
   resolver: ScopedPermissionResolver,
   normalizer: PathNormalizer,
-  extractors?: ToolAccessExtractorLookup,
+  { extractors }: ExternalDirectoryGateOptions = {},
 ): GateResult {
   const { path: externalDirectoryPath, source: pathSource } = getToolInputPath(
     tcc.toolName,

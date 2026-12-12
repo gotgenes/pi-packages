@@ -13,6 +13,12 @@ import {
 } from "./helpers";
 import type { ToolCallContext } from "./types";
 
+/** What else the path gate is handed, when the pipeline has it. */
+interface PathGateOptions {
+  /** Extractors other extensions registered for their tools' paths. */
+  extractors?: ToolAccessExtractorLookup;
+}
+
 /**
  * Build a pure descriptor for the cross-cutting path permission gate (tools).
  *
@@ -25,7 +31,7 @@ export function describePathGate(
   tcc: ToolCallContext,
   resolver: ScopedPermissionResolver,
   normalizer: PathNormalizer,
-  extractors?: ToolAccessExtractorLookup,
+  { extractors }: PathGateOptions = {},
 ): GateResult {
   const { path: filePath, source: pathSource } = getToolInputPath(
     tcc.toolName,

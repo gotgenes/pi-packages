@@ -412,7 +412,7 @@ describe("describePathGate — extension and MCP tools (#352)", () => {
       makeTcc({ toolName: "ffgrep", input: { target: "/etc/passwd" } }),
       resolver,
       normalizer,
-      extractorLookup("ffgrep", "target"),
+      { extractors: extractorLookup("ffgrep", "target") },
     );
     expect(resolver.resolve).toHaveBeenCalledWith({
       kind: "access-path",

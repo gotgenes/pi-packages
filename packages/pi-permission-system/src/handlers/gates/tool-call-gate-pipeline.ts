@@ -126,19 +126,16 @@ export class ToolCallGatePipeline {
           this.inputs.getActiveSkillEntries(),
         ),
       () =>
-        describePathGate(
-          tcc,
-          this.resolver,
-          normalizer,
-          this.options.extractors,
-        ),
+        describePathGate(tcc, this.resolver, normalizer, {
+          extractors: this.options.extractors,
+        }),
       () =>
         describeExternalDirectoryGate(
           tcc,
           infraScope,
           this.resolver,
           normalizer,
-          this.options.extractors,
+          { extractors: this.options.extractors },
         ),
       () =>
         describeBashExternalDirectoryGate(

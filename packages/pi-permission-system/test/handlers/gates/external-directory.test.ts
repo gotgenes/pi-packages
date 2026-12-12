@@ -44,7 +44,7 @@ function gateUnderTest(
     { dirs: infraDirs, excludedDirs: [] },
     resolver,
     new PathNormalizer(pathFlavorForPlatform(process.platform), tcc.cwd),
-    extractors,
+    { extractors },
   );
 }
 
