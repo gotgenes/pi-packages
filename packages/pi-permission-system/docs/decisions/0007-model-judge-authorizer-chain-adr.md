@@ -288,7 +288,8 @@ There is no partial `deny`; the call runs as one, so a link that rejects one uni
 The chain removes the named units and continues with the ask the gate would have raised had they never asked: the first unit left is the value, with its own matched rule, and the `also asks` lines, the session patterns, the session label, and the access facts (`askingUnits`, `matchValues`, `floor`) cover only the units left.
 The new value's wrapper, substitution context, and matched spelling are known only for the gate's winner, so a narrowed ask whose value changed shows its command and rule without them.
 The next link, and in the end the terminal, sees the narrowed ask.
-Only an ask on the `bash` surface is narrowed, and a narrowed ask offers a session grant only if the original offered one: narrowing only ever shrinks what the human is asked to grant.
+Only an ask on the `bash` surface is narrowed, and a narrowed ask offers a session grant only if the original offered every pattern it would grant: narrowing only ever shrinks what the human is asked to grant.
+Each unit left keeps the pattern the gate chose for it, read from the config denies its arity pattern would cover on the requesting node, which the unit carries as a child-fixed fact; a unit whose facts disagree with the original grant leaves the narrowed ask with no session option.
 Naming every unit left allows the call, attributed to the link that settled the last unit and non-persistent like any link grant; naming none of them defers.
 Each narrowing writes `authorizer_units_allowed` (`requestId`, `link`, `allowedUnits`, `remainingUnits`), with both lists masked as command-bearing fields, because the decision for the call names only whoever decided the rest.
 The gate-level records of the ask (the `permission_request.*` entries and the decision event) keep naming the gate's winner.
@@ -330,6 +331,7 @@ The two compose cleanly: a promoted token emits the same structured descriptor a
 - No code, config, schema, or default changes in this documentation step.
 - The 2026-10-17 amendment (§8) adds the nothing-on-disk license to `ForwardedAccessFacts`, an exception to the bounded-delegation checkpoint, and the `authorizer_allow_licensed` review record; it is the first relaxation of the checkpoint, and it ships as a breaking change.
 - The 2026-11-18 amendment (§9) adds the `allow_units` verdict, the `authorizer_units_allowed` review record, each asking unit's matched rule on the wire, and `narrowedGrants` on the decision and the forwarding response; nothing changes until a link returns it, so it is not breaking.
+- The 2026-12-12 amendment (§9) adds each asking unit's covered denies to the wire, so a narrowed ask keeps the gate's deny-aware session pattern, and requires every narrowed grant to be one the original offered; a narrowed prompt now offers what the un-narrowed prompt offered, so it is not breaking.
 
 ### Rejected alternatives
 

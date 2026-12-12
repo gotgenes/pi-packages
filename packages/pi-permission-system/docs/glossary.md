@@ -304,7 +304,7 @@ A forwarded asking unit carries the executed commands the child's parse found, s
 
 A [command unit](#command-unit) of a bash chain whose own rule, or a floor, resolved `ask`.
 A chain's prompt names its first asking unit as the value and every other one beside it, its session option records one pattern per asking unit, and a forwarded ask carries them all so the serving node judges each.
-A link's `allow_units` [verdict](#verdict) settles some of them, and the prompt and its session option then cover only the rest.
+A link's `allow_units` [verdict](#verdict) settles some of them, and the prompt and its session option then cover only the rest, each with the pattern the original prompt offered for it.
 
 ### Exposure
 
