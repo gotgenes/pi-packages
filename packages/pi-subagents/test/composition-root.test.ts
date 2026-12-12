@@ -140,6 +140,7 @@ function makeSessionStartCtx(
       getBranch: vi.fn(() => []),
     },
     getSystemPrompt: vi.fn(() => "parent prompt"),
+    isProjectTrusted: vi.fn(() => true),
   } as any;
 }
 
