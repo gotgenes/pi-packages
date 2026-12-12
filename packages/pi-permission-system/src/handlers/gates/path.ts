@@ -3,7 +3,6 @@ import { getToolInputPath } from "#src/access-intent/tool-input-path";
 import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { buildPathAskPayload } from "#src/presentation/path-ask-payload";
-import { SessionApproval } from "#src/session/session-approval";
 import type { ToolAccessExtractorLookup } from "#src/tool-input/tool-access-extractor-registry";
 import type { GateDescriptor, GateResult } from "./descriptor";
 import {
@@ -11,12 +10,15 @@ import {
   buildPathGateLogContext,
   buildPathGatePromptDetails,
 } from "./helpers";
+import { PathSessionSuggester } from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /** What else the path gate is handed, when the pipeline has it. */
 interface PathGateOptions {
   /** Extractors other extensions registered for their tools' paths. */
   extractors?: ToolAccessExtractorLookup;
+  /** The session's path-grant suggester; absent, one over `normalizer` alone. */
+  suggester?: PathSessionSuggester;
 }
 
 /**
@@ -31,7 +33,10 @@ export function describePathGate(
   tcc: ToolCallContext,
   resolver: ScopedPermissionResolver,
   normalizer: PathNormalizer,
-  { extractors }: PathGateOptions = {},
+  {
+    extractors,
+    suggester = new PathSessionSuggester(normalizer),
+  }: PathGateOptions = {},
 ): GateResult {
   const { path: filePath, source: pathSource } = getToolInputPath(
     tcc.toolName,
@@ -64,9 +69,7 @@ export function describePathGate(
   // "path" key should not trigger path-level prompts (#58).
   if (check.matchedPattern === undefined) return null;
 
-  // Derive the approval patterns from the lexical absolute form so they match
-  // the policy values a later call produces.
-  const patterns = normalizer.approvalPatternsFor(accessPath);
+  const { approval } = suggester.suggest([{ surface, path: accessPath }]);
 
   const payload = buildPathAskPayload({
     toolName: tcc.toolName,
@@ -81,7 +84,7 @@ export function describePathGate(
     surface,
     input: { path: filePath },
     payload,
-    sessionApproval: SessionApproval.forPatterns(surface, patterns),
+    sessionApproval: approval,
     promptDetails: buildPathGatePromptDetails(
       tcc,
       filePath,

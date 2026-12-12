@@ -2,14 +2,13 @@ import type { AccessPath } from "#src/access-intent/access-path";
 import type { BashProgram } from "#src/access-intent/bash/program";
 import type { TokenEffect } from "#src/access-intent/effect";
 import { capabilitySurfaceForEffect } from "#src/access-intent/path-surfaces";
-import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { pickMostRestrictive } from "#src/policy/restrictiveness";
 import { buildPathAskPayload } from "#src/presentation/path-ask-payload";
-import { SessionApproval } from "#src/session/session-approval";
 import type { PermissionCheckResult } from "#src/types";
 import type { GateResult } from "./descriptor";
 import { accessFactsFromPath } from "./helpers";
+import type { PathSessionSuggester } from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /**
@@ -42,7 +41,7 @@ export function describeBashPathGate(
   tcc: ToolCallContext,
   bashProgram: BashProgram | null,
   resolver: ScopedPermissionResolver,
-  normalizer: PathNormalizer,
+  suggester: PathSessionSuggester,
 ): GateResult {
   if (!bashProgram) return null;
   const command = bashProgram.commandText();
@@ -130,11 +129,11 @@ export function describeBashPathGate(
   // All tokens evaluate to allow — no restriction.
   if (!worstCheck || !worstToken || !worstEntry) return null;
 
-  // Derive the patterns from the lexical absolute form (the cd-aware resolved
-  // path), so they match the values a later call produces. For an unknown base
+  // The grant is derived from the lexical absolute form (the cd-aware resolved
+  // path), so it matches the values a later call produces. For an unknown base
   // (`forLiteral`) `value()` is the raw token.
-  const patterns = normalizer.approvalPatternsFor(worstEntry.path);
   const surface = worstEntry.surface;
+  const { approval } = suggester.suggest([{ surface, path: worstEntry.path }]);
   const payload = buildPathAskPayload({
     toolName: tcc.toolName,
     pathValue: worstToken,
@@ -148,7 +147,7 @@ export function describeBashPathGate(
     surface,
     input: { path: worstToken },
     payload,
-    sessionApproval: SessionApproval.forPatterns(surface, patterns),
+    sessionApproval: approval,
     promptDetails: {
       source: "tool_call",
       agentName: tcc.agentName,

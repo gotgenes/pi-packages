@@ -26,6 +26,7 @@ import { describeBashPathGate } from "./bash-path";
 import { type GateResult, orderDenyFirst } from "./descriptor";
 import { describeExternalDirectoryGate } from "./external-directory";
 import { describePathGate } from "./path";
+import { PathSessionSuggester } from "./path-session-suggester";
 import type { GateRunner } from "./runner";
 import { describeSkillReadGate } from "./skill-read";
 import { describeToolGate, type ToolPathAccess } from "./tool";
@@ -119,6 +120,7 @@ export class ToolCallGatePipeline {
     );
 
     const infraScope = this.inputs.getInfrastructureReadScope();
+    const suggester = new PathSessionSuggester(normalizer);
 
     const gateProducers: Array<() => GateResult | Promise<GateResult>> = [
       () =>
@@ -128,6 +130,7 @@ export class ToolCallGatePipeline {
       () =>
         describePathGate(tcc, this.resolver, normalizer, {
           extractors: this.options.extractors,
+          suggester,
         }),
       () =>
         describeExternalDirectoryGate(
@@ -135,7 +138,7 @@ export class ToolCallGatePipeline {
           infraScope,
           this.resolver,
           normalizer,
-          { extractors: this.options.extractors },
+          { extractors: this.options.extractors, suggester },
         ),
       () =>
         describeBashExternalDirectoryGate(
@@ -143,8 +146,9 @@ export class ToolCallGatePipeline {
           bashProgram,
           this.resolver,
           normalizer,
+          { suggester },
         ),
-      () => describeBashPathGate(tcc, bashProgram, this.resolver, normalizer),
+      () => describeBashPathGate(tcc, bashProgram, this.resolver, suggester),
       () => {
         const { toolCheck, pathAccess } = this.resolvePerToolCheck(
           tcc,

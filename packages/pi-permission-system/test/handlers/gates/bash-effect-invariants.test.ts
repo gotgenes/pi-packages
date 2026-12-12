@@ -30,6 +30,7 @@ import { describeBashExternalDirectoryGate } from "#src/handlers/gates/bash-exte
 import { describeBashPathGate } from "#src/handlers/gates/bash-path";
 import type { GateResult } from "#src/handlers/gates/descriptor";
 import { isGateDescriptor } from "#src/handlers/gates/descriptor";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
@@ -80,7 +81,7 @@ async function pathGate(
     makeTcc(command),
     program,
     realResolver(permission),
-    normalizer,
+    new PathSessionSuggester(normalizer),
   );
 }
 

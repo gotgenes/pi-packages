@@ -2,14 +2,20 @@ import type { BashProgram } from "#src/access-intent/bash/program";
 import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { buildBashExternalDirectoryAskPayload } from "#src/presentation/path-ask-payload";
-import { SessionApproval } from "#src/session/session-approval";
 import type { GateResult } from "./descriptor";
 import {
   selectUncoveredExternalPaths,
   type UncoveredExternalPath,
 } from "./external-directory-policy";
 import { accessFactsFromPath } from "./helpers";
+import { PathSessionSuggester } from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
+
+/** What else the bash external-directory gate is handed, when the pipeline has it. */
+interface BashExternalDirectoryGateOptions {
+  /** The session's path-grant suggester; absent, one over `normalizer` alone. */
+  suggester?: PathSessionSuggester;
+}
 
 /**
  * Build a pure descriptor for the bash external-directory permission gate.
@@ -39,6 +45,9 @@ export function describeBashExternalDirectoryGate(
   bashProgram: BashProgram | null,
   resolver: ScopedPermissionResolver,
   normalizer: PathNormalizer,
+  {
+    suggester = new PathSessionSuggester(normalizer),
+  }: BashExternalDirectoryGateOptions = {},
 ): GateResult {
   if (!bashProgram) return null;
   const command = bashProgram.commandText();
@@ -127,13 +136,7 @@ export function describeBashExternalDirectoryGate(
     surface,
     input: {},
     payload,
-    sessionApproval: SessionApproval.forGrants(
-      uncoveredEntries.flatMap((entry) =>
-        normalizer
-          .approvalPatternsFor(entry.path)
-          .map((pattern) => ({ surface: entry.surface, pattern })),
-      ),
-    ),
+    sessionApproval: suggester.suggest(uncoveredEntries).approval,
     promptDetails: {
       source: "tool_call",
       agentName: tcc.agentName,

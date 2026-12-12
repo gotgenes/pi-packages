@@ -18,6 +18,7 @@ import type {
   GateResult,
 } from "#src/handlers/gates/descriptor";
 import { isGateBypass, isGateDescriptor } from "#src/handlers/gates/descriptor";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { pathFlavorForPlatform, posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
@@ -66,7 +67,12 @@ async function describeGateOnPlatform(
     tcc.toolName === "bash" && command
       ? await BashProgram.parse(command, normalizer)
       : null;
-  return describeBashPathGate(tcc, bashProgram, resolver, normalizer);
+  return describeBashPathGate(
+    tcc,
+    bashProgram,
+    resolver,
+    new PathSessionSuggester(normalizer),
+  );
 }
 
 // ── tests ──────────────────────────────────────────────────────────────────

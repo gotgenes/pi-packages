@@ -4,7 +4,6 @@ import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { buildExternalDirectoryAskPayload } from "#src/presentation/path-ask-payload";
-import { SessionApproval } from "#src/session/session-approval";
 import type { ToolAccessExtractorLookup } from "#src/tool-input/tool-access-extractor-registry";
 import type { PermissionCheckResult } from "#src/types";
 import type { GateResult } from "./descriptor";
@@ -14,12 +13,15 @@ import {
   buildPathGateLogContext,
   buildPathGatePromptDetails,
 } from "./helpers";
+import { PathSessionSuggester } from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /** What else the external-directory gate is handed, when the pipeline has it. */
 interface ExternalDirectoryGateOptions {
   /** Extractors other extensions registered for their tools' paths. */
   extractors?: ToolAccessExtractorLookup;
+  /** The session's path-grant suggester; absent, one over `normalizer` alone. */
+  suggester?: PathSessionSuggester;
 }
 
 /**
@@ -36,7 +38,10 @@ export function describeExternalDirectoryGate(
   infraScope: InfrastructureReadScope,
   resolver: ScopedPermissionResolver,
   normalizer: PathNormalizer,
-  { extractors }: ExternalDirectoryGateOptions = {},
+  {
+    extractors,
+    suggester = new PathSessionSuggester(normalizer),
+  }: ExternalDirectoryGateOptions = {},
 ): GateResult {
   const { path: externalDirectoryPath, source: pathSource } = getToolInputPath(
     tcc.toolName,
@@ -105,7 +110,7 @@ export function describeExternalDirectoryGate(
 
   // ── Build descriptor for permission check ───────────────────────────────
   const resolvedAlias = accessPath.resolvedAlias();
-  const patterns = normalizer.approvalPatternsFor(accessPath);
+  const { approval } = suggester.suggest([{ surface, path: accessPath }]);
 
   const payload = buildExternalDirectoryAskPayload({
     toolName: tcc.toolName,
@@ -122,7 +127,7 @@ export function describeExternalDirectoryGate(
     input: {},
     preCheck,
     payload,
-    sessionApproval: SessionApproval.forPatterns(surface, patterns),
+    sessionApproval: approval,
     promptDetails: buildPathGatePromptDetails(
       tcc,
       externalDirectoryPath,

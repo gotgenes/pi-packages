@@ -31,6 +31,7 @@ import {
 } from "#src/handlers/gates/descriptor";
 import { describeExternalDirectoryGate } from "#src/handlers/gates/external-directory";
 import { describePathGate } from "#src/handlers/gates/path";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import { ToolCallGatePipeline } from "#src/handlers/gates/tool-call-gate-pipeline";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { pathFlavorForPlatform } from "#src/path/path-flavor";
@@ -123,7 +124,7 @@ async function bashPathGate(
     },
     program,
     resolver,
-    normalizer,
+    new PathSessionSuggester(normalizer),
   );
 }
 
