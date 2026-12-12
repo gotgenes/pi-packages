@@ -222,6 +222,12 @@ function probeValueOf(rule: Rule): string {
  * and `rules` still resolve it to `deny`, so a deny a later rule shadows is not
  * reported. Returned in rule order, each pattern once.
  *
+ * On a path surface a relative spelling (a grant's cwd-relative form) probes
+ * only a relative deny value: it names a path inside the cwd, where an
+ * absolute value names one anywhere, so the cwd root's spelling `*` would
+ * otherwise report every absolute deny. Absoluteness is read off the
+ * home-expanded value, so `~/.ssh/*` counts as absolute.
+ *
  * An approximation, not a decision procedure: a deny whose pattern leads with a
  * wildcard (`* --force *`) is not matched by a literal-led session pattern, and
  * goes unreported. The deny outranks the session layer regardless.
@@ -239,9 +245,14 @@ export function denyPatternsCoveredBy(
       continue;
     }
     const value = probeValueOf(rule);
+    const valueIsAbsolute = flavor.impl.isAbsolute(value);
     if (
-      spellings.some((spelling) =>
-        wildcardMatch(spelling, value, matchOptions),
+      spellings.some(
+        (spelling) =>
+          (!PATH_SURFACES.has(surface) ||
+            !valueIsAbsolute ||
+            flavor.impl.isAbsolute(spelling)) &&
+          wildcardMatch(spelling, value, matchOptions),
       ) &&
       evaluate(surface, value, rules, flavor).action === "deny"
     ) {

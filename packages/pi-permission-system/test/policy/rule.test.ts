@@ -731,6 +731,65 @@ describe("denyPatternsCoveredBy", () => {
       ),
     ).toEqual(["rm -rf /srv/*", "rm -rf /"]);
   });
+
+  describe("on a path surface", () => {
+    const writeAsk = rule("path_write", "*", "ask");
+
+    test("a cwd-relative spelling reports a relative deny", () => {
+      expect(
+        denyPatternsCoveredBy(
+          "path_write",
+          ["/proj/src/*", "src/*"],
+          [
+            writeAsk,
+            rule("path_write", "src/secrets/*", "deny"),
+            rule("path_write", "/proj/src/keys/*", "deny"),
+          ],
+          posixPathFlavor,
+        ),
+      ).toEqual(["src/secrets/*", "/proj/src/keys/*"]);
+    });
+
+    test("the absolute spelling alone does not report a relative deny", () => {
+      expect(
+        denyPatternsCoveredBy(
+          "path_write",
+          ["/proj/src/*"],
+          [writeAsk, rule("path_write", "src/secrets/*", "deny")],
+          posixPathFlavor,
+        ),
+      ).toEqual([]);
+    });
+
+    test("a relative spelling reports no absolute or home-led deny", () => {
+      expect(
+        denyPatternsCoveredBy(
+          "path_write",
+          ["/proj/*", "*"],
+          [
+            writeAsk,
+            rule("path_write", "/etc/*", "deny"),
+            rule("path_write", "~/.ssh/*", "deny"),
+            rule("path_write", "*.env", "deny"),
+          ],
+          posixPathFlavor,
+        ),
+      ).toEqual(["*.env"]);
+    });
+  });
+
+  describe("on the bash surface", () => {
+    test("a relative-looking pattern still reports a home-led deny", () => {
+      expect(
+        denyPatternsCoveredBy(
+          "bash",
+          ["~/bin/tool *"],
+          [rule("bash", "*", "ask"), rule("bash", "~/bin/tool *", "deny")],
+          posixPathFlavor,
+        ),
+      ).toEqual(["~/bin/tool *"]);
+    });
+  });
 });
 
 describe("evaluateMostRestrictive", () => {

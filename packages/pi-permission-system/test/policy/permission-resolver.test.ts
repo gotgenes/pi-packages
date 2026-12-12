@@ -398,6 +398,51 @@ describe("PermissionResolver", () => {
       );
       expect(result).toEqual(["systemctl restart trader"]);
     });
+
+    it("folds a bare family over its directional members, each deny once", () => {
+      const pm = makePermissionManager();
+      vi.mocked(pm.denyPatternsCoveredBy).mockImplementation((surface) =>
+        surface === "path_read"
+          ? ["/proj/src/keys/*"]
+          : surface === "path_write"
+            ? ["/proj/src/secrets/*", "/proj/src/keys/*"]
+            : [],
+      );
+      const { resolver } = makeResolver(pm);
+
+      const result = resolver.denyPatternsCoveredBy(
+        "path",
+        ["/proj/src/*"],
+        "ops",
+      );
+
+      expect(result).toEqual(["/proj/src/keys/*", "/proj/src/secrets/*"]);
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledTimes(2);
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledWith(
+        "path_read",
+        ["/proj/src/*"],
+        "ops",
+      );
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledWith(
+        "path_write",
+        ["/proj/src/*"],
+        "ops",
+      );
+    });
+
+    it("asks a directional member once, unfolded", () => {
+      const pm = makePermissionManager();
+      const { resolver } = makeResolver(pm);
+
+      resolver.denyPatternsCoveredBy("external_directory_write", ["/tmp/*"]);
+
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledTimes(1);
+      expect(pm.denyPatternsCoveredBy).toHaveBeenCalledWith(
+        "external_directory_write",
+        ["/tmp/*"],
+        undefined,
+      );
+    });
   });
 
   describe("resolve — surface-family fold", () => {

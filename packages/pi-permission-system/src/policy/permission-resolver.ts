@@ -160,17 +160,32 @@ export class PermissionResolver
     return this.permissionManager.isToolFullyDenied(toolName, agentName);
   }
 
-  /** The config `deny` patterns a session pattern, given its spellings, would cover. */
+  /**
+   * The config `deny` patterns a session pattern, given its spellings, would
+   * cover.
+   *
+   * A bare surface family (`path`, `external_directory`) is folded over its
+   * directional members, each deny once in member order: sugar expansion
+   * leaves no composed rule on the bare name, and a grant there is recorded
+   * on both members.
+   */
   denyPatternsCoveredBy(
     surface: string,
     spellings: readonly string[],
     agentName?: string,
   ): string[] {
-    return this.permissionManager.denyPatternsCoveredBy(
-      surface,
-      spellings,
-      agentName,
-    );
+    const members = surfaceFamilyMembers(surface) ?? [surface];
+    return [
+      ...new Set(
+        members.flatMap((member) =>
+          this.permissionManager.denyPatternsCoveredBy(
+            member,
+            spellings,
+            agentName,
+          ),
+        ),
+      ),
+    ];
   }
 
   getPolicyIssues(agentName?: string): string[] {

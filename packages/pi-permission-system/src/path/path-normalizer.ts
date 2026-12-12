@@ -2,6 +2,7 @@ import { existsSync, lstatSync, statSync } from "node:fs";
 import { AccessPath } from "#src/access-intent/access-path";
 import {
   canonicalNormalizePathForComparison,
+  cwdRelativePolicyValues,
   normalizePathForComparison,
   normalizePathPolicyLiteral,
 } from "#src/access-intent/path-normalization";
@@ -147,6 +148,22 @@ export class PathNormalizer {
       this.flavor,
       this.namesDirectory(accessPath),
     );
+  }
+
+  /**
+   * The spellings a session-approval pattern is matched under: the pattern,
+   * then its cwd-relative form when it lies inside the cwd, which is how a
+   * relative rule (`src/secrets/*`) sees the paths the grant reaches.
+   *
+   * Only an absolute pattern gains a relative spelling: a literal-only one (an
+   * unknown base's `./*`) would otherwise be resolved against the process cwd.
+   */
+  approvalPatternSpellings(pattern: string): readonly string[] {
+    if (!this.isAbsolute(pattern)) return [pattern];
+    return [
+      pattern,
+      ...cwdRelativePolicyValues(pattern, this.cwd, this.flavor),
+    ];
   }
 
   /**

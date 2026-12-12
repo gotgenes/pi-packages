@@ -529,6 +529,46 @@ describe("PathNormalizer", () => {
     });
   });
 
+  describe("approvalPatternSpellings", () => {
+    const normalizer = new PathNormalizer(posixPathFlavor, "/proj");
+
+    test("a pattern inside the cwd adds its cwd-relative spelling", () => {
+      expect(normalizer.approvalPatternSpellings("/proj/src/*")).toEqual([
+        "/proj/src/*",
+        "src/*",
+      ]);
+    });
+
+    test("the cwd's contents glob is spelled relative as the bare wildcard", () => {
+      expect(normalizer.approvalPatternSpellings("/proj/*")).toEqual([
+        "/proj/*",
+        "*",
+      ]);
+    });
+
+    test("a pattern outside the cwd has one spelling", () => {
+      expect(normalizer.approvalPatternSpellings("/other/src/*")).toEqual([
+        "/other/src/*",
+      ]);
+    });
+
+    test("the cwd itself has one spelling", () => {
+      expect(normalizer.approvalPatternSpellings("/proj")).toEqual(["/proj"]);
+    });
+
+    test("a literal relative pattern is never resolved against the process cwd", () => {
+      const atProcessCwd = new PathNormalizer(posixPathFlavor, process.cwd());
+      expect(atProcessCwd.approvalPatternSpellings("sub/*")).toEqual(["sub/*"]);
+    });
+
+    test("a win32 drive pattern is spelled relative with its own separator", () => {
+      const win32 = new PathNormalizer(win32PathFlavor, "C:\\Projects\\App");
+      expect(
+        win32.approvalPatternSpellings("c:\\projects\\app\\src\\*"),
+      ).toEqual(["c:\\projects\\app\\src\\*", "src\\*"]);
+    });
+  });
+
   describe("approvalPatternsFor over the filesystem", () => {
     // Real filesystem: whether a path names a directory is fs state.
     const tmp = createTmpFixture();
