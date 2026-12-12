@@ -67,8 +67,8 @@ export interface SessionManagerLike {
 export interface ResourceLoaderOptions {
   cwd: string;
   agentDir: string;
-  /** Settings the loader resolves packages from; defaults to the ambient ones when absent. */
-  settingsManager?: SettingsManager;
+  /** Settings the loader resolves packages from — the child's derived view, never the ambient default. */
+  settingsManager: SettingsManager;
   noPromptTemplates?: boolean;
   noThemes?: boolean;
   noContextFiles?: boolean;
