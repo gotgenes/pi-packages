@@ -1,5 +1,6 @@
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import { describeToolGate } from "#src/handlers/gates/tool";
+import type { DenyCoverage } from "#src/policy/permission-resolver";
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import type { AskingBashUnit } from "#src/types";
 import {
@@ -40,6 +41,19 @@ export function makeGatePromptDetails(
   };
 }
 
+/** How {@link makeBashChainPromptDetails} shapes the ask. */
+export interface BashChainAskOptions {
+  /** The whole command line; the units joined by ` && ` when absent. */
+  command?: string;
+  /** The shape a serving node rebuilds from the wire. */
+  forwarded?: boolean;
+  /**
+   * The policy's deny coverage, for a deny-aware session suggestion. Taken by
+   * type only: `gate-fixtures` builds one and already imports this module.
+   */
+  denyCoverage?: DenyCoverage;
+}
+
 /**
  * The details a bash chain's ask reaches the authorizer chain with, built by
  * the per-tool gate itself (`describeToolGate`) so the payload, the access
@@ -51,7 +65,7 @@ export function makeGatePromptDetails(
  */
 export function makeBashChainPromptDetails(
   units: readonly AskingBashUnit[],
-  options: { command?: string; forwarded?: boolean } = {},
+  options: BashChainAskOptions = {},
 ): PromptPermissionDetails {
   const winner = units.at(0);
   if (winner === undefined) {
@@ -85,6 +99,9 @@ export function makeBashChainPromptDetails(
     },
     check,
     makeToolPreviewFormatter(),
+    options.denyCoverage === undefined
+      ? {}
+      : { denyCoverage: options.denyCoverage },
   );
   const sessionApproval = descriptor.sessionApproval?.toForwardedData();
   const local: PromptPermissionDetails = {

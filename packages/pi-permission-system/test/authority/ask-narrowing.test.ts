@@ -3,6 +3,7 @@ import { narrowAsk } from "#src/authority/ask-narrowing";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import type { AskingBashUnit } from "#src/types";
 import {
+  type BashChainAskOptions,
   makeBashChainPromptDetails,
   makePromptDetails,
 } from "#test/helpers/prompt-details-fixtures";
@@ -23,7 +24,7 @@ const commandLine = `${assignment.command} && git commit -m x && npm test`;
  */
 function askFor(
   units: readonly AskingBashUnit[],
-  options: { command?: string; forwarded?: boolean } = {},
+  options: BashChainAskOptions = {},
 ) {
   return makeBashChainPromptDetails(units, {
     command: commandLine,
