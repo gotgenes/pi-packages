@@ -104,9 +104,31 @@ When the pattern would cover one, the option grants the exact command instead, a
 In a chain, only the command whose pattern would cover a deny falls back to its exact text.
 The deny holds either way; the check only keeps the option from claiming a reach it does not have.
 
-The check takes each deny's pattern as a value, so a deny that starts with a wildcard (`* --force *`) is not seen.
-For a forwarded ask, it reads the requesting session's denies, not the serving session's.
-The exact command is still a pattern: a `*` or `?` in it matches as a wildcard.
+A path ask (`path`, `external_directory`, and a path-bearing tool's own surface) is checked the same way, against the config `deny` rules on the surface its grant is recorded on.
+When the directory scope would cover one, the option grants the exact path instead, and its label names the deny:
+
+```text
+// config: "path_write": { "*": "ask", "src/secrets/*": "deny" }
+(s) Yes, allow writes to "/proj/src/a.ts" for this session (config denies "src/secrets/*")
+(b) Yes, allow reads and writes to "/proj/src/a.ts" for this session (config denies "src/secrets/*")
+```
+
+The scope is checked under its absolute spelling and, inside the working directory, its relative one, so a relative deny such as `src/secrets/*` is seen.
+A directory ask (`ls src`) that would cover a deny falls back to the directory itself, without its contents.
+In a command that names several outside paths, only the path whose scope would cover a deny falls back.
+
+The both-directions row names the denies its own grant reaches, which can include a deny on the other direction.
+It grants the same paths as the default row, only on both directions:
+
+```text
+// config: "path_write": { "*": "ask", "src/secrets/*": "deny" }; a read under src/
+(s) Yes, allow reads to "/proj/src/*" for this session
+(b) Yes, allow reads and writes to "/proj/src/*" for this session (config denies "src/secrets/*")
+```
+
+The check takes each deny's pattern as a value, so a deny that starts with a wildcard (`* --force *`, `*.env`) is not seen, except under a grant on the working directory itself.
+For a forwarded ask, it reads the requesting session's denies, not the serving session's, and the serving session's dialog does not name them.
+The exact command or path is still a pattern: a `*` or `?` in it matches as a wildcard.
 Path, `mcp`, and skill suggestions are not checked yet.
 
 ## Bash Arity Table

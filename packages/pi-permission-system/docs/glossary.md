@@ -170,6 +170,7 @@ Its [rule origin](#rule-origin) names which, as `grantedBy`: `prompt`, `forwarde
 It is held in memory, in the session [layer](#layer) after every config rule, and cleared when the session ends.
 It ranks below every config `deny`: a `deny` the rest of the composed policy resolves to is final, whatever session rule also matches ([ADR 0016](decisions/0016-policy-channels.md) §7).
 For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`), unless that pattern would cover a config `deny`; then the suggestion is the exact command, and the prompt names the deny.
+A path suggestion is its directory scope, unless that scope would cover a config `deny` on its surface; then it is the exact path, and the prompt names the deny.
 See [docs/session-approvals.md](session-approvals.md).
 
 ### Auto-approve
