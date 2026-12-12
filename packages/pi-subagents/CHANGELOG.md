@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [27.0.0](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v26.0.2...pi-subagents-v27.0.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **pi-subagents:** **breaking:** keep an untrusted project's extensions, skills, and settings out of child sessions ([2c5e36d](https://github.com/gotgenes/pi-packages/commit/2c5e36dad614520e69c8291ac210688852f68338)), closes [#1179](https://github.com/gotgenes/pi-packages/issues/1179)
+
+### Documentation
+
+* **pi-subagents:** document that children inherit the parent's project trust ([e09184e](https://github.com/gotgenes/pi-packages/commit/e09184ea90a54a791ba759030d0685f8fccfc0d8)), closes [#1179](https://github.com/gotgenes/pi-packages/issues/1179)
+
 ## [26.0.2](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v26.0.1...pi-subagents-v26.0.2) (2026-11-27)
 
 
