@@ -232,6 +232,68 @@ describe("narrowAsk", () => {
     });
   });
 
+  describe("a grant the original ask never offered", () => {
+    const restart = { command: "systemctl restart nginx", matchedPattern: "*" };
+    const denyCoverage = makeDenyCoverage({
+      bash: { "systemctl restart *": ["systemctl restart trader"] },
+    });
+
+    /** The ask with every asking unit's covered denies taken off its facts. */
+    function withoutCoveredDenies(
+      details: PromptPermissionDetails,
+    ): PromptPermissionDetails {
+      const { accessIntent } = details;
+      if (accessIntent?.askingUnits === undefined) return details;
+      return {
+        ...details,
+        accessIntent: {
+          ...accessIntent,
+          askingUnits: accessIntent.askingUnits.map(
+            ({ coveredDenies: _denies, ...unit }) => unit,
+          ),
+        },
+      };
+    }
+
+    it("is not offered for a unit whose exact grant arrives without its covered denies", () => {
+      // A requesting node that offered the exact command but predates the
+      // per-unit fact: its arity pattern was never offered.
+      const details = withoutCoveredDenies(
+        askFor([assignment, restart, tests], { denyCoverage, forwarded: true }),
+      );
+      const narrowed = narrowAsk(details, [assignment.command]);
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(narrowed.details).not.toHaveProperty("sessionApproval");
+      expect(narrowed.details).not.toHaveProperty("sessionLabel");
+      expect(narrowed.details.payload.request.value).toBe(restart.command);
+    });
+
+    it("is not offered for a unit whose covered denies the original grant never reflected", () => {
+      const forged = {
+        ...restart,
+        coveredDenies: ["systemctl restart trader"],
+      };
+      const original = askFor([assignment, restart, tests]);
+      const details = {
+        ...original,
+        accessIntent: {
+          surface: "bash",
+          matchValues: [assignment.command],
+          boundaryValue: null,
+          askingUnits: [assignment, forged, tests],
+        },
+      };
+      const narrowed = narrowAsk(details, [assignment.command]);
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(original.sessionApproval?.grants).toContainEqual({
+        surface: "bash",
+        pattern: "systemctl restart *",
+      });
+      expect(narrowed.details).not.toHaveProperty("sessionApproval");
+      expect(narrowed.details).not.toHaveProperty("sessionLabel");
+    });
+  });
+
   describe("a forwarded ask narrowed to the units still asking", () => {
     it("replaces the display value and gains no session label", () => {
       const narrowed = narrowAsk(

@@ -90,8 +90,9 @@ function narrowedDetails(
 }
 
 /**
- * The session option of the narrowed ask: a pattern per unit left, and the
- * label for them where the original carried one (a forwarded ask carries none).
+ * The session option of the narrowed ask: a pattern per unit left, offered only
+ * when the original offered every one of them, and the label for them where
+ * the original carried one (a forwarded ask carries none).
  */
 function narrowedSessionOption(
   offeredApproval: ForwardedSessionApproval | undefined,
@@ -102,10 +103,19 @@ function narrowedSessionOption(
   // so each unit left keeps the pattern the gate chose from its child-fixed
   // covered denies: the exact command where its arity pattern covered one.
   const suggestion = suggestBashChainSessionPatterns(remaining);
-  // Narrowing only ever shrinks the session option: an ask that offered none
-  // gains none.
+  // Narrowing only ever shrinks the session option: it grants only patterns the
+  // original offered, so an ask that offered none gains none, and a unit whose
+  // facts disagree with the original grant (a requester that predates them, or
+  // a forged one) leaves the narrowed ask with no session option at all.
+  const offered = offeredApproval?.grants ?? [];
   const grantable =
-    offeredApproval !== undefined && suggestion.patterns.length > 0;
+    suggestion.patterns.length > 0 &&
+    suggestion.patterns.every((pattern) =>
+      offered.some(
+        (grant) =>
+          grant.surface === suggestion.surface && grant.pattern === pattern,
+      ),
+    );
   if (!grantable) return {};
   return {
     sessionApproval: SessionApproval.forPatterns(
