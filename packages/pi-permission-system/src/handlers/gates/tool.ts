@@ -202,7 +202,7 @@ export function describeToolGate(
     ? (pattern) =>
         denyCoverage.denyPatternsCoveredBy(
           "bash",
-          pattern,
+          [pattern],
           tcc.agentName ?? undefined,
         )
     : NO_COVERED_DENIES;

@@ -387,13 +387,13 @@ describe("PermissionResolver", () => {
 
       const result = resolver.denyPatternsCoveredBy(
         "bash",
-        "systemctl restart *",
+        ["systemctl restart *"],
         "ops",
       );
 
       expect(pm.denyPatternsCoveredBy).toHaveBeenCalledWith(
         "bash",
-        "systemctl restart *",
+        ["systemctl restart *"],
         "ops",
       );
       expect(result).toEqual(["systemctl restart trader"]);

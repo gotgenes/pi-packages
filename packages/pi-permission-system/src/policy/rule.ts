@@ -213,11 +213,12 @@ function probeValueOf(rule: Rule): string {
 }
 
 /**
- * The `deny` patterns on `surface` that a session `pattern` would cover, so a
- * suggestion can say so before it is offered (ADR 0016 §7).
+ * The `deny` patterns on `surface` that a session pattern would cover, given
+ * its `spellings`, so a suggestion can say so before it is offered (ADR 0016
+ * §7).
  *
  * Each deny rule's pattern is probed as a value, the technique
- * {@link isSurfaceFullyDenied} uses: it is covered when `pattern` matches it
+ * {@link isSurfaceFullyDenied} uses: it is covered when any spelling matches it
  * and `rules` still resolve it to `deny`, so a deny a later rule shadows is not
  * reported. Returned in rule order, each pattern once.
  *
@@ -227,7 +228,7 @@ function probeValueOf(rule: Rule): string {
  */
 export function denyPatternsCoveredBy(
   surface: string,
-  pattern: string,
+  spellings: readonly string[],
   rules: Ruleset,
   flavor: PathFlavor,
 ): string[] {
@@ -239,7 +240,9 @@ export function denyPatternsCoveredBy(
     }
     const value = probeValueOf(rule);
     if (
-      wildcardMatch(pattern, value, matchOptions) &&
+      spellings.some((spelling) =>
+        wildcardMatch(spelling, value, matchOptions),
+      ) &&
       evaluate(surface, value, rules, flavor).action === "deny"
     ) {
       covered.add(rule.pattern);

@@ -22,6 +22,7 @@ import { pathFlavorForPlatform } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
 import {
+  type DenyCoverage,
   PermissionResolver,
   type ScopedPermissionResolver,
 } from "#src/policy/permission-resolver";
@@ -102,6 +103,37 @@ export function makeSurfaceDenyingResolver(
       : makeCheckResult(),
   );
   return resolver;
+}
+
+/**
+ * A `DenyCoverage` double answering from a table: per surface, the config
+ * denies each spelling would cover. A query reports the union over its
+ * spellings, each deny once, in spelling order; a surface or spelling the
+ * table does not name covers nothing.
+ *
+ * Return type is intentionally unannotated so callers retain full `vi.fn()`
+ * mock access.
+ */
+export function makeDenyCoverage(
+  table: Readonly<
+    Partial<
+      Record<string, Readonly<Partial<Record<string, readonly string[]>>>>
+    >
+  >,
+) {
+  return {
+    denyPatternsCoveredBy: vi.fn(
+      (
+        surface: string,
+        spellings: readonly string[],
+        _agentName?: string,
+      ): readonly string[] => [
+        ...new Set(
+          spellings.flatMap((spelling) => table[surface]?.[spelling] ?? []),
+        ),
+      ],
+    ),
+  } satisfies DenyCoverage;
 }
 
 /**

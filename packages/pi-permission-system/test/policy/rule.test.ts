@@ -660,7 +660,7 @@ describe("denyPatternsCoveredBy", () => {
       expect(
         denyPatternsCoveredBy(
           "bash",
-          pattern,
+          [pattern],
           [bashAsk, rule("bash", deny, "deny")],
           posixPathFlavor,
         ),
@@ -672,7 +672,7 @@ describe("denyPatternsCoveredBy", () => {
     expect(
       denyPatternsCoveredBy(
         "bash",
-        "git push *",
+        ["git push *"],
         [
           bashAsk,
           rule("bash", "git push --force *", "deny"),
@@ -687,7 +687,7 @@ describe("denyPatternsCoveredBy", () => {
     expect(
       denyPatternsCoveredBy(
         "path_write",
-        `${homedir()}/*`,
+        [`${homedir()}/*`],
         [rule("path_write", "~/secrets/*", "deny")],
         posixPathFlavor,
       ),
@@ -698,7 +698,7 @@ describe("denyPatternsCoveredBy", () => {
     expect(
       denyPatternsCoveredBy(
         "bash",
-        "rm *",
+        ["rm *"],
         [bashAsk, rule("read", "rm -rf /srv/*", "deny")],
         posixPathFlavor,
       ),
@@ -709,7 +709,7 @@ describe("denyPatternsCoveredBy", () => {
     expect(
       denyPatternsCoveredBy(
         "bash",
-        "rm *",
+        ["rm *"],
         [bashAsk, rule("bash", "rm -rf /srv/*", "ask")],
         posixPathFlavor,
       ),
@@ -720,7 +720,7 @@ describe("denyPatternsCoveredBy", () => {
     expect(
       denyPatternsCoveredBy(
         "bash",
-        "rm *",
+        ["rm *"],
         [
           bashAsk,
           rule("bash", "rm -rf /srv/*", "deny"),

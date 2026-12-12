@@ -25,8 +25,8 @@ export interface ScopedPermissionResolver {
 }
 
 /**
- * What the per-tool gate asks of the policy to make a bash session suggestion
- * deny-aware: the config `deny` patterns a session `pattern` would cover.
+ * What a gate asks of the policy to make a session suggestion deny-aware: the
+ * config `deny` patterns a session pattern, given its spellings, would cover.
  *
  * A separate role from {@link ScopedPermissionResolver}, which stays
  * single-method so a fixture cannot stub one resolution method and forget
@@ -35,7 +35,7 @@ export interface ScopedPermissionResolver {
 export interface DenyCoverage {
   denyPatternsCoveredBy(
     surface: string,
-    pattern: string,
+    spellings: readonly string[],
     agentName?: string,
   ): readonly string[];
 }
@@ -160,15 +160,15 @@ export class PermissionResolver
     return this.permissionManager.isToolFullyDenied(toolName, agentName);
   }
 
-  /** The config `deny` patterns a session `pattern` would cover. */
+  /** The config `deny` patterns a session pattern, given its spellings, would cover. */
   denyPatternsCoveredBy(
     surface: string,
-    pattern: string,
+    spellings: readonly string[],
     agentName?: string,
   ): string[] {
     return this.permissionManager.denyPatternsCoveredBy(
       surface,
-      pattern,
+      spellings,
       agentName,
     );
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { ShellInvocation } from "#src/access-intent/tool-kind";
 import type { ToolPathAccess } from "#src/handlers/gates/tool";
@@ -6,13 +6,13 @@ import { describeToolGate } from "#src/handlers/gates/tool";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
-import type { DenyCoverage } from "#src/policy/permission-resolver";
 import {
   TOOL_INPUT_PREVIEW_MAX_LENGTH,
   TOOL_TEXT_SUMMARY_MAX_LENGTH,
 } from "#src/tool-input/tool-input-preview";
 import { ToolPreviewFormatter } from "#src/tool-input/tool-preview-formatter";
 import type { PermissionCheckResult } from "#src/types";
+import { makeDenyCoverage } from "#test/helpers/gate-fixtures";
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -555,14 +555,9 @@ describe("describeToolGate", () => {
     describe("a bash suggestion that would cover a config deny", () => {
       /** Reports `systemctl restart trader` as covered by `systemctl restart *`. */
       function traderDenyCoverage() {
-        return {
-          denyPatternsCoveredBy: vi.fn(
-            (_surface: string, pattern: string): readonly string[] =>
-              pattern === "systemctl restart *"
-                ? ["systemctl restart trader"]
-                : [],
-          ),
-        } satisfies DenyCoverage;
+        return makeDenyCoverage({
+          bash: { "systemctl restart *": ["systemctl restart trader"] },
+        });
       }
 
       it("grants the exact command and names the deny", () => {
@@ -582,7 +577,7 @@ describe("describeToolGate", () => {
         );
         expect(denyCoverage.denyPatternsCoveredBy).toHaveBeenCalledWith(
           "bash",
-          "systemctl restart *",
+          ["systemctl restart *"],
           "ops",
         );
       });
@@ -627,9 +622,9 @@ describe("describeToolGate", () => {
       });
 
       it("leaves an mcp suggestion to its own pattern", () => {
-        const denyCoverage = {
-          denyPatternsCoveredBy: vi.fn((): readonly string[] => ["exa:delete"]),
-        } satisfies DenyCoverage;
+        const denyCoverage = makeDenyCoverage({
+          mcp: { "exa:*": ["exa:delete"] },
+        });
         const desc = describeToolGate(
           makeTcc({ toolName: "mcp", input: { tool: "exa:search" } }),
           makeCheckResult("ask", {

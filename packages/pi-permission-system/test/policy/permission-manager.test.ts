@@ -1838,13 +1838,13 @@ permission:
 
       it("reads the composed denies of the session with no agent", () => {
         expect(
-          manager.denyPatternsCoveredBy("bash", "systemctl restart *"),
+          manager.denyPatternsCoveredBy("bash", ["systemctl restart *"]),
         ).toEqual(["systemctl restart trader"]);
       });
 
       it("adds the denies of the agent named", () => {
         expect(
-          manager.denyPatternsCoveredBy("bash", "systemctl restart *", "ops"),
+          manager.denyPatternsCoveredBy("bash", ["systemctl restart *"], "ops"),
         ).toEqual(["systemctl restart trader", "systemctl restart db"]);
       });
     });

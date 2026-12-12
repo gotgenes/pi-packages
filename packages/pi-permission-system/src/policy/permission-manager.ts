@@ -93,7 +93,7 @@ export interface ScopedPermissionManager {
   isToolFullyDenied(toolName: string, agentName?: string): boolean;
   denyPatternsCoveredBy(
     surface: string,
-    pattern: string,
+    spellings: readonly string[],
     agentName?: string,
   ): string[];
   getPolicyIssues(agentName?: string): string[];
@@ -292,17 +292,22 @@ export class PermissionManager implements ScopedPermissionManager {
   }
 
   /**
-   * The config `deny` patterns on `surface` that a session `pattern` would
-   * cover, under the composed policy for `agentName` (see
+   * The config `deny` patterns on `surface` that a session pattern, given its
+   * `spellings`, would cover, under the composed policy for `agentName` (see
    * {@link denyPatternsCoveredBy}).
    */
   denyPatternsCoveredBy(
     surface: string,
-    pattern: string,
+    spellings: readonly string[],
     agentName?: string,
   ): string[] {
     const { composedRules } = this.resolvePermissions(agentName);
-    return denyPatternsCoveredBy(surface, pattern, composedRules, this.flavor);
+    return denyPatternsCoveredBy(
+      surface,
+      spellings,
+      composedRules,
+      this.flavor,
+    );
   }
 
   /**
