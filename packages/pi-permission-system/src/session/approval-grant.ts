@@ -29,6 +29,16 @@ export interface ApprovalGrant {
 export type SessionGrantWidth = "proven" | "family";
 
 /**
+ * Per session width, the config denies its broad grant would cover (ADR 0016
+ * §7): `proven` names why the default row went exact, `family` what the
+ * both-directions row reaches. A deny still outranks either grant; the lists
+ * only keep a label from claiming a reach it does not have.
+ */
+export type CoveredDeniesByWidth = Readonly<
+  Record<SessionGrantWidth, readonly string[]>
+>;
+
+/**
  * Whether an off-disk value names a width this node understands.
  *
  * The forwarded response is another process's file, so an unrecognized value

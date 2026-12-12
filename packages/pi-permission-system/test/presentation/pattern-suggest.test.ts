@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDirectionalSessionLabels,
   buildForwardedScopeLabels,
+  buildPathAccessSessionLabel,
   type CoveredDenies,
   describeGrantTarget,
   NO_COVERED_DENIES,
@@ -287,6 +288,49 @@ describe("suggestPathSessionPattern", () => {
       label: 'Yes, allow read "c:\\projects\\app\\src\\*" for this session',
     });
   });
+
+  it("names the config denies its directory grant would cover", () => {
+    expect(
+      suggestPathSessionPattern(
+        "write",
+        ["/proj/src/a.ts"],
+        ["/proj/src/secrets/*", "src/keys/*"],
+      ),
+    ).toEqual({
+      surface: "write",
+      patterns: ["/proj/src/a.ts"],
+      label:
+        'Yes, allow write "/proj/src/a.ts" for this session (config denies "/proj/src/secrets/*", "src/keys/*")',
+    });
+  });
+});
+
+describe("buildPathAccessSessionLabel", () => {
+  it("names the target of a path-family grant", () => {
+    expect(
+      buildPathAccessSessionLabel([{ surface: "path", pattern: "/r/*" }]),
+    ).toBe('Yes, allow access to "/r/*" for this session');
+  });
+
+  it("names the config denies the grant would cover", () => {
+    expect(
+      buildPathAccessSessionLabel(
+        [{ surface: "path", pattern: "/r/a.ts" }],
+        ["/r/secrets/*"],
+      ),
+    ).toBe(
+      'Yes, allow access to "/r/a.ts" for this session (config denies "/r/secrets/*")',
+    );
+  });
+
+  it("labels nothing off the path families, whatever the denies", () => {
+    expect(
+      buildPathAccessSessionLabel(
+        [{ surface: "bash", pattern: "git *" }],
+        ["git push *"],
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("suggestBashChainSessionPatterns", () => {
@@ -508,6 +552,32 @@ describe("buildDirectionalSessionLabels", () => {
     expect(buildDirectionalSessionLabels("read", "3 paths")).toEqual({
       sessionLabel: "Yes, allow reads to 3 paths for this session",
       widenedLabel: "Yes, allow reads and writes to 3 paths for this session",
+    });
+  });
+
+  it("names each width's own covered denies, each once", () => {
+    expect(
+      buildDirectionalSessionLabels("read", '"/proj/src/*"', {
+        proven: ["src/keys/*"],
+        family: ["src/keys/*", "src/secrets/*", "src/keys/*"],
+      }),
+    ).toEqual({
+      sessionLabel:
+        'Yes, allow reads to "/proj/src/*" for this session (config denies "src/keys/*")',
+      widenedLabel:
+        'Yes, allow reads and writes to "/proj/src/*" for this session (config denies "src/keys/*", "src/secrets/*")',
+    });
+  });
+
+  it("leaves a width whose list is empty unlabeled", () => {
+    expect(
+      buildDirectionalSessionLabels("write", '"/tmp/*"', {
+        proven: [],
+        family: [],
+      }),
+    ).toEqual({
+      sessionLabel: 'Yes, allow writes to "/tmp/*" for this session',
+      widenedLabel: 'Yes, allow reads and writes to "/tmp/*" for this session',
     });
   });
 });

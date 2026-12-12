@@ -1,7 +1,10 @@
 import type { ReviewLogger } from "#src/logging/session-logger";
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import { renderReviewLogFacts } from "#src/presentation/review-log-renderer";
-import type { SessionGrantWidth } from "#src/session/approval-grant";
+import type {
+  CoveredDeniesByWidth,
+  SessionGrantWidth,
+} from "#src/session/approval-grant";
 import type { PermissionCheckResult } from "#src/types";
 import type { TerminalAuthorizer } from "./authorizer";
 import type { Decider } from "./decider";
@@ -75,6 +78,13 @@ export interface PromptPermissionDetails {
   ruleFloor?: PermissionCheckResult["ruleFloor"];
   /** Override label for the "for this session" dialog option. */
   sessionLabel?: string;
+  /**
+   * The config denies each session width's grant would cover, for the labels
+   * the dialog builds from the grants. Local only: a forwarded request does not
+   * carry it, so a serving node labels the grants as it would without it.
+   * Absent when nothing is covered.
+   */
+  coveredDenies?: CoveredDeniesByWidth;
   /** Explicit display-surface override (a forwarded ask carries the child's original). */
   surface?: string | null;
   /** Explicit display-value override (a forwarded ask carries the child's original). */

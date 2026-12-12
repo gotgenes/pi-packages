@@ -9,7 +9,11 @@ import {
   surfaceFamilyMembers,
   surfaceFamilyOf,
 } from "#src/access-intent/path-surfaces";
-import { type ApprovalGrant, grantTargets } from "#src/session/approval-grant";
+import {
+  type ApprovalGrant,
+  type CoveredDeniesByWidth,
+  grantTargets,
+} from "#src/session/approval-grant";
 
 /** The suggestion returned for a "Yes, for this session" dialog option. */
 export interface SessionApprovalSuggestion {
@@ -160,30 +164,43 @@ const DIRECTION_NOUNS: Record<CapabilityDirection, string> = {
  * Label the two widths a directional ask's session grant can take.
  *
  * Both rows name the direction and the target, so the choice between them
- * contrasts on a stated axis rather than on "wider" (#813).
+ * contrasts on a stated axis rather than on "wider" (#813). Each row names the
+ * config denies its own width's grant would cover.
  */
 export function buildDirectionalSessionLabels(
   direction: CapabilityDirection,
   target: string,
+  coveredDenies?: CoveredDeniesByWidth,
 ): DirectionalSessionLabels {
   return {
-    sessionLabel: `Yes, allow ${DIRECTION_NOUNS[direction]} to ${target} for this session`,
-    widenedLabel: `Yes, allow ${DIRECTION_NOUNS.read} and ${DIRECTION_NOUNS.write} to ${target} for this session`,
+    sessionLabel: withCoveredDenies(
+      `Yes, allow ${DIRECTION_NOUNS[direction]} to ${target} for this session`,
+      coveredDenies?.proven ?? [],
+    ),
+    widenedLabel: withCoveredDenies(
+      `Yes, allow ${DIRECTION_NOUNS.read} and ${DIRECTION_NOUNS.write} to ${target} for this session`,
+      coveredDenies?.family ?? [],
+    ),
   };
 }
 
 /**
  * Label a session grant on the `path` / `external_directory` families that
  * proves no direction (an extension tool, `edit`), so the option still names
- * its scope instead of the dialog's bare default. Returns `null` when any
- * grant lies outside those families — their gates supply their own label.
+ * its scope instead of the dialog's bare default, with the config denies the
+ * grant would cover. Returns `null` when any grant lies outside those families
+ * — their gates supply their own label.
  */
 export function buildPathAccessSessionLabel(
   grants: readonly ApprovalGrant[],
+  coveredDenies: readonly string[] = [],
 ): string | null {
   const allPathFamily = grants.length > 0 && grants.every(isPathFamilyGrant);
   return allPathFamily
-    ? `Yes, allow access to ${describeGrantTarget(grants)} for this session`
+    ? withCoveredDenies(
+        `Yes, allow access to ${describeGrantTarget(grants)} for this session`,
+        coveredDenies,
+      )
     : null;
 }
 
@@ -308,11 +325,13 @@ export interface SessionPatternsSuggestion {
  * The derivation belongs to the normalizer, which owns the session's
  * `PathFlavor`; this module labels the result and must not re-interpret the
  * separators it is handed. The label names the approval's target
- * ({@link grantTargets}), so a directory's pair reads as its contents glob.
+ * ({@link grantTargets}), so a directory's pair reads as its contents glob,
+ * and the config denies the caller found its directory grant would cover.
  */
 export function suggestPathSessionPattern(
   surface: string,
   approvalPatterns: readonly string[],
+  coveredDenies: readonly string[] = [],
 ): SessionPatternsSuggestion {
   const targets = grantTargets(
     approvalPatterns.map((pattern) => ({ surface, pattern })),
@@ -320,7 +339,10 @@ export function suggestPathSessionPattern(
   return {
     surface,
     patterns: approvalPatterns,
-    label: buildLabel(targets.join('", "'), surface),
+    label: withCoveredDenies(
+      buildLabel(targets.join('", "'), surface),
+      coveredDenies,
+    ),
   };
 }
 

@@ -128,8 +128,10 @@ function releasedDecision(reason: string): PermissionPromptDecision {
  * target for a directional path ask, else a gate-supplied label, else the
  * target alone for a path ask that proves no direction. An ask whose grants
  * all prove the same direction additionally offers the both-directions width
- * (#813). A forwarded ask additionally offers the scope choice (subagent vs
- * whole session).
+ * (#813). A label built here from the grants names the config denies each
+ * width's grant would cover; a gate-supplied label already names its own. A
+ * forwarded ask additionally offers the scope choice (subagent vs whole
+ * session).
  *
  * They compose rather than exclude: a forwarded path ask offers all three, and
  * an ask that qualifies for none passes `undefined` so the dialog keeps its
@@ -141,12 +143,16 @@ function buildRequestOptions(
   const grants = details.sessionApproval?.grants ?? [];
   const direction = provenDirectionOf(grants);
   const widths = direction
-    ? buildDirectionalSessionLabels(direction, describeGrantTarget(grants))
+    ? buildDirectionalSessionLabels(
+        direction,
+        describeGrantTarget(grants),
+        details.coveredDenies,
+      )
     : null;
   const sessionLabel =
     widths?.sessionLabel ??
     details.sessionLabel ??
-    buildPathAccessSessionLabel(grants) ??
+    buildPathAccessSessionLabel(grants, details.coveredDenies?.proven) ??
     undefined;
 
   const options: RequestPermissionOptions = {

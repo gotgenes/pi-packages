@@ -578,6 +578,100 @@ describe("LocalUserAuthorizer", () => {
     });
   });
 
+  describe("covered denies", () => {
+    /** Assert the options an ask with these details reaches the dialog with. */
+    async function expectOptionsFor(
+      overrides: Partial<PromptPermissionDetails>,
+      expected: unknown,
+    ) {
+      const { deps, decisionFn } = makeDeps();
+      await new LocalUserAuthorizer(deps).authorize(makeDetails(overrides));
+      expect(decisionFn).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.any(String),
+        expect.anything(),
+        expected,
+      );
+    }
+
+    it("names each width's own denies on a directional ask's two rows", async () => {
+      await expectOptionsFor(
+        {
+          sessionApproval: {
+            grants: [{ surface: "path_read", pattern: "/proj/src/*" }],
+          },
+          coveredDenies: {
+            proven: [],
+            family: ["src/secrets/*"],
+          },
+        },
+        {
+          sessionLabel: 'Yes, allow reads to "/proj/src/*" for this session',
+          sessionWidth: {
+            label:
+              'Yes, allow reads and writes to "/proj/src/*" for this session (config denies "src/secrets/*")',
+          },
+        },
+      );
+    });
+
+    it("names the proven denies on both rows when the proven row narrowed", async () => {
+      await expectOptionsFor(
+        {
+          sessionApproval: {
+            grants: [{ surface: "path_write", pattern: "/proj/src/a.ts" }],
+          },
+          coveredDenies: {
+            proven: ["/proj/src/secrets/*"],
+            family: ["/proj/src/secrets/*", "/proj/src/keys/*"],
+          },
+        },
+        {
+          sessionLabel:
+            'Yes, allow writes to "/proj/src/a.ts" for this session (config denies "/proj/src/secrets/*")',
+          sessionWidth: {
+            label:
+              'Yes, allow reads and writes to "/proj/src/a.ts" for this session (config denies "/proj/src/secrets/*", "/proj/src/keys/*")',
+          },
+        },
+      );
+    });
+
+    it("names the proven denies on an undirected path ask's label", async () => {
+      await expectOptionsFor(
+        {
+          sessionApproval: {
+            grants: [{ surface: "path", pattern: "/proj/src/a.ts" }],
+          },
+          coveredDenies: {
+            proven: ["/proj/src/secrets/*"],
+            family: ["/proj/src/secrets/*"],
+          },
+        },
+        {
+          sessionLabel:
+            'Yes, allow access to "/proj/src/a.ts" for this session (config denies "/proj/src/secrets/*")',
+        },
+      );
+    });
+
+    it("keeps a gate-supplied label verbatim", async () => {
+      await expectOptionsFor(
+        {
+          sessionLabel: 'Yes, allow write "/proj/src/a.ts" for this session',
+          sessionApproval: {
+            grants: [{ surface: "write", pattern: "/proj/src/a.ts" }],
+          },
+          coveredDenies: {
+            proven: ["/proj/src/secrets/*"],
+            family: ["/proj/src/secrets/*"],
+          },
+        },
+        { sessionLabel: 'Yes, allow write "/proj/src/a.ts" for this session' },
+      );
+    });
+  });
+
   it("returns the decision from requestPermissionDecision", async () => {
     const decision: PermissionPromptDecision = {
       approved: false,
