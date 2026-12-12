@@ -520,9 +520,12 @@ describe("composition root: child project trust", () => {
   }
 
   it("carries an untrusted parent's decision into the spawn snapshot", async () => {
-    const [params] = await spawnUnderParentTrust(false);
+    await spawnUnderParentTrust(false);
 
-    expect(params.snapshot.projectTrusted).toBe(false);
+    expect(createSubagentSession).toHaveBeenCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ projectTrusted: false }) }),
+      expect.anything(),
+    );
   });
 
   describe("the child's settings and resources", () => {
