@@ -2,7 +2,10 @@ import { suggestBashChainSessionPatterns } from "#src/presentation/pattern-sugge
 import { narrowBashAskPayload } from "#src/presentation/tool-ask-payload";
 import { SessionApproval } from "#src/session/session-approval";
 import type { AskingBashUnit } from "#src/types";
-import type { ForwardedAccessFacts } from "./permission-forwarding";
+import type {
+  ForwardedAccessFacts,
+  ForwardedSessionApproval,
+} from "./permission-forwarding";
 import type { PromptPermissionDetails } from "./permission-prompter";
 
 /**
@@ -71,6 +74,29 @@ function narrowedDetails(
     accessIntent,
     ...rest
   } = details;
+  return {
+    ...rest,
+    payload: narrowBashAskPayload(details.payload, remaining),
+    ...(accessIntent === undefined
+      ? {}
+      : { accessIntent: narrowedAccessFacts(accessIntent, head, remaining) }),
+    ...narrowedSessionOption(offeredApproval, sessionLabel, remaining),
+    ...(command === undefined ? {} : { command: head.command }),
+    ...(value === undefined
+      ? {}
+      : { value: value === null ? null : head.command }),
+  };
+}
+
+/**
+ * The session option of the narrowed ask: a pattern per unit left, and the
+ * label for them where the original carried one (a forwarded ask carries none).
+ */
+function narrowedSessionOption(
+  offeredApproval: ForwardedSessionApproval | undefined,
+  sessionLabel: string | undefined,
+  remaining: readonly AskingBashUnit[],
+): Pick<PromptPermissionDetails, "sessionApproval" | "sessionLabel"> {
   // Narrowing may run on a serving node, which does not hold the child's rules,
   // so the units left get their patterns from their own facts; no unit carries
   // its covered denies yet, so each gets its arity pattern (#1174). A config
@@ -80,27 +106,13 @@ function narrowedDetails(
   // gains none.
   const grantable =
     offeredApproval !== undefined && suggestion.patterns.length > 0;
+  if (!grantable) return {};
   return {
-    ...rest,
-    payload: narrowBashAskPayload(details.payload, remaining),
-    ...(accessIntent === undefined
-      ? {}
-      : { accessIntent: narrowedAccessFacts(accessIntent, head, remaining) }),
-    ...(grantable
-      ? {
-          sessionApproval: SessionApproval.forPatterns(
-            suggestion.surface,
-            suggestion.patterns,
-          ).toForwardedData(),
-        }
-      : {}),
-    ...(grantable && sessionLabel !== undefined
-      ? { sessionLabel: suggestion.label }
-      : {}),
-    ...(command === undefined ? {} : { command: head.command }),
-    ...(value === undefined
-      ? {}
-      : { value: value === null ? null : head.command }),
+    sessionApproval: SessionApproval.forPatterns(
+      suggestion.surface,
+      suggestion.patterns,
+    ).toForwardedData(),
+    ...(sessionLabel === undefined ? {} : { sessionLabel: suggestion.label }),
   };
 }
 
