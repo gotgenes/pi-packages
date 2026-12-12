@@ -41,6 +41,37 @@ The plan is at `packages/pi-subagents/docs/plans/1179-child-project-trust.md`, a
 - `test/composition-root.test.ts` and `test/print-mode.test.ts` carry two diverging copies of the `makePi` extension harness, a candidate for a shared `test/helpers/` harness.
 - `test/runtime.test.ts`, `test/service/service-adapter.test.ts`, and `test/session/context.test.ts` each hand-build an identical typed `SessionContext` literal.
 
+## Stage: Implementation — TDD (2026-12-12T04:49:13Z)
+
+### Session summary
+
+I completed all 5 plan steps, each as its own commit: three preparatory `refactor:` commits, the `fix(pi-subagents)!:` commit, and a `docs(pi-subagents):` commit.
+The pi-subagents suite went from 2268 tests to 2277 (+9).
+The root `test`, `check`, `lint`, and `fallow dead-code` gates are green, and so is `verify:public-types`.
+
+### Observations
+
+- Deviation from the plan: the composition-root exclusion-view test went **red** at Red, not green as the plan predicted.
+  It builds its session settings through the root's `createSettingsManager`, which did not forward trust yet.
+  The root-forwarding mutation therefore kills two tests (the untrusted-resources case and the exclusion case), and the exclusion-view mutation kills only the exclusion case.
+- Every killing mutation reddened exactly the tests the plan named, plus the expected extra above.
+  The factory-constant mutation leaves the trusted factory test green, which is expected because that test covers the other equivalence class.
+- The loader in the composition-root tests is narrowed with `instanceof DefaultResourceLoader` rather than a cast, because `SessionFactoryIO.createResourceLoader` returns `ResourceLoaderLike`.
+- The fix commit puts `BREAKING CHANGE:` before `Refs #1179` and `Co-authored-by:` last, following the most recent precedent in history that carries both a breaking footer and a co-author.
+  `next-version.sh` reads it as a major.
+- Live check through the real `pi` 1.10.0 CLI, `pi -p --no-session --no-extensions -e packages/pi-subagents`, in a scratch repo whose `.pi/extensions/trust-probe.ts` logs `session_start` with `ctx.isProjectTrusted()` and the session header's `parentSession`.
+  It ran once per condition; each run was confirmed to spawn a child.
+  - Post-fix `--approve`: the child logged `trusted=true` with a parent session id.
+  - Post-fix `--no-approve`: nothing was logged.
+  - Pre-fix control (`src/` swapped to `main` at `8561ae85`) with `--no-approve`: the child logged `trusted=true`, so the bypass reproduced through the real CLI.
+  - A first attempt that logged without the parent-session marker could not tell parent from child under `--no-extensions`; adding the marker resolved that.
+- Pre-completion reviewer: WARN.
+  It confirmed independently that no child `SettingsManager`/`DefaultResourceLoader` construction path falls back to Pi's `projectTrusted ?? true`.
+- Reviewer warnings:
+  - `composition-root.test.ts` `carries an untrusted parent's decision into the spawn snapshot` asserts through `mock.calls[0]` rather than `toHaveBeenCalledWith`.
+    I left it, matching the file's sibling `portablePrompt` snapshot tests.
+  - The implementation-stage retro entry was still to be written; this entry is it.
+
 [#1104]: https://github.com/gotgenes/pi-packages/issues/1104
 [#1180]: https://github.com/gotgenes/pi-packages/pull/1180
 [#1184]: https://github.com/gotgenes/pi-packages/issues/1184
