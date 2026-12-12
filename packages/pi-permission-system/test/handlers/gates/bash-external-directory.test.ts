@@ -14,6 +14,7 @@ import type {
   GateResult,
 } from "#src/handlers/gates/descriptor";
 import { isGateBypass, isGateDescriptor } from "#src/handlers/gates/descriptor";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { pathFlavorForPlatform } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
@@ -30,7 +31,7 @@ import { renderReviewLogFacts } from "#src/presentation/review-log-renderer";
 import { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult } from "#src/types";
 import { getNonEmptyString, toRecord } from "#src/value-guards";
-import { makeResolver } from "#test/helpers/gate-fixtures";
+import { makeDenyCoverage, makeResolver } from "#test/helpers/gate-fixtures";
 import { createManagerWithConfig } from "#test/helpers/manager-harness";
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -878,5 +879,39 @@ describe("describeBashExternalDirectoryGate — Git Bash semantics (win32)", () 
         (grant) => grant.pattern,
       ),
     ).toEqual(["/tmp/logs/*"]);
+  });
+});
+
+describe("describeBashExternalDirectoryGate — a session grant that would cover a config deny", () => {
+  it("grants only the covering path exactly and carries its deny for the label", async () => {
+    const normalizer = new PathNormalizer(
+      pathFlavorForPlatform(process.platform),
+      "/test/project",
+    );
+    const command = "cat /outside/a.ts > /elsewhere/b.ts";
+    const suggester = new PathSessionSuggester(
+      normalizer,
+      makeDenyCoverage({
+        external_directory_write: { "/elsewhere/*": ["/elsewhere/keep/*"] },
+        external_directory: { "/elsewhere/*": ["/elsewhere/keep/*"] },
+      }),
+    );
+
+    const desc = describeBashExternalDirectoryGate(
+      makeTcc({ input: { command } }),
+      await BashProgram.parse(command, normalizer),
+      makeResolver(makeCheckResult("ask")),
+      normalizer,
+      { suggester },
+    ) as GateDescriptor;
+
+    expect(desc.sessionApproval?.grants).toStrictEqual([
+      { surface: "external_directory_read", pattern: "/outside/*" },
+      { surface: "external_directory_write", pattern: "/elsewhere/b.ts" },
+    ]);
+    expect(desc.promptDetails.coveredDenies).toStrictEqual({
+      proven: ["/elsewhere/keep/*"],
+      family: ["/elsewhere/keep/*"],
+    });
   });
 });

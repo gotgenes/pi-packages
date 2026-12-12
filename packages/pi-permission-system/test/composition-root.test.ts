@@ -1497,6 +1497,55 @@ describe("the bash session suggestion reads the policy's denies", () => {
   });
 });
 
+describe("a path session suggestion reads the policy's denies", () => {
+  // The suggester needs the policy, which only the composition root hands the
+  // pipeline; the deny is relative on purpose, so the real normalizer's
+  // cwd-relative spelling is what reports it.
+  it("grants the exact path and names the relative deny its directory scope would cover", async () => {
+    writeGlobalConfig({
+      permission: {
+        "*": "allow",
+        path_write: { "*": "ask", "src/secrets/*": "deny" },
+      },
+    });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-path-deny-aware-cwd-"));
+    const pi = makeFakePi({ toolNames: ["write"] });
+    bootExtension(pi);
+    const offered: string[][] = [];
+    const ctx = makeBaseCtx(cwd, "ui-session", {
+      select: async (_title: string, options: string[]) => {
+        offered.push(options);
+        return "No";
+      },
+    });
+    await fireSessionStart(pi, ctx);
+    const file = join(cwd, "src", "a.ts");
+
+    await pi.fire(
+      "tool_call",
+      {
+        toolName: "write",
+        toolCallId: "write-1",
+        input: { path: file, content: "x" },
+      },
+      ctx,
+    );
+
+    expect(offered).toEqual([
+      [
+        "Yes",
+        `Yes, allow writes to "${file}" for this session (config denies "src/secrets/*")`,
+        `Yes, allow reads and writes to "${file}" for this session (config denies "src/secrets/*")`,
+        "No",
+        "No, provide reason",
+      ],
+    ]);
+
+    await pi.fire("session_shutdown");
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
 describe("the nothing-on-disk license reaches the delegation envelope", () => {
   // End to end through the bash gate, the escalation, the chain, and the
   // envelope: an allowing link is honored on a bash external_directory ask only

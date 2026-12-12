@@ -13,7 +13,10 @@ import {
   buildPathGateLogContext,
   buildPathGatePromptDetails,
 } from "./helpers";
-import { PathSessionSuggester } from "./path-session-suggester";
+import {
+  coveredDeniesFact,
+  PathSessionSuggester,
+} from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /** What else the external-directory gate is handed, when the pipeline has it. */
@@ -110,7 +113,9 @@ export function describeExternalDirectoryGate(
 
   // ── Build descriptor for permission check ───────────────────────────────
   const resolvedAlias = accessPath.resolvedAlias();
-  const { approval } = suggester.suggest([{ surface, path: accessPath }]);
+  const { approval, coveredDenies } = suggester.suggest([
+    { surface, path: accessPath },
+  ]);
 
   const payload = buildExternalDirectoryAskPayload({
     toolName: tcc.toolName,
@@ -128,11 +133,14 @@ export function describeExternalDirectoryGate(
     preCheck,
     payload,
     sessionApproval: approval,
-    promptDetails: buildPathGatePromptDetails(
-      tcc,
-      externalDirectoryPath,
-      accessFactsFromPath(surface, accessPath),
-    ),
+    promptDetails: {
+      ...buildPathGatePromptDetails(
+        tcc,
+        externalDirectoryPath,
+        accessFactsFromPath(surface, accessPath),
+      ),
+      ...coveredDeniesFact(coveredDenies),
+    },
     logContext: buildPathGateLogContext(tcc, externalDirectoryPath, pathSource),
     decision: {
       surface,

@@ -20,6 +20,7 @@ import { AccessPath } from "#src/access-intent/access-path";
 import type { GateDescriptor } from "#src/handlers/gates/descriptor";
 import { isGateDescriptor } from "#src/handlers/gates/descriptor";
 import { describePathGate } from "#src/handlers/gates/path";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import {
   pathFlavorForPlatform,
@@ -30,6 +31,7 @@ import { PathNormalizer } from "#src/path/path-normalizer";
 
 import {
   makeGateCheckResult as makeCheckResult,
+  makeDenyCoverage,
   makeResolver,
 } from "#test/helpers/gate-fixtures";
 
@@ -282,6 +284,45 @@ describe("describePathGate", () => {
     expect(intent?.kind === "access-path" && intent.path.matchValues()).toEqual(
       ["/test/project/.env", ".env", "/vault/secret.env"],
     );
+  });
+});
+
+describe("describePathGate — a session grant that would cover a config deny", () => {
+  const ask = makeResolver(
+    makeCheckResult({ state: "ask", matchedPattern: "/test/project/*" }),
+  );
+  const tcc = makeTcc({ input: { path: "/test/project/src/a.ts" } });
+
+  it("grants the exact path and carries the deny for the label", () => {
+    const suggester = new PathSessionSuggester(
+      normalizer,
+      makeDenyCoverage({
+        path_read: {
+          "/test/project/src/*": ["/test/project/src/secrets/*"],
+        },
+      }),
+    );
+
+    const desc = describePathGate(tcc, ask, normalizer, {
+      suggester,
+    }) as GateDescriptor;
+
+    expect(desc.sessionApproval?.grants).toStrictEqual([
+      { surface: "path_read", pattern: "/test/project/src/a.ts" },
+    ]);
+    expect(desc.promptDetails.coveredDenies).toStrictEqual({
+      proven: ["/test/project/src/secrets/*"],
+      family: [],
+    });
+  });
+
+  it("carries no covered denies when the directory grant covers none", () => {
+    const desc = describePathGate(tcc, ask, normalizer) as GateDescriptor;
+
+    expect(desc.sessionApproval?.grants).toStrictEqual([
+      { surface: "path_read", pattern: "/test/project/src/*" },
+    ]);
+    expect(desc.promptDetails).not.toHaveProperty("coveredDenies");
   });
 });
 

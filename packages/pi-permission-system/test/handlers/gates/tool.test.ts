@@ -489,6 +489,28 @@ describe("describeToolGate", () => {
       ).toEqual(["c:\\projects\\app\\src\\*"]);
     });
 
+    it("names the config denies the pipeline found a path's directory scope would cover", () => {
+      const path = normalizer.forPath("src/foo.ts");
+      const desc = describeToolGate(
+        makeTcc({ toolName: "write", input: { path: "src/foo.ts" } }),
+        makeCheckResult("ask", { toolName: "write" }),
+        makeFormatter(),
+        {
+          pathAccess: {
+            path,
+            approvalPatterns: ["/test/project/src/foo.ts"],
+            coveredDenies: ["src/secrets/*"],
+          },
+        },
+      );
+      expect(desc.sessionApproval?.grants).toStrictEqual([
+        { surface: "write", pattern: "/test/project/src/foo.ts" },
+      ]);
+      expect(desc.promptDetails.sessionLabel).toBe(
+        'Yes, allow write "/test/project/src/foo.ts" for this session (config denies "src/secrets/*")',
+      );
+    });
+
     describe("a bash chain's session option", () => {
       function chainCheck(commands: string[]): PermissionCheckResult {
         return makeCheckResult("ask", {

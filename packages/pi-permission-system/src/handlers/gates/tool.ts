@@ -41,6 +41,12 @@ import type { ToolCallContext } from "./types";
 export interface ToolPathAccess {
   readonly path: AccessPath;
   readonly approvalPatterns: readonly string[];
+  /**
+   * The config denies the path's directory scope would cover on the tool's
+   * surface, which is why `approvalPatterns` is the exact path. Absent or
+   * empty when it covers none.
+   */
+  readonly coveredDenies?: readonly string[];
 }
 
 /**
@@ -88,13 +94,16 @@ interface SessionOption {
   readonly label: string;
 }
 
-/** The session option for a path-bearing tool, from its derived patterns. */
+/**
+ * The session option for a path-bearing tool, from its derived patterns, its
+ * label naming the config denies a directory scope would have covered.
+ */
 function pathSessionOption(
   gateSurface: string,
-  approvalPatterns: readonly string[],
+  { approvalPatterns, coveredDenies }: ToolPathAccess,
 ): SessionOption {
   return optionFromPatterns(
-    suggestPathSessionPattern(gateSurface, approvalPatterns),
+    suggestPathSessionPattern(gateSurface, approvalPatterns, coveredDenies),
   );
 }
 
@@ -215,7 +224,7 @@ export function describeToolGate(
 
   // The session approval and label for the "for this session" option.
   const sessionOption = pathAccess
-    ? pathSessionOption(gateSurface, pathAccess.approvalPatterns)
+    ? pathSessionOption(gateSurface, pathAccess)
     : valueSessionOption(tcc.toolName, gateSurface, check, coveredDenies);
 
   const payload = buildToolAskPayload({

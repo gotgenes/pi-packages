@@ -6,12 +6,13 @@ import type {
 } from "#src/handlers/gates/descriptor";
 import { isGateBypass, isGateDescriptor } from "#src/handlers/gates/descriptor";
 import { describeExternalDirectoryGate } from "#src/handlers/gates/external-directory";
+import { PathSessionSuggester } from "#src/handlers/gates/path-session-suggester";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { pathFlavorForPlatform, win32PathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import type { ToolAccessExtractorLookup } from "#src/tool-input/tool-access-extractor-registry";
-import { makeResolver } from "#test/helpers/gate-fixtures";
+import { makeDenyCoverage, makeResolver } from "#test/helpers/gate-fixtures";
 import { makeCheckResult } from "#test/helpers/handler-fixtures";
 
 // ── helpers ───────────────────────────��────────────────────────────��───────
@@ -480,5 +481,52 @@ describe("describeExternalDirectoryGate — infrastructure bypass under a rule",
   it("keeps the bypass under a targeted ask", () => {
     const result = gateUnder({ state: "ask", matchedPattern: SKILL });
     expect(isGateBypass(result)).toBe(true);
+  });
+});
+
+describe("describeExternalDirectoryGate — a session grant that would cover a config deny", () => {
+  it("grants the exact path and carries the denies of both widths", () => {
+    const normalizer = new PathNormalizer(
+      pathFlavorForPlatform(process.platform),
+      "/test/project",
+    );
+    const suggester = new PathSessionSuggester(
+      normalizer,
+      makeDenyCoverage({
+        external_directory_write: {
+          "/outside/project/*": ["/outside/project/keep/*"],
+        },
+        external_directory: {
+          "/outside/project/*": [
+            "/outside/project/keep/*",
+            "/outside/project/.git/*",
+          ],
+        },
+      }),
+    );
+
+    const desc = describeExternalDirectoryGate(
+      makeTcc({
+        toolName: "write",
+        input: { path: "/outside/project/file.ts" },
+      }),
+      { dirs: [], excludedDirs: [] },
+      makeResolver(
+        makeCheckResult({ state: "ask", toolName: "external_directory" }),
+      ),
+      normalizer,
+      { suggester },
+    ) as GateDescriptor;
+
+    expect(desc.sessionApproval?.grants).toStrictEqual([
+      {
+        surface: "external_directory_write",
+        pattern: "/outside/project/file.ts",
+      },
+    ]);
+    expect(desc.promptDetails.coveredDenies).toStrictEqual({
+      proven: ["/outside/project/keep/*"],
+      family: ["/outside/project/keep/*", "/outside/project/.git/*"],
+    });
   });
 });

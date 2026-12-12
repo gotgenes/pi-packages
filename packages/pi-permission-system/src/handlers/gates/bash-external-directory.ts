@@ -8,7 +8,10 @@ import {
   type UncoveredExternalPath,
 } from "./external-directory-policy";
 import { accessFactsFromPath } from "./helpers";
-import { PathSessionSuggester } from "./path-session-suggester";
+import {
+  coveredDeniesFact,
+  PathSessionSuggester,
+} from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /** What else the bash external-directory gate is handed, when the pipeline has it. */
@@ -115,6 +118,7 @@ export function describeBashExternalDirectoryGate(
   }));
 
   const surface = worstEntry.surface;
+  const { approval, coveredDenies } = suggester.suggest(uncoveredEntries);
   // A token the parse could not read as bash will (`/@(etc)` read as `/@`, a
   // backslash-newline splitting a word) licenses nothing, since a license
   // relieves an ask.
@@ -136,7 +140,7 @@ export function describeBashExternalDirectoryGate(
     surface,
     input: {},
     payload,
-    sessionApproval: suggester.suggest(uncoveredEntries).approval,
+    sessionApproval: approval,
     promptDetails: {
       source: "tool_call",
       agentName: tcc.agentName,
@@ -147,6 +151,7 @@ export function describeBashExternalDirectoryGate(
         ...accessFactsFromPath(surface, worstEntry.path),
         ...(licensed ? { delegationLicense: "nothing-on-disk" as const } : {}),
       },
+      ...coveredDeniesFact(coveredDenies),
     },
     logContext: {
       source: "tool_call",

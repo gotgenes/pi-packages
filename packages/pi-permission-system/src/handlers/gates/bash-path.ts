@@ -8,7 +8,10 @@ import { buildPathAskPayload } from "#src/presentation/path-ask-payload";
 import type { PermissionCheckResult } from "#src/types";
 import type { GateResult } from "./descriptor";
 import { accessFactsFromPath } from "./helpers";
-import type { PathSessionSuggester } from "./path-session-suggester";
+import {
+  coveredDeniesFact,
+  type PathSessionSuggester,
+} from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /**
@@ -133,7 +136,9 @@ export function describeBashPathGate(
   // path), so it matches the values a later call produces. For an unknown base
   // (`forLiteral`) `value()` is the raw token.
   const surface = worstEntry.surface;
-  const { approval } = suggester.suggest([{ surface, path: worstEntry.path }]);
+  const { approval, coveredDenies } = suggester.suggest([
+    { surface, path: worstEntry.path },
+  ]);
   const payload = buildPathAskPayload({
     toolName: tcc.toolName,
     pathValue: worstToken,
@@ -155,6 +160,7 @@ export function describeBashPathGate(
       toolName: tcc.toolName,
       command,
       accessIntent: accessFactsFromPath(surface, worstEntry.path),
+      ...coveredDeniesFact(coveredDenies),
     },
     logContext: {
       source: "tool_call",

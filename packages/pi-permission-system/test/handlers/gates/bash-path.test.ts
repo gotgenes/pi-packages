@@ -27,6 +27,7 @@ import { getNonEmptyString, toRecord } from "#src/value-guards";
 
 import {
   makeGateCheckResult as makeCheckResult,
+  makeDenyCoverage,
   makePathDispatchResolver,
   makeResolver,
   makeTcc,
@@ -616,5 +617,35 @@ describe("describeBashPathGate — win32 backslash-relative paths", () => {
       resolver,
     );
     expect(result).toBeNull();
+  });
+});
+
+describe("describeBashPathGate — a session grant that would cover a config deny", () => {
+  it("grants the deciding token's exact path and carries the deny for the label", async () => {
+    const normalizer = new PathNormalizer(posixPathFlavor, "/test/project");
+    const command = "cat /test/project/src/a.ts";
+    const suggester = new PathSessionSuggester(
+      normalizer,
+      makeDenyCoverage({
+        path_read: { "/test/project/src/*": ["src/secrets/*"] },
+      }),
+    );
+
+    const desc = describeBashPathGate(
+      makeTcc({ input: { command }, cwd: "/test/project" }),
+      await BashProgram.parse(command, normalizer),
+      makeResolver(
+        makeCheckResult({ state: "ask", matchedPattern: "/test/project/*" }),
+      ),
+      suggester,
+    ) as GateDescriptor;
+
+    expect(desc.sessionApproval?.grants).toStrictEqual([
+      { surface: "path_read", pattern: "/test/project/src/a.ts" },
+    ]);
+    expect(desc.promptDetails.coveredDenies).toStrictEqual({
+      proven: ["src/secrets/*"],
+      family: [],
+    });
   });
 });

@@ -10,7 +10,10 @@ import {
   buildPathGateLogContext,
   buildPathGatePromptDetails,
 } from "./helpers";
-import { PathSessionSuggester } from "./path-session-suggester";
+import {
+  coveredDeniesFact,
+  PathSessionSuggester,
+} from "./path-session-suggester";
 import type { ToolCallContext } from "./types";
 
 /** What else the path gate is handed, when the pipeline has it. */
@@ -69,7 +72,9 @@ export function describePathGate(
   // "path" key should not trigger path-level prompts (#58).
   if (check.matchedPattern === undefined) return null;
 
-  const { approval } = suggester.suggest([{ surface, path: accessPath }]);
+  const { approval, coveredDenies } = suggester.suggest([
+    { surface, path: accessPath },
+  ]);
 
   const payload = buildPathAskPayload({
     toolName: tcc.toolName,
@@ -85,11 +90,14 @@ export function describePathGate(
     input: { path: filePath },
     payload,
     sessionApproval: approval,
-    promptDetails: buildPathGatePromptDetails(
-      tcc,
-      filePath,
-      accessFactsFromPath(surface, accessPath),
-    ),
+    promptDetails: {
+      ...buildPathGatePromptDetails(
+        tcc,
+        filePath,
+        accessFactsFromPath(surface, accessPath),
+      ),
+      ...coveredDeniesFact(coveredDenies),
+    },
     logContext: buildPathGateLogContext(tcc, filePath, pathSource),
     decision: {
       surface,

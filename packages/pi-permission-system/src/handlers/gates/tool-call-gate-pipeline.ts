@@ -70,7 +70,7 @@ interface ToolCallGatePipelineOptions {
   formatters?: ToolInputFormatterLookup;
   /** Extractors other extensions registered for their tools' paths. */
   extractors?: ToolAccessExtractorLookup;
-  /** The policy's deny coverage, for the per-tool gate's bash suggestion. */
+  /** The policy's deny coverage, for deny-aware bash and path suggestions. */
   denyCoverage?: DenyCoverage;
 }
 
@@ -120,7 +120,11 @@ export class ToolCallGatePipeline {
     );
 
     const infraScope = this.inputs.getInfrastructureReadScope();
-    const suggester = new PathSessionSuggester(normalizer);
+    const suggester = new PathSessionSuggester(
+      normalizer,
+      this.options.denyCoverage,
+      tcc.agentName ?? undefined,
+    );
 
     const gateProducers: Array<() => GateResult | Promise<GateResult>> = [
       () =>
@@ -155,6 +159,7 @@ export class ToolCallGatePipeline {
           shell,
           bashProgram,
           normalizer,
+          suggester,
         );
         const toolDescriptor = describeToolGate(tcc, toolCheck, formatter, {
           pathAccess,
@@ -194,14 +199,16 @@ export class ToolCallGatePipeline {
    * raw `tool` intent the manager normalizes.
    *
    * Returns the resolved path alongside the check, already paired with the
-   * session scope approving it grants — derived here, where the normalizer
-   * lives, rather than inside the gate (#655).
+   * session scope approving it grants and the config denies a directory scope
+   * would cover — derived here, where the normalizer lives, rather than inside
+   * the gate (#655).
    */
   private resolvePerToolCheck(
     tcc: ToolCallContext,
     shell: ShellInvocation | null,
     bashProgram: BashProgram | null,
     normalizer: PathNormalizer,
+    suggester: PathSessionSuggester,
   ): { toolCheck: PermissionCheckResult; pathAccess?: ToolPathAccess } {
     if (shell) {
       if (bashProgram) {
@@ -230,10 +237,14 @@ export class ToolCallGatePipeline {
     const filePath = getPathBearingToolPath(tcc.toolName, tcc.input);
     if (filePath !== null) {
       const accessPath = normalizer.forToolPath(tcc.toolName, filePath);
+      const { approval, coveredDenies } = suggester.suggest([
+        { surface: tcc.toolName, path: accessPath },
+      ]);
       return {
         pathAccess: {
           path: accessPath,
-          approvalPatterns: normalizer.approvalPatternsFor(accessPath),
+          approvalPatterns: approval.grants.map(({ pattern }) => pattern),
+          coveredDenies: coveredDenies.proven,
         },
         toolCheck: this.resolver.resolve({
           kind: "access-path",
