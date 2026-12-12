@@ -491,6 +491,39 @@ describe("composition root: parent tool list", () => {
   });
 });
 
+describe("composition root: child project trust", () => {
+  /**
+   * Start a parent session whose project trust is `trusted`, spawn one child,
+   * and return what the root handed `createSubagentSession`.
+   */
+  async function spawnUnderParentTrust(trusted: boolean) {
+    vi.mocked(createSubagentSession).mockClear();
+    vi.mocked(createSubagentSession).mockResolvedValue(
+      toSubagentSession(createSubagentSessionStub(createMockSession(), "/sessions/child.jsonl")),
+    );
+    const { pi, tools, fire } = makePi();
+    subagentsExtension(pi);
+    const ctx = makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI());
+    ctx.isProjectTrusted = vi.fn(() => trusted);
+    await fire("session_start", {}, ctx);
+
+    await tools.get("subagent").execute(
+      "tool-call-1",
+      { prompt: "hi", description: "child", subagent_type: "general-purpose", run_in_background: true },
+      undefined,
+      undefined,
+    );
+
+    return vi.mocked(createSubagentSession).mock.calls[0];
+  }
+
+  it("carries an untrusted parent's decision into the spawn snapshot", async () => {
+    const [params] = await spawnUnderParentTrust(false);
+
+    expect(params.snapshot.projectTrusted).toBe(false);
+  });
+});
+
 describe("composition root: shutdown notice", () => {
   it("tells the parent session which running agents a reload stopped", async () => {
     const stub = createSubagentSessionStub(createMockSession(), "/sessions/child.jsonl");

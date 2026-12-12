@@ -42,6 +42,12 @@ export interface ParentSnapshot {
   model: Model<any> | undefined;
   /** Model registry for resolving config.model strings and creating sessions. */
   modelRegistry: ModelRegistry;
+  /**
+   * Whether Pi resolved the parent's project directory as trusted. A child
+   * inherits this decision, so an untrusted parent's child loads no project
+   * settings, extensions, or skills.
+   */
+  projectTrusted: boolean;
   /** Pre-built parent conversation text (when inheritContext was requested). */
   parentContext?: string;
   /**
@@ -72,6 +78,7 @@ export function buildParentSnapshot(
     systemPrompt: ctx.getSystemPrompt(),
     model: ctx.model,
     modelRegistry: ctx.modelRegistry,
+    projectTrusted: ctx.isProjectTrusted(),
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- || intentional: converts empty string to undefined as well as null/undefined
     parentContext: parentContext || undefined,
     portablePrompt: buildPortablePrompt(promptOptions),
