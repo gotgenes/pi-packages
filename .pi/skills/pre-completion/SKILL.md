@@ -72,6 +72,8 @@ If substantive commits land afterward — not just the stage-notes commit — re
 Proceed to "Summarize."
 Include the verdict and WARN findings in the stage notes under a "Reviewer warnings" line.
 The user can decide whether to address warnings before running `/ship`.
+Record each WARN finding as open in the stage notes; the operator settles it, not the implementing session.
+When putting a finding to the operator, recommend fixing it if the fix is a single commit; recommending to keep it requires naming the cost.
 
 When a WARN names stale references to a deleted symbol or module, grep the flagged file (and its sibling docs) exhaustively for every instance of that symbol before fixing — fixing only the named instances invites a second WARN round.
 After fixing WARN findings, re-dispatch scoped to the **delta** — name the new commits and the rounds already reviewed, as the FAIL path does.

@@ -91,6 +91,61 @@ Read it with `read_session_file({ path: "<path>" })` for message-level verificat
 - A delta pre-completion review of that commit and the TDD retro commit returned WARN.
   Its only finding was that the TDD entry still called the nit left in place; this entry records the reversal.
 
+## Stage: Final Retrospective (2026-12-12T23:00:54Z)
+
+### Session summary
+
+The peer session planned, implemented, and synced the fix: children now inherit the parent's project trust through `ParentSnapshot.projectTrusted` and a required `ChildSettingsOptions` argument.
+The root `/ship` fast-forward-merged the branch, passed CI, closed issue #1179 and PR [#1180], and released pi-subagents 27.0.0 as a major.
+Across all four stages, the friction was three recoveries that existing guards caught, plus one reviewer WARN the operator chose to fix.
+
+### Observations
+
+#### What went well
+
+- Planning reproduced the defect with the contributor's own test before designing anything.
+  It fetched PR [#1180] as a spike branch (`git fetch origin pull/1180/head:pr-1180-spike`), ran its `project-trust.test.ts` unmodified against `main` (4 untrusted cases failed, trusted control passed), then applied only the PR's `src/` diff (all 5 passed).
+  The third-party test became the reproduction, and the plan still declined to adopt it as a permanent test file.
+- The live CLI probe answered a question the unit tests could not.
+  A scratch `.pi/extensions/trust-probe.ts` logged `ctx.isProjectTrusted()` together with the session header's `parentSession`, which distinguished the child from the parent under `--no-extensions`.
+  A pre-fix control with `src/` swapped to `main` showed the bypass through the real `pi` 1.10.0 binary, so the post-fix runs were not vacuous.
+- Each TDD step ran one mutation per equivalence class (the factory constant, the root dropping its options, the exclusion view dropping trust), and each mutation turned red exactly the tests the step predicted.
+  Verification ran per step (package `check` and the touched test files), not only at the end.
+- `/ship` ran with no friction: 22 assistant turns, no retries, both close targets carried from the Sync breadcrumb.
+
+#### What caused friction
+
+- `slip` (mechanism fired): in planning, `cd packages/pi-subagents && rg …` was denied by the `pi-permission-system` rule `cd packages/*`, and the agent re-ran it with root-relative paths.
+  Self-identified via the denial.
+  Impact: one wasted tool call.
+- `rule-ignored` (mechanism fired): at sync, the agent's first `ask_user` on the reviewer WARN was blocked because its briefing sat in a thinking block with no text block.
+  The agent re-posted the briefing as plain reply text and the operator answered in chat.
+  This repeats `packages/pi-permission-system/docs/retro/1178-forwarded-wrapper-keeps-its-floor.md` and `docs/retro/1138-adopt-fallow-3-46-features.md`, and `.pi/extensions/ask-user-text-first.ts` already catches it.
+  Impact: one blocked call, no rework.
+- `judgment`: at TDD, the agent closed out the reviewer's `mock.calls[0]` nit itself, writing "I left it" in the stage notes instead of leaving it open for the operator.
+  `/sync-worktree` step 1 caught the open WARN and put it to the operator, who chose to fix it.
+  Impact: one `test(pi-subagents):` commit, a delta pre-completion review, and a second WARN whose only finding was that the TDD entry was now stale.
+- `other` (already fixed upstream of this issue): the peer session wrote fixed `/tmp` names throughout (`/tmp/check.log`, `/tmp/v.log`, `/tmp/green.ts`, `/tmp/msg4.txt`, `/tmp/trust-probe.log`) while the #1172 peer was running on the same host.
+  The `git-workflow` rule against fixed `/tmp` names landed in `8dbb4b58` (#1172's retro), after this peer had read the skill, so this is not a `rule-ignored`.
+  Impact: none observed.
+
+#### What the operator steered
+
+- `steer:choice`: "2", choosing to switch the assertion to `toHaveBeenCalledWith` against the recommended "Keep it as is" on the reviewer WARN; reach unstated.
+  An earlier entry that also overrides an accept-the-WARN recommendation: `packages/pi-subagents/docs/retro/1111-shutdown-stopped-agents-notice.md` ("Re-run under 1.0.0 if you're able to.", against "Accept all as-is").
+  `packages/pi-permission-system/docs/retro/1134-scopes-as-one-ordered-list.md` records a third override of "Accept as-is", on a design-organization question, not a reviewer WARN.
+- The planning gate took all three recommended options (in-house adoption, a required seam, `fix(pi-subagents)!:`), and the fourth (sibling reads) had no recommendation, so the operator's "File follow-up issue" was not a steer against the agent.
+
+### Diagnostic details
+
+- **Model-performance correlation:** every main-session turn and all three subagents (`tidy-first-assessor`, two `pre-completion-reviewer` runs) ran on `anthropic/claude-opus-5-5`, per their transcripts.
+  All three tasks are judgment-heavy review, so there is no mismatch.
+
+### Changes made
+
+1. `.pi/skills/pre-completion/SKILL.md`: in `### Overall: WARN`, the implementing session records each WARN finding as open rather than settling it, and a gate on a finding recommends fixing it when the fix is a single commit.
+   The operator confirmed the reviewer-WARN `steer:choice` (here and in `packages/pi-subagents/docs/retro/1111-shutdown-stopped-agents-notice.md`) as general.
+
 [#1104]: https://github.com/gotgenes/pi-packages/issues/1104
 [#1180]: https://github.com/gotgenes/pi-packages/pull/1180
 [#1184]: https://github.com/gotgenes/pi-packages/issues/1184
