@@ -1,7 +1,4 @@
-import {
-  NO_COVERED_DENIES,
-  suggestBashChainSessionPatterns,
-} from "#src/presentation/pattern-suggest";
+import { suggestBashChainSessionPatterns } from "#src/presentation/pattern-suggest";
 import { narrowBashAskPayload } from "#src/presentation/tool-ask-payload";
 import { SessionApproval } from "#src/session/session-approval";
 import type { AskingBashUnit } from "#src/types";
@@ -75,12 +72,10 @@ function narrowedDetails(
     ...rest
   } = details;
   // Narrowing may run on a serving node, which does not hold the child's rules,
-  // so the units left get their arity patterns, not the gate's deny-aware
-  // choice (#1174). A config deny still outranks the grant.
-  const suggestion = suggestBashChainSessionPatterns(
-    remaining.map((unit) => unit.command),
-    NO_COVERED_DENIES,
-  );
+  // so the units left get their patterns from their own facts; no unit carries
+  // its covered denies yet, so each gets its arity pattern (#1174). A config
+  // deny still outranks the grant.
+  const suggestion = suggestBashChainSessionPatterns(remaining);
   // Narrowing only ever shrinks the session option: an ask that offered none
   // gains none.
   const grantable =

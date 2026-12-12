@@ -7,6 +7,7 @@ import {
 } from "#src/access-intent/tool-kind";
 import type { DenyCoverage } from "#src/policy/permission-resolver";
 import {
+  bashCoveredDenies,
   type CoveredDenies,
   NO_COVERED_DENIES,
   type SessionApprovalSuggestion,
@@ -133,10 +134,15 @@ function valueSessionOption(
   check: PermissionCheckResult,
   coveredDenies: CoveredDenies,
 ): SessionOption {
-  const askingCommands = check.askingUnits?.map((unit) => unit.command) ?? [];
-  if (gateSurface === "bash" && askingCommands.length > 1) {
+  const askingUnits = check.askingUnits ?? [];
+  if (gateSurface === "bash" && askingUnits.length > 1) {
     return optionFromPatterns(
-      suggestBashChainSessionPatterns(askingCommands, coveredDenies),
+      suggestBashChainSessionPatterns(
+        askingUnits.map(({ command }) => ({
+          command,
+          coveredDenies: bashCoveredDenies(command, coveredDenies),
+        })),
+      ),
     );
   }
   const suggestion = suggestValueSessionPattern(

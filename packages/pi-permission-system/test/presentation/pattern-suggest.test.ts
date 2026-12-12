@@ -337,10 +337,10 @@ describe("buildPathAccessSessionLabel", () => {
 describe("suggestBashChainSessionPatterns", () => {
   it("records one pattern per asking unit and names them all", () => {
     expect(
-      suggestBashChainSessionPatterns(
-        ["cd sub", "npm test"],
-        NO_COVERED_DENIES,
-      ),
+      suggestBashChainSessionPatterns([
+        { command: "cd sub" },
+        { command: "npm test" },
+      ]),
     ).toEqual({
       surface: "bash",
       patterns: ["cd sub*", "npm test*"],
@@ -350,7 +350,10 @@ describe("suggestBashChainSessionPatterns", () => {
 
   it("records a pattern two units share once, under the single-unit label", () => {
     expect(
-      suggestBashChainSessionPatterns(["echo a", "echo b"], NO_COVERED_DENIES),
+      suggestBashChainSessionPatterns([
+        { command: "echo a" },
+        { command: "echo b" },
+      ]),
     ).toEqual({
       surface: "bash",
       patterns: ["echo *"],
@@ -360,14 +363,51 @@ describe("suggestBashChainSessionPatterns", () => {
 
   it("drops a unit that suggests no pattern", () => {
     expect(
-      suggestBashChainSessionPatterns(
-        ["# just a comment", "npm test"],
-        NO_COVERED_DENIES,
-      ),
+      suggestBashChainSessionPatterns([
+        { command: "# just a comment" },
+        { command: "npm test" },
+      ]),
     ).toEqual({
       surface: "bash",
       patterns: ["npm test*"],
       label: 'Yes, allow bash "npm test*" for this session',
+    });
+  });
+
+  it("falls back to the exact command only for the unit whose pattern covers a deny", () => {
+    expect(
+      suggestBashChainSessionPatterns([
+        { command: "git status --short" },
+        { command: "rm -rf build", coveredDenies: ["rm -rf /srv/*"] },
+      ]),
+    ).toEqual({
+      surface: "bash",
+      patterns: ["git status *", "rm -rf build"],
+      label:
+        'Yes, allow bash "git status *", "rm -rf build" for this session (config denies "rm -rf /srv/*")',
+    });
+  });
+
+  it("keeps the arity pattern for a unit whose covered denies are empty", () => {
+    expect(
+      suggestBashChainSessionPatterns([
+        { command: "npm test", coveredDenies: [] },
+        { command: "cd sub" },
+      ]).patterns,
+    ).toEqual(["npm test*", "cd sub*"]);
+  });
+
+  it("deduplicates after each unit's choice, so two exact units stay apart", () => {
+    expect(
+      suggestBashChainSessionPatterns([
+        { command: "rm a", coveredDenies: ["rm -rf /srv/*"] },
+        { command: "rm b", coveredDenies: ["rm -rf /srv/*"] },
+      ]),
+    ).toEqual({
+      surface: "bash",
+      patterns: ["rm a", "rm b"],
+      label:
+        'Yes, allow bash "rm a", "rm b" for this session (config denies "rm -rf /srv/*")',
     });
   });
 });
@@ -476,36 +516,6 @@ describe("deny-aware bash session suggestions", () => {
           covering({ "systemctl restart *": ["systemctl restart trader"] }),
         ).pattern,
       ).toBe("systemctl restart nginx");
-    });
-  });
-
-  describe("suggestBashChainSessionPatterns", () => {
-    it("falls back to the exact command only for the unit whose pattern covers a deny", () => {
-      expect(
-        suggestBashChainSessionPatterns(
-          ["git status --short", "rm -rf build"],
-          covering({ "rm *": ["rm -rf /srv/*"] }),
-        ),
-      ).toEqual({
-        surface: "bash",
-        patterns: ["git status *", "rm -rf build"],
-        label:
-          'Yes, allow bash "git status *", "rm -rf build" for this session (config denies "rm -rf /srv/*")',
-      });
-    });
-
-    it("deduplicates after each unit's choice, so two exact units stay apart", () => {
-      expect(
-        suggestBashChainSessionPatterns(
-          ["rm a", "rm b"],
-          covering({ "rm *": ["rm -rf /srv/*"] }),
-        ),
-      ).toEqual({
-        surface: "bash",
-        patterns: ["rm a", "rm b"],
-        label:
-          'Yes, allow bash "rm a", "rm b" for this session (config denies "rm -rf /srv/*")',
-      });
     });
   });
 });

@@ -380,12 +380,20 @@ export function suggestBashSessionPattern(
   };
 }
 
+/** A bash unit as its session suggestion reads it: its covered denies already decided. */
+export interface BashSessionUnit {
+  readonly command: string;
+  /** The config denies its arity pattern would cover; absent or empty when none. */
+  readonly coveredDenies?: readonly string[];
+}
+
 /**
  * Build the suggestion for a bash chain whose units each still ask: one pattern
  * per unit, so approving the chain for the session covers what the prompt named
- * and nothing else. Each unit's pattern is chosen as
- * {@link suggestBashSessionPattern} chooses it, so only a unit whose arity
- * pattern covers a deny falls back to its exact command.
+ * and nothing else. Each unit arrives with the config denies its arity pattern
+ * would cover already decided ({@link bashCoveredDenies}), and its pattern is
+ * chosen as {@link suggestBashSessionPattern} chooses it, so only a unit with
+ * covered denies falls back to its exact command.
  *
  * Patterns two units share are recorded once, before the label is built, so a
  * chain whose units all suggest one pattern reads exactly as a single unit's
@@ -394,14 +402,13 @@ export function suggestBashSessionPattern(
  * semantics.
  */
 export function suggestBashChainSessionPatterns(
-  commands: readonly string[],
-  coveredDenies: CoveredDenies,
+  units: readonly BashSessionUnit[],
 ): SessionPatternsSuggestion {
-  const choices = commands
-    .map((command) => {
-      const denies = bashCoveredDenies(command, coveredDenies);
-      return { pattern: denyAwareBashPattern(command, denies), denies };
-    })
+  const choices = units
+    .map(({ command, coveredDenies: denies = [] }) => ({
+      pattern: denyAwareBashPattern(command, denies),
+      denies,
+    }))
     .filter((choice) => choice.pattern !== "");
   const patterns = [...new Set(choices.map((choice) => choice.pattern))];
   const denies = choices.flatMap((choice) => choice.denies);
