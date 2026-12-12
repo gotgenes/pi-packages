@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [51.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.0.0...pi-permission-system-v51.1.0) (2026-12-12)
+
+
+### Features
+
+* **pi-permission-system:** a path session suggestion that would cover a config deny names it and grants the exact path ([ddd657b](https://github.com/gotgenes/pi-packages/commit/ddd657b7fa01d0fd73fcc493fb78ece9e1012998)), closes [#1172](https://github.com/gotgenes/pi-packages/issues/1172)
+
+### Documentation
+
+* **pi-permission-system:** document deny-aware path session suggestions ([d5c1d12](https://github.com/gotgenes/pi-packages/commit/d5c1d12735d7a5139e63aea91b594639afe26810))
+* **pi-permission-system:** correct the path deny-aware suggestion examples and residuals ([40db44a](https://github.com/gotgenes/pi-packages/commit/40db44ad3b3a465dc7da1cdd8d1f793b6e218597))
+
 ## [51.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v50.0.0...pi-permission-system-v51.0.0) (2026-12-11)
 
 
