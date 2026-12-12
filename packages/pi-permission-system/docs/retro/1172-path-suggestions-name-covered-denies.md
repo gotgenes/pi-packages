@@ -61,3 +61,66 @@ The `pi-permission-system` suite went from 7038 to 7082 passing tests (+44).
   - It also re-derived a label-only false positive: a deny that a later rule shadows only under the other spelling (absolute versus cwd-relative) is still reported, which narrows the grant needlessly.
     It is documented as a residual in `docs/session-approvals.md` rather than filed.
   - Further misses it enumerated, none widening a grant: a `./`-led relative deny, and a `../`-led relative deny under a grant outside the cwd.
+
+## Stage: Final Retrospective (2026-12-12T22:30:09Z)
+
+### Session summary
+
+One trunk session ran all four stages: planning, a 7-step TDD run with one reviewer fix-up, a ship, and this retro.
+The ship released `pi-permission-system` 51.1.0, in which a path session suggestion that would cover a config deny grants the exact path and the dialog names the deny on each width's row.
+No follow-up issues were filed; the probe's remaining misses are documented in `docs/session-approvals.md`.
+
+### Observations
+
+#### What went well
+
+- **The planning spike reshaped the design before any code.**
+  Running the real `PermissionManager.denyPatternsCoveredBy` over realistic path deny shapes found two gaps that reading the probe would not have shown: a cwd-relative deny (`src/secrets/*`), which really denies the access but is missed, and a bare-family query, which returns nothing because sugar expansion leaves no bare rule.
+  Both became design input: option B's relative spelling and the resolver's family fold.
+  The bare-family fold would otherwise have shipped as a silent no-op for `edit` and for the widened row.
+- **A JSON-driven mutation runner (`/tmp/t1172-mut.js`) did the plan's mutations in four batches.**
+  It asserts each pattern matches exactly once, runs the named test files, and restores the original.
+  It ran 20 mutations across steps 4–6, each killing its predicted class, and it found the one unpinned seam (the pipeline handing `coveredDenies` to the per-tool gate) before the `feat:` commit.
+- **The Tidy-First assessor corrected the design twice on the way past.**
+  It found that `cwdRelativePolicyValues` resolves a relative value against `process.cwd()`, so the plan got the `isAbsolute` guard, and that `bash-path.ts` reads its `normalizer` only for approval patterns, so the plan swapped that parameter rather than adding one.
+
+#### What caused friction
+
+- `fact` — a concurrent peer session in the `issue-1179` worktree wrote `/tmp/test.log` while this session's baseline wrote the same name, so the baseline log showed that worktree's vitest paths.
+  The generic names come from the recipes this session follows: `git-workflow`'s `/tmp/check.log` and `/ship` step 5's `/tmp/lint.log`.
+  Impact: one extra root test run (about a minute) and a moment of doubt about which tree had been tested; self-identified.
+- `slip` — a commit chain reused one log name across steps: `rumdl check && git commit >/tmp/t1172-commit.log; rc=$?; [ $rc -ne 0 ] && tail /tmp/t1172-commit.log` failed at `rumdl`, then printed the previous commit's hook log as though it were this one.
+  Impact: one extra call to see that the commit never ran; self-identified.
+- `rule-ignored` — TDD step 6 wrote the implementation before its tests, so the Red step never ran.
+  The template's mandatory mutation for tests authored after Green covered it, and the battery found a real gap there.
+  Impact: one added pipeline assertion; no rework.
+  Self-identified.
+- `rule-ignored` — the planning gate did not state the breaking-change classification, which `/plan-issue`'s `Decide` step requires for a change to a documented default.
+  It was flagged after the fact, in the planning retro and the plan summary.
+  Impact: none observed; self-identified.
+- `rule-ignored` (mechanism fired) — the `/ship` live-trial gate called `ask_user` with the briefing only in reasoning; the text-first guard blocked it, and the operator answered in chat.
+  Impact: one wasted turn.
+  The guard caught it.
+- `judgment` — the plan's second both-directions example (a `path_write` deny, "a read under src/") could not raise the read ask it showed, because with no `path_read` rule `path.ts` returns `null` (#58).
+  Step 7 copied it into `docs/session-approvals.md`, and it also left the stale "Path … suggestions are not checked yet" sentence in that file.
+  Impact: the reviewer's round 1 WARN, one docs fix-up commit, and a 213 s delta review; the reviewer caught it.
+- `slip` — a 17-entry `Edit` batch on `architecture.md` was rejected because one `oldText` dropped the word `and` before `forBashToken`; the whole batch was re-sent.
+  Impact: one extra call; self-identified.
+- `slip` — the `makeDenyCoverage` fixture indexed a plain `Record` with `?.`/`??`, which ESLint's `no-unnecessary-condition` rejected at the pre-commit hook.
+  Impact: one rejected commit; self-identified.
+
+#### What the operator steered
+
+None.
+At every gate the operator chose the recommended option: probe reach B, the widened row naming denies while keeping its patterns, and shipping without a manual TUI trial ("1").
+
+### Diagnostic details
+
+- **Model-performance correlation:** every turn, and all three subagents (the Tidy-First assessor and both pre-completion reviewer rounds), ran on `anthropic/claude-opus-5-5` according to their transcripts; all three dispatches were judgment work, so the model fit.
+- **Feedback-loop gap analysis:** `pnpm run check`, the package suite, and `pnpm fallow dead-code` ran inside every TDD step, and root lint ran at the end and before the push.
+  The Mermaid render ran only inside the reviewer, since no local `mmdc` exists; the one node edit rendered clean.
+
+### Changes made
+
+1. `.pi/skills/git-workflow/SKILL.md` — the "Gating a commit on a check" redirect recipe and the warning-count recipe use `log=$(mktemp)` instead of a fixed `/tmp` name, with one sentence on why: concurrent peer worktree sessions overwrite a fixed name, and a reused name prints a previous step's log.
+2. `.pi/prompts/ship.md` — step 5's lint redirect recipe uses `log=$(mktemp)` too.

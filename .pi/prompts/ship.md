@@ -117,7 +117,7 @@ Run from the **repo root** (not a package subdirectory), on the tree that is abo
 2. `pnpm fallow dead-code` — CI runs this gate on every `main` push (not on PRs), so a pre-existing failure blocks your push regardless of whether this issue introduced it.
 
 Run each gate unpiped — a pipeline's exit status is the filter's, so `pnpm run lint | tail` reports success on a failure.
-Redirect instead: `pnpm run lint >/tmp/lint.log 2>&1 || tail -30 /tmp/lint.log`.
+Redirect instead: `log=$(mktemp); pnpm run lint >"$log" 2>&1 || tail -30 "$log"`.
 
 If either fails, fix the issues and commit before pushing.
 
