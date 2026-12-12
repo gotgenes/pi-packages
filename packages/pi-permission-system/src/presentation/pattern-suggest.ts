@@ -371,7 +371,8 @@ export function suggestBashSessionPattern(
   command: string,
   coveredDenies: CoveredDenies,
 ): SessionApprovalSuggestion {
-  const { pattern, denies } = denyAwareBashPattern(command, coveredDenies);
+  const denies = bashCoveredDenies(command, coveredDenies);
+  const pattern = denyAwareBashPattern(command, denies);
   return {
     surface: "bash",
     pattern,
@@ -397,7 +398,10 @@ export function suggestBashChainSessionPatterns(
   coveredDenies: CoveredDenies,
 ): SessionPatternsSuggestion {
   const choices = commands
-    .map((command) => denyAwareBashPattern(command, coveredDenies))
+    .map((command) => {
+      const denies = bashCoveredDenies(command, coveredDenies);
+      return { pattern: denyAwareBashPattern(command, denies), denies };
+    })
     .filter((choice) => choice.pattern !== "");
   const patterns = [...new Set(choices.map((choice) => choice.pattern))];
   const denies = choices.flatMap((choice) => choice.denies);
@@ -408,16 +412,30 @@ export function suggestBashChainSessionPatterns(
   };
 }
 
-/** One command's session pattern, and the config denies its arity pattern would cover. */
-function denyAwareBashPattern(
+/**
+ * The config denies a bash command's arity session pattern would cover, by the
+ * caller's lookup. Empty, without consulting the lookup, when the command
+ * suggests no pattern (a comment-only line).
+ */
+export function bashCoveredDenies(
   command: string,
   coveredDenies: CoveredDenies,
-): { pattern: string; denies: readonly string[] } {
+): readonly string[] {
   const arityPattern = suggestBashPattern(command);
-  const denies = arityPattern === "" ? [] : coveredDenies(arityPattern);
+  return arityPattern === "" ? [] : coveredDenies(arityPattern);
+}
+
+/**
+ * One command's session pattern, given the config denies its arity pattern
+ * would cover: the exact command when there are any, else the arity pattern.
+ */
+function denyAwareBashPattern(
+  command: string,
+  denies: readonly string[],
+): string {
   return denies.length === 0
-    ? { pattern: arityPattern, denies }
-    : { pattern: exactBashCommand(command), denies };
+    ? suggestBashPattern(command)
+    : exactBashCommand(command);
 }
 
 /** A session label with the covered config denies named after it, each once. */

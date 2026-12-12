@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  bashCoveredDenies,
   buildDirectionalSessionLabels,
   buildForwardedScopeLabels,
   buildPathAccessSessionLabel,
@@ -376,6 +377,29 @@ describe("deny-aware bash session suggestions", () => {
   function covering(covers: Record<string, readonly string[]>): CoveredDenies {
     return (pattern) => covers[pattern] ?? [];
   }
+
+  describe("bashCoveredDenies", () => {
+    it("reports the denies the command's arity pattern would cover", () => {
+      expect(
+        bashCoveredDenies(
+          "systemctl restart nginx",
+          covering({ "systemctl restart *": ["systemctl restart trader"] }),
+        ),
+      ).toEqual(["systemctl restart trader"]);
+    });
+
+    it("reports none when the lookup finds none", () => {
+      expect(
+        bashCoveredDenies("systemctl restart nginx", NO_COVERED_DENIES),
+      ).toEqual([]);
+    });
+
+    it("does not consult the lookup for a command that suggests no pattern", () => {
+      const lookup = vi.fn<CoveredDenies>(() => ["anything"]);
+      expect(bashCoveredDenies("# note", lookup)).toEqual([]);
+      expect(lookup).not.toHaveBeenCalled();
+    });
+  });
 
   describe("suggestBashSessionPattern", () => {
     it("keeps the arity pattern when it covers no deny", () => {
