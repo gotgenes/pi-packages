@@ -32,7 +32,8 @@ export type NarrowedAsk =
  *
  * The narrowed details describe the ask the gate would have raised had the
  * decided units never asked: the first unit left is the value, its own rule
- * the matched rule, and the session option grants a pattern per unit left.
+ * the matched rule, and the session option grants, per unit left, the pattern
+ * the gate chose for it, read from the unit's covered denies.
  * Every field is rewritten only where the original carried it, so a forwarded
  * ask stays forwarded-shaped. Pure over data, so it serves a local ask and one
  * a serving node rebuilt from the wire alike.
@@ -98,9 +99,8 @@ function narrowedSessionOption(
   remaining: readonly AskingBashUnit[],
 ): Pick<PromptPermissionDetails, "sessionApproval" | "sessionLabel"> {
   // Narrowing may run on a serving node, which does not hold the child's rules,
-  // so the units left get their patterns from their own facts; no unit carries
-  // its covered denies yet, so each gets its arity pattern (#1174). A config
-  // deny still outranks the grant.
+  // so each unit left keeps the pattern the gate chose from its child-fixed
+  // covered denies: the exact command where its arity pattern covered one.
   const suggestion = suggestBashChainSessionPatterns(remaining);
   // Narrowing only ever shrinks the session option: an ask that offered none
   // gains none.

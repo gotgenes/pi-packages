@@ -319,13 +319,18 @@ describe("readForwardedPermissionRequest", () => {
         };
       }
 
-      it("round-trips every unit the child left asking, with each one's rule, floor, and spellings", () => {
+      it("round-trips every unit the child left asking, with each one's rule, floor, spellings, and covered denies", () => {
         const accessIntent: ForwardedAccessIntent = {
           surface: "bash",
           matchValues: ["ls"],
           boundaryValue: null,
           askingUnits: [
             { command: "ls", matchedPattern: "*" },
+            {
+              command: "systemctl restart nginx",
+              matchedPattern: "*",
+              coveredDenies: ["systemctl restart trader"],
+            },
             {
               command: "sudo ~/y",
               spellings: ["sudo /h/y"],
@@ -383,6 +388,18 @@ describe("readForwardedPermissionRequest", () => {
         [
           "a unit with a spelling that is not a string",
           [{ command: "ls", spellings: [42] }],
+        ],
+        [
+          "a unit whose covered denies are not an array",
+          [{ command: "ls", coveredDenies: "x" }],
+        ],
+        [
+          "a unit whose covered denies are empty",
+          [{ command: "ls", coveredDenies: [] }],
+        ],
+        [
+          "a unit with a covered deny that is not a string",
+          [{ command: "ls", coveredDenies: [42] }],
         ],
         [
           "a unit whose executed commands are not an array",

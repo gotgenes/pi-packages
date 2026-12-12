@@ -222,15 +222,14 @@ export function describeToolGate(
     PATH_BEARING_TOOLS,
   );
 
+  // The chain's session option and the units a narrowing reads share one
+  // stamping of each asking unit's covered denies.
+  const stamped = withCoveredDenies(check, coveredDenies);
+
   // The session approval and label for the "for this session" option.
   const sessionOption = pathAccess
     ? pathSessionOption(gateSurface, pathAccess)
-    : valueSessionOption(
-        tcc.toolName,
-        gateSurface,
-        withCoveredDenies(check, coveredDenies),
-        coveredDenies,
-      );
+    : valueSessionOption(tcc.toolName, gateSurface, stamped, coveredDenies);
 
   const payload = buildToolAskPayload({
     check,
@@ -255,7 +254,7 @@ export function describeToolGate(
     : {
         ...accessFactsFromValue(gateSurface, decisionValue),
         ...floorFact(check),
-        ...askingUnitsFact(check),
+        ...askingUnitsFact(stamped),
       };
 
   return {
@@ -343,7 +342,9 @@ function floorFact(check: PermissionCheckResult): { floor?: string } {
 /**
  * Every unit of a bash chain the child left asking, as a child-fixed fact for
  * the wire, so the serving node judges each command rather than the winner
- * alone (#1030). Absent when the check lists none.
+ * alone (#1030), each with the config denies its session pattern avoided, so
+ * a narrowing keeps the pattern the gate chose. Absent when the check lists
+ * none.
  */
 function askingUnitsFact(check: PermissionCheckResult): {
   askingUnits?: AskingBashUnit[];

@@ -63,7 +63,8 @@ function executedCommandsSchema(
  * has none, and an empty list must never read as "no spellings", which would
  * let a serving `deny` written against one miss. The same holds for
  * `executedCommands`, which a serving `deny` on the command a wrapper runs
- * reads.
+ * reads, and for `coveredDenies`, which keeps a narrowed ask's session grant at
+ * the exact command the child offered.
  */
 const askingUnitSchema = z.object({
   command: z.string(),
@@ -71,6 +72,7 @@ const askingUnitSchema = z.object({
   matchedPattern: z.string().optional(),
   floor: z.string().optional(),
   executedCommands: executedCommandsSchema(MAX_UNWRAP_DEPTH).optional(),
+  coveredDenies: z.array(z.string()).min(1).optional(),
 });
 
 /**

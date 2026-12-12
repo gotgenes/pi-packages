@@ -1142,6 +1142,77 @@ describe("processInbox — the serving node's chain adjudicates a forwarded ask"
       recorder.getRuleset().map(({ surface, pattern }) => [surface, pattern]),
     ).toEqual([["bash", "git commit *"]]);
   });
+
+  test("a forwarded chain narrowed by a link keeps the child's exact grant for a unit whose pattern covers a deny", async () => {
+    temp = createForwardingTempDir("parent-session");
+    temp.writeRequest({
+      id: "req-partial-deny",
+      source: "tool_call",
+      surface: "bash",
+      value: 'F="a b"',
+      accessIntent: makeForwardedAccessIntent({
+        matchValues: ['F="a b"'],
+        askingUnits: [
+          { command: 'F="a b"', matchedPattern: "*" },
+          {
+            command: "systemctl restart nginx",
+            matchedPattern: "*",
+            coveredDenies: ["systemctl restart trader"],
+          },
+        ],
+      }),
+      sessionApproval: {
+        grants: [
+          { surface: "bash", pattern: 'F="a *' },
+          { surface: "bash", pattern: "systemctl restart nginx" },
+        ],
+      },
+    });
+
+    const registry = new AuthorizerRegistry();
+    registerLink(registry, "assignments", {
+      kind: "allow_units",
+      units: ['F="a b"'],
+    });
+    const logger = makeAuthorizerLog();
+    const selection = new AuthorizerSelection(
+      makeAuthorizerSelectionDeps({
+        prompter: new PermissionPrompter({ logger }),
+        authorizerRegistry: registry,
+        getAuthorizerChain: () => ["assignments"],
+        requestPermissionDecision: vi.fn().mockResolvedValue({
+          approved: true,
+          state: "approved_for_serving_session",
+          decidedBy: DECIDED_BY_HUMAN,
+        }),
+        logger,
+      }),
+    );
+    selection.activate({
+      ...makeServingCtx(),
+      cwd: "/serving",
+      sessionManager: { getSessionName: () => undefined },
+    } as unknown as ExtensionContext);
+    const recorder = new SessionRules();
+
+    const server = new ForwardedRequestServer(
+      makeServerDeps({
+        forwardingDir: temp.forwardingDir,
+        logger,
+        policy: { resolve: vi.fn(() => makeCheckResult({ state: "ask" })) },
+        escalator: selection,
+        recorder,
+      }),
+    );
+
+    await server.processInbox(
+      makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
+    );
+
+    expect(
+      recorder.getRuleset().map(({ surface, pattern }) => [surface, pattern]),
+    ).toEqual([["bash", "systemctl restart nginx"]]);
+  });
 });
 
 describe("processInbox — grant-scope selection", () => {

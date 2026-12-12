@@ -631,6 +631,33 @@ describe("describeToolGate", () => {
         );
       });
 
+      it("carries each asking unit's covered denies on its access facts, for a narrowing to keep", () => {
+        const desc = describeToolGate(
+          makeTcc({
+            toolName: "bash",
+            input: { command: "npm test && systemctl restart nginx" },
+          }),
+          makeCheckResult("ask", {
+            toolName: "bash",
+            source: "bash",
+            command: "npm test",
+            askingUnits: [
+              { command: "npm test" },
+              { command: "systemctl restart nginx" },
+            ],
+          }),
+          makeFormatter(),
+          { denyCoverage: traderDenyCoverage() },
+        );
+        expect(desc.promptDetails.accessIntent?.askingUnits).toStrictEqual([
+          { command: "npm test" },
+          {
+            command: "systemctl restart nginx",
+            coveredDenies: ["systemctl restart trader"],
+          },
+        ]);
+      });
+
       it("keeps the arity pattern when no deny coverage is given", () => {
         const command = "systemctl restart nginx";
         const desc = describeToolGate(

@@ -452,6 +452,59 @@ describe("subagent registry sharing across factory instances", () => {
     rmSync(childCwd, { recursive: true, force: true });
   });
 
+  it("forwards each asking unit with the config denies its session pattern would cover in the child", async () => {
+    writeGlobalConfig({
+      permission: {
+        "*": "allow",
+        bash: { "*": "ask", "systemctl restart trader": "deny" },
+      },
+    });
+
+    const childCwd = mkdtempSync(join(tmpdir(), "pi-perm-child-cwd-"));
+    const forwardingDir = join(agentDir, "sessions", "permission-forwarding");
+    const parentSessionId = "parent-session-denies";
+    const childSessionId = "child-session-denies";
+
+    const parentBus = createEventBus();
+    const childBus = createEventBus();
+    bootExtension(makeFakePi({ events: parentBus }));
+    const childPi = makeFakePi({ events: childBus, toolNames: ["bash"] });
+    bootExtension(childPi);
+    parentBus.emit(SUBAGENT_CHILD_SESSION_CREATED, {
+      sessionId: childSessionId,
+      parentSessionId,
+    });
+    getServingSessionRegistry().markServing(parentSessionId);
+
+    // A link narrowing the ask on the parent keeps the child's exact grant for
+    // the unit only if the child says which denies its pattern avoided.
+    const firePromise = childPi.fire(
+      "tool_call",
+      {
+        toolName: "bash",
+        toolCallId: "child-deny-bash",
+        input: { command: "ls && systemctl restart nginx" },
+      },
+      makeChildCtx(childCwd, childSessionId),
+    );
+
+    const request = await approveForwardedRequest(
+      forwardingDir,
+      parentSessionId,
+    );
+    expect(request.accessIntent?.askingUnits).toStrictEqual([
+      { command: "ls", matchedPattern: "*" },
+      {
+        command: "systemctl restart nginx",
+        matchedPattern: "*",
+        coveredDenies: ["systemctl restart trader"],
+      },
+    ]);
+
+    await firePromise;
+    rmSync(childCwd, { recursive: true, force: true });
+  });
+
   it("forwards each asking unit with the spellings the child matched it in", async () => {
     writeGlobalConfig({ permission: { "*": "allow", bash: { "*": "ask" } } });
 

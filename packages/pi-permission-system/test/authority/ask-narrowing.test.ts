@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { narrowAsk } from "#src/authority/ask-narrowing";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import type { AskingBashUnit } from "#src/types";
+import { makeDenyCoverage } from "#test/helpers/gate-fixtures";
 import {
   type BashChainAskOptions,
   makeBashChainPromptDetails,
@@ -186,6 +187,48 @@ describe("narrowAsk", () => {
       const narrowed = narrowAsk(details, [assignment.command]);
       if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
       expect(narrowed.details).not.toHaveProperty("sessionApproval");
+    });
+  });
+
+  describe("a unit whose pattern would cover a config deny", () => {
+    const restart = { command: "systemctl restart nginx", matchedPattern: "*" };
+    const denyCoverage = makeDenyCoverage({
+      bash: { "systemctl restart *": ["systemctl restart trader"] },
+    });
+
+    it("keeps the gate's exact command and the deny on a local ask's label", () => {
+      const narrowed = narrowAsk(
+        askFor([assignment, restart, tests], { denyCoverage }),
+        [assignment.command],
+      );
+      expect(narrowed).toStrictEqual({
+        kind: "narrowed",
+        details: askFor([restart, tests], { denyCoverage }),
+        allowedUnits: [assignment.command],
+        remainingUnits: [restart.command, tests.command],
+      });
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(narrowed.details.sessionLabel).toBe(
+        'Yes, allow bash "systemctl restart nginx", "npm test*" for this session (config denies "systemctl restart trader")',
+      );
+    });
+
+    it("keeps the gate's exact command on a forwarded ask, which gains no label", () => {
+      const narrowed = narrowAsk(
+        askFor([assignment, restart, tests], { denyCoverage, forwarded: true }),
+        [assignment.command],
+      );
+      expect(narrowed).toStrictEqual({
+        kind: "narrowed",
+        details: askFor([restart, tests], { denyCoverage, forwarded: true }),
+        allowedUnits: [assignment.command],
+        remainingUnits: [restart.command, tests.command],
+      });
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(narrowed.details.sessionApproval?.grants).toStrictEqual([
+        { surface: "bash", pattern: "systemctl restart nginx" },
+        { surface: "bash", pattern: "npm test*" },
+      ]);
     });
   });
 
