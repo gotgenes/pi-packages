@@ -121,15 +121,16 @@ The both-directions row names the denies its own grant reaches, which can includ
 It grants the same paths as the default row, only on both directions:
 
 ```text
-// config: "path_write": { "*": "ask", "src/secrets/*": "deny" }; a read under src/
+// config: "path_read": { "*": "ask" }, "path_write": { "*": "ask", "src/secrets/*": "deny" }; a read under src/
 (s) Yes, allow reads to "/proj/src/*" for this session
 (b) Yes, allow reads and writes to "/proj/src/*" for this session (config denies "src/secrets/*")
 ```
 
 The check takes each deny's pattern as a value, so a deny that starts with a wildcard (`* --force *`, `*.env`) is not seen, except under a grant on the working directory itself.
 For a forwarded ask, it reads the requesting session's denies, not the serving session's, and the serving session's dialog does not name them.
+A deny that a later rule shadows only under the path's other spelling (a relative `"src/*": "ask"` rule written after an absolute `"/proj/src/secrets/*": "deny"`) is still named, and the option still falls back to the exact path, though the deny never applies there.
 The exact command or path is still a pattern: a `*` or `?` in it matches as a wildcard.
-Path, `mcp`, and skill suggestions are not checked yet.
+`mcp` and skill suggestions are not checked yet.
 
 ## Bash Arity Table
 
