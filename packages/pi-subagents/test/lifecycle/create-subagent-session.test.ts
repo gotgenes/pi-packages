@@ -101,7 +101,9 @@ describe("createSubagentSession — assembly", () => {
     expect(io.createResourceLoader).toHaveBeenCalledWith(
       expect.objectContaining({ cwd: "/tmp/worktree", agentDir: "/mock/agent-dir" }),
     );
-    expect(io.createSettingsManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/agent-dir");
+    expect(io.createSettingsManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/agent-dir", {
+      projectTrusted: true,
+    });
     expect(io.createSessionManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/session-dir/tasks");
     expect(io.createSession).toHaveBeenCalledWith(
       expect.objectContaining({ cwd: "/tmp/worktree", agentDir: "/mock/agent-dir" }),
@@ -166,6 +168,45 @@ describe("createSubagentSession — assembly", () => {
 
     const sm = io.createSessionManager.mock.results[0].value;
     expect(sm.newSession).toHaveBeenCalledWith({ parentSession: "parent-id-123" });
+  });
+});
+
+describe("createSubagentSession — project trust", () => {
+  beforeEach(() => {
+    arrangeFactory();
+  });
+
+  it("builds an untrusted parent's child settings as untrusted", async () => {
+    await createSubagentSession(
+      { snapshot: { ...STUB_SNAPSHOT, projectTrusted: false }, type: "Explore" },
+      defaultDeps(),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith("/test", "/mock/agent-dir", {
+      projectTrusted: false,
+    });
+  });
+
+  it("builds a trusted parent's child settings as trusted", async () => {
+    await createSubagentSession(
+      { snapshot: { ...STUB_SNAPSHOT, projectTrusted: true }, type: "Explore" },
+      defaultDeps(),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith("/test", "/mock/agent-dir", {
+      projectTrusted: true,
+    });
+  });
+
+  it("keeps the parent's decision for a child relocated to another directory", async () => {
+    await createSubagentSession(
+      { snapshot: { ...STUB_SNAPSHOT, projectTrusted: false }, type: "Explore", cwd: "/tmp/worktree" },
+      defaultDeps(),
+    );
+
+    expect(io.createSettingsManager).toHaveBeenCalledWith("/tmp/worktree", "/mock/agent-dir", {
+      projectTrusted: false,
+    });
   });
 });
 

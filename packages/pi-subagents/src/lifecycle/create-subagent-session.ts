@@ -102,6 +102,16 @@ export interface CreateSessionOptions {
 }
 
 /**
+ * What a child's settings manager is built with. Every field is required, so
+ * omitting one is a type error rather than a fall-back to Pi's defaults — which
+ * treat an unstated project as trusted.
+ */
+export interface ChildSettingsOptions {
+  /** The parent's project-trust decision, inherited by the child. */
+  readonly projectTrusted: boolean;
+}
+
+/**
  * Environment discovery - detect runtime context and resolve directories.
  *
  * Decouples the factory from direct process/SDK reads so each can be stubbed
@@ -122,7 +132,7 @@ export interface EnvironmentIO {
 export interface SessionFactoryIO {
   createResourceLoader: (opts: ResourceLoaderOptions) => ResourceLoaderLike;
   createSessionManager: (cwd: string, sessionDir: string) => SessionManagerLike;
-  createSettingsManager: (cwd: string, agentDir: string) => SettingsManager;
+  createSettingsManager: (cwd: string, agentDir: string, options: ChildSettingsOptions) => SettingsManager;
   /**
    * Settings view the child's resource loader resolves packages from.
    * The composition root decides whether any package extensions are excluded;
@@ -252,7 +262,9 @@ export async function createSubagentSession(
   }
 
   const agentDir = deps.io.getAgentDir();
-  const sessionSettings = deps.io.createSettingsManager(cfg.effectiveCwd, agentDir);
+  const sessionSettings = deps.io.createSettingsManager(cfg.effectiveCwd, agentDir, {
+    projectTrusted: snapshot.projectTrusted,
+  });
   const loaderSettings = deps.io.createLoaderSettingsManager(sessionSettings);
 
   // Children inherit the parent's skills and every extension the composition

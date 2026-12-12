@@ -58,9 +58,11 @@ vi.mock("#src/lifecycle/create-subagent-session", async () => {
   return { ...actual, createSubagentSession: vi.fn() };
 });
 
+import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 import subagentsExtension from "#src/index";
 import { createSubagentSession } from "#src/lifecycle/create-subagent-session";
 import { getSubagentsService } from "#src/service/service";
+import { createSettingsDirs, type SettingsDirs } from "#test/helpers/tmp-settings-dirs";
 import { createMockSession, createSubagentSessionStub, toSubagentSession } from "./helpers/mock-session";
 
 function makePi() {
@@ -522,7 +524,115 @@ describe("composition root: child project trust", () => {
 
     expect(params.snapshot.projectTrusted).toBe(false);
   });
+
+  describe("the child's settings and resources", () => {
+    let dirs: SettingsDirs;
+
+    beforeEach(() => {
+      dirs = createSettingsDirs("settings.json");
+      dirs.writeGlobal({ theme: "solarized" });
+      writeSkill(join(dirs.globalDir, "skills"), "global-skill");
+      dirs.writeProject({ theme: "dark" });
+      mkdirSync(join(dirs.projectDir, ".pi", "extensions"), { recursive: true });
+      writeFileSync(
+        join(dirs.projectDir, ".pi", "extensions", "project-ext.ts"),
+        "export default function () {}\n",
+      );
+      writeSkill(join(dirs.projectDir, ".pi", "skills"), "project-pi-skill");
+      writeSkill(join(dirs.projectDir, ".agents", "skills"), "project-agents-skill");
+    });
+
+    afterEach(() => {
+      dirs.dispose();
+    });
+
+    /**
+     * Build a child's settings and resources through the root's own IO, the way
+     * `createSubagentSession` composes them, over the fixture directories.
+     */
+    async function loadChild(projectTrusted: boolean) {
+      const [, deps] = await spawnUnderParentTrust(projectTrusted);
+      const settings = deps.io.createSettingsManager(dirs.projectDir, dirs.globalDir, { projectTrusted });
+      const loader = deps.io.createResourceLoader({
+        cwd: dirs.projectDir,
+        agentDir: dirs.globalDir,
+        settingsManager: deps.io.createLoaderSettingsManager(settings),
+      });
+      if (!(loader instanceof DefaultResourceLoader)) throw new Error("expected Pi's DefaultResourceLoader");
+      await loader.reload();
+      return {
+        settings,
+        loadsProjectExtension: loader
+          .getExtensions()
+          .extensions.some((extension) => extension.path.endsWith("project-ext.ts")),
+        skillNames: loader.getSkills().skills.map((skill) => skill.name),
+      };
+    }
+
+    it("loads none of an untrusted project's settings, extensions, or skills", async () => {
+      const child = await loadChild(false);
+
+      expect(child.settings.isProjectTrusted()).toBe(false);
+      expect(child.settings.getProjectSettings()).toEqual({});
+      expect(child.loadsProjectExtension).toBe(false);
+      // Membership, not the whole list: the host's user-level ~/.agents/skills
+      // also loads, and it varies by machine.
+      expect(child.skillNames).toContain("global-skill");
+      expect(child.skillNames).not.toContain("project-pi-skill");
+      expect(child.skillNames).not.toContain("project-agents-skill");
+    });
+
+    it("loads a trusted project's settings, extensions, and skills", async () => {
+      const child = await loadChild(true);
+
+      expect(child.settings.isProjectTrusted()).toBe(true);
+      expect(child.settings.getProjectSettings()).toEqual({ theme: "dark" });
+      expect(child.loadsProjectExtension).toBe(true);
+      // Membership, for the same host-dependence as above.
+      expect(child.skillNames).toContain("project-pi-skill");
+      expect(child.skillNames).toContain("project-agents-skill");
+    });
+  });
+
+  describe("under excludedExtensionPackages", () => {
+    let settingsDir: string;
+
+    beforeEach(() => {
+      settingsDir = mkdtempSync(join(tmpdir(), "pi-root-trust-"));
+      mkdirSync(join(settingsDir, ".pi"), { recursive: true });
+      writeFileSync(
+        join(settingsDir, ".pi", "subagents.json"),
+        JSON.stringify({ excludedExtensionPackages: ["npm:excluded-pkg"] }),
+      );
+      // The root reads its own settings from process.cwd(), so point it at the fixture.
+      vi.spyOn(process, "cwd").mockReturnValue(settingsDir);
+    });
+
+    afterEach(() => {
+      vi.mocked(process.cwd).mockRestore();
+      rmSync(settingsDir, { recursive: true, force: true });
+    });
+
+    it("keeps the session's untrusted decision in the loader's filtered view", async () => {
+      const [, deps] = await spawnUnderParentTrust(false);
+      const settings = deps.io.createSettingsManager(settingsDir, settingsDir, { projectTrusted: false });
+
+      const loaderSettings = deps.io.createLoaderSettingsManager(settings);
+
+      expect(loaderSettings).not.toBe(settings);
+      expect(loaderSettings.isProjectTrusted()).toBe(false);
+    });
+  });
 });
+
+/** Write a minimal skill named `name` under `skillsDir`. */
+function writeSkill(skillsDir: string, name: string): void {
+  mkdirSync(join(skillsDir, name), { recursive: true });
+  writeFileSync(
+    join(skillsDir, name, "SKILL.md"),
+    `---\nname: ${name}\ndescription: Fixture skill ${name}\n---\nInstructions.\n`,
+  );
+}
 
 describe("composition root: shutdown notice", () => {
   it("tells the parent session which running agents a reload stopped", async () => {

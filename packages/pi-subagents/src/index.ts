@@ -120,7 +120,10 @@ export default function (pi: ExtensionAPI) {
       createResourceLoader: (opts) => new DefaultResourceLoader(opts),
       deriveSessionDir: deriveSubagentSessionDir,
       createSessionManager: (cwd, dir) => SessionManager.create(cwd, dir),
-      createSettingsManager: (cwd, dir) => SdkSettingsManager.create(cwd, dir),
+      // Pi treats an unstated project as trusted, so the child's decision is
+      // always forwarded: an untrusted parent's child loads no project
+      // settings, extensions, or skills.
+      createSettingsManager: (cwd, dir, options) => SdkSettingsManager.create(cwd, dir, options),
       // The exclusion policy is resolved here, at the composition root, so the
       // assembly factory stays free of it and gets a ready-made settings view.
       createLoaderSettingsManager: (parent) => {
