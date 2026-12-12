@@ -72,6 +72,25 @@ The root `test`, `check`, `lint`, and `fallow dead-code` gates are green, and so
     I left it, matching the file's sibling `portablePrompt` snapshot tests.
   - The implementation-stage retro entry was still to be written; this entry is it.
 
+## Stage: Sync (worktree) (2026-12-12T22:42:45Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` pass, and the branch rebases onto local `main`.
+The plan's marker is `**Release:** ship independently`, and the fix commit is breaking, so pi-subagents cuts a major.
+At land time, close issue #1179 and also close PR [#1180], whose mechanism shipped under a `Co-authored-by:` trailer; [#1184] is the filed follow-up.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1179--/2026-12-12T01-02-44-951Z_01a267c6-16d6-766b-a42a-97c3f2b50e02.jsonl`.
+Read it with `read_session_file({ path: "<path>" })` for message-level verification at land or retro time.
+
+### Observations
+
+- The TDD entry's reviewer WARN (the `mock.calls[0]` assertion) is no longer open.
+  At sync the operator chose to fix it, so `test(pi-subagents): assert the spawn snapshot's trust through toHaveBeenCalledWith` rewrites the assertion.
+  The rewritten assertion still fails under the `projectTrusted: true` mutation in `buildParentSnapshot`.
+- A delta pre-completion review of that commit and the TDD retro commit returned WARN.
+  Its only finding was that the TDD entry still called the nit left in place; this entry records the reversal.
+
 [#1104]: https://github.com/gotgenes/pi-packages/issues/1104
 [#1180]: https://github.com/gotgenes/pi-packages/pull/1180
 [#1184]: https://github.com/gotgenes/pi-packages/issues/1184
