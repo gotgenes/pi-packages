@@ -126,7 +126,8 @@ function optionFromPatterns(
  *
  * A bash chain with several units still asking grants one pattern per unit:
  * the answer covers every one of them, so the grant has to as well, rather
- * than only the unit the prompt's value names.
+ * than only the unit the prompt's value names. Each unit's covered denies are
+ * already stamped on the check ({@link withCoveredDenies}).
  */
 function valueSessionOption(
   toolName: string,
@@ -136,14 +137,7 @@ function valueSessionOption(
 ): SessionOption {
   const askingUnits = check.askingUnits ?? [];
   if (gateSurface === "bash" && askingUnits.length > 1) {
-    return optionFromPatterns(
-      suggestBashChainSessionPatterns(
-        askingUnits.map(({ command }) => ({
-          command,
-          coveredDenies: bashCoveredDenies(command, coveredDenies),
-        })),
-      ),
-    );
+    return optionFromPatterns(suggestBashChainSessionPatterns(askingUnits));
   }
   const suggestion = suggestValueSessionPattern(
     toolName,
@@ -231,7 +225,12 @@ export function describeToolGate(
   // The session approval and label for the "for this session" option.
   const sessionOption = pathAccess
     ? pathSessionOption(gateSurface, pathAccess)
-    : valueSessionOption(tcc.toolName, gateSurface, check, coveredDenies);
+    : valueSessionOption(
+        tcc.toolName,
+        gateSurface,
+        withCoveredDenies(check, coveredDenies),
+        coveredDenies,
+      );
 
   const payload = buildToolAskPayload({
     check,
@@ -284,6 +283,27 @@ export function describeToolGate(
       surface: gateSurface,
       value: decisionValue,
     },
+  };
+}
+
+/**
+ * The check with each asking unit stamped with the config denies its arity
+ * session pattern would cover, so the chain's session option and the units a
+ * narrowing reads are built from one decision. A unit that covers none keeps
+ * no key, and a check that lists no asking units is returned as is, so the
+ * lookup is consulted only for a bash chain.
+ */
+function withCoveredDenies(
+  check: PermissionCheckResult,
+  coveredDenies: CoveredDenies,
+): PermissionCheckResult {
+  if (check.askingUnits === undefined) return check;
+  return {
+    ...check,
+    askingUnits: check.askingUnits.map((unit) => {
+      const denies = bashCoveredDenies(unit.command, coveredDenies);
+      return denies.length === 0 ? unit : { ...unit, coveredDenies: denies };
+    }),
   };
 }
 

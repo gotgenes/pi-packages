@@ -151,8 +151,9 @@ export interface PermissionCheckResult {
 /**
  * One unit of a bash chain the gate left asking, as the serving node of a
  * forwarded ask needs it: the unit as typed, the other spellings it was matched
- * in, and the floor its `allow` takes — plus the rule it asked on, so an ask a
- * link narrows to this unit can name that rule.
+ * in, and the floor its `allow` takes — plus the rule it asked on and the
+ * config denies its session pattern avoided, so an ask a link narrows to this
+ * unit can name that rule and keep the gate's session pattern.
  */
 export interface AskingBashUnit {
   command: string;
@@ -184,6 +185,14 @@ export interface AskingBashUnit {
    * the serving node reads only a `deny` from them. Absent when there are none.
    */
   executedCommands?: readonly ExecutedBashCommand[];
+  /**
+   * The config denies on the requesting node that this unit's arity session
+   * pattern would cover, which is why its session pattern is the exact command.
+   * Child-fixed: only the requesting node's policy knows them, and a narrowed
+   * ask keeps the gate's choice by reading them. Stamped by the per-tool gate,
+   * never by the check. Absent when none; never an empty list.
+   */
+  coveredDenies?: readonly string[];
 }
 
 /**
