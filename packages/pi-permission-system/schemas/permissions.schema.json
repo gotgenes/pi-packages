@@ -31,6 +31,12 @@
       "default": true,
       "type": "boolean"
     },
+    "projectSaveSummary": {
+      "description": "Show the summary before saving a rule from the permission prompt into this project. A global save always shows it.",
+      "markdownDescription": "Show the summary (each exact rule, the scope, and the file) before a rule chosen at the permission prompt is saved into the project `config.local.json`.\n\nSet to `false` to save a project rule as soon as it is chosen. A global save always shows its summary, since it applies in every project.",
+      "default": true,
+      "type": "boolean"
+    },
     "permissionDialogKeys": {
       "type": "object",
       "properties": {

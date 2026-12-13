@@ -72,6 +72,19 @@ describe("unifiedConfigSchema", () => {
       }
     });
 
+    it("accepts projectSaveSummary off, and rejects a non-boolean one", () => {
+      expect(
+        unifiedConfigSchema.safeParse({ projectSaveSummary: false }).success,
+      ).toBe(true);
+      const result = unifiedConfigSchema.safeParse({
+        projectSaveSummary: "no",
+      });
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.path).toEqual(["projectSaveSummary"]);
+      }
+    });
+
     it("rejects a non-integer toolInputPreviewMaxLength", () => {
       expect(
         unifiedConfigSchema.safeParse({ toolInputPreviewMaxLength: 1.5 })

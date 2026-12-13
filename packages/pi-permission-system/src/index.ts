@@ -189,6 +189,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     dialogs: askDialogQueue,
     getPromptPreferences: () => ({
       doublePressToConfirm: configStore.current().doublePressToConfirm,
+      projectSaveSummary: configStore.current().projectSaveSummary,
       budget: resolveRenderBudget(configStore.current()),
       dialogKeys: resolveDialogKeys(configStore.current()).keys,
       promptNotifications: configStore.current().promptNotifications ?? [],

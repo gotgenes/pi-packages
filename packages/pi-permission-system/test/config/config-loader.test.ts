@@ -868,6 +868,11 @@ describe("mergeUnifiedConfigs", () => {
         override: { doublePressToConfirm: false },
       },
       {
+        key: "projectSaveSummary",
+        base: { projectSaveSummary: true },
+        override: { projectSaveSummary: false },
+      },
+      {
         key: "forwardingTimeoutMs",
         base: { forwardingTimeoutMs: 1000 },
         override: { forwardingTimeoutMs: 2000 },

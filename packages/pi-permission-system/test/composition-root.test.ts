@@ -3522,6 +3522,27 @@ describe("configured prompt preferences reach the inline dialog", () => {
       rmSync(cwd, { recursive: true, force: true });
     });
 
+    it("saves a project rule without a summary when the config turns it off", async () => {
+      writeGlobalConfig({
+        permission: { "*": "allow", bash: { "*": "ask" } },
+        projectSaveSummary: false,
+      });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-save-nosummary-"));
+      const pi = makeFakePi({ toolNames: ["bash"] });
+      bootExtension(pi);
+      const { ctx, render, press } = makeTuiCtx(cwd);
+      await fireSessionStart(pi, ctx);
+
+      const { decision } = await askToPush(pi, ctx, render, "save-nosummary-1");
+      press("p");
+      press(ENTER);
+
+      // Allowed with no summary to confirm: the first row allows here.
+      expect((await decision)?.block).toBeUndefined();
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
     it("denies the call, writes the rule to the project local file, and denies the next call unasked", async () => {
       writeGlobalConfig({ permission: { "*": "allow", bash: { "*": "ask" } } });
       const cwd = mkdtempSync(join(tmpdir(), "pi-perm-save-project-"));

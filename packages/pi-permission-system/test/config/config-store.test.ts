@@ -407,6 +407,7 @@ describe("ConfigStore", () => {
           debugLog: true,
           permissionReviewLog: true,
           doublePressToConfirm: true,
+          projectSaveSummary: true,
         });
       });
 
@@ -441,6 +442,7 @@ describe("ConfigStore", () => {
           debugLog: true,
           permissionReviewLog: true,
           doublePressToConfirm: true,
+          projectSaveSummary: true,
         });
       });
 

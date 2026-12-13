@@ -182,18 +182,25 @@ class LocalAsk {
     if (preview.kind === "refused") {
       return this.retry(save, preview.file, preview.issues.join("; "));
     }
-    const confirmed = await this.deps.confirmRuleSave(
-      { mode: this.deps.mode, ui: this.deps.ui },
-      this.title,
-      {
-        lines: describeRuleSave({
-          scope: save.scope,
+    // A global save always shows its summary, since it applies everywhere;
+    // a project summary is the operator's to turn off.
+    const summarize =
+      save.scope === "global" ||
+      this.deps.getPromptPreferences().projectSaveSummary;
+    const confirmed =
+      !summarize ||
+      (await this.deps.confirmRuleSave(
+        { mode: this.deps.mode, ui: this.deps.ui },
+        this.title,
+        {
+          lines: describeRuleSave({
+            scope: save.scope,
+            file: preview.file,
+            rules: preview.rules,
+          }),
           file: preview.file,
-          rules: preview.rules,
-        }),
-        file: preview.file,
-      },
-    );
+        },
+      ));
     if (!confirmed) {
       return this.ask({
         editedProposal: save.grants,

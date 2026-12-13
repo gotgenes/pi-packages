@@ -676,6 +676,43 @@ describe("LocalUserAuthorizer", () => {
       });
     });
 
+    describe("with the project save summary turned off", () => {
+      function withoutProjectSummary(
+        deps: ReturnType<typeof makeDeps>["deps"],
+      ) {
+        return {
+          ...deps,
+          getPromptPreferences: () =>
+            makePromptPreferences({ projectSaveSummary: false }),
+        };
+      }
+
+      it("saves a project rule without the summary", async () => {
+        const { deps, rules, confirmFn } = makeDeps({
+          requestPermissionDecision: answering(saveChoice("allow", "project")),
+        });
+
+        await new LocalUserAuthorizer(withoutProjectSummary(deps)).authorize(
+          bashAsk(),
+        );
+
+        expect(confirmFn).not.toHaveBeenCalled();
+        expect(rules.save).toHaveBeenCalledTimes(1);
+      });
+
+      it("still shows the summary for a global save", async () => {
+        const { deps, confirmFn } = makeDeps({
+          requestPermissionDecision: answering(saveChoice("allow", "global")),
+        });
+
+        await new LocalUserAuthorizer(withoutProjectSummary(deps)).authorize(
+          bashAsk(),
+        );
+
+        expect(confirmFn).toHaveBeenCalledTimes(1);
+      });
+    });
+
     describe("backing out of the summary", () => {
       it("shows the prompt again with the save's patterns, writing nothing", async () => {
         const edited = [{ surface: "bash", pattern: "git push origin *" }];

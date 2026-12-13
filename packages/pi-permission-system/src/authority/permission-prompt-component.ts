@@ -84,6 +84,8 @@ export interface PermissionPromptView extends PromptPreferences {
 /** Live prompt-behavior preferences read at prompt time (see `doublePressToConfirm`). */
 export interface PromptPreferences {
   doublePressToConfirm: boolean;
+  /** Show the summary before a project save; a global save always shows it. */
+  projectSaveSummary: boolean;
   /** How much room a render has; the terminal width is added per frame. */
   budget: RenderBudget;
   /** The character bound to each decision. */

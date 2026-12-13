@@ -90,7 +90,19 @@ describe("normalizePermissionSystemConfig", () => {
       debugLog: true,
       permissionReviewLog: false,
       doublePressToConfirm: true,
+      projectSaveSummary: true,
     });
+  });
+
+  it("defaults projectSaveSummary to true when missing", () => {
+    expect(normalizePermissionSystemConfig({}).projectSaveSummary).toBe(true);
+  });
+
+  it("carries projectSaveSummary false through", () => {
+    expect(
+      normalizePermissionSystemConfig({ projectSaveSummary: false })
+        .projectSaveSummary,
+    ).toBe(false);
   });
 
   it("defaults debugLog to false when missing", () => {

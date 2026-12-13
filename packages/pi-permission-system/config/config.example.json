@@ -4,6 +4,7 @@
   "debugLog": false,
   "permissionReviewLog": true,
   "doublePressToConfirm": true,
+  "projectSaveSummary": true,
   "permissionDialogKeys": {
     "approve": "y",
     "approveSession": "s",

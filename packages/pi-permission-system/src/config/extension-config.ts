@@ -15,6 +15,8 @@ export interface PermissionSystemExtensionConfig {
   permissionReviewLog: boolean;
   /** Require a confirming second press of a decision hotkey in the inline TUI dialog. Defaults to true. */
   doublePressToConfirm: boolean;
+  /** Show the summary before saving a rule into this project; a global save always does. */
+  projectSaveSummary: boolean;
   /** Additional directories to auto-allow for reads as Pi infrastructure. */
   piInfrastructureReadPaths?: string[];
   /** How long a subagent waits for the parent's answer to a forwarded ask, in ms. Defaults to 600000. */
@@ -48,6 +50,7 @@ export const DEFAULT_EXTENSION_CONFIG: PermissionSystemExtensionConfig = {
   debugLog: false,
   permissionReviewLog: true,
   doublePressToConfirm: true,
+  projectSaveSummary: true,
 };
 
 /** The boolean runtime knobs the `/permission-system` modal edits, in display order. */
@@ -55,6 +58,7 @@ export const RUNTIME_KNOB_KEYS = [
   "permissionReviewLog",
   "debugLog",
   "doublePressToConfirm",
+  "projectSaveSummary",
 ] as const;
 
 export type RuntimeKnob = (typeof RUNTIME_KNOB_KEYS)[number];
@@ -76,6 +80,7 @@ export function runtimeKnobValues(
     permissionReviewLog: config.permissionReviewLog,
     debugLog: config.debugLog,
     doublePressToConfirm: config.doublePressToConfirm,
+    projectSaveSummary: config.projectSaveSummary,
   };
 }
 
@@ -105,6 +110,7 @@ export function normalizePermissionSystemConfig(
     debugLog: raw.debugLog === true,
     permissionReviewLog: raw.permissionReviewLog !== false,
     doublePressToConfirm: raw.doublePressToConfirm !== false,
+    projectSaveSummary: raw.projectSaveSummary !== false,
   };
   if (raw.piInfrastructureReadPaths !== undefined) {
     result.piInfrastructureReadPaths = raw.piInfrastructureReadPaths;

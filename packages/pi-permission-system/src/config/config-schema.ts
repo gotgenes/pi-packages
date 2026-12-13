@@ -479,6 +479,13 @@ export const unifiedConfigSchema = z
         "Require a confirming second press of a decision hotkey (`y`/`s`/`n`/`r`) in the inline permission dialog before it commits — the first press arms the action and shows a `Press y again to approve.` hint.\n\nApplies to interactive **TUI** sessions only; the non-TUI (RPC/frontend) prompt keeps its single-select flow. Set to `false` to commit decisions on the first hotkey press.",
       default: true,
     }),
+    projectSaveSummary: z.boolean().optional().meta({
+      description:
+        "Show the summary before saving a rule from the permission prompt into this project. A global save always shows it.",
+      markdownDescription:
+        "Show the summary (each exact rule, the scope, and the file) before a rule chosen at the permission prompt is saved into the project `config.local.json`.\n\nSet to `false` to save a project rule as soon as it is chosen. A global save always shows its summary, since it applies in every project.",
+      default: true,
+    }),
     permissionDialogKeys: dialogKeysSchema.optional(),
     promptNotifications: z
       .array(promptNotificationChannelSchema)

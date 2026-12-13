@@ -19,6 +19,7 @@ export function makePromptPreferences(
 ): PromptPreferences {
   return {
     doublePressToConfirm: true,
+    projectSaveSummary: true,
     budget: DEFAULT_RENDER_BUDGET,
     dialogKeys: DEFAULT_DIALOG_KEYS,
     promptNotifications: [],

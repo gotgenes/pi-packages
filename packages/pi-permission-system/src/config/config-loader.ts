@@ -235,6 +235,7 @@ const OVERRIDE_WINS_KEYS = [
   "permissionReviewLog",
   "yoloMode",
   "doublePressToConfirm",
+  "projectSaveSummary",
   "forwardingTimeoutMs",
   "promptTimeoutMs",
   "promptMaxRows",

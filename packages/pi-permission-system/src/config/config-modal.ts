@@ -62,6 +62,11 @@ const KNOB_PRESENTATION: Record<
     description:
       "Require a confirming second press of a decision hotkey in the inline TUI permission dialog",
   },
+  projectSaveSummary: {
+    label: "Project save summary",
+    description:
+      "Show the summary before saving a rule into this project from the permission prompt; a global save always shows it",
+  },
 };
 const COMMAND_ARGUMENTS = [
   {

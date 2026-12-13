@@ -203,7 +203,7 @@ describe("/permission-system command", () => {
 
       expect(lastNotification(notifications)).toEqual({
         message:
-          "permission-system: permissionReviewLog=off, debugLog=on, doublePressToConfirm=off, autoApprove=own (command), forwarded (command)",
+          "permission-system: permissionReviewLog=off, debugLog=on, doublePressToConfirm=off, projectSaveSummary=on, autoApprove=own (command), forwarded (command)",
         level: "info",
       });
     });
@@ -382,7 +382,7 @@ describe("/permission-system command", () => {
       return { list: settingsLists[0], ctx };
     }
 
-    it("lists auto-approve, then the three knobs, with their current values", async () => {
+    it("lists auto-approve, then the four knobs, with their current values", async () => {
       const { store } = makeConfigStore({
         ...DEFAULT_EXTENSION_CONFIG,
         debugLog: true,
@@ -396,6 +396,7 @@ describe("/permission-system command", () => {
         ["permissionReviewLog", "on"],
         ["debugLog", "on"],
         ["doublePressToConfirm", "on"],
+        ["projectSaveSummary", "on"],
       ]);
     });
 
@@ -412,11 +413,12 @@ describe("/permission-system command", () => {
         [false, ctx],
       ]);
       expect(save).not.toHaveBeenCalled();
-      expect(list.updates.slice(0, 4)).toEqual([
+      expect(list.updates.slice(0, 5)).toEqual([
         ["autoApprove", "on"],
         ["permissionReviewLog", "on"],
         ["debugLog", "off"],
         ["doublePressToConfirm", "on"],
+        ["projectSaveSummary", "on"],
       ]);
     });
 
@@ -434,6 +436,7 @@ describe("/permission-system command", () => {
         ["permissionReviewLog", "on"],
         ["debugLog", "off"],
         ["doublePressToConfirm", "on"],
+        ["projectSaveSummary", "on"],
       ]);
     });
 
@@ -449,6 +452,7 @@ describe("/permission-system command", () => {
         ["permissionReviewLog", "on"],
         ["debugLog", "on"],
         ["doublePressToConfirm", "on"],
+        ["projectSaveSummary", "on"],
       ]);
     });
 
@@ -465,6 +469,18 @@ describe("/permission-system command", () => {
 
       expect(save).toHaveBeenCalledExactlyOnceWith(
         { doublePressToConfirm: false },
+        ctx,
+      );
+    });
+
+    it("turns the project save summary off, saving only that knob", async () => {
+      const { store, save } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
+      const { list, ctx } = await openModal(store);
+
+      list.onChange("projectSaveSummary", "off");
+
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        { projectSaveSummary: false },
         ctx,
       );
     });

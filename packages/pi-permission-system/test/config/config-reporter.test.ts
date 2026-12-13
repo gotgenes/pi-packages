@@ -74,6 +74,7 @@ describe("the config.resolved review-log entry", () => {
         permissionReviewLog: true,
         yoloMode: false,
         doublePressToConfirm: true,
+        projectSaveSummary: true,
       }),
       debugLogPath: join(logsDir, "debug.jsonl"),
       reviewLogPath,
