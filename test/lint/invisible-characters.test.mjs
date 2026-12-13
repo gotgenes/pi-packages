@@ -10,7 +10,7 @@ import {
   scanFiles,
   suggestedCharacter,
 } from "../../scripts/lint/invisible-characters.mjs";
-import { memoryIo } from "./memory-io.mjs";
+import { memoryIo } from "../helpers/memory-io.mjs";
 
 // Every fixture builds its invisible characters from escapes. A literal byte
 // here would make this file fail the very scan it tests.

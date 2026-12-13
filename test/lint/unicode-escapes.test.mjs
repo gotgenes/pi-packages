@@ -9,7 +9,7 @@ import {
   run,
   UnparseableSourceError,
 } from "../../scripts/lint/unicode-escapes.mjs";
-import { memoryIo } from "./memory-io.mjs";
+import { memoryIo } from "../helpers/memory-io.mjs";
 
 // Every expected character is built from its code point, so no line of this
 // file depends on a non-ASCII glyph surviving the edit that wrote it.
