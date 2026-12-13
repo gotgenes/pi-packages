@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [51.1.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.1.0...pi-permission-system-v51.1.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** a narrowed bash chain ask keeps the gate's deny-aware session patterns ([b0f69c4](https://github.com/gotgenes/pi-packages/commit/b0f69c47bcc65dc010f382ffd28c80e076f4a4f7)), closes [#1174](https://github.com/gotgenes/pi-packages/issues/1174)
+* **pi-permission-system:** a narrowed bash chain ask never offers a session grant the original ask did not ([545f5dc](https://github.com/gotgenes/pi-packages/commit/545f5dcefb49131ae5c7f125ee8d4b9461cfa287)), closes [#1174](https://github.com/gotgenes/pi-packages/issues/1174)
+
+### Documentation
+
+* **pi-permission-system:** document narrowed asks keeping the gate's deny-aware patterns ([99339c4](https://github.com/gotgenes/pi-packages/commit/99339c401178e6571cab88e508dc80f5bbf82a3d)), closes [#1174](https://github.com/gotgenes/pi-packages/issues/1174)
+* **pi-permission-system:** say a narrowed ask from an older requester grants only offered patterns ([0ae35a3](https://github.com/gotgenes/pi-packages/commit/0ae35a324585dc67543a496e3ffa9532a0354ece)), closes [#1174](https://github.com/gotgenes/pi-packages/issues/1174)
+
 ## [51.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.0.0...pi-permission-system-v51.1.0) (2026-12-12)
 
 
