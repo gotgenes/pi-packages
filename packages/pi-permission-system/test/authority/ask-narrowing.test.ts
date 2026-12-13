@@ -268,6 +268,32 @@ describe("narrowAsk", () => {
       expect(narrowed.details.payload.request.value).toBe(restart.command);
     });
 
+    it("is offered for a unit without its covered denies when a sibling was offered its arity pattern", () => {
+      // The guard checks each pattern against every grant offered, not the one
+      // offered for that unit: `ls *` was offered as its own exact command.
+      const listAll = { command: "ls *", matchedPattern: "*" };
+      const listFoo = { command: "ls foo", matchedPattern: "*" };
+      const details = withoutCoveredDenies(
+        askFor([assignment, listAll, listFoo], {
+          command: `${assignment.command} && ls * && ls foo`,
+          denyCoverage: makeDenyCoverage({ bash: { "ls *": ["ls secret"] } }),
+          forwarded: true,
+        }),
+      );
+      expect(details.sessionApproval?.grants).toContainEqual({
+        surface: "bash",
+        pattern: "ls foo",
+      });
+      const narrowed = narrowAsk(details, [
+        assignment.command,
+        listAll.command,
+      ]);
+      if (narrowed.kind !== "narrowed") throw new Error(narrowed.kind);
+      expect(narrowed.details.sessionApproval?.grants).toStrictEqual([
+        { surface: "bash", pattern: "ls *" },
+      ]);
+    });
+
     it("is not offered for a unit whose covered denies the original grant never reflected", () => {
       const forged = {
         ...restart,
