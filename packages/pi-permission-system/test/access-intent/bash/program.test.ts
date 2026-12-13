@@ -1711,6 +1711,14 @@ describe("BashProgram", () => {
         ]);
       });
 
+      it("spells a word after a non-ASCII one at its own span", async () => {
+        // Tree-sitter's indices count UTF-16 code units, as the words' offsets
+        // do; a byte count would put `b/x` one place to the right.
+        expect(await executedUnitsOf("sudo rm café b/x")).toEqual([
+          { text: "rm café b/x", spellings: ["rm café /projects/my-app/b/x"] },
+        ]);
+      });
+
       it("spells the command behind nested wrappers", async () => {
         expect(await executedUnitsOf("sudo timeout 5 rm builds/x")).toEqual([
           { text: "rm builds/x", spellings: ["rm /projects/my-app/builds/x"] },
