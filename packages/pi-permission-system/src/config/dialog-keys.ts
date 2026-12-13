@@ -7,20 +7,40 @@
  */
 
 /**
- * The dialog's five decisions, named by what they do.
+ * The dialog's actions, named by what they do: five decisions, plus editing
+ * the proposed pattern and saving it as a rule.
  *
  * Distinct from the character that selects one: a binding is configurable and
- * an identity is not, so a rebound dialog still decides the same five things.
+ * an identity is not, so a rebound dialog still does the same things.
  */
 export type PromptAction =
   | "approve"
   | "approveSession"
   | "approveSessionBoth"
   | "deny"
-  | "denyWithReason";
+  | "denyWithReason"
+  | "editPattern"
+  | "saveRule";
 
-/** Every action's bound character, complete. */
-export type DialogKeyBindings = Readonly<Record<PromptAction, string>>;
+/**
+ * The actions added after users had remapped the five decisions.
+ *
+ * Each yields its default character to an override of one of the five, and
+ * is then left unbound (reached with ↑/↓), so no remap made before these
+ * actions existed is refused on upgrade.
+ */
+const YIELDING_ACTIONS = ["editPattern", "saveRule"] as const;
+
+type YieldingAction = (typeof YIELDING_ACTIONS)[number];
+
+/**
+ * Every action's bound character: always set for the five decisions, and
+ * absent for an edit or save action whose default an override took.
+ */
+export type DialogKeyBindings = Readonly<
+  Record<Exclude<PromptAction, YieldingAction>, string> &
+    Partial<Record<YieldingAction, string>>
+>;
 
 /** What a config file may say: any subset of the actions. */
 export type DialogKeyOverrides = Partial<Record<PromptAction, string>>;
@@ -37,22 +57,26 @@ export interface DialogKeyResolution {
   readonly issues: readonly string[];
 }
 
-/** The decisions in the order a config's overrides are considered. */
+/** The actions in the order a config's overrides are considered. */
 const ACTION_ORDER: readonly PromptAction[] = [
   "approve",
   "approveSession",
   "approveSessionBoth",
   "deny",
   "denyWithReason",
+  "editPattern",
+  "saveRule",
 ];
 
-/** The shipped bindings, unchanged since the dialog was introduced. */
-export const DEFAULT_DIALOG_KEYS: DialogKeyBindings = {
+/** The shipped bindings; the five decisions' are unchanged since the dialog was introduced. */
+export const DEFAULT_DIALOG_KEYS: Readonly<Record<PromptAction, string>> = {
   approve: "y",
   approveSession: "s",
   approveSessionBoth: "b",
   deny: "n",
   denyWithReason: "r",
+  editPattern: "e",
+  saveRule: "p",
 };
 
 const LOWERCASE_LETTERS = "abcdefghijklmnopqrstuvwxyz";
@@ -134,7 +158,8 @@ export function resolveDialogKeys(
   // Dropping an override restores its default, and that default can collide
   // with an override that survived the previous look — so this settles rather
   // than checks once. Each round drops at least one override and there are at
-  // most five, and the all-defaults state it terminates at is collision-free.
+  // most seven, and the all-defaults state it terminates at is collision-free.
+  // A yielding action's default never contests (see `YIELDING_ACTIONS`).
   for (let round = ACTION_ORDER.length; round > 0; round--) {
     const contested = contestedCharacters(accepted);
     if (contested.size === 0) break;
@@ -147,11 +172,29 @@ export function resolveDialogKeys(
     }
   }
 
-  const keys: Record<PromptAction, string> = { ...DEFAULT_DIALOG_KEYS };
-  for (const [action, value] of accepted) {
-    keys[action] = value;
+  const bound = (action: PromptAction): string =>
+    accepted.get(action) ?? DEFAULT_DIALOG_KEYS[action];
+  const decisions = {
+    approve: bound("approve"),
+    approveSession: bound("approveSession"),
+    approveSessionBoth: bound("approveSessionBoth"),
+    deny: bound("deny"),
+    denyWithReason: bound("denyWithReason"),
+  };
+  // An accepted override of a yielding action never matches a decision's key
+  // (the loop above settled that), so only a default can give way here.
+  const taken = new Set<string>(Object.values(decisions));
+  const yielded: Partial<Record<YieldingAction, string>> = {};
+  for (const action of YIELDING_ACTIONS) {
+    if (!taken.has(bound(action))) {
+      yielded[action] = bound(action);
+    }
   }
-  return { keys, issues };
+  return { keys: { ...decisions, ...yielded }, issues };
+}
+
+function isYielding(action: PromptAction): action is YieldingAction {
+  return (YIELDING_ACTIONS as readonly PromptAction[]).includes(action);
 }
 
 /** The characters two decisions would answer to, given the accepted overrides. */
@@ -161,7 +204,10 @@ function contestedCharacters(
   const seen = new Set<string>();
   const contested = new Set<string>();
   for (const action of ACTION_ORDER) {
-    const value = accepted.get(action) ?? DEFAULT_DIALOG_KEYS[action];
+    const value =
+      accepted.get(action) ??
+      (isYielding(action) ? undefined : DEFAULT_DIALOG_KEYS[action]);
+    if (value === undefined) continue;
     if (seen.has(value)) contested.add(value);
     seen.add(value);
   }

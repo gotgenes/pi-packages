@@ -281,12 +281,20 @@ const dialogKeysSchema = z
     denyWithReason: z.string().optional().meta({
       description: "Key that denies and opens the reason editor. Default: r.",
     }),
+    editPattern: z.string().optional().meta({
+      description:
+        "Key that opens the proposed pattern for editing. Default: e, unless another decision is remapped to it.",
+    }),
+    saveRule: z.string().optional().meta({
+      description:
+        "Key that saves the proposed pattern as a rule. Default: p, unless another decision is remapped to it.",
+    }),
   })
   .meta({
     description:
       "Remaps the inline TUI permission dialog's decision hotkeys. Each value is one printable character.",
     markdownDescription:
-      "Remaps the inline **TUI** permission dialog's decision hotkeys, which default to `y` / `s` / `b` / `n` / `r`.\n\nEach value is a single printable character — a lowercase letter, a digit, or a symbol. Digits are the usual choice for input-method-editor (IME) users, whose composition mode swallows letter keys before they reach the terminal.\n\n`j` and `k` are reserved for moving the dialog's highlight, uppercase is rejected (pi lowercases a key identifier, so `\"Y\"` would answer to `y`), and two decisions may not share a character. An entry that breaks one of those rules is ignored with a warning and its decision keeps its default letter.\n\nA project config replaces a global one's map entirely rather than merging entry by entry.",
+      "Remaps the inline **TUI** permission dialog's decision hotkeys, which default to `y` / `s` / `b` / `n` / `r`, plus `e` (edit the pattern) and `p` (save it as a rule).\n\n`e` and `p` give way to a remapped decision: when one of the five takes either letter, that row has no hotkey and is reached with the arrow keys.\n\nEach value is a single printable character — a lowercase letter, a digit, or a symbol. Digits are the usual choice for input-method-editor (IME) users, whose composition mode swallows letter keys before they reach the terminal.\n\n`j` and `k` are reserved for moving the dialog's highlight, uppercase is rejected (pi lowercases a key identifier, so `\"Y\"` would answer to `y`), and two decisions may not share a character. An entry that breaks one of those rules is ignored with a warning and its decision keeps its default letter.\n\nA project config replaces a global one's map entirely rather than merging entry by entry.",
     examples: [
       {
         approve: "1",

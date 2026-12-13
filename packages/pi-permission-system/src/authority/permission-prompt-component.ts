@@ -203,6 +203,8 @@ const OPTION_LABELS: Record<PromptAction, string> = {
   approveSessionBoth: "Yes, for this session in both directions",
   deny: "No",
   denyWithReason: "No, provide reason",
+  editPattern: "Edit pattern",
+  saveRule: "Save as a rule…",
 };
 
 /**

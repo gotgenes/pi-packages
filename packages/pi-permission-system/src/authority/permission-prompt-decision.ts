@@ -63,6 +63,9 @@ function isOffered(action: PromptAction, config: PromptModelConfig): boolean {
     case "deny":
     case "denyWithReason":
       return true;
+    case "editPattern":
+    case "saveRule":
+      return false;
   }
 }
 
@@ -72,6 +75,8 @@ const OPTION_VERBS: Record<PromptAction, string> = {
   approveSessionBoth: "approve both directions for this session",
   deny: "deny",
   denyWithReason: "deny with a reason",
+  editPattern: "edit the pattern",
+  saveRule: "save as a rule",
 };
 
 /** Static configuration for a single prompt presentation. */
@@ -234,6 +239,9 @@ function commit(
       };
     case "deny":
       return { kind: "decision", decision: createDeniedPermissionDecision() };
+    case "editPattern":
+    case "saveRule":
+      return render(state);
     case "denyWithReason":
       return render({
         ...state,

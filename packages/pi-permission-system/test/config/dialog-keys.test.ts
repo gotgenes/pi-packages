@@ -110,6 +110,8 @@ describe("resolveDialogKeys", () => {
           approveSessionBoth: "3",
           deny: "4",
           denyWithReason: "5",
+          editPattern: "e",
+          saveRule: "p",
         },
         issues: [],
       });
@@ -204,6 +206,49 @@ describe("resolveDialogKeys", () => {
     it("keeps an override whose collision was resolved by a sibling move", () => {
       // `approve` takes deny's letter, but `deny` moves off it in the same map.
       expect(resolve({ approve: "n", deny: "4" }).issues).toEqual([]);
+    });
+  });
+
+  describe("the edit and save actions", () => {
+    it("bind e and p by default", () => {
+      expect(DEFAULT_DIALOG_KEYS.editPattern).toBe("e");
+      expect(DEFAULT_DIALOG_KEYS.saveRule).toBe("p");
+    });
+
+    it("yield their default to an override of a shipped decision, left unbound", () => {
+      const resolution = resolve({ deny: "e", approve: "p" });
+      expect(resolution.issues).toEqual([]);
+      expect(resolution.keys).toStrictEqual({
+        approve: "p",
+        approveSession: "s",
+        approveSessionBoth: "b",
+        deny: "e",
+        denyWithReason: "r",
+      });
+    });
+
+    it("take an override of their own", () => {
+      expect(resolve({ editPattern: "7", saveRule: "8" })).toEqual({
+        keys: { ...DEFAULT_DIALOG_KEYS, editPattern: "7", saveRule: "8" },
+        issues: [],
+      });
+    });
+
+    it("refuse an override of their own that claims a shipped decision's key", () => {
+      expect(resolve({ editPattern: "n" })).toEqual({
+        keys: DEFAULT_DIALOG_KEYS,
+        issues: [
+          'permissionDialogKeys.editPattern: "n" is already bound to another ' +
+            'decision; keeping the default "e".',
+        ],
+      });
+    });
+
+    it("keep their own override when a shipped decision also takes their default", () => {
+      expect(resolve({ deny: "e", editPattern: "7" })).toEqual({
+        keys: { ...DEFAULT_DIALOG_KEYS, deny: "e", editPattern: "7" },
+        issues: [],
+      });
     });
   });
 });
