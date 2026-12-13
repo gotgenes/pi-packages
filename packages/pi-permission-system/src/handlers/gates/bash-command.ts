@@ -34,8 +34,8 @@ import type {
  * prefix/exec wrapper (`sudo`/`env`/`xargs`/`find -exec`/…, #490) — to keep it
  * from riding a permissive rule; an explicit `deny`/`ask` on the wrapper is left
  * untouched (`deny > ask > allow`). A wrapper the enumerator marked exempt is
- * decided by the command it runs instead, or by its own rule when it names no
- * command (a bare `env`).
+ * decided by the command it runs instead, in that command's own spellings, or
+ * by its own rule when it names no command (a bare `env`).
  *
  * Whatever the wrapper's own rule or a session grant says, a rule that denies
  * the command a wrapper unit runs denies the unit (#1164): the enumerator gives
@@ -424,7 +424,12 @@ function resolveWrapperUnit(
       // read `command`, and naming a fragment of the command line there would
       // offer a grant that does not cover what the user is looking at.
       return {
-        ...resolveOnBashSurface(wrapper.inner, [], agentName, resolver),
+        ...resolveOnBashSurface(
+          wrapper.inner,
+          wrapper.innerSpellings,
+          agentName,
+          resolver,
+        ),
         command: base.command,
         floorExemption: wrapper.exemption,
       };
@@ -440,7 +445,12 @@ function resolveWrapperUnit(
 type WrapperAllow =
   | { kind: "floored"; sentinel: string }
   | { kind: "own-rule" }
-  | { kind: "inner-rule"; exemption: FloorExemption; inner: string };
+  | {
+      kind: "inner-rule";
+      exemption: FloorExemption;
+      inner: string;
+      innerSpellings: readonly string[];
+    };
 
 /**
  * What `cmd`'s `allow` becomes when it is a wrapper unit, or `undefined` for a
@@ -459,6 +469,7 @@ function wrapperAllowOf(cmd: BashCommand): WrapperAllow | undefined {
       kind: "inner-rule",
       exemption: floorExemption,
       inner: executedUnit,
+      innerSpellings: cmd.executedUnitSpellings ?? [],
     };
   }
   return { kind: "floored", sentinel: WRAPPER_SENTINEL[wrapperKind] };
@@ -484,9 +495,9 @@ function isTriviallyEmptyCommand(command: string): boolean {
  *
  * Three callers share it: each command unit of the chain, the whole command
  * when the chain yields no units, and the inner command of a wrapper the floor
- * no longer covers. Only a unit has spellings: they come from the program
- * analysis that produced it, and the whole command or a wrapper's inner text
- * has no unit of its own to carry them.
+ * no longer covers. The spellings come from the program analysis: a unit
+ * carries its own, and a wrapper unit those of the command it runs
+ * (`executedUnitSpellings`); the whole command has no unit to carry any.
  */
 function resolveOnBashSurface(
   command: string,

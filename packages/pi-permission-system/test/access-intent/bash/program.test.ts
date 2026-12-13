@@ -1686,6 +1686,7 @@ describe("BashProgram", () => {
             text: "sudo rm builds/x",
             wrapperKind: "indirection",
             executedUnit: "rm builds/x",
+            executedUnitSpellings: ["rm /projects/my-app/builds/x"],
             executedCommandUnits: [
               {
                 text: "rm builds/x",
@@ -1716,6 +1717,25 @@ describe("BashProgram", () => {
         ]);
       });
 
+      it("spells no argument of a command find runs in each match's directory", async () => {
+        expect(await executedUnitsOf("find . -execdir rm sub/a \\;")).toEqual([
+          { text: "rm sub/a" },
+        ]);
+        expect(await executedUnitsOf("find . -exec rm sub/a \\;")).toEqual([
+          { text: "rm sub/a", spellings: ["rm /projects/my-app/sub/a"] },
+        ]);
+      });
+
+      it.each([
+        ["fd -C sub -x rm sub/a", "rm sub/a"],
+        ["parallel rm sub/a ::: x", "rm sub/a ::: x"],
+      ])(
+        "spells no argument of what %s runs, which may run elsewhere",
+        async (command, text) => {
+          expect(await executedUnitsOf(command)).toEqual([{ text }]);
+        },
+      );
+
       it("spells no argument of an inline shell's payload", async () => {
         expect(await executedUnitsOf("bash -c 'rm builds/x'")).toEqual([
           { text: "rm builds/x" },
@@ -1736,6 +1756,31 @@ describe("BashProgram", () => {
           [{ text: "rm builds/x" }],
         ]);
       });
+    });
+
+    describe("a wrapper unit's executed unit spellings", () => {
+      /** The other spellings of the command's first unit's executed unit. */
+      async function executedUnitSpellingsOf(command: string) {
+        const program = await BashProgram.parse(command, normalizer);
+        return program.commands()[0].executedUnitSpellings;
+      }
+
+      it.each([
+        ["time rm builds/x", ["rm /projects/my-app/builds/x"]],
+        ["time rm 'a b/c'", ["rm /projects/my-app/a b/c"]],
+        ["sudo timeout 5 rm builds/x", ["rm /projects/my-app/builds/x"]],
+        ["sudo ~/bin/x", [join(homedir(), "bin/x")]],
+      ])("spells what %s runs as %j", async (command, spellings) => {
+        expect(await executedUnitSpellingsOf(command)).toEqual(spellings);
+      });
+
+      it.each(["time rm x", "time ./deploy.sh prod", "bash -c 'rm builds/x'"])(
+        "is absent when nothing in what %s runs is spelled",
+        async (command) => {
+          const program = await BashProgram.parse(command, normalizer);
+          expect("executedUnitSpellings" in program.commands()[0]).toBe(false);
+        },
+      );
     });
 
     describe("floor exemption", () => {

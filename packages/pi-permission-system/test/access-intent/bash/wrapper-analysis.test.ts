@@ -427,6 +427,8 @@ describe("executedUnitOf", () => {
           { ...argWordOf("rm"), text: "rm", offset: 0 },
           { ...argWordOf("a/b"), text: "a/b", offset: 3 },
         ],
+        runsInAnotherDirectory: false,
+        runsOpaqueCommandLine: false,
       });
     });
 
@@ -435,8 +437,68 @@ describe("executedUnitOf", () => {
       expect(executedUnitOf(unit, words(unit))).toEqual({
         text: "rm a/b",
         words: [],
+        runsInAnotherDirectory: false,
+        runsOpaqueCommandLine: false,
       });
     });
+  });
+
+  describe("the directory the command it runs runs in", () => {
+    it.each([
+      "find . -execdir rm a/b \\;",
+      "find . -okdir rm a/b \\;",
+      "sudo find . -execdir rm a/b \\;",
+      "find . -execdir sh -c 'rm a/b' \\;",
+      "fd -C sub -x rm a/b",
+      "fd --base-directory sub -x rm a/b",
+      "fd --base-directory=sub -x rm a/b",
+      "fd -Csub -x rm a/b",
+      "fd -HC sub -x rm a/b",
+      "fd -x rm a/b \\; -C sub",
+      "fd -X rm a/b \\; --base-directory=sub",
+    ])("is another for %s", (unit) => {
+      expect(executedUnitOf(unit, words(unit))?.runsInAnotherDirectory).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      "find . -exec rm a/b \\;",
+      "find . -ok rm a/b \\;",
+      "fd -x rm a/b",
+      "fd -H -x rm a/b",
+      "fd -e C -x rm a/b",
+      "fd -x rm a/b \\; -H",
+      "find . -exec rm a/b \\; -C",
+      "sudo rm a/b",
+      "time rm a/b",
+    ])("is the unit's own for %s", (unit) => {
+      expect(executedUnitOf(unit, words(unit))?.runsInAnotherDirectory).toBe(
+        false,
+      );
+    });
+  });
+
+  describe("whether the command it runs reaches a shell or a template", () => {
+    it.each([
+      "parallel rm a/b ::: x",
+      "parallel --wd=sub rm a/b ::: x",
+      "watch rm a/b",
+      "sudo rush rm a/b",
+    ])("does for %s", (unit) => {
+      expect(executedUnitOf(unit, words(unit))?.runsOpaqueCommandLine).toBe(
+        true,
+      );
+    });
+
+    it.each(["sudo rm a/b", "find . -execdir rm a/b \\;", "time rm a/b"])(
+      "does not for %s",
+      (unit) => {
+        expect(executedUnitOf(unit, words(unit))?.runsOpaqueCommandLine).toBe(
+          false,
+        );
+      },
+    );
   });
 });
 

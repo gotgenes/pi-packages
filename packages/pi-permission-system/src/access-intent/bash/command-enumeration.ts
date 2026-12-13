@@ -56,6 +56,16 @@ export interface BashCommand {
    */
   readonly executedUnit?: string;
   /**
+   * Other spellings of {@link executedUnit} the shell runs identically, from
+   * the same two producers as {@link spellings}: its home-expanded form, and
+   * its argument spelling, built from the wrapper's own words with the
+   * command's name left as typed, as the bare command's is. Absent when
+   * there are none; an inline shell's payload can have only the first, since
+   * its words were never resolved. The gate resolves an exempt wrapper's inner command in
+   * them, so it is matched as the bare command would be.
+   */
+  readonly executedUnitSpellings?: readonly string[];
+  /**
    * The command units of the command this wrapper unit runs, enumerated from a
    * re-parse of {@link executedUnit}: one unit for a peeled indirection, the
    * payload program's units for an inline shell. Read only to tighten: a deny
@@ -580,6 +590,7 @@ function unresolvedScope(node: TSNode, scope: UnitScope): UnitScope {
 interface UnitFacts {
   readonly wrapperKind?: WrapperKind;
   readonly executedUnit?: string;
+  readonly executedUnitSpellings?: readonly string[];
   readonly floorExemption?: FloorExemption;
   readonly executedCommandUnits?: readonly BashCommand[];
   readonly spellings?: readonly string[];
@@ -593,6 +604,7 @@ function makeUnit(
   const {
     wrapperKind,
     executedUnit,
+    executedUnitSpellings,
     floorExemption,
     executedCommandUnits,
     spellings,
@@ -603,8 +615,12 @@ function makeUnit(
   const flagged = wrapperKind ? { ...scoped, wrapperKind } : scoped;
   const named =
     executedUnit === undefined ? flagged : { ...flagged, executedUnit };
+  const spelled =
+    executedUnitSpellings === undefined
+      ? named
+      : { ...named, executedUnitSpellings };
   const exempted =
-    floorExemption === undefined ? named : { ...named, floorExemption };
+    floorExemption === undefined ? spelled : { ...spelled, floorExemption };
   const running =
     executedCommandUnits === undefined
       ? exempted
@@ -642,12 +658,17 @@ function makeCommandUnit(
   } = {},
 ): BashCommand {
   const { text, words } = readCommandUnit(node, scope);
-  const executed = executedUnitOf(text, words);
+  const peeled = executedUnitOf(text, words);
+  const executed = peeled === null ? null : asBareCommand(peeled);
   const executedUnit = executed?.text;
   return makeUnit(text, scope, {
     spellings: spellingsOf(text, words, scope.words),
     wrapperKind: classifyWrapperWords(words),
     executedUnit,
+    executedUnitSpellings:
+      executed === null
+        ? undefined
+        : spellingsOf(executed.text, executed.words, scope.words),
     floorExemption:
       known.floorExemption ??
       floorExemptionOf(words, redirectedScope(node, scope)),
@@ -656,6 +677,35 @@ function makeCommandUnit(
         ? undefined
         : executedCommandUnitsOf(executed, scope),
   });
+}
+
+/**
+ * The command a wrapper runs, with its words spelled as the bare command's
+ * would be: its first word is the command's name, which the shell looks up on
+ * `PATH` or runs as typed, so the absolute spelling it took as the wrapper's
+ * argument is dropped. The bare command's own name is never spelled either:
+ * the word adapter reads a `command_name` node as computed.
+ *
+ * A command run in another directory (`find -execdir`, `fd -C`) keeps no
+ * spelling at all: each was resolved against the unit's working directory,
+ * which is not the one the command runs in. Nor does a command line a
+ * wrapper hands to a shell or a template (`parallel`, `watch`), whose words
+ * are not run as the peel reads them.
+ */
+function asBareCommand(executed: ExecutedUnit): ExecutedUnit {
+  const keepsNoSpelling =
+    executed.runsInAnotherDirectory || executed.runsOpaqueCommandLine;
+  const words = executed.words.map((word, index) =>
+    index === 0 || keepsNoSpelling ? unspelled(word) : word,
+  );
+  return { ...executed, words };
+}
+
+/** `word` without the absolute spelling it was resolved to, if any. */
+function unspelled(word: CommandWord): CommandWord {
+  if (word.absoluteSpelling === undefined) return word;
+  const { absoluteSpelling: _resolved, ...rest } = word;
+  return rest;
 }
 
 /**

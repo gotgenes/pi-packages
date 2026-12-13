@@ -628,6 +628,9 @@ Whether an argument is a path is decided by its shape, so a slash-bearing word t
 When the spelling is what a rule matched, the prompt shows it on a `matched as` line beside the rule, and the review log records it as `matchedSpelling`.
 A session approval still records the command as typed, so approving `rm agent-builds/x` does not cover a later `rm /tmp/agent-builds/x`.
 
+The command a wrapper runs is matched in the same spellings, so `time rm agent-builds/x` is decided by these rules exactly as `rm agent-builds/x` is, and a `deny` reaches `sudo rm agent-builds/x` (see [Fail-closed behavior](#fail-closed-behavior)).
+An inline shell's payload (`bash -c 'rm agent-builds/x'`) is the exception: its arguments are not resolved, so it is matched as typed.
+
 A leading environment-variable assignment prefix is stripped before matching, so the rule gates the underlying command rather than the prefix.
 So `AWS_PROFILE=prod aws ec2 …` is matched as `aws ec2 …` — a `aws *` rule applies even though the invocation begins with `AWS_PROFILE=`.
 Prefixes like `PGPASSWORD=` and `KUBECONFIG=` are handled the same way.
