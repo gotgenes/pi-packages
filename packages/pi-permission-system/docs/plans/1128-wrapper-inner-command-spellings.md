@@ -253,14 +253,14 @@ The three tests the prototype turned red, all expected flips: `program.test.ts` 
 
 ## Invariants at risk
 
-| Invariant                                                                                        | Constituency         | Pinned by                                                                                                    |
-| ------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Only a `deny` is read from executed units, so they can tighten and never relieve ([#1164])       | everyone             | `bash-command.test.ts` executed-deny rows; metamorphic property; adding spellings only adds match candidates |
-| A re-parsed word never borrows a primary word's spelling ([#1164] retro)                         | everyone             | step 4's rewritten borrow test (`ls a/b; sudo rm c/d`)                                                       |
-| An exemption cannot weaken an explicit `deny`/`ask` on the wrapper ([#803], [#963])              | everyone             | step 5's own-rule-asks row; existing exemption rows                                                          |
-| A glob, computed word, non-absolute value, and salvaged token are never spelled ([#910], [#875]) | everyone             | step 5's glob row; step 4's salvaged row; existing [#910] rows                                               |
-| Forwarded executed commands are child-fixed and read deny-only on the serving node ([#1176])     | parents of subagents | `serving-policy.test.ts`; step 4's updated asking-unit row shows the spelling on the wire                    |
-| A floored wrapper's result drops `matchedSpelling` ([#910])                                      | prompt readers       | existing "floored wrapper row carries no `matchedSpelling`" test                                             |
+| Invariant                                                                                                                                              | Constituency         | Pinned by                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------ |
+| Only a `deny` is read from executed units ([#1164]); a spelling can lift one only where it lifts the bare command's (last match wins across spellings) | everyone             | `bash-command.test.ts` executed-deny rows and the absolute-allow-lifts row; metamorphic property |
+| A re-parsed word never borrows a primary word's spelling ([#1164] retro)                                                                               | everyone             | step 4's rewritten borrow test (`ls a/b; sudo rm c/d`)                                           |
+| An exemption cannot weaken an explicit `deny`/`ask` on the wrapper ([#803], [#963])                                                                    | everyone             | step 5's own-rule-asks row; existing exemption rows                                              |
+| A glob, computed word, non-absolute value, and salvaged token are never spelled ([#910], [#875])                                                       | everyone             | step 5's glob row; step 4's salvaged row; existing [#910] rows                                   |
+| Forwarded executed commands are child-fixed and read deny-only on the serving node ([#1176])                                                           | parents of subagents | `serving-policy.test.ts`; step 4's updated asking-unit row shows the spelling on the wire        |
+| A floored wrapper's result drops `matchedSpelling` ([#910])                                                                                            | prompt readers       | existing "floored wrapper row carries no `matchedSpelling`" test                                 |
 
 No invariant is quantitative.
 
@@ -321,7 +321,10 @@ The pre-completion review runs after step 5 (the `pre-completion` skill).
 - **A re-parse whose tree differs from the inner words' layout** (a heredoc or redirect collapsed to one space inside the peeled slice): the speller keys on the inner text's own offsets, which are the re-parse's source, so a node either sits exactly on a peeled word's span or gets nothing; a mismatch can only drop a spelling (the pre-change behavior), never attach a wrong one.
   Step 4's borrow test pins the wrong-attachment direction.
 - **Non-ASCII arguments**: measured that node indices are UTF-16 code units, matching the string offsets the words carry; step 5's quoted row exercises a multi-character gap, and the risk is the same drop-only failure if a future parser changed index units.
-- **Relief (A) wider than the bare command**: the inner spelling is built only from words the primary speller resolved, the same words the bare command's own spelling is built from, and only an `allow` on the wrapper reaches it; step 5's refusal rows pin each input listed under Design Overview.
+- **Relief (A) wider than the bare command**: the inner spelling is built only from words the primary speller resolved, and only an `allow` on the wrapper reaches it; step 5's refusal rows pin each input listed under Design Overview.
+  Correction from implementation: the primary speller resolved the wrapper's arguments, not the bare command's, and the two differ.
+  The command's name (`./deploy.sh`, or a bare name naming an entry in the working directory) took an absolute spelling the bare command never has; `asBareCommand` drops it, folded into step 5.
+  A pattern-first command's pattern is the other such word, accepted as a residual and pinned by an `it.fails` row ([#1186], operator decision).
 - **A forwarded request grows**: each executed command may now carry one spelling; the schema bounds the tree at `MAX_UNWRAP_DEPTH` and `spellings` already exists, so no reader changes.
 - **The `matchedSpelling`/`command` pairing on an inner-rule result** reads as "matched as `rm /tmp/agent-builds/x`" beside the wrapper text; the deny path already presents the same pairing, so the prompt's `matched as` line is consistent across both.
 
@@ -341,3 +344,4 @@ The pre-completion review runs after step 5 (the `pre-completion` skill).
 [#1177]: https://github.com/gotgenes/pi-packages/issues/1177
 [#1181]: https://github.com/gotgenes/pi-packages/issues/1181
 [#1182]: https://github.com/gotgenes/pi-packages/issues/1182
+[#1186]: https://github.com/gotgenes/pi-packages/issues/1186
