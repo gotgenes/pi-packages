@@ -24,3 +24,29 @@ The plan is `docs/plans/1159-mutate-tool.md`: two Tidy-First `test:` steps, five
   Its "14+ `writes` assertions" count re-derived to 7.
 - The implementing session cannot use `mutate` for its own pins (not loaded in its process); it uses the old `cp` procedure until Step 8's live check.
 - No follow-up issues filed.
+
+## Stage: Implementation — TDD (2026-12-13T01:32:49Z)
+
+### Session summary
+
+I did all 9 plan steps: two Tidy-First `test:` commits, five `refactor(scripts):` commits building `scripts/mutate/mutation.mjs`, the `feat(mutate):` shell `.pi/extensions/mutate.ts`, and the `docs:` rewrite of `/tdd-plan` step 3 plus a README bullet.
+Root tests went from 297 to 331 (+34), and every named killing mutation killed exactly the predicted tests.
+
+### Observations
+
+- The pins were checked with one throwaway battery script (`/tmp/battery-1159.mjs`: assert one match, run, restore from memory).
+  This is the existing `/tdd-plan` battery allowance, and it is also the shape `mutate` now implements.
+  The `..` path-guard mutation killed both escape tests, not only the `../` one: on POSIX an absolute path outside `cwd` also comes back from `path.relative` with a `..` prefix.
+- Deviations, all minor:
+  - the errored detail for a thrown run reads `test run failed: …` rather than `test run failed to start: …`, because the catch also covers a mutated-write failure and a `classifyRun` throw;
+  - the no-report detail is prefixed `no Vitest report: `;
+  - the multi-line `locateMutation` test builds its `${` by concatenation, because Biome's `noTemplateCurlyInString` warns on a literal one.
+- Biome reformatted the staged files on the first commit attempt of Steps 3–5.
+  Running `pnpm exec biome check --write` before `git add` avoided this from Step 6 on.
+- The live checks went through `pi -p --approve --no-session --tools mutate`: pi-nocd killed 1 of 4, pi-nocd `"working_directory"` survived 4, and the root-suite mutation killed 3 of 34.
+  The tree was clean afterwards, with no `.vitest/` left behind and no leaked temp dirs.
+  The schema measured 1020 characters against the estimated 1000.
+- Pre-completion reviewer: WARN.
+- Reviewer warnings, both open and each a single-commit fix:
+  1. `restore()`'s throw-to-`false` path and the `classifyRun`-throws path have no test, so deleting the `try/catch` in `restore()` would survive the suite.
+  2. A run with a non-zero exit, no failed assertion and no failed suite (for example a Vitest unhandled error) reports an empty `errored` detail; falling back to `firstLine(stderr)` would close it.
