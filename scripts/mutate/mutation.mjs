@@ -9,6 +9,8 @@
 // contains it one at a time; that guarantee lives in Pi's agent loop
 // (`executeToolCalls`), not here.
 
+import { stripVTControlCharacters } from "node:util";
+
 /**
  * @typedef {{ kind: "located", mutated: string }
  *   | { kind: "refused", matches: number, reason: string }} Located
@@ -76,6 +78,81 @@ export function vitestInvocation({ pkg, testPath, testName, reportFile }) {
       ...(testName === undefined ? [] : ["-t", testName]),
     ],
   };
+}
+
+/**
+ * @typedef {"killed" | "survived" | "no-tests" | "errored"} Verdict
+ * @typedef {{ name: string, message: string }} FailedTest
+ * @typedef {{ verdict: Verdict, testsRun: number, failedTests: FailedTest[], detail?: string }} Classification
+ */
+
+/**
+ * Classify a mutation run from Vitest's JSON report.
+ *
+ * The exit status alone cannot decide it: `pnpm --filter` matching no project
+ * exits 0 without writing a report, and a suite that fails to load exits 1
+ * with no assertion failing. Only assertion failures count as a kill.
+ *
+ * @param {{ code: number, killed: boolean, stderr: string, reportText: string | undefined }} run
+ * @returns {Classification}
+ */
+export function classifyRun({ code, killed, stderr, reportText }) {
+  if (killed) return errored("terminated (timeout or abort)");
+  if (reportText === undefined) {
+    return errored(`no Vitest report: ${firstLine(stderr)}`);
+  }
+  let report;
+  try {
+    report = JSON.parse(reportText);
+  } catch {
+    return errored("unreadable Vitest report");
+  }
+  const testsRun = report.numPassedTests + report.numFailedTests;
+  if (report.numFailedTests > 0) {
+    return { verdict: "killed", testsRun, failedTests: failedTests(report) };
+  }
+  if (code !== 0) {
+    const suite = report.testResults.find(
+      (result) => result.status === "failed",
+    );
+    return errored(firstLine(stripVTControlCharacters(suite?.message ?? "")));
+  }
+  if (report.numPassedTests === 0) {
+    return { verdict: "no-tests", testsRun, failedTests: [] };
+  }
+  return { verdict: "survived", testsRun, failedTests: [] };
+}
+
+/**
+ * @param {string} detail
+ * @returns {Classification}
+ */
+function errored(detail) {
+  return { verdict: "errored", testsRun: 0, failedTests: [], detail };
+}
+
+/**
+ * Each failed assertion, named the way Vitest's `-t` filter joins it.
+ *
+ * @param {{ testResults: { assertionResults: { ancestorTitles: string[], title: string, status: string, failureMessages: string[] }[] }[] }} report
+ * @returns {FailedTest[]}
+ */
+function failedTests(report) {
+  return report.testResults
+    .flatMap((result) => result.assertionResults)
+    .filter((assertion) => assertion.status === "failed")
+    .map((assertion) => ({
+      name: [...assertion.ancestorTitles, assertion.title].join(" > "),
+      message: firstLine(assertion.failureMessages[0] ?? ""),
+    }));
+}
+
+/**
+ * @param {string} text
+ * @returns {string}
+ */
+function firstLine(text) {
+  return text.split("\n")[0];
 }
 
 /**
