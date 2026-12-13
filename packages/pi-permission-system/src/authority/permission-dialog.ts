@@ -246,9 +246,7 @@ export async function requestPermissionDecisionFromUi(
   options?: RequestPermissionOptions,
   signal?: AbortSignal,
 ): Promise<UnattributedDecision | undefined> {
-  const dialogOptions: PermissionDialogOptions = { signal };
-  const dismissed = (answer: string | undefined): boolean =>
-    answer === undefined && signal?.aborted === true;
+  const dialogs = new FallbackDialogs(ui, title, signal);
   const sessionOption = options?.sessionLabel ?? APPROVE_FOR_SESSION_OPTION;
   const widthOption = options?.sessionWidth?.label;
   const decisionOptions = [
@@ -259,12 +257,8 @@ export async function requestPermissionDecisionFromUi(
     DENY_WITH_REASON_OPTION,
   ];
 
-  const selected = await ui.select(
-    `${title}\n${message}`,
-    decisionOptions,
-    dialogOptions,
-  );
-  if (dismissed(selected)) {
+  const selected = await dialogs.select(message, decisionOptions);
+  if (selected === DISMISSED) {
     return undefined;
   }
 
@@ -277,46 +271,100 @@ export async function requestPermissionDecisionFromUi(
 
   if (selected === sessionOption || (widthOption && selected === widthOption)) {
     // The two session options differ only in the width they grant; the scope
-    // question below is the same for both.
+    // question is the same for both.
     const width: SessionGrantWidth =
       selected === widthOption ? "family" : "proven";
-    if (options?.sessionScope) {
-      const scope = await ui.select(
-        `${title}\nApply this session grant to:`,
-        [
-          options.sessionScope.subagentLabel,
-          options.sessionScope.servingSessionLabel,
-        ],
-        dialogOptions,
-      );
-      if (dismissed(scope)) {
-        return undefined;
-      }
-      return sessionApproval(
-        // A cancelled scope select (undefined) falls back to the
-        // least-privilege subagent scope.
-        scope === options.sessionScope.servingSessionLabel
-          ? "approved_for_serving_session"
-          : "approved_for_session",
-        width,
-      );
-    }
-    return sessionApproval("approved_for_session", width);
+    return options?.sessionScope
+      ? askSessionScope(dialogs, options.sessionScope, width)
+      : sessionApproval("approved_for_session", width);
   }
 
   if (selected === DENY_WITH_REASON_OPTION) {
-    const typed = await ui.input(
-      `${title}\nShare why this request was denied (optional).`,
-      "Reason shown back to the agent",
-      dialogOptions,
-    );
-    if (dismissed(typed)) {
-      return undefined;
-    }
-    const denialReason = normalizePermissionDenialReason(typed);
-
-    return createDeniedPermissionDecision(denialReason);
+    return askDenialReason(dialogs);
   }
 
   return createDeniedPermissionDecision();
+}
+
+/** A follow-up dialog the answer window dismissed, which no human answered. */
+const DISMISSED = Symbol("dismissed");
+
+/**
+ * The host's dialogs for one fallback ask: each shows the ask's title and
+ * reaches the answer window's signal, and answers {@link DISMISSED} when the
+ * window dismissed it rather than a human cancelling it.
+ */
+class FallbackDialogs {
+  constructor(
+    private readonly ui: PermissionDecisionUi,
+    private readonly title: string,
+    private readonly signal: AbortSignal | undefined,
+  ) {}
+
+  async select(
+    question: string,
+    options: string[],
+  ): Promise<string | undefined | typeof DISMISSED> {
+    return this.settle(
+      await this.ui.select(`${this.title}\n${question}`, options, {
+        signal: this.signal,
+      }),
+    );
+  }
+
+  async input(
+    question: string,
+    placeholder: string,
+  ): Promise<string | undefined | typeof DISMISSED> {
+    return this.settle(
+      await this.ui.input(`${this.title}\n${question}`, placeholder, {
+        signal: this.signal,
+      }),
+    );
+  }
+
+  private settle(
+    answer: string | undefined,
+  ): string | undefined | typeof DISMISSED {
+    return answer === undefined && this.signal?.aborted === true
+      ? DISMISSED
+      : answer;
+  }
+}
+
+/** A forwarded ask's second question: the requesting subagent, or the whole session. */
+async function askSessionScope(
+  dialogs: FallbackDialogs,
+  scope: NonNullable<RequestPermissionOptions["sessionScope"]>,
+  width: SessionGrantWidth,
+): Promise<UnattributedDecision | undefined> {
+  const chosen = await dialogs.select("Apply this session grant to:", [
+    scope.subagentLabel,
+    scope.servingSessionLabel,
+  ]);
+  if (chosen === DISMISSED) {
+    return undefined;
+  }
+  return sessionApproval(
+    // A cancelled scope select (undefined) falls back to the least-privilege
+    // subagent scope.
+    chosen === scope.servingSessionLabel
+      ? "approved_for_serving_session"
+      : "approved_for_session",
+    width,
+  );
+}
+
+/** The optional reason a denial is shown back to the agent with. */
+async function askDenialReason(
+  dialogs: FallbackDialogs,
+): Promise<UnattributedDecision | undefined> {
+  const typed = await dialogs.input(
+    "Share why this request was denied (optional).",
+    "Reason shown back to the agent",
+  );
+  if (typed === DISMISSED) {
+    return undefined;
+  }
+  return createDeniedPermissionDecision(normalizePermissionDenialReason(typed));
 }
