@@ -703,6 +703,140 @@ describe("LocalUserAuthorizer", () => {
       });
     });
 
+    describe("a save that does not land", () => {
+      it("shows the prompt again with why, when the preview is refused", async () => {
+        const decisionFn = answering(saveChoice("allow", "global"), APPROVED);
+        const { deps, rules, confirmFn } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        rules.preview.mockReturnValueOnce({
+          kind: "refused",
+          file: SAVED_FILE,
+          issues: ["Unrecognized config key 'typoKey'.", "Second issue."],
+        });
+
+        expect(
+          await new LocalUserAuthorizer(deps).authorize(bashAsk()),
+        ).toEqual(APPROVED);
+
+        expect(confirmFn).not.toHaveBeenCalled();
+        expect(rules.save).not.toHaveBeenCalled();
+        const options = decisionFn.mock.calls[1]?.[3];
+        expect(options?.banner).toBe(
+          `Could not save to ${SAVED_FILE}: Unrecognized config key 'typoKey'.; Second issue.`,
+        );
+        expect(options?.restriction).toBeUndefined();
+        expect(options?.editedProposal).toEqual(GRANTS);
+      });
+
+      it.each(["refused", "failed", "restored"] as const)(
+        "shows the prompt again with why, when the write is %s",
+        async (kind) => {
+          const decisionFn = answering(saveChoice("allow", "global"), APPROVED);
+          const { deps, rules } = makeDeps({
+            requestPermissionDecision: decisionFn,
+          });
+          rules.save.mockReturnValueOnce({
+            kind,
+            file: SAVED_FILE,
+            message: "it went wrong",
+          });
+
+          await new LocalUserAuthorizer(deps).authorize(bashAsk());
+
+          expect(decisionFn.mock.calls[1]?.[3]?.banner).toBe(
+            `Could not save to ${SAVED_FILE}: it went wrong`,
+          );
+        },
+      );
+
+      it("offers only the ways out that deny after a failed deny save", async () => {
+        const decisionFn = answering(saveChoice("deny", "project"), APPROVED);
+        const { deps, rules } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        rules.save.mockReturnValueOnce({
+          kind: "failed",
+          file: SAVED_FILE,
+          message: "EACCES",
+        });
+
+        await new LocalUserAuthorizer(deps).authorize(bashAsk());
+
+        expect(decisionFn.mock.calls[1]?.[3]?.restriction).toBe("deny-only");
+      });
+
+      it("keeps the prompt deny-only when the human backs out of a later summary", async () => {
+        const decisionFn = answering(
+          saveChoice("deny", "project"),
+          saveChoice("deny", "global"),
+          APPROVED,
+        );
+        const { deps, rules, confirmFn } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        rules.save.mockReturnValueOnce({
+          kind: "failed",
+          file: SAVED_FILE,
+          message: "EACCES",
+        });
+        confirmFn.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+        await new LocalUserAuthorizer(deps).authorize(bashAsk());
+
+        expect(decisionFn.mock.calls[2]?.[3]?.restriction).toBe("deny-only");
+      });
+
+      it("announces the prompt once and rings the terminal once", async () => {
+        const decisionFn = answering(saveChoice("allow", "global"), APPROVED);
+        const { deps, rules, events } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        const withBell = {
+          ...deps,
+          getPromptPreferences: () =>
+            makePromptPreferences({ promptNotifications: ["bell"] }),
+        };
+        rules.save.mockReturnValueOnce({
+          kind: "failed",
+          file: SAVED_FILE,
+          message: "EACCES",
+        });
+
+        await new LocalUserAuthorizer(withBell).authorize(bashAsk());
+
+        expect(events.emit).toHaveBeenCalledTimes(1);
+        expect(decisionFn.mock.calls[0]?.[0].promptNotifications).toEqual([
+          "bell",
+        ]);
+        expect(decisionFn.mock.calls[1]?.[0].promptNotifications).toEqual([]);
+      });
+
+      it("writes the rule when the human saves again from the prompt shown again", async () => {
+        const decisionFn = answering(
+          saveChoice("allow", "global"),
+          saveChoice("allow", "global"),
+        );
+        const { deps, rules } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        rules.save.mockReturnValueOnce({
+          kind: "failed",
+          file: SAVED_FILE,
+          message: "EBUSY",
+        });
+
+        expect(
+          await new LocalUserAuthorizer(deps).authorize(bashAsk()),
+        ).toEqual({
+          approved: true,
+          state: "approved",
+          decidedBy: DECIDED_BY_HUMAN,
+        });
+        expect(rules.save).toHaveBeenCalledTimes(2);
+      });
+    });
+
     describe("while the summary is open", () => {
       it("writes nothing once the ask was released", async () => {
         const dialogs = new AskDialogQueue();
