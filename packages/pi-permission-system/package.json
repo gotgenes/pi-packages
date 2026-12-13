@@ -34,6 +34,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:public-types": "bash scripts/verify-public-types.sh",
+    "measure:ask-outcomes": "node scripts/measure-ask-outcomes.mjs",
+    "measure:bash-corpus": "node scripts/measure-bash-corpus.mjs",
     "measure:core-coverage": "node scripts/measure-core-coverage.mjs",
     "measure:path-false-positives": "node scripts/measure-path-false-positives.mjs",
     "measure:statement-descent": "node scripts/measure-statement-descent.mjs",
