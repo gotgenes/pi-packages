@@ -91,7 +91,9 @@ An [authorizer link](configuration.md#authorizer-chain--case-by-case-decision-li
 The prompt then names only the commands still undecided, and its session option grants only their patterns.
 Each keeps the pattern the original prompt offered for it, including the exact command where [its pattern would cover a deny](#when-a-suggestion-would-cover-a-deny).
 The requesting session sends the denies with each command, so this holds when the link runs on a serving node that does not hold the requesting session's rules.
-The narrowed prompt only ever grants patterns the original offered: when a command arrives without the denies its original grant reflected, as from a requesting session on an older version, the narrowed prompt offers no session option, and approving once still works.
+The narrowed prompt only ever grants patterns the original offered.
+A command that arrives without the denies its original grant reflected, as from a requesting session on an older version, falls back to its arity pattern; when the original never offered that pattern, the narrowed prompt offers no session option, and approving once still works.
+When another command of the chain was offered that same pattern, the narrowed prompt can still grant it; the deny holds either way.
 
 ### When a suggestion would cover a deny
 

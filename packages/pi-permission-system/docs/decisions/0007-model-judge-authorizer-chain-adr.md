@@ -289,7 +289,7 @@ The chain removes the named units and continues with the ask the gate would have
 The new value's wrapper, substitution context, and matched spelling are known only for the gate's winner, so a narrowed ask whose value changed shows its command and rule without them.
 The next link, and in the end the terminal, sees the narrowed ask.
 Only an ask on the `bash` surface is narrowed, and a narrowed ask offers a session grant only if the original offered every pattern it would grant: narrowing only ever shrinks what the human is asked to grant.
-Each unit left keeps the pattern the gate chose for it, read from the config denies its arity pattern would cover on the requesting node, which the unit carries as a child-fixed fact; a unit whose facts disagree with the original grant leaves the narrowed ask with no session option.
+Each unit left keeps the pattern the gate chose for it, read from the config denies its arity pattern would cover on the requesting node, which the unit carries as a child-fixed fact; a unit without the fact falls back to its arity pattern, which the narrowed ask grants only if the original offered it, for that unit or a sibling, and otherwise leaves the narrowed ask with no session option.
 Naming every unit left allows the call, attributed to the link that settled the last unit and non-persistent like any link grant; naming none of them defers.
 Each narrowing writes `authorizer_units_allowed` (`requestId`, `link`, `allowedUnits`, `remainingUnits`), with both lists masked as command-bearing fields, because the decision for the call names only whoever decided the rest.
 The gate-level records of the ask (the `permission_request.*` entries and the decision event) keep naming the gate's winner.
