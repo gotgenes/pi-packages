@@ -1318,6 +1318,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A forwarded floor-exempt wrapper the child asked about by rule is approved by a parent `allow` its own gate would ask, because the wire carries no exemption or inner command; it is another child-fixed fact on the forwarding wire, the class [#1183] asks whether to keep.
 - [#1183] — filed by [#1178]'s planning; deferred to a later phase, beside [#1181] (operator decision).
   Whether a serving node re-derives a forwarded bash command's structure rather than trusting child-projected facts amends ADR 0008 §3 and decides which way the forwarding wire grows, the design question of a bash-evaluation phase; it shares nothing with the channel cause.
+- [#1186] — filed by [#1128]'s implementation; out of scope for the roadmap (operator decision).
+  A pattern-first command behind a wrapper has its pattern spelled as a path, because the token collector reads a wrapper's arguments generically; it is a bash path-collection defect worked with the wrapper group [#926] decides, and shares nothing with the channel cause.
 
 #### Deferred tidyings swept
 
@@ -2064,3 +2066,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1181]: https://github.com/gotgenes/pi-packages/issues/1181
 [#1182]: https://github.com/gotgenes/pi-packages/issues/1182
 [#1183]: https://github.com/gotgenes/pi-packages/issues/1183
+[#1186]: https://github.com/gotgenes/pi-packages/issues/1186
