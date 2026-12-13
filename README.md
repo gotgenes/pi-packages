@@ -116,6 +116,7 @@ This gives the agent access to:
 
 - `.pi/settings.json` — loads all packages from local source (with npm versions disabled)
 - `.pi/prompts/` — slash commands (`/plan-improvements`, `/plan-issue`, `/tdd-plan`, `/ship`, etc.)
+- `.pi/extensions/` — project-local extensions: the `/worktree` commands, a guard that blocks an `ask_user` call sent without visible text, and the `mutate` tool `/tdd-plan` uses to apply, test, and restore a killing mutation in one call
 - Root `AGENTS.md` — monorepo-wide conventions
 
 #### Standard workflow

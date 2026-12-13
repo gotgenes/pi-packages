@@ -91,7 +91,7 @@ For **each** step in the plan's "TDD Order", in order:
    When the step adds a module or an import between modules, also run `pnpm fallow dead-code` from the root — an import cycle caught only at end-of-cycle forces a history rewrite.
 
 3. **Verify the pins.**
-   Apply the killing mutation the plan named for this step, confirm the step's new tests go red, then revert it.
+   Run the killing mutation the plan named for this step with the `mutate` tool, and confirm the step's new tests go red.
    Fixing a vacuous test costs nothing here and costs an amended commit later, which is why this sits before the commit rather than in the end-of-cycle review.
    These cases make this mandatory rather than optional, because the Red step's own evidence does not cover them:
    - The step's red came from a **signature change** (a required field that did not exist yet), so every test failed for the same reason and none of them demonstrated that its own assertion discriminates.
@@ -100,12 +100,13 @@ For **each** step in the plan's "TDD Order", in order:
    - A new test **stayed green during Red**, so Red produced no evidence it discriminates — a deliberate regression pin and a vacuous probe look identical.
    - The step **relocated** an existing call or registration, so the plan's mutations cover the code it authored and not the line that merely changed sites.
 
-   Save the green file first (`cp <file> /tmp/green.ts`) and restore from that copy; `git checkout -- <file>` reverts to HEAD, discarding the step's own uncommitted green edit.
-   Append that `cp` to the Green step's verification command (`vitest run …; cp <file> /tmp/green.ts`).
-   Append the restoring `cp /tmp/green.ts <file>` to the mutation's run command too, so no standalone restore call is left to batch with the next `Edit`.
-   Re-run before committing; never commit with a mutation in the tree.
-   Apply the mutation with `Edit`, and confirm the file changed before reading the suite — a scripted multi-line substitution that matches nothing reads exactly like a mutation that killed nothing, and one that matches every sibling site reddens tests the mutation was never meant to touch.
-   A battery of mutations may run as one script instead: assert each pattern occurs exactly once, run the file per mutation, and restore the in-memory original after each.
+   Give `mutate` the source `path`, an exact `find` that occurs once and its `replace`, and the `package`, `test_path`, and (for one test) `test_name` of the step's tests.
+   It writes the mutation, runs that Vitest file, and restores the file's original bytes whatever the run did, so no save, `Edit`, or restore call is needed.
+   It reports `killed` with the failing test names, `survived`, `no-tests` (the filter ran nothing), or `errored` (the mutated code did not load, or no test file matched), which is not a discrimination signal.
+   A `mutate` call makes Pi run its whole message one call at a time, so a battery is several `mutate` calls in one message, and an `Edit` beside one no longer races.
+   A `refused` result means `find` matched zero or several times: re-read the file, since `pi-autoformat` may have reflowed it, and widen `find`.
+   A mutation that must change two files at once is outside `mutate`; run it as one script that asserts each pattern once and restores the in-memory originals in `finally`.
+   Never commit with a mutation in the tree; a result whose restore did not verify says so and is an error.
    Prefer changing a compared literal over restructuring control flow: a mutation that crashes, or that the linter rejects, produces reds that are not discrimination signals.
    Such a mutation can also produce too *few* reds — swapping a guard's `return x` for a `throw` changes nothing observable when a downstream `catch` returns `x` too.
    Count the reds against the step's prediction: a mutation that kills fewer tests than the plan named is a finding, not a pass — the test was never written, the plan's claim was wrong, or the mutated code is dead.
