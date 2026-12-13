@@ -1,3 +1,4 @@
+import type { SaveScope } from "#src/config/rule-saver";
 import type {
   ApprovalGrant,
   SessionGrantWidth,
@@ -68,6 +69,40 @@ export type PermissionPromptDecision = {
  * what it knows.
  */
 export type UnattributedDecision = Omit<PermissionPromptDecision, "decidedBy">;
+
+/**
+ * A save the human chose at the prompt (ADR 0016 §4): the action, the scope,
+ * and the grants to write as rules. Not a decision: the ask is decided only
+ * once the authorizer has carried the save out.
+ */
+export interface PromptSave {
+  readonly action: "allow" | "deny";
+  readonly scope: SaveScope;
+  readonly grants: readonly ApprovalGrant[];
+}
+
+/**
+ * What a presenter answers: a decision, or a save for the authorizer to carry
+ * out.
+ *
+ * A save is private to this node's own prompt: neither the public
+ * `Authorizer` verdict nor the forwarding wire can carry one.
+ */
+export type UnattributedChoice =
+  | UnattributedDecision
+  | { readonly save: PromptSave };
+
+/** A presenter's choice once the dispatcher has named the surface it came from. */
+export type PromptChoice =
+  | PermissionPromptDecision
+  | { readonly save: PromptSave; readonly decidedBy: Decider };
+
+/** Whether a choice is a save rather than a decision. */
+export function isSaveChoice<T extends UnattributedChoice | PromptChoice>(
+  choice: T,
+): choice is Extract<T, { save: PromptSave }> {
+  return "save" in choice;
+}
 
 /** What the fallback hands each host dialog: the signal that may dismiss it. */
 export interface PermissionDialogOptions {
@@ -179,6 +214,13 @@ export interface RequestPermissionOptions {
    * them (ADR 0016 §7). Absent offers no edit.
    */
   proposal?: readonly ApprovalGrant[];
+  /**
+   * Where the proposal may be saved as a rule: only a local ask at this
+   * node's own prompt has any (ADR 0016 §4). Absent offers no save.
+   */
+  saveScopes?: readonly SaveScope[];
+  /** `"deny-only"` re-shows the prompt with only the ways out that deny. */
+  restriction?: "deny-only";
 }
 
 /**

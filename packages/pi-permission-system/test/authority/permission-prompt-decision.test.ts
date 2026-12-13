@@ -5,6 +5,7 @@ import {
   type PromptModelConfig,
   type PromptOutcome,
   reducePrompt,
+  saveRows,
   visibleActions,
 } from "#src/authority/permission-prompt-decision";
 import { DEFAULT_DIALOG_KEYS } from "#src/config/dialog-keys";
@@ -834,6 +835,141 @@ describe("reducePrompt", () => {
           kind: "decision",
           decision: { approved: true, state: "approved_for_session" },
         });
+      });
+    });
+  });
+
+  describe("save step", () => {
+    const PROPOSAL = [{ surface: "bash", pattern: "git push *" }];
+
+    function walk(config: PromptModelConfig, ...events: PromptEvent[]) {
+      let state = initialPromptState(config);
+      for (const event of events) {
+        const outcome = reducePrompt(config, state, event);
+        assertRender(outcome);
+        state = outcome.state;
+      }
+      return state;
+    }
+
+    it("is offered iff the ask has a proposal and somewhere to save it", () => {
+      expect(
+        visibleActions(makeConfig({ saveScopes: ["global"] })),
+      ).not.toContain("saveRule");
+      expect(
+        visibleActions(makeConfig({ proposal: PROPOSAL, saveScopes: [] })),
+      ).not.toContain("saveRule");
+      expect(
+        visibleActions(
+          makeConfig({ proposal: PROPOSAL, saveScopes: ["global"] }),
+        ),
+      ).toEqual([
+        "approve",
+        "approveSession",
+        "deny",
+        "denyWithReason",
+        "editPattern",
+        "saveRule",
+      ]);
+    });
+
+    it("lists allow then deny rows for each scope, on the first press", () => {
+      const config = makeConfig({
+        proposal: PROPOSAL,
+        saveScopes: ["project", "global"],
+      });
+      const state = walk(config, { type: "hotkey", action: "saveRule" });
+      expect(state.step).toBe("save");
+      expect(state.saveHighlight).toBe(0);
+      expect(saveRows(config)).toEqual([
+        { action: "allow", scope: "project" },
+        { action: "allow", scope: "global" },
+        { action: "deny", scope: "project" },
+        { action: "deny", scope: "global" },
+      ]);
+    });
+
+    it("commits the highlighted row with the current proposal", () => {
+      const config = makeConfig({
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+      });
+      const state = walk(
+        config,
+        { type: "hotkey", action: "editPattern" },
+        { type: "submitPattern", draft: "git push origin *" },
+        { type: "hotkey", action: "saveRule" },
+        { type: "nav", direction: "down" },
+      );
+      expect(reducePrompt(config, state, { type: "confirm" })).toEqual({
+        kind: "save",
+        save: {
+          action: "deny",
+          scope: "global",
+          grants: [{ surface: "bash", pattern: "git push origin *" }],
+        },
+      });
+    });
+
+    it("wraps the highlight from the last row to the first", () => {
+      const config = makeConfig({
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+      });
+      const state = walk(
+        config,
+        { type: "hotkey", action: "saveRule" },
+        { type: "nav", direction: "up" },
+      );
+      expect(state.saveHighlight).toBe(1);
+    });
+
+    it("returns to the decision step on escape", () => {
+      const config = makeConfig({
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+      });
+      const state = walk(
+        config,
+        { type: "hotkey", action: "saveRule" },
+        { type: "cancel" },
+      );
+      expect(state.step).toBe("decision");
+    });
+
+    describe("deny-only roster", () => {
+      const config = makeConfig({
+        proposal: PROPOSAL,
+        saveScopes: ["project", "global"],
+        widthLabel: "Yes, both",
+        restriction: "deny-only",
+      });
+
+      it("offers only the rows that deny", () => {
+        expect(visibleActions(config)).toEqual([
+          "deny",
+          "denyWithReason",
+          "editPattern",
+          "saveRule",
+        ]);
+      });
+
+      it("lists only deny rows in the save step", () => {
+        expect(saveRows(config)).toEqual([
+          { action: "deny", scope: "project" },
+          { action: "deny", scope: "global" },
+        ]);
+      });
+
+      it("highlights the first row it offers", () => {
+        expect(initialPromptState(config).highlightedAction).toBe("deny");
+      });
+
+      it("ignores an approve hotkey", () => {
+        const state = initialPromptState(config);
+        expect(
+          reducePrompt(config, state, { type: "hotkey", action: "approve" }),
+        ).toEqual({ kind: "render", state });
       });
     });
   });

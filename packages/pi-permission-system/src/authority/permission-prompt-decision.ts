@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { DialogKeyBindings, PromptAction } from "#src/config/dialog-keys";
+import type { SaveScope } from "#src/config/rule-saver";
+import type { SaveRow } from "#src/presentation/rule-save-summary";
 import type {
   ApprovalGrant,
   SessionGrantWidth,
@@ -7,6 +9,7 @@ import type {
 import {
   createDeniedPermissionDecision,
   normalizePermissionDenialReason,
+  type PromptSave,
   type RequestPermissionOptions,
   sessionApproval,
   type UnattributedDecision,
@@ -23,7 +26,7 @@ import {
  */
 
 /** Which sub-view the dialog is showing. */
-export type PromptStep = "decision" | "reason" | "scope" | "edit";
+export type PromptStep = "decision" | "reason" | "scope" | "edit" | "save";
 
 /**
  * The decisions in display order.
@@ -39,6 +42,7 @@ const OPTION_ORDER: readonly PromptAction[] = [
   "deny",
   "denyWithReason",
   "editPattern",
+  "saveRule",
 ];
 
 /**
@@ -58,21 +62,38 @@ export function visibleActions(
   return OPTION_ORDER.filter((action) => isOffered(action, config));
 }
 
-/** Whether this ask offers `action`: one case per conditional row. */
+/**
+ * Whether this ask offers `action`: one case per conditional row. A deny-only
+ * prompt (re-shown after a failed deny save) offers nothing that approves.
+ */
 function isOffered(action: PromptAction, config: PromptModelConfig): boolean {
+  const approves = config.restriction !== "deny-only";
   switch (action) {
     case "approveSessionBoth":
-      return config.widthLabel !== undefined;
+      return approves && config.widthLabel !== undefined;
     case "approve":
     case "approveSession":
+      return approves;
     case "deny":
     case "denyWithReason":
       return true;
     case "editPattern":
       return (config.proposal?.length ?? 0) > 0;
     case "saveRule":
-      return false;
+      return (config.proposal?.length ?? 0) > 0 && saveRows(config).length > 0;
   }
+}
+
+/**
+ * The save step's rows, in display order: allow before deny, this project
+ * before everywhere, and only the deny rows on a deny-only prompt.
+ */
+export function saveRows(config: PromptModelConfig): readonly SaveRow[] {
+  const actions: readonly SaveRow["action"][] =
+    config.restriction === "deny-only" ? ["deny"] : ["allow", "deny"];
+  return actions.flatMap((action) =>
+    (config.saveScopes ?? []).map((scope) => ({ action, scope })),
+  );
 }
 
 /** Whether `action` opens another step rather than deciding. */
@@ -122,6 +143,16 @@ export interface PromptModelConfig {
    * Absent or empty offers no edit row.
    */
   proposal?: readonly ApprovalGrant[];
+  /**
+   * Where the proposal may be saved as a rule, in order; absent or empty
+   * offers no save row. Only a local ask at this node's own prompt has any.
+   */
+  saveScopes?: readonly SaveScope[];
+  /**
+   * `"deny-only"` after a failed deny save: the prompt is shown again, and
+   * every way out of it still denies.
+   */
+  restriction?: "deny-only";
 }
 
 /** The edit step's progress through the proposal, one grant at a time. */
@@ -164,6 +195,8 @@ export interface PromptViewState {
   editedProposal?: readonly ApprovalGrant[];
   /** Set only on the edit step. */
   edit?: PromptEditState;
+  /** The highlighted row of the save step; set only there. */
+  saveHighlight?: number;
 }
 
 /** An input event the reducer understands. */
@@ -175,17 +208,16 @@ export type PromptEvent =
   | { type: "submitReason"; draft: string }
   | { type: "submitPattern"; draft: string };
 
-/** Either a re-render or a terminal decision. */
+/** A re-render, a terminal decision, or a save for the caller to carry out. */
 export type PromptOutcome =
   | { kind: "render"; state: PromptViewState }
-  | { kind: "decision"; decision: UnattributedDecision };
+  | { kind: "decision"; decision: UnattributedDecision }
+  | { kind: "save"; save: PromptSave };
 
-export function initialPromptState(
-  _config: PromptModelConfig,
-): PromptViewState {
+export function initialPromptState(config: PromptModelConfig): PromptViewState {
   return {
     step: "decision",
-    highlightedAction: "approve",
+    highlightedAction: visibleActions(config)[0] ?? "approve",
     armedAction: undefined,
     hint: "",
     reasonError: undefined,
@@ -216,6 +248,8 @@ export function reducePrompt(
       return reduceScopeStep(state, event);
     case "edit":
       return reduceEditStep(config, state, event);
+    case "save":
+      return reduceSaveStep(config, state, event);
   }
 }
 
@@ -301,7 +335,14 @@ function commit(
         edit: { index: 0, pending: currentProposal(config, state) },
       });
     case "saveRule":
-      return render(state);
+      return render({
+        ...state,
+        step: "save",
+        highlightedAction: "saveRule",
+        armedAction: undefined,
+        hint: "",
+        saveHighlight: 0,
+      });
     case "denyWithReason":
       return render({
         ...state,
@@ -433,10 +474,44 @@ function reduceEditStep(
 }
 
 /**
+ * The save step: ↑/↓ move between the rows, enter hands the highlighted row
+ * and the current proposal to the caller to save, and escape backs out.
+ */
+function reduceSaveStep(
+  config: PromptModelConfig,
+  state: PromptViewState,
+  event: PromptEvent,
+): PromptOutcome {
+  const rows = saveRows(config);
+  const highlight = state.saveHighlight ?? 0;
+  switch (event.type) {
+    case "nav": {
+      const delta = event.direction === "down" ? 1 : -1;
+      return render({
+        ...state,
+        saveHighlight: (highlight + delta + rows.length) % rows.length,
+      });
+    }
+    case "confirm": {
+      const row = rows.at(highlight);
+      if (row === undefined) return render(returnToDecision(state));
+      return {
+        kind: "save",
+        save: { ...row, grants: currentProposal(config, state) },
+      };
+    }
+    case "cancel":
+      return render(returnToDecision(state));
+    default:
+      return render(state);
+  }
+}
+
+/**
  * Back out of a follow-up step to the decision step, clearing everything the
  * step left behind: an armed key, its hint, a reason error, an edit in
- * progress, and a width the user chose on the way in, so none of them rides
- * along with a later choice.
+ * progress, a save row, and a width the user chose on the way in, so none of
+ * them rides along with a later choice.
  */
 function returnToDecision(state: PromptViewState): PromptViewState {
   return {
@@ -447,6 +522,7 @@ function returnToDecision(state: PromptViewState): PromptViewState {
     reasonError: undefined,
     grantWidth: "proven",
     edit: undefined,
+    saveHighlight: undefined,
   };
 }
 

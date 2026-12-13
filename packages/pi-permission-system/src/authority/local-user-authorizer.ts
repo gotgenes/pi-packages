@@ -17,9 +17,11 @@ import { buildUiPrompt } from "#src/service/permission-ui-prompt";
 import { provenDirectionOf } from "#src/session/approval-grant";
 import type { AskDialogAdmission } from "./ask-dialog-queue";
 import type { TerminalAuthorizer } from "./authorizer";
-import type {
-  PermissionPromptDecision,
-  RequestPermissionOptions,
+import {
+  createDeniedPermissionDecision,
+  isSaveChoice,
+  type PermissionPromptDecision,
+  type RequestPermissionOptions,
 } from "./permission-dialog";
 import type {
   PermissionPromptUi,
@@ -77,14 +79,14 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
    * admission would alert a notification consumer for a dialog that is still
    * minutes of deliberation away.
    */
-  private present(
+  private async present(
     details: PromptPermissionDetails,
   ): Promise<PermissionPromptDecision> {
     emitUiPromptEvent(this.deps.events, buildUiPrompt(details));
     const title = details.forwarding
       ? "Permission Required (Subagent)"
       : "Permission Required";
-    return this.deps.requestPermissionDecision(
+    const choice = await this.deps.requestPermissionDecision(
       {
         mode: this.deps.mode,
         ui: this.deps.ui,
@@ -99,6 +101,10 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
       details.payload,
       buildRequestOptions(details),
     );
+    // No ask is offered a save yet, so a save choice is refused, not written.
+    return isSaveChoice(choice)
+      ? { ...createDeniedPermissionDecision(), decidedBy: choice.decidedBy }
+      : choice;
   }
 }
 

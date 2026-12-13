@@ -24,21 +24,27 @@ import {
   renderPromptNotification,
 } from "#src/presentation/prompt-notification";
 import type { PromptPayload } from "#src/presentation/prompt-payload";
+import {
+  saveRowLabel,
+  saveStepHeader,
+} from "#src/presentation/rule-save-summary";
 import { AnswerWindow } from "./answer-window";
 import { collapsePastedNewlines } from "./bracketed-paste";
 import type { Decider, UserDecisionSurface } from "./decider";
 import {
-  type PermissionPromptDecision,
+  type PromptChoice,
   type RequestPermissionOptions,
   requestPermissionDecisionFromUi,
-  type UnattributedDecision,
+  type UnattributedChoice,
 } from "./permission-dialog";
 import {
+  currentProposal,
   initialPromptState,
   type PromptEvent,
   type PromptModelConfig,
   type PromptViewState,
   reducePrompt,
+  saveRows,
   visibleActions,
 } from "./permission-prompt-decision";
 
@@ -104,7 +110,7 @@ export async function requestPermissionDecision(
   title: string,
   payload: PromptPayload,
   options?: RequestPermissionOptions,
-): Promise<PermissionPromptDecision> {
+): Promise<PromptChoice> {
   const window = AnswerWindow.open(view.promptTimeoutMs);
   const surface = chooseDecisionSurface(view, title, payload, options);
   try {
@@ -124,7 +130,7 @@ export async function requestPermissionDecision(
  */
 interface DecisionSurface {
   via: UserDecisionSurface;
-  ask: (window: DialogClock) => Promise<UnattributedDecision | undefined>;
+  ask: (window: DialogClock) => Promise<UnattributedChoice | undefined>;
 }
 
 /**
@@ -163,7 +169,7 @@ function askThroughFallback(
   payload: PromptPayload,
   options: RequestPermissionOptions | undefined,
   signal: AbortSignal | undefined,
-): Promise<UnattributedDecision | undefined> {
+): Promise<UnattributedChoice | undefined> {
   // The fallback renders once and cannot re-render, so it neither paints nor
   // offers an expansion; it substitutes a nominal width for the terminal size
   // it is never told, and the host's own select wraps from there.
@@ -181,11 +187,11 @@ function askThroughFallback(
 }
 
 function attributeToHuman(
-  decision: UnattributedDecision,
+  choice: UnattributedChoice,
   via: UserDecisionSurface,
-): PermissionPromptDecision {
+): PromptChoice {
   const decidedBy: Decider = { kind: "user", via };
-  return { ...decision, decidedBy };
+  return { ...choice, decidedBy };
 }
 
 /** The width the `select`/`input` fallback renders against. */
@@ -219,16 +225,18 @@ export function presentInlinePermissionPrompt(
   payload: PromptPayload,
   options?: RequestPermissionOptions,
   clock?: DialogClock,
-): Promise<UnattributedDecision | undefined> {
+): Promise<UnattributedChoice | undefined> {
   const config: PromptModelConfig = {
     doublePressToConfirm: view.doublePressToConfirm,
     sessionLabel: options?.sessionLabel ?? DEFAULT_SESSION_LABEL,
     widthLabel: options?.sessionWidth?.label,
     sessionScope: options?.sessionScope,
     proposal: options?.proposal,
+    saveScopes: options?.saveScopes,
+    restriction: options?.restriction,
     keys: view.dialogKeys,
   };
-  return view.ui.custom<UnattributedDecision | undefined>(
+  return view.ui.custom<UnattributedChoice | undefined>(
     (tui, theme, keybindings, done) => {
       // The host's `done` is idempotent, so a human answer racing the abort
       // settles whichever arrives first.
@@ -312,7 +320,7 @@ class PermissionPromptComponent implements Component {
     private readonly budget: RenderBudget,
     private readonly handleAppAction: (data: string) => boolean,
     private readonly requestRender: () => void,
-    private readonly done: (decision: UnattributedDecision) => void,
+    private readonly done: (choice: UnattributedChoice) => void,
     private readonly clock: DialogClock | undefined,
   ) {
     this.state = initialPromptState(config);
@@ -341,6 +349,7 @@ class PermissionPromptComponent implements Component {
       }
       case "decision":
       case "scope":
+      case "save":
         return undefined;
     }
   }
@@ -390,6 +399,8 @@ class PermissionPromptComponent implements Component {
         return this.renderReason(width);
       case "scope":
         return this.renderScope();
+      case "save":
+        return this.renderSave();
       case "edit":
         return this.renderEdit(width);
     }
@@ -512,6 +523,10 @@ class PermissionPromptComponent implements Component {
     const outcome = reducePrompt(this.config, this.state, event);
     if (outcome.kind === "decision") {
       this.done(outcome.decision);
+      return;
+    }
+    if (outcome.kind === "save") {
+      this.done({ save: outcome.save });
       return;
     }
     const next = this.lineEditorFor(outcome.state);
@@ -639,6 +654,25 @@ class PermissionPromptComponent implements Component {
     lines.push("");
     lines.push(this.theme.fg("muted", "↑/↓ move · enter confirm · esc back"));
     return lines;
+  }
+
+  /** The save step: what is being saved, and one row per action and scope. */
+  private renderSave(): string[] {
+    const proposal = currentProposal(this.config, this.state);
+    const highlight = this.state.saveHighlight ?? 0;
+    return [
+      this.theme.fg("accent", this.title),
+      saveStepHeader(proposal),
+      "",
+      ...this.renderOptionRows(
+        saveRows(this.config).map((row, index) => ({
+          text: saveRowLabel(row),
+          selected: index === highlight,
+        })),
+      ),
+      "",
+      this.theme.fg("muted", "↑/↓ move · enter confirm · esc back"),
+    ];
   }
 
   /** One row per option, the selected one marked and highlighted. */

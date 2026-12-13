@@ -10,7 +10,7 @@ import {
 } from "vitest";
 import type {
   RequestPermissionOptions,
-  UnattributedDecision,
+  UnattributedChoice,
 } from "#src/authority/permission-dialog";
 import {
   type PermissionPromptUi,
@@ -54,7 +54,7 @@ type PromptFactory = (
   },
   theme: ReturnType<typeof plainTheme>,
   keybindings: { matches(data: string, action: string): boolean },
-  done: (decision: UnattributedDecision | undefined) => void,
+  done: (decision: UnattributedChoice | undefined) => void,
 ) => CapturedComponent;
 
 /** Pi's default binding for the `app.tools.expand` action. */
@@ -76,7 +76,7 @@ function makeFakeView(
     component?: CapturedComponent;
     options?: unknown;
     /** The host's `done`, as the dialog received it. */
-    done?: Mock<(decision: UnattributedDecision | undefined) => void>;
+    done?: Mock<(decision: UnattributedChoice | undefined) => void>;
   } = {};
   let toolsExpanded = false;
   const getToolsExpanded = vi.fn(() => toolsExpanded);
@@ -86,10 +86,10 @@ function makeFakeView(
   const custom = (
     factory: PromptFactory,
     options: unknown,
-  ): Promise<UnattributedDecision | undefined> => {
+  ): Promise<UnattributedChoice | undefined> => {
     captured.options = options;
-    return new Promise<UnattributedDecision | undefined>((resolve) => {
-      const done = vi.fn((decision: UnattributedDecision | undefined) => {
+    return new Promise<UnattributedChoice | undefined>((resolve) => {
+      const done = vi.fn((decision: UnattributedChoice | undefined) => {
         resolve(decision);
       });
       captured.done = done;
@@ -172,7 +172,7 @@ async function runPrompt(
   doublePressToConfirm: boolean,
   keys: string[],
   options?: RequestPermissionOptions,
-): Promise<UnattributedDecision | undefined> {
+): Promise<UnattributedChoice | undefined> {
   const { view, captured } = makeFakeView(doublePressToConfirm);
   const promise = presentInlinePermissionPrompt(
     view,
@@ -934,6 +934,64 @@ describe("presentInlinePermissionPrompt", () => {
         denialReason: "e",
       });
       expect(setToolsExpanded).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("save as a rule", () => {
+    const PROPOSAL = [{ surface: "bash", pattern: "git push *" }];
+
+    it("lists where the proposal can be saved, and hands back the chosen row", async () => {
+      const { view, captured } = makeFakeView(false);
+      const promise = presentInlinePermissionPrompt(view, "T", ASK, {
+        proposal: PROPOSAL,
+        saveScopes: ["project", "global"],
+      });
+      expect(decisionOptionKeys(captured)).toEqual([
+        "y",
+        "s",
+        "n",
+        "r",
+        "e",
+        "p",
+      ]);
+
+      captured.component?.handleInput("p");
+      expect(captured.component?.render(80)).toEqual([
+        "T",
+        'Save "git push *" as:',
+        "",
+        "▶ Allow in this project",
+        "  Allow everywhere",
+        "  Deny in this project",
+        "  Deny everywhere",
+        "",
+        "↑/↓ move · enter confirm · esc back",
+      ]);
+
+      captured.component?.handleInput(ARROW_DOWN);
+      captured.component?.handleInput(ENTER);
+      expect(await promise).toEqual({
+        save: { action: "allow", scope: "global", grants: PROPOSAL },
+      });
+    });
+
+    it("renders a row with no hotkey when a remapped decision took its letter", () => {
+      const { view, captured } = makeFakeView(false, {
+        dialogKeys: {
+          approve: "y",
+          approveSession: "s",
+          approveSessionBoth: "b",
+          deny: "p",
+          denyWithReason: "r",
+          editPattern: "e",
+        },
+      });
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+      });
+      expect(captured.component?.render(80)).toContain("  Save as a rule…");
+      expect(decisionOptionKeys(captured)).toEqual(["y", "s", "p", "r", "e"]);
     });
   });
 
