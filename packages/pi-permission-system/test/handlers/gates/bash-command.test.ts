@@ -1213,6 +1213,8 @@ describe("resolveBashCommandCheck: a rule written with an absolute path", () => 
     it.each([
       "fd -C sub -x rm sub/a",
       "fd -x rm sub/a \\; -C sub",
+      "sudo fd -x rm sub/a \\; -C sub",
+      "time fd -x rm sub/a \\; -C sub",
       "parallel --wd=sub rm sub/a ::: x",
     ])(
       "keeping a relative deny for %s, which may run its command elsewhere",
@@ -1306,17 +1308,33 @@ describe("resolveBashCommandCheck: a rule written with an absolute path", () => 
     });
   });
 
-  it("asks for a reader fd runs in another directory, as the bare reader asks", () => {
-    // `cat` is a pure reader, so the wrapper resolves by its rule; behind
-    // `-C sub` it reads `sub/b/a`, which the working directory's absolute
-    // spelling would misname.
-    const result = decide(
-      { "*": "allow", "cat *": "ask", [`cat ${cwd}/b/a`]: "allow" },
-      "fd -x cat b/a \\; -C sub",
-    );
-    expect(result.state).toBe("ask");
-    expect(result.matchedPattern).toBe("cat *");
-  });
+  it.each([
+    "fd -x cat b/a \\; -C sub",
+    "sudo fd -x cat b/a \\; -C sub",
+    "time fd -x cat b/a \\; -C sub",
+  ])(
+    "asks for a reader %s runs in another directory, as the bare reader asks",
+    (command) => {
+      // `cat` is a pure reader, so the wrapper resolves by its rule; behind
+      // `-C sub` it reads `sub/b/a`, which the working directory's absolute
+      // spelling would misname.
+      const result = decide(
+        { "*": "allow", "cat *": "ask", [`cat ${cwd}/b/a`]: "allow" },
+        command,
+      );
+      expect(result.state).toBe("ask");
+      expect(result.matchedPattern).toBe("cat *");
+    },
+  );
+
+  it.each(["time rm x \\; /etc/passwd", "timeout 5 rm x + /etc/passwd"])(
+    "denies the whole command %s runs, past a word only find or fd ends on",
+    (command) => {
+      const result = decide({ "*": "allow", "rm *passwd": "deny" }, command);
+      expect(result.state).toBe("deny");
+      expect(result.matchedPattern).toBe("rm *passwd");
+    },
+  );
 
   describe("decides an execution modifier's command in its absolute spelling", () => {
     it.each([

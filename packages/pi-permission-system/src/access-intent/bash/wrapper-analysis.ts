@@ -843,11 +843,21 @@ function tableInnerIndex(words: readonly CommandWord[], name: string): number {
 /**
  * Index of an exec wrapper's `;`/`+` terminator, or `words.length` — the
  * terminator belongs to `find`, not to the command it runs.
+ *
+ * Only a layer whose own exec flag hands it the command has one: any other
+ * wrapper runs every word after its command, so a `\;` there is the command's
+ * argument (`time rm x \; /etc/passwd`), or the terminator of an exec layer
+ * nested inside it, whose trailing words that layer reads itself.
  */
 function execTerminatorIndex(
   words: readonly CommandWord[],
   start: number,
 ): number {
+  const name = wrapperName(words);
+  const args = words.slice(1).map((word) => word.text);
+  if (name === undefined || execFlagIndex(name, args) === -1) {
+    return words.length;
+  }
   const terminator = words.findIndex(
     (word, index) =>
       index >= start && EXEC_TERMINATORS.has(word.text.replace(/^\\/, "")),

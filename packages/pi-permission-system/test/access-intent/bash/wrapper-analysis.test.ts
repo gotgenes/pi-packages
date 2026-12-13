@@ -456,6 +456,9 @@ describe("executedUnitOf", () => {
       "fd -HC sub -x rm a/b",
       "fd -x rm a/b \\; -C sub",
       "fd -X rm a/b \\; --base-directory=sub",
+      "sudo fd -x rm a/b \\; -C sub",
+      "time fd -x cat a/b \\; -C sub",
+      "timeout 5 fd -x rm a/b \\; --base-directory=sub",
     ])("is another for %s", (unit) => {
       expect(executedUnitOf(unit, words(unit))?.runsInAnotherDirectory).toBe(
         true,
@@ -476,6 +479,17 @@ describe("executedUnitOf", () => {
       expect(executedUnitOf(unit, words(unit))?.runsInAnotherDirectory).toBe(
         false,
       );
+    });
+  });
+
+  describe("a terminator only an exec flag ends", () => {
+    it.each([
+      ["time rm x \\; /etc/passwd", "rm x \\; /etc/passwd"],
+      ["timeout 5 rm x + /etc/passwd", "rm x + /etc/passwd"],
+      ["sudo fd -x rm a/b \\; -C sub", "rm a/b"],
+      ["find . -exec rm {} \\; -print", "rm {}"],
+    ])("names what %s runs as %s", (unit, expected) => {
+      expect(executedUnitOf(unit, words(unit))?.text).toBe(expected);
     });
   });
 
