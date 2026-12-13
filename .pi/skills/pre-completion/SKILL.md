@@ -71,7 +71,7 @@ If substantive commits land afterward — not just the stage-notes commit — re
 
 Proceed to "Summarize."
 Include the verdict and WARN findings in the stage notes under a "Reviewer warnings" line.
-The user can decide whether to address warnings before running `/ship`.
+With a finding open, end the stage by asking the operator (`ask_user`) how to resolve each one, not by naming `/ship` or `/sync-worktree`; name the next command only once every finding is fixed or accepted.
 Record each WARN finding as open in the stage notes; the operator settles it, not the implementing session.
 When putting a finding to the operator, recommend fixing it if the fix is a single commit; recommending to keep it requires naming the cost.
 

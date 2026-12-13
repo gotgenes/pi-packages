@@ -2,6 +2,7 @@
 name: edit-tool
 description: |
   Load before a multi-entry `Edit` batch, a scripted bulk substitution or symbol rename,
+  writing source through a shell heredoc or script instead of `Edit`/`Write`,
   wrapping or inserting a block in a source file, or swapping a file against a git ref.
 ---
 

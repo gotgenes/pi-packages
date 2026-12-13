@@ -76,3 +76,63 @@ The plan's marker is `**Release:** ship independently`, and every changed file i
 - The delta re-review returned PASS.
   It confirmed the measurement from Vitest 5.1.1's source (`JsonReporter` ignores `unhandledErrors`) and left one optional nit: the last fallback says "stderr is empty" when only its first line is.
 - Restart Pi before using `mutate`: the root session that runs `/ship` won't have it loaded.
+
+## Stage: Final Retrospective (2026-12-13T03:40:01Z)
+
+### Session summary
+
+The issue ran through four stages in two processes.
+The peer session in the `issue-1159` worktree did planning, TDD, and sync, and the root session ran `/ship` and this retro.
+The project-local `mutate` tool (`.pi/extensions/mutate.ts` over `scripts/mutate/mutation.mjs`) landed on `main` with CI green, and `/tdd-plan` step 3 now uses it.
+#1159 is closed, and nothing was released because every changed file is outside `packages/`.
+
+### Observations
+
+#### What went well
+
+- Planning read the compiled Pi 1.10.0 `agent-loop.js` and overturned the issue's own caveat.
+  `executionMode: "sequential"` serializes the whole tool batch, so the tool removes the batched-`Edit` race instead of only shrinking it.
+  That changed both the design and the `/tdd-plan` rewrite ("an `Edit` beside one no longer races").
+- Measurement beat the reviewer's suggestion at sync.
+  The reviewer proposed a stderr fallback for an empty `errored` reason.
+  A throwaway Vitest run showed that a file throwing after its tests pass exits 1 with **empty** stderr, so the fix ends in an exit-code sentence, and the delta reviewer confirmed it from Vitest's source.
+- The `/ship` worktree lane ran end to end with no friction: the fast-forward prediction, the post-merge gates, CI, the close comment, and the teardown.
+
+#### What caused friction
+
+- `preference`: the TDD stage ended with "Next step: `/sync-worktree 1159`" while both reviewer WARN findings were still open.
+  The `pre-completion` skill's WARN path says "The user can decide whether to address warnings before running `/ship`", and the `/tdd-plan` template's last line names `/ship` / `/sync-worktree` unconditionally, so the session followed what was written.
+  Operator-caught, via `/retro-note`.
+  Impact: an interrupting note and no rework, since `/sync-worktree` step 1.4 settled the findings before the rebase anyway.
+- `rule-unloaded`: the peer wrote source and test code through about 25 `python3 - <<EOF` / `cat > … <<'EOF'` heredocs instead of `Edit`/`Write`, so `pi-autoformat` never formatted them.
+  The pre-commit Biome hook then rewrote the staged files and rejected the first commit attempt of Steps 3, 4, and 5.
+  The rule ("It fires on `Edit`/`Write` only … append source with `Write`/`Edit` too") is in the `edit-tool` skill.
+  The session never read that skill, or `shell-traps`, although both triggers (a scripted substitution or block insertion, and a bash call with a heredoc) matched.
+  Self-identified: from Step 6 on, the agent ran `pnpm exec biome check --write` before `git add`.
+  Impact: three rejected commits, each re-staged and re-committed; no rework.
+- `rule-ignored` (mechanism fired): at sync, the first `ask_user` on the WARN findings was blocked by `.pi/extensions/ask-user-text-first.ts` for having no visible text.
+  The agent re-posted the briefing with a plain-text numbered option list, and the operator answered "1".
+  This repeats `packages/pi-subagents/docs/retro/1179-child-project-trust.md`, and the mechanism already catches it.
+  Impact: one blocked call.
+
+#### What the operator steered
+
+- `steer:choice`: "Instead of recommending `/ship` or `/sync-worktree` when there are outstanding pre-completion reviewer warnings, begin asking how to resolve them.
+  Only recommend those next steps once those recommendations/warnings have been addressed.", after the TDD summary recommended `/sync-worktree` with two WARN findings open.
+  The operator's words make it general ("when there are outstanding … warnings").
+  A related earlier choice: `packages/pi-subagents/docs/retro/1179-child-project-trust.md` made the implementing session record each WARN as open and recommend fixing a single-commit one; it did not govern the stage's closing recommendation.
+- Every gate otherwise took the recommended option: the planning gate's B (`scripts/` core plus a `.pi` shell) and structured Vitest arguments, and the sync gate's "Fix both".
+
+### Diagnostic details
+
+- **Model-performance correlation:** every main-session turn in both processes ran on `anthropic/claude-opus-5-5`.
+  The three subagents (`tidy-first-assessor`, two `pre-completion-reviewer` runs) did judgment-heavy review, so there is no mismatch.
+- **Feedback-loop gap analysis:** the TDD stage ran `vitest run test/mutate` after every Red and Green, a mutation battery before every commit, and `fallow dead-code` mid-stage after a new module.
+  The full `check`/`lint`/`test`/`fallow` set ran at the start and the end; nothing waited until the end that should have run earlier.
+
+### Changes made
+
+1. `.pi/skills/pre-completion/SKILL.md`: in `### Overall: WARN`, a stage with a finding open ends by asking the operator how to resolve it, not by naming `/ship` or `/sync-worktree`.
+   This lands the operator's general `steer:choice` from the User Note.
+2. `.pi/prompts/tdd-plan.md` and `.pi/prompts/build-plan.md`: the closing next-step line is conditional on every reviewer WARN being settled.
+3. `.pi/skills/edit-tool/SKILL.md` `description` and the `AGENTS.md` Index row: the trigger now names writing source through a shell heredoc or script instead of `Edit`/`Write`.

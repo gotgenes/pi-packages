@@ -122,28 +122,28 @@ A rule whose incident has not recurred in any retro since 2026-07-20 is a delete
 
 Before you do the thing in the left column, load the skill in the right one.
 
-| Before you…                                                                                          | Load                     |
-| ---------------------------------------------------------------------------------------------------- | ------------------------ |
-| touch code, tests, or docs in `packages/<pkg>/`                                                      | `package-<pkg>`          |
-| write, refactor, or review TypeScript, or design around a Pi SDK internal                            | `code-design`            |
-| add a parameter to a shared interface or rewire layers                                               | `design-review`          |
-| write or debug a test, or sequence TDD steps                                                         | `testing`                |
-| write or edit markdown, an architecture doc, or a plan/retro                                         | `markdown-conventions`   |
-| author or review a Mermaid diagram                                                                   | `mermaid`                |
-| explore unfamiliar code                                                                              | `colgrep`                |
-| `git commit`, `--amend`, `rebase`, `reset`, or a `gh` command that mutates state                     | `git-workflow`           |
-| compose a bash call with a pipeline, loop, heredoc, in-place edit, or `gh … --body`                  | `shell-traps`            |
-| run a multi-entry `Edit`, a scripted substitution, or a block insertion                              | `edit-tool`              |
-| call `ask_user`                                                                                      | `clarification-gates`    |
-| cite a plan, ADR, roadmap step, triage verdict, PR status, or third-party report                     | `reading-artifacts`      |
-| build a reproduction, spike, or probe whose result becomes design input                              | `reproduction`           |
-| dispatch a subagent, edit `.pi/agents/*.md`, or read a subagent's report                             | `delegation`             |
-| dispatch a release, publish a package for the first time, add a package, or edit a `files` allowlist | `releasing`              |
-| `/worktree`, `/sync-worktree`, or a worktree-lane `/ship`                                            | `worktrees`              |
-| run or read `fallow`                                                                                 | `fallow`                 |
-| plan an improvement round or edit a roadmap                                                          | `improvement-discovery`  |
-| decide when an extension flushes, notifies, or intercepts                                            | `pi-extension-lifecycle` |
-| assess a new Pi release or diagnose a Pi version regression                                          | `upstream-watch`         |
-| finish `/tdd-plan` or `/build-plan`                                                                  | `pre-completion`         |
-| file a GitHub issue                                                                                  | `roadmap-fit`            |
-| settle a design in `/plan-issue`, before writing the plan                                            | `tidy-first`             |
+| Before you…                                                                                                 | Load                     |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------ |
+| touch code, tests, or docs in `packages/<pkg>/`                                                             | `package-<pkg>`          |
+| write, refactor, or review TypeScript, or design around a Pi SDK internal                                   | `code-design`            |
+| add a parameter to a shared interface or rewire layers                                                      | `design-review`          |
+| write or debug a test, or sequence TDD steps                                                                | `testing`                |
+| write or edit markdown, an architecture doc, or a plan/retro                                                | `markdown-conventions`   |
+| author or review a Mermaid diagram                                                                          | `mermaid`                |
+| explore unfamiliar code                                                                                     | `colgrep`                |
+| `git commit`, `--amend`, `rebase`, `reset`, or a `gh` command that mutates state                            | `git-workflow`           |
+| compose a bash call with a pipeline, loop, heredoc, in-place edit, or `gh … --body`                         | `shell-traps`            |
+| run a multi-entry `Edit`, a scripted substitution, a block insertion, or write source from a heredoc/script | `edit-tool`              |
+| call `ask_user`                                                                                             | `clarification-gates`    |
+| cite a plan, ADR, roadmap step, triage verdict, PR status, or third-party report                            | `reading-artifacts`      |
+| build a reproduction, spike, or probe whose result becomes design input                                     | `reproduction`           |
+| dispatch a subagent, edit `.pi/agents/*.md`, or read a subagent's report                                    | `delegation`             |
+| dispatch a release, publish a package for the first time, add a package, or edit a `files` allowlist        | `releasing`              |
+| `/worktree`, `/sync-worktree`, or a worktree-lane `/ship`                                                   | `worktrees`              |
+| run or read `fallow`                                                                                        | `fallow`                 |
+| plan an improvement round or edit a roadmap                                                                 | `improvement-discovery`  |
+| decide when an extension flushes, notifies, or intercepts                                                   | `pi-extension-lifecycle` |
+| assess a new Pi release or diagnose a Pi version regression                                                 | `upstream-watch`         |
+| finish `/tdd-plan` or `/build-plan`                                                                         | `pre-completion`         |
+| file a GitHub issue                                                                                         | `roadmap-fit`            |
+| settle a design in `/plan-issue`, before writing the plan                                                   | `tidy-first`             |
