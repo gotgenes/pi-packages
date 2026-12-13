@@ -265,6 +265,44 @@ describe("classifyRun", () => {
       });
     });
 
+    describe("when the exit is non-zero but no test or suite failed", () => {
+      // Measured: an error thrown after every test passed exits 1 with a
+      // passing report and, under the JSON reporter, nothing on stderr.
+      const reportText = report({
+        passed: 2,
+        failed: 0,
+        testResults: [{ status: "passed", message: "", assertionResults: [] }],
+      });
+
+      it("gives stderr's first line", () => {
+        expect(
+          classifyRun({
+            code: 1,
+            killed: false,
+            stderr: "Error: boom after pass\n    at a.test.mjs:2:3\n",
+            reportText,
+          }),
+        ).toEqual({
+          verdict: "errored",
+          testsRun: 0,
+          failedTests: [],
+          detail: "Error: boom after pass",
+        });
+      });
+
+      it("names the exit code when stderr is empty", () => {
+        expect(
+          classifyRun({ code: 1, killed: false, stderr: "", reportText }),
+        ).toEqual({
+          verdict: "errored",
+          testsRun: 0,
+          failedTests: [],
+          detail:
+            "exit code 1, but no test or suite failed and stderr is empty",
+        });
+      });
+    });
+
     it("when the run was terminated", () => {
       const reportText = report({ passed: 4, failed: 0 });
       expect(

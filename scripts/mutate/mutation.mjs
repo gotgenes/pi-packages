@@ -116,7 +116,11 @@ export function classifyRun({ code, killed, stderr, reportText }) {
     const suite = report.testResults.find(
       (result) => result.status === "failed",
     );
-    return errored(firstLine(stripVTControlCharacters(suite?.message ?? "")));
+    return errored(
+      firstLine(stripVTControlCharacters(suite?.message ?? "")) ||
+        firstLine(stderr) ||
+        `exit code ${code}, but no test or suite failed and stderr is empty`,
+    );
   }
   if (report.numPassedTests === 0) {
     return { verdict: "no-tests", testsRun, failedTests: [] };
