@@ -610,7 +610,7 @@ function makeCommandUnit(
   } = {},
 ): BashCommand {
   const { text, words } = readCommandUnit(node, scope);
-  const executedUnit = executedUnitOf(text, words) ?? undefined;
+  const executedUnit = executedUnitOf(text, words)?.text;
   return makeUnit(text, scope, {
     spellings: spellingsOf(text, words, scope.words),
     wrapperKind: classifyWrapperWords(words),

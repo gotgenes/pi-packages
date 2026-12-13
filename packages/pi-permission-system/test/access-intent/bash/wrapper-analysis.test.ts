@@ -225,7 +225,7 @@ describe("inlineShellPayloadIndex", () => {
 describe("executedUnitOf", () => {
   /** Extract from a unit spelled as plain whitespace-separated words. */
   function executedUnit(unitText: string): string | null {
-    return executedUnitOf(unitText, words(unitText));
+    return executedUnitOf(unitText, words(unitText))?.text ?? null;
   }
 
   describe("opaque payloads", () => {
@@ -417,6 +417,27 @@ describe("executedUnitOf", () => {
       expect(executedUnitOf("", [])).toBeNull();
     });
   });
+
+  describe("the words of the command it runs", () => {
+    it("rebases a peeled command's words onto its text", () => {
+      const unit = "sudo -u root rm a/b";
+      expect(executedUnitOf(unit, words(unit))).toEqual({
+        text: "rm a/b",
+        words: [
+          { ...argWordOf("rm"), text: "rm", offset: 0 },
+          { ...argWordOf("a/b"), text: "a/b", offset: 3 },
+        ],
+      });
+    });
+
+    it("gives an inline shell's payload none", () => {
+      const unit = "bash -c 'rm a/b'";
+      expect(executedUnitOf(unit, words(unit))).toEqual({
+        text: "rm a/b",
+        words: [],
+      });
+    });
+  });
 });
 
 describe("floorExemptionOf", () => {
@@ -494,7 +515,7 @@ describe("floorExemptionOf", () => {
 
     it("still names the payload for display", () => {
       const unit = "xargs -I{} sh -c 'grep -l x {}'";
-      expect(executedUnitOf(unit, words(unit))).toBe("grep -l x {}");
+      expect(executedUnitOf(unit, words(unit))?.text).toBe("grep -l x {}");
       expect(isTransparent(unit)).toBe(false);
     });
   });
@@ -805,7 +826,7 @@ describe("floorExemptionOf", () => {
         "xargs --version cat x",
       ])("names cat x past the flag in %s", (unit) => {
         expect(isTransparent(unit)).toBe(true);
-        expect(executedUnitOf(unit, words(unit))).toBe("cat x");
+        expect(executedUnitOf(unit, words(unit))?.text).toBe("cat x");
       });
 
       it.each([

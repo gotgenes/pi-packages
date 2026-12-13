@@ -143,14 +143,32 @@ function directPayloadIndex(words: readonly CommandWord[]): number {
  *
  * Nested wrappers unwrap to the innermost command (`sudo timeout 5 xargs grep
  * foo` → `grep foo`), bounded by {@link MAX_UNWRAP_DEPTH}.
+ *
+ * A peeled command comes with its words, rebased onto its text, so a caller
+ * can read what each word of the command that runs was resolved to; an inline
+ * shell's payload is one word of the unit, unparsed, and comes with none.
  */
 export function executedUnitOf(
   unitText: string,
   words: readonly CommandWord[],
-): string | null {
+): ExecutedUnit | null {
   const unwrapped = unwrapIndirection(words, unitText);
-  const text = unwrapped.kind === "opaque" ? unwrapped.payload : unwrapped.text;
-  return nothingNew(text, unitText);
+  if (unwrapped.kind === "opaque") {
+    const payload = nothingNew(unwrapped.payload, unitText);
+    return payload === null ? null : { text: payload, words: [] };
+  }
+  const text = nothingNew(unwrapped.text, unitText);
+  return text === null ? null : { text, words: unwrapped.words };
+}
+
+/** The command a wrapper unit runs, and the words it is made of. */
+export interface ExecutedUnit {
+  readonly text: string;
+  /**
+   * The command's words, each offset rebased onto {@link text}; empty for an
+   * inline shell's payload, whose words were never parsed.
+   */
+  readonly words: readonly CommandWord[];
 }
 
 /**
