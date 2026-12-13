@@ -56,3 +56,23 @@ Root tests went from 297 to 331 (+34), and every named killing mutation killed e
 When pre-completion reviewer warnings are outstanding, do not recommend `/ship` or `/sync-worktree`; first ask the operator how to resolve them.
 Recommend those next steps only once the warnings have been addressed.
 The TDD stage's summary for this issue recommended `/sync-worktree` with both WARN findings still open.
+
+## Stage: Sync (worktree) (2026-12-13T01:48:40Z)
+
+### Session summary
+
+`pnpm run lint` and `pnpm fallow dead-code` passed before the rebase.
+The plan's marker is `**Release:** ship independently`, and every changed file is outside `packages/`, so nothing is released; there are no follow-ups.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1159--/2026-12-12T23-53-28-778Z_01a26cad-07c9-7392-b729-69fe799fa099.jsonl`; read it with `read_session_file({ path: "<path>" })`.
+
+### Observations
+
+- The operator chose to fix both open WARN findings before the sync.
+  - `test(scripts): pin a throwing restore write as restored: false` closes finding 1; deleting `restore()`'s `try/catch` kills the new test.
+  - `fix(scripts): give an errored mutation run a reason when no test or suite failed` closes finding 2.
+    It departs from the reviewer's stderr-only suggestion because of a measurement: a Vitest file throwing after its tests pass exits 1 with a passing JSON report and **empty** stderr.
+    So the fallback chain ends in an exit-code sentence.
+- The delta re-review returned PASS.
+  It confirmed the measurement from Vitest 5.1.1's source (`JsonReporter` ignores `unhandledErrors`) and left one optional nit: the last fallback says "stderr is empty" when only its first line is.
+- Restart Pi before using `mutate`: the root session that runs `/ship` won't have it loaded.
