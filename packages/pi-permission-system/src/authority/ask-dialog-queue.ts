@@ -18,8 +18,13 @@ export interface AskDialogRelease {
  * out of its dependency type.
  */
 export interface AskDialogAdmission {
+  /**
+   * `present` receives a signal that aborts if the ask is released while it
+   * runs, so a presentation with an effect beyond its answer (a save) can
+   * check it before acting on a human's late answer.
+   */
   run<T>(
-    present: () => Promise<T>,
+    present: (released: AbortSignal) => Promise<T>,
     released: (reason: string) => T,
   ): Promise<T>;
 }
@@ -62,7 +67,7 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
    * that decides and the queue does not know what it is presenting.
    */
   run<T>(
-    present: () => Promise<T>,
+    present: (released: AbortSignal) => Promise<T>,
     released: (reason: string) => T,
   ): Promise<T> {
     const ask = new AdmittedAsk(released);
@@ -75,7 +80,7 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
         return;
       }
       try {
-        ask.settle(await present());
+        ask.settle(await present(ask.releaseSignal));
       } catch (error) {
         ask.fail(error);
       } finally {
@@ -115,6 +120,7 @@ export class AskDialogQueue implements AskDialogAdmission, AskDialogRelease {
 class AdmittedAsk<T> {
   readonly decision: Promise<T>;
   private settled = false;
+  private readonly releasing = new AbortController();
   private readonly resolve: (value: T) => void;
   private readonly reject: (error: unknown) => void;
 
@@ -129,6 +135,11 @@ class AdmittedAsk<T> {
     return this.settled;
   }
 
+  /** Aborts once this ask is released. */
+  get releaseSignal(): AbortSignal {
+    return this.releasing.signal;
+  }
+
   settle(value: T): void {
     this.settled = true;
     this.resolve(value);
@@ -140,6 +151,7 @@ class AdmittedAsk<T> {
   }
 
   release(reason: string): void {
+    this.releasing.abort();
     this.settle(this.released(reason));
   }
 }

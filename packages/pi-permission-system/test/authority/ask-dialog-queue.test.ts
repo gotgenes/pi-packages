@@ -193,4 +193,53 @@ describe("AskDialogQueue", () => {
       );
     });
   });
+
+  describe("the release signal a presentation receives", () => {
+    /** Run one presentation, capturing the signal it was handed. */
+    function runCapturing(): {
+      signal: () => AbortSignal | undefined;
+      settle: () => void;
+    } {
+      let received: AbortSignal | undefined;
+      const { promise, resolve } = Promise.withResolvers<string>();
+      void queue.run((signal) => {
+        received = signal;
+        return promise;
+      }, released);
+      return {
+        signal: () => received,
+        settle: () => {
+          resolve("done");
+        },
+      };
+    }
+
+    it("is live while the presentation runs", async () => {
+      const run = runCapturing();
+      await settleMicrotasks();
+      expect(run.signal()?.aborted).toBe(false);
+      run.settle();
+    });
+
+    it("aborts when the ask is released mid-presentation", async () => {
+      const run = runCapturing();
+      await settleMicrotasks();
+
+      queue.releaseAll("the session ended");
+
+      expect(run.signal()?.aborted).toBe(true);
+    });
+
+    it("is live for a presentation admitted after a release", async () => {
+      runCapturing();
+      await settleMicrotasks();
+      queue.releaseAll("the session ended");
+
+      const later = runCapturing();
+      await settleMicrotasks();
+
+      expect(later.signal()?.aborted).toBe(false);
+      later.settle();
+    });
+  });
 });
