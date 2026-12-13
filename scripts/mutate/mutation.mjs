@@ -9,6 +9,7 @@
 // contains it one at a time; that guarantee lives in Pi's agent loop
 // (`executeToolCalls`), not here.
 
+import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 /**
@@ -153,6 +154,113 @@ function failedTests(report) {
  */
 function firstLine(text) {
   return text.split("\n")[0];
+}
+
+/**
+ * @typedef {{ path: string, find: string, replace: string, pkg?: string, testPath: string, testName?: string }} MutationRequest
+ * @typedef {{ readFile: (path: string) => Buffer, writeFile: (path: string, data: string | Buffer) => void }} Io
+ * @typedef {(command: string, args: string[], options: { cwd: string }) => Promise<{ code: number, killed: boolean, stderr: string }>} Exec
+ * @typedef {{ outcome: "refused", path: string, reason: string, matches?: number }
+ *   | ({ outcome: "ran", path: string, restored: boolean } & Classification)} MutationResult
+ */
+
+/**
+ * Apply one mutation, run its tests, and restore the file's original bytes.
+ *
+ * A refusal writes nothing and runs nothing. Once the mutated text is
+ * written, the original is written back in `finally` and read again to
+ * verify it, whatever the run did; a restore that does not verify is
+ * reported as `restored: false`, never thrown.
+ *
+ * @param {MutationRequest} request
+ * @param {{ cwd: string, reportFile: string, io: Io, exec: Exec }} deps
+ * @returns {Promise<MutationResult>}
+ */
+export async function runMutation(request, { cwd, reportFile, io, exec }) {
+  const refuse = (reason, extra = {}) => ({
+    outcome: "refused",
+    path: request.path,
+    ...extra,
+    reason,
+  });
+  const target = path.resolve(cwd, request.path);
+  const relative = path.relative(cwd, target);
+  if (
+    relative === "" ||
+    relative.startsWith("..") ||
+    path.isAbsolute(relative)
+  ) {
+    return refuse(`path escapes the repo root: ${request.path}`);
+  }
+  let original;
+  try {
+    original = io.readFile(target);
+  } catch (error) {
+    return refuse(`cannot read ${request.path}: ${messageOf(error)}`);
+  }
+  const located = locateMutation(
+    original.toString("utf8"),
+    request.find,
+    request.replace,
+  );
+  if (located.kind === "refused") {
+    return refuse(located.reason, { matches: located.matches });
+  }
+
+  const { command, args } = vitestInvocation({ ...request, reportFile });
+  let classification;
+  let restored;
+  try {
+    io.writeFile(target, located.mutated);
+    const run = await exec(command, args, { cwd });
+    classification = classifyRun({
+      ...run,
+      reportText: readReport(io, reportFile),
+    });
+  } catch (error) {
+    classification = errored(`test run failed: ${messageOf(error)}`);
+  } finally {
+    restored = restore(io, target, original);
+  }
+  return { outcome: "ran", path: request.path, restored, ...classification };
+}
+
+/**
+ * @param {Io} io
+ * @param {string} reportFile
+ * @returns {string | undefined}
+ */
+function readReport(io, reportFile) {
+  try {
+    return io.readFile(reportFile).toString("utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Write the original bytes back and confirm they landed.
+ *
+ * @param {Io} io
+ * @param {string} target
+ * @param {Buffer} original
+ * @returns {boolean}
+ */
+function restore(io, target, original) {
+  try {
+    io.writeFile(target, original);
+    return io.readFile(target).equals(original);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {unknown} error
+ * @returns {string}
+ */
+function messageOf(error) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**

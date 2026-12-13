@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   classifyRun,
   locateMutation,
+  runMutation,
   vitestInvocation,
 } from "../../scripts/mutate/mutation.mjs";
+import { memoryIo } from "../helpers/memory-io.mjs";
 
 describe("locateMutation", () => {
   describe("a find that occurs exactly once", () => {
@@ -287,6 +289,228 @@ describe("classifyRun", () => {
         testsRun: 0,
         failedTests: [],
         detail: "unreadable Vitest report",
+      });
+    });
+  });
+});
+
+describe("runMutation", () => {
+  const TARGET = "/repo/src/a.ts";
+  const ORIGINAL = Buffer.from("const a = 1;\n", "utf8");
+  const REPORT_FILE = "/tmp/mutate-x/report.json";
+  const KILLED_REPORT = JSON.stringify({
+    numPassedTests: 0,
+    numFailedTests: 1,
+    numPendingTests: 0,
+    testResults: [
+      {
+        status: "failed",
+        message: "",
+        assertionResults: [
+          {
+            ancestorTitles: ["a"],
+            title: "is 1",
+            status: "failed",
+            failureMessages: ["AssertionError: expected 2 to be 1"],
+          },
+        ],
+      },
+    ],
+  });
+
+  /** @param {Record<string, unknown>} overrides */
+  function request(overrides = {}) {
+    return {
+      path: "src/a.ts",
+      find: "1",
+      replace: "2",
+      pkg: "pi-nocd",
+      testPath: "test/a.test.ts",
+      ...overrides,
+    };
+  }
+
+  describe("refusals write nothing and run nothing", () => {
+    it.each([
+      [
+        "a path above the repo root",
+        { path: "../outside.ts" },
+        "path escapes the repo root: ../outside.ts",
+      ],
+      [
+        "an absolute path outside the repo root",
+        { path: "/elsewhere/a.ts" },
+        "path escapes the repo root: /elsewhere/a.ts",
+      ],
+      [
+        "a file that cannot be read",
+        { path: "src/missing.ts" },
+        "cannot read src/missing.ts: ENOENT: no such file or directory, open '/repo/src/missing.ts'",
+      ],
+    ])("refuses %s", async (_label, overrides, reason) => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const exec = vi.fn();
+      await expect(
+        runMutation(request(overrides), {
+          cwd: "/repo",
+          reportFile: REPORT_FILE,
+          io,
+          exec,
+        }),
+      ).resolves.toEqual({ outcome: "refused", path: overrides.path, reason });
+      expect(io.writes).toEqual([]);
+      expect(exec).not.toHaveBeenCalled();
+    });
+
+    it("refuses a find that does not occur exactly once", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const exec = vi.fn();
+      await expect(
+        runMutation(request({ find: "9" }), {
+          cwd: "/repo",
+          reportFile: REPORT_FILE,
+          io,
+          exec,
+        }),
+      ).resolves.toEqual({
+        outcome: "refused",
+        path: "src/a.ts",
+        matches: 0,
+        reason: "find occurs 0 times; it must occur exactly once",
+      });
+      expect(io.writes).toEqual([]);
+      expect(exec).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a located mutation", () => {
+    it("runs the tests against the mutated file, then restores the original bytes", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      /** @type {string | undefined} */
+      let onDiskDuringRun;
+      const exec = vi.fn(async () => {
+        onDiskDuringRun = io.files[TARGET].toString("utf8");
+        io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
+        return { code: 1, killed: false, stderr: "" };
+      });
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(exec).toHaveBeenCalledWith(
+        "pnpm",
+        [
+          "--filter",
+          "@gotgenes/pi-nocd",
+          "exec",
+          "vitest",
+          "run",
+          "test/a.test.ts",
+          "--reporter=json",
+          `--outputFile.json=${REPORT_FILE}`,
+        ],
+        { cwd: "/repo" },
+      );
+      expect(onDiskDuringRun).toBe("const a = 2;\n");
+      expect(io.files[TARGET].equals(ORIGINAL)).toBe(true);
+      expect(io.writes).toEqual([TARGET, TARGET]);
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: true,
+        verdict: "killed",
+        testsRun: 1,
+        failedTests: [
+          { name: "a > is 1", message: "AssertionError: expected 2 to be 1" },
+        ],
+      });
+    });
+
+    it("restores the file when the test run fails to start", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const exec = vi.fn(async () => {
+        throw new Error("spawn pnpm ENOENT");
+      });
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(io.files[TARGET].equals(ORIGINAL)).toBe(true);
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: true,
+        verdict: "errored",
+        testsRun: 0,
+        failedTests: [],
+        detail: "test run failed: spawn pnpm ENOENT",
+      });
+    });
+
+    it("reports a restore that does not leave the original bytes", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const writeFile = io.writeFile;
+      let calls = 0;
+      io.writeFile = (path, data) => {
+        calls += 1;
+        writeFile(path, calls === 1 ? data : "corrupted");
+      };
+      const exec = vi.fn(async () => {
+        io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
+        return { code: 1, killed: false, stderr: "" };
+      });
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(io.files[TARGET].toString("utf8")).toBe("corrupted");
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: false,
+        verdict: "killed",
+        testsRun: 1,
+        failedTests: [
+          { name: "a > is 1", message: "AssertionError: expected 2 to be 1" },
+        ],
+      });
+    });
+
+    it("reports errored when the run wrote no report", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const exec = vi.fn(async () => ({
+        code: 0,
+        killed: false,
+        stderr: 'No projects matched the filters in "/repo"\n',
+      }));
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: true,
+        verdict: "errored",
+        testsRun: 0,
+        failedTests: [],
+        detail: 'no Vitest report: No projects matched the filters in "/repo"',
       });
     });
   });
