@@ -1280,17 +1280,23 @@ describe("resolveBashCommandCheck: a rule written with an absolute path", () => 
       expect(floored.matchedPattern).toBe("<indirection-bash-wrapper>");
     });
 
-    // A wrapper's arguments are collected as plain arguments, so the pattern
-    // of a pattern-first command behind it is spelled as a path, where the
-    // bare command's own collector skips it (#1186).
-    it.fails("matching a pattern-first command's pattern as typed, as the bare command does", () => {
+    describe("matching a pattern-first command's pattern as typed", () => {
       const patterned = {
         "*": "allow",
         "sed s/a/*": "deny",
         [`sed ${cwd}/*`]: "allow",
       } as const;
-      expect(decide(patterned, "sed s/a/b/ f").state).toBe("deny");
-      expect(decide(patterned, "time sed s/a/b/ f").state).toBe("deny");
+
+      it("for the bare command, whose collector skips the pattern", () => {
+        expect(decide(patterned, "sed s/a/b/ f").state).toBe("deny");
+      });
+
+      // A wrapper's arguments are collected as plain arguments, so the
+      // pattern of a pattern-first command behind it is spelled as a path
+      // (#1186).
+      it.fails("behind a wrapper, as for the bare command", () => {
+        expect(decide(patterned, "time sed s/a/b/ f").state).toBe("deny");
+      });
     });
 
     it("but not inside an inline shell's payload, whose words are unresolved", () => {
