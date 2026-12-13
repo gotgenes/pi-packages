@@ -609,13 +609,10 @@ function makeCommandUnit(
     readonly executedCommandEnumerated?: true;
   } = {},
 ): BashCommand {
-  const { text, words, argumentSpelling } = readCommandUnit(node, scope);
+  const { text, words } = readCommandUnit(node, scope);
   const executedUnit = executedUnitOf(text, words) ?? undefined;
   return makeUnit(text, scope, {
-    spellings: distinctSpellings(text, [
-      scope.words.spellHomeAtStart(text),
-      argumentSpelling,
-    ]),
+    spellings: spellingsOf(text, words, scope.words),
     wrapperKind: classifyWrapperWords(words),
     executedUnit,
     floorExemption:
@@ -701,43 +698,75 @@ function redirectedScope(node: TSNode, scope: UnitScope): UnitScope {
  * redirect sat between two words, one space joins them instead.
  * A pure assignment (`FOO=bar`, no `command_name`) runs no command, has no
  * words, and keeps its whole text.
+ *
+ * Each non-computed word the `ArgumentSpeller` answers for carries that
+ * absolute spelling, so the unit's argument spelling — and any later spelling
+ * of a slice of its words — is derived from the words alone.
  */
 function readCommandUnit(
   node: TSNode,
   scope: UnitScope,
-): {
-  text: string;
-  words: CommandWord[];
-  argumentSpelling?: string;
-} {
+): { text: string; words: CommandWord[] } {
   const nodes = commandWordNodes(node);
   if (nodes.length === 0) return { text: node.text, words: [] };
 
   const redirects = hostedRedirects(node);
   const words: CommandWord[] = [];
   let text = "";
-  let spelled = "";
-  let respelled = false;
   let previous: TSNode | undefined;
   for (const word of nodes) {
-    if (previous) {
-      const gap = gapBetween(node, previous, word, redirects);
-      text += gap;
-      spelled += gap;
-    }
+    if (previous) text += gapBetween(node, previous, word, redirects);
     const argWord = scope.words.argWord(word);
-    words.push({ ...argWord, text: word.text, offset: text.length });
-    text += word.text;
-    const spelling = argWord.computed
+    const absoluteSpelling = argWord.computed
       ? undefined
       : scope.speller?.absoluteSpellingOf(word);
-    respelled ||= spelling !== undefined;
-    spelled += spelling ?? word.text;
+    const commandWord = { ...argWord, text: word.text, offset: text.length };
+    words.push(
+      absoluteSpelling === undefined
+        ? commandWord
+        : { ...commandWord, absoluteSpelling },
+    );
+    text += word.text;
     previous = word;
   }
-  return respelled
-    ? { text, words, argumentSpelling: spelled }
-    : { text, words };
+  return { text, words };
+}
+
+/**
+ * The other spellings of `text` the shell runs identically: its home-expanded
+ * form, asked of the program's `WordReader`, and its argument spelling, each
+ * once, or `undefined` when neither differs from `text`.
+ */
+function spellingsOf(
+  text: string,
+  words: readonly CommandWord[],
+  reader: WordReader,
+): readonly string[] | undefined {
+  return distinctSpellings(text, [
+    reader.spellHomeAtStart(text),
+    argumentSpellingOf(text, words),
+  ]);
+}
+
+/**
+ * `text` with each spelled word's span replaced by its absolute spelling, or
+ * `undefined` when no word is spelled. Every word's `offset` indexes `text`.
+ */
+function argumentSpellingOf(
+  text: string,
+  words: readonly CommandWord[],
+): string | undefined {
+  const spelledWords = words.filter(
+    (word) => word.absoluteSpelling !== undefined,
+  );
+  if (spelledWords.length === 0) return undefined;
+  let spelled = "";
+  let from = 0;
+  for (const { offset, text: wordText, absoluteSpelling } of spelledWords) {
+    spelled += text.slice(from, offset) + (absoluteSpelling ?? wordText);
+    from = offset + wordText.length;
+  }
+  return spelled + text.slice(from);
 }
 
 /**

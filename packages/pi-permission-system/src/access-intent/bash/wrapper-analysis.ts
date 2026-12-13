@@ -24,6 +24,13 @@ import type { ArgWord } from "./node-text";
 export interface CommandWord extends ArgWord {
   readonly text: string;
   readonly offset: number;
+  /**
+   * The absolute path the program's path resolver resolved this word to, set
+   * by the command enumerator; absent when it gave none. The wrapper analysis
+   * never reads it, and carries it along when it rebases a peeled layer's
+   * words.
+   */
+  readonly absoluteSpelling?: string;
 }
 
 /**
