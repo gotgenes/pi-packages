@@ -13,6 +13,7 @@ import type {
   UnattributedChoice,
 } from "#src/authority/permission-dialog";
 import {
+  confirmRuleSave,
   type PermissionPromptUi,
   type PermissionPromptView,
   type PromptPreferences,
@@ -940,6 +941,17 @@ describe("presentInlinePermissionPrompt", () => {
   describe("save as a rule", () => {
     const PROPOSAL = [{ surface: "bash", pattern: "git push *" }];
 
+    it("opens with the banner above the title", () => {
+      const { view, captured } = makeFakeView(false);
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        banner: "Could not save to /a/config.local.json: torn",
+      });
+      expect(captured.component?.render(80).slice(0, 2)).toEqual([
+        "Could not save to /a/config.local.json: torn",
+        "T",
+      ]);
+    });
+
     it("lists where the proposal can be saved, and hands back the chosen row", async () => {
       const { view, captured } = makeFakeView(false);
       const promise = presentInlinePermissionPrompt(view, "T", ASK, {
@@ -1076,6 +1088,80 @@ describe("presentInlinePermissionPrompt", () => {
       expect(captured.component?.render(80)).toContain(
         "At least one pattern is required.",
       );
+    });
+  });
+});
+
+describe("confirmRuleSave", () => {
+  const SUMMARY = {
+    file: "/a/config.local.json",
+    lines: [
+      "allow  bash  git push *",
+      "",
+      "Scope: everywhere (global)",
+      "File:  /a/config.local.json",
+    ],
+  };
+
+  describe("in the TUI", () => {
+    it("shows the summary, declared as a wait on a permission decision", () => {
+      const { view, captured } = makeFakeView(false);
+      void confirmRuleSave(view, "Permission Required", SUMMARY);
+      expect(captured.component?.render(80)).toEqual([
+        "Permission Required",
+        ...SUMMARY.lines,
+        "",
+        "enter save · esc back",
+      ]);
+      expect(captured.options).toEqual({
+        overlay: false,
+        blocked: { kind: "permission", message: "Permission Required" },
+      });
+    });
+
+    it("confirms on enter", async () => {
+      const { view, captured } = makeFakeView(false);
+      const confirmed = confirmRuleSave(view, "T", SUMMARY);
+      captured.component?.handleInput(ENTER);
+      await expect(confirmed).resolves.toBe(true);
+    });
+
+    it("backs out on escape", async () => {
+      const { view, captured } = makeFakeView(false);
+      const confirmed = confirmRuleSave(view, "T", SUMMARY);
+      captured.component?.handleInput(ESCAPE);
+      await expect(confirmed).resolves.toBe(false);
+    });
+  });
+
+  describe("through the select fallback", () => {
+    function makeSelectView(answer: string | undefined) {
+      const select = vi.fn(
+        (_title: string, _options: string[]): Promise<string | undefined> =>
+          Promise.resolve(answer),
+      );
+      const view = makeView("rpc", {
+        select,
+        input: vi.fn(),
+        custom: vi.fn(),
+        getToolsExpanded: vi.fn(() => false),
+        setToolsExpanded: vi.fn(),
+      });
+      return { view, select };
+    }
+
+    it("asks with the summary, confirming on the save option", async () => {
+      const { view, select } = makeSelectView("Save to /a/config.local.json");
+      await expect(confirmRuleSave(view, "T", SUMMARY)).resolves.toBe(true);
+      expect(select).toHaveBeenCalledWith(`T\n${SUMMARY.lines.join("\n")}`, [
+        "Save to /a/config.local.json",
+        "Back",
+      ]);
+    });
+
+    it.each([["Back"], [undefined]])("backs out on %s", async (answer) => {
+      const { view } = makeSelectView(answer);
+      await expect(confirmRuleSave(view, "T", SUMMARY)).resolves.toBe(false);
     });
   });
 });

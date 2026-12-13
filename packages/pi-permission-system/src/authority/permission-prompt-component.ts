@@ -234,6 +234,7 @@ export function presentInlinePermissionPrompt(
     proposal: options?.proposal,
     saveScopes: options?.saveScopes,
     restriction: options?.restriction,
+    banner: options?.banner,
     keys: view.dialogKeys,
   };
   return view.ui.custom<UnattributedChoice | undefined>(
@@ -275,6 +276,79 @@ export function presentInlinePermissionPrompt(
     // The title names no command, path, or target.
     { overlay: false, blocked: { kind: "permission", message: title } },
   );
+}
+
+/** A save's summary as the confirmation shows it: its lines and its file. */
+export interface RuleSaveSummary {
+  readonly lines: readonly string[];
+  readonly file: string;
+}
+
+/**
+ * Ask the human to confirm a save before it writes (ADR 0016 §4), on the
+ * same surface the prompt used: an inline component in the TUI, a `select`
+ * otherwise. Answers `true` to save and `false` to go back; a dismissed
+ * fallback dialog goes back too.
+ */
+export async function confirmRuleSave(
+  view: Pick<PermissionPromptView, "mode" | "ui">,
+  title: string,
+  summary: RuleSaveSummary,
+): Promise<boolean> {
+  if (view.mode !== "tui") {
+    const save = `Save to ${summary.file}`;
+    const answer = await view.ui.select(
+      `${title}\n${summary.lines.join("\n")}`,
+      [save, "Back"],
+    );
+    return answer === save;
+  }
+  return view.ui.custom<boolean>(
+    (tui, theme, _keybindings, done) =>
+      new RuleSaveConfirmation(theme, title, summary, done, () => {
+        tui.requestRender();
+      }),
+    // Declared like the prompt it continues, so the session still reads as
+    // waiting on a permission decision.
+    { overlay: false, blocked: { kind: "permission", message: title } },
+  );
+}
+
+/** The inline confirmation: the summary, enter to save, escape to go back. */
+class RuleSaveConfirmation implements Component {
+  constructor(
+    private readonly theme: PromptTheme,
+    private readonly title: string,
+    private readonly summary: RuleSaveSummary,
+    private readonly done: (confirmed: boolean) => void,
+    private readonly requestRender: () => void,
+  ) {}
+
+  invalidate(): void {
+    // No cached rendering state to clear.
+  }
+
+  render(width: number): string[] {
+    return fitLinesToWidth(
+      [
+        this.theme.fg("accent", this.title),
+        ...this.summary.lines,
+        "",
+        this.theme.fg("muted", "enter save · esc back"),
+      ],
+      width,
+    );
+  }
+
+  handleInput(data: string): void {
+    if (matchesKey(data, "enter")) {
+      this.done(true);
+    } else if (matchesKey(data, "escape")) {
+      this.done(false);
+    } else {
+      this.requestRender();
+    }
+  }
 }
 
 /**
@@ -540,6 +614,9 @@ class PermissionPromptComponent implements Component {
   private renderDecision(width: number): string[] {
     const ask = this.renderAsk(width);
     const lines = [
+      ...(this.config.banner === undefined
+        ? []
+        : [this.theme.fg("error", this.config.banner)]),
       this.theme.fg("accent", this.title),
       ...ask.lines,
       "",

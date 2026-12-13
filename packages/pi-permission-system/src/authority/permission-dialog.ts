@@ -221,6 +221,8 @@ export interface RequestPermissionOptions {
   saveScopes?: readonly SaveScope[];
   /** `"deny-only"` re-shows the prompt with only the ways out that deny. */
   restriction?: "deny-only";
+  /** Opens the prompt with this line above its title: why a save did not land. */
+  banner?: string;
 }
 
 /**

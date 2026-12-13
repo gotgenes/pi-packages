@@ -153,6 +153,8 @@ export interface PromptModelConfig {
    * every way out of it still denies.
    */
   restriction?: "deny-only";
+  /** A line the decision step shows above the title: why a save did not land. */
+  banner?: string;
 }
 
 /** The edit step's progress through the proposal, one grant at a time. */
