@@ -20,6 +20,7 @@ import {
   OWNER_ONLY_FILE_MODE,
 } from "#src/logging/log-file-permissions";
 import {
+  loadUnifiedConfig,
   parseUnifiedConfigText,
   type UnifiedConfigLoadResult,
   unreadableConfig,
@@ -45,7 +46,17 @@ export type ConfigWriteResult =
   /** The file, or the edit, has problems; nothing was written. */
   | { kind: "refused"; issues: readonly string[] }
   /** The write itself failed; the file is as it was. */
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; message: string }
+  /** The written file did not read back clean, so the original was put back. */
+  | { kind: "restored"; message: string };
+
+/**
+ * Read a config file back from disk after a write (ADR 0016 §4 point 6).
+ *
+ * Uncached on purpose: `ConfigFileReader` caches by mtime stamp, and a write
+ * landing on the stamp it last saw would hand back the pre-write parse.
+ */
+export type ConfigReadBack = (path: string) => UnifiedConfigLoadResult;
 
 /**
  * Set top-level `values` in the config file at `path`, leaving every other
@@ -60,14 +71,16 @@ export type ConfigWriteResult =
  * A file that exists but fails to read, parse, or validate is refused rather
  * than overwritten, and so is an edit whose result would not validate or
  * would not read back as exactly the original plus `values`. An absent file
- * is created.
+ * is created. A written file that does not read back clean through
+ * `readBack` is put back as it was.
  */
 export function writeConfigValues(
   target: ConfigWriteTarget,
   values: Readonly<Record<string, unknown>>,
+  readBack: ConfigReadBack = loadUnifiedConfig,
 ): ConfigWriteResult {
   const { path } = target;
-  return writeEdit(target, {
+  return writeEdit(target, readBack, {
     apply: (text) => setTopLevelValues(text, values),
     verify: (before, after) =>
       isDeepStrictEqual(after, { ...before, ...values })
@@ -95,6 +108,7 @@ interface ConfigEdit {
  */
 function writeEdit(
   target: ConfigWriteTarget,
+  readBack: ConfigReadBack,
   edit: ConfigEdit,
 ): ConfigWriteResult {
   const misplaced = destinationProblem(target);
@@ -130,7 +144,43 @@ function writeEdit(
     return { kind: "refused", issues: [mismatch] };
   }
 
-  return replaceFile(path, candidate);
+  const written = replaceFile(path, candidate);
+  if (written.kind !== "written") return written;
+
+  const reread = readBack(path);
+  if (reread.issues.length === 0) return written;
+  return restore(path, existingText, reread.issues);
+}
+
+/**
+ * Put `path` back as it was before a write that did not read back: the
+ * original text, or no file at all when the write created it.
+ */
+function restore(
+  path: string,
+  originalText: string | undefined,
+  issues: readonly string[],
+): ConfigWriteResult {
+  const reason = `'${path}' did not read back after the save (${issues.join("; ")})`;
+  if (originalText === undefined) {
+    try {
+      unlinkSync(path);
+    } catch (error) {
+      return {
+        kind: "failed",
+        message: `${reason}, and removing it failed: ${messageOf(error)}`,
+      };
+    }
+  } else {
+    const replaced = replaceFile(path, originalText);
+    if (replaced.kind !== "written") {
+      return {
+        kind: "failed",
+        message: `${reason}, and restoring the original failed: ${replaced.message}`,
+      };
+    }
+  }
+  return { kind: "restored", message: `${reason}; the original was restored.` };
 }
 
 /**
@@ -210,7 +260,10 @@ function setTopLevelValues(
  * temporary file created exclusively, flush it to disk, then rename it over
  * the target, so a reader sees the old file or the new one and never a part.
  */
-function replaceFile(path: string, content: string): ConfigWriteResult {
+function replaceFile(
+  path: string,
+  content: string,
+): Extract<ConfigWriteResult, { kind: "written" | "failed" }> {
   const tmpPath = `${path}.${randomUUID()}.tmp`;
   let fd: number | undefined;
   try {

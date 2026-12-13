@@ -247,7 +247,7 @@ export class ConfigStore
       ctx.ui.notify(refusalNotice(path, result.issues), "error");
       return false;
     }
-    if (result.kind === "failed") {
+    if (result.kind === "failed" || result.kind === "restored") {
       ctx.ui.notify(
         `Failed to save permission-system config at '${path}': ${result.message}`,
         "error",

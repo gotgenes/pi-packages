@@ -4,19 +4,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Module mocks (hoisted) ─────────────────────────────────────────────────
 
-const { mockLoadAndMergeConfigs, mockBuildResolvedConfigLogEntry } = vi.hoisted(
-  () => ({
-    mockLoadAndMergeConfigs: vi.fn(),
-    mockBuildResolvedConfigLogEntry: vi.fn(),
-  }),
-);
+const {
+  mockLoadAndMergeConfigs,
+  mockBuildResolvedConfigLogEntry,
+  mockLoadUnifiedConfig,
+} = vi.hoisted(() => ({
+  mockLoadAndMergeConfigs: vi.fn(),
+  mockBuildResolvedConfigLogEntry: vi.fn(),
+  mockLoadUnifiedConfig: vi.fn(),
+}));
 
 // Only the merge is replaced: `save()` reads the global file through the real
 // loader, against the real temporary directory each test stages.
-vi.mock("#src/config/config-loader", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("#src/config/config-loader")>()),
-  loadAndMergeConfigs: mockLoadAndMergeConfigs,
-}));
+// The post-write read-back is spied rather than replaced, so a test can make
+// one save's read-back fail while every other read stays real.
+vi.mock("#src/config/config-loader", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("#src/config/config-loader")>();
+  mockLoadUnifiedConfig.mockImplementation(actual.loadUnifiedConfig);
+  return {
+    ...actual,
+    loadAndMergeConfigs: mockLoadAndMergeConfigs,
+    loadUnifiedConfig: mockLoadUnifiedConfig,
+  };
+});
 
 vi.mock("#src/config/config-reporter", () => ({
   buildResolvedConfigLogEntry: mockBuildResolvedConfigLogEntry,
@@ -477,6 +488,27 @@ describe("ConfigStore", () => {
           "config.saved",
           expect.anything(),
         );
+      });
+    });
+
+    describe("when the saved file does not read back", () => {
+      it("notifies an error and reports it unsaved, leaving the file as it was", () => {
+        const path = writeSavedConfig('{ "debugLog": false }');
+        mockLoadUnifiedConfig.mockReturnValueOnce({
+          config: {},
+          issues: ["Failed to read config: torn"],
+        });
+        const mockNotify = vi.fn();
+        const ctx = makeCommandCtx({ ui: { notify: mockNotify } as never });
+        const { store } = makeStore();
+
+        expect(store.save({ debugLog: true }, ctx)).toBe(false);
+
+        expect(mockNotify).toHaveBeenCalledWith(
+          `Failed to save permission-system config at '${path}': '${path}' did not read back after the save (Failed to read config: torn); the original was restored.`,
+          "error",
+        );
+        expect(readFileSync(path, "utf-8")).toBe('{ "debugLog": false }');
       });
     });
 

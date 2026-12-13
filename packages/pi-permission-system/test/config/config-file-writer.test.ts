@@ -220,6 +220,42 @@ describe("writeConfigValues", () => {
     });
   });
 
+  describe("a write that does not read back", () => {
+    const unreadable = () => ({
+      config: {},
+      issues: ["Failed to read config: torn"],
+    });
+
+    it("restores an existing file byte-identical", () => {
+      const original = '{\n  // mine\n  "debugLog": false\n}\n';
+      fixture.file(dir, "config.json", original);
+
+      expect(writeConfigValues(target, { debugLog: true }, unreadable)).toEqual(
+        {
+          kind: "restored",
+          message: `'${path}' did not read back after the save (Failed to read config: torn); the original was restored.`,
+        },
+      );
+      expect(readFileSync(path, "utf-8")).toBe(original);
+    });
+
+    it("removes a file the save created", () => {
+      expect(
+        writeConfigValues(target, { debugLog: true }, unreadable).kind,
+      ).toBe("restored");
+      expect(existsSync(path)).toBe(false);
+    });
+
+    it("keeps the new content when the file reads back clean", () => {
+      const clean = () => ({ config: {}, issues: [] });
+
+      expect(writeConfigValues(target, { debugLog: true }, clean)).toEqual({
+        kind: "written",
+      });
+      expect(readBack()).toEqual({ debugLog: true });
+    });
+  });
+
   // POSIX symlinks; creating one on win32 needs a privilege CI lacks.
   describe.skipIf(process.platform === "win32")("a destination", () => {
     it("is refused when it is a symbolic link, leaving the link and its target as they were", () => {
