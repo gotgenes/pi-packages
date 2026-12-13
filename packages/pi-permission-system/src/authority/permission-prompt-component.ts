@@ -292,8 +292,11 @@ function handleToolsExpandAction(
 
 class PermissionPromptComponent implements Component {
   private state: PromptViewState;
-  /** The denial-reason line editor, rebuilt each time the step is entered. */
-  private reason: Input;
+  /**
+   * The current step's line editor, rebuilt whenever the step's editor key
+   * changes (see {@link lineEditorFor}); absent on a step with no text field.
+   */
+  private editor: Input | undefined;
   /** Whether the operator asked to see the complete request (ADR 0011 §4). */
   private expanded = false;
 
@@ -309,23 +312,44 @@ class PermissionPromptComponent implements Component {
     private readonly clock: DialogClock | undefined,
   ) {
     this.state = initialPromptState(config);
-    this.reason = this.createReasonEditor();
+    this.editor = this.createLineEditor(this.lineEditorFor(this.state));
   }
 
   /**
-   * A fresh editor per visit to the reason step.
+   * The text field `state`'s step shows, or `undefined` for a step without one.
+   *
+   * The key names one visit to one field: a new key builds a fresh editor.
+   */
+  private lineEditorFor(state: PromptViewState): LineEditorSpec | undefined {
+    switch (state.step) {
+      case "reason":
+        return {
+          key: "reason",
+          toEvent: (draft) => ({ type: "submitReason", draft }),
+        };
+      case "decision":
+      case "scope":
+        return undefined;
+    }
+  }
+
+  /**
+   * A fresh editor per visit to a text field.
    *
    * The framework editor carries an undo stack and a kill ring, so reusing one
-   * instance would let a reason the operator backed out of be restored into a
-   * later ask.
+   * instance would let text the operator backed out of be restored into a
+   * later field.
    */
-  private createReasonEditor(): Input {
+  private createLineEditor(
+    spec: LineEditorSpec | undefined,
+  ): Input | undefined {
+    if (spec === undefined) return undefined;
     const editor = new Input();
     // Emits pi-tui's zero-width cursor marker, which positions the hardware
     // cursor for IME composition.
     editor.focused = true;
     editor.onSubmit = (draft) => {
-      this.apply({ type: "submitReason", draft });
+      this.apply(spec.toEvent(draft));
     };
     editor.onEscape = () => {
       this.apply({ type: "cancel" });
@@ -394,8 +418,8 @@ class PermissionPromptComponent implements Component {
 
   handleInput(data: string): void {
     this.engageClock();
-    if (this.state.step === "reason") {
-      this.handleReasonInput(data);
+    if (this.editor !== undefined) {
+      this.handleEditorInput(this.editor, data);
       return;
     }
     if (this.handleAppAction(data)) {
@@ -434,8 +458,8 @@ class PermissionPromptComponent implements Component {
    * understands and a per-character reader cannot. Submit and cancel come back
    * through the editor's callbacks, so the decision model still owns them.
    */
-  private handleReasonInput(data: string): void {
-    this.reason.handleInput(collapsePastedNewlines(data));
+  private handleEditorInput(editor: Input, data: string): void {
+    editor.handleInput(collapsePastedNewlines(data));
     // The editor mutates its own buffer silently; only the dialog can repaint.
     this.requestRender();
   }
@@ -470,8 +494,9 @@ class PermissionPromptComponent implements Component {
       this.done(outcome.decision);
       return;
     }
-    if (outcome.state.step === "reason" && this.state.step !== "reason") {
-      this.reason = this.createReasonEditor();
+    const next = this.lineEditorFor(outcome.state);
+    if (next?.key !== this.lineEditorFor(this.state)?.key) {
+      this.editor = this.createLineEditor(next);
     }
     this.state = outcome.state;
     this.requestRender();
@@ -479,14 +504,17 @@ class PermissionPromptComponent implements Component {
 
   private renderDecision(width: number): string[] {
     const ask = this.renderAsk(width);
-    const lines = [this.theme.fg("accent", this.title), ...ask.lines, ""];
-    for (const action of visibleActions(this.config)) {
-      const label = this.labelFor(action);
-      const selected = this.state.highlightedAction === action;
-      const marker = selected ? "▶" : " ";
-      const row = `${marker} (${this.boundKey(action)}) ${label}`;
-      lines.push(selected ? this.theme.fg("accent", row) : row);
-    }
+    const lines = [
+      this.theme.fg("accent", this.title),
+      ...ask.lines,
+      "",
+      ...this.renderOptionRows(
+        visibleActions(this.config).map((action) => ({
+          text: `(${this.boundKey(action)}) ${this.labelFor(action)}`,
+          selected: this.state.highlightedAction === action,
+        })),
+      ),
+    ];
     lines.push("");
     lines.push(this.state.hint || this.hint(ask));
     return lines;
@@ -521,7 +549,7 @@ class PermissionPromptComponent implements Component {
       "",
       "Reason (required):",
       // Exactly one row, whatever its length: the editor scrolls horizontally.
-      ...this.reason.render(width),
+      ...(this.editor?.render(width) ?? []),
     ];
     if (this.state.reasonError) {
       lines.push(this.theme.fg("error", this.state.reasonError));
@@ -535,23 +563,33 @@ class PermissionPromptComponent implements Component {
     const scope = this.config.sessionScope;
     const subagentLabel = scope?.subagentLabel ?? "This subagent only";
     const servingLabel = scope?.servingSessionLabel ?? "The whole session";
-    const rows: Array<{ label: string; serving: boolean }> = [
-      { label: subagentLabel, serving: false },
-      { label: servingLabel, serving: true },
-    ];
     const lines = [
       this.theme.fg("accent", this.title),
       "Apply this session grant to:",
       "",
+      ...this.renderOptionRows([
+        { text: subagentLabel, selected: !this.state.scopeServing },
+        { text: servingLabel, selected: this.state.scopeServing },
+      ]),
     ];
-    for (const row of rows) {
-      const selected = this.state.scopeServing === row.serving;
-      const marker = selected ? "▶" : " ";
-      const text = `${marker} ${row.label}`;
-      lines.push(selected ? this.theme.fg("accent", text) : text);
-    }
     lines.push("");
     lines.push(this.theme.fg("muted", "↑/↓ move · enter confirm · esc back"));
     return lines;
   }
+
+  /** One row per option, the selected one marked and highlighted. */
+  private renderOptionRows(
+    rows: readonly { text: string; selected: boolean }[],
+  ): string[] {
+    return rows.map(({ text, selected }) => {
+      const row = `${selected ? "▶" : " "} ${text}`;
+      return selected ? this.theme.fg("accent", row) : row;
+    });
+  }
+}
+
+/** A step's text field: the key naming one visit, and what a submit means. */
+interface LineEditorSpec {
+  readonly key: string;
+  readonly toEvent: (draft: string) => PromptEvent;
 }
