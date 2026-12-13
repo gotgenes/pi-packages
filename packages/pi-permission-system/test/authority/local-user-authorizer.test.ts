@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskDialogQueue } from "#src/authority/ask-dialog-queue";
 import { LocalUserAuthorizer } from "#src/authority/local-user-authorizer";
-import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
+import type {
+  PermissionPromptDecision,
+  RequestPermissionOptions,
+} from "#src/authority/permission-dialog";
 import { requestPermissionDecision } from "#src/authority/permission-prompt-component";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
 import type { NotificationSession } from "#src/presentation/prompt-notification";
@@ -51,6 +54,33 @@ function makeEvents(onEmit?: () => void) {
       onEmit?.();
     }),
     on: vi.fn().mockReturnValue(() => undefined),
+  };
+}
+
+/**
+ * The session-label options the dialog was handed: the label, the width row,
+ * and the forwarded scope, each present only when set.
+ *
+ * A projection rather than the whole options object, so a test about labels
+ * pins labels and not every other option a local ask carries.
+ */
+function labelOptionsOf(
+  decisionFn: typeof requestPermissionDecision,
+): Pick<
+  RequestPermissionOptions,
+  "sessionLabel" | "sessionWidth" | "sessionScope"
+> {
+  const options = vi.mocked(decisionFn).mock.calls[0]?.[3];
+  return {
+    ...(options?.sessionLabel === undefined
+      ? {}
+      : { sessionLabel: options.sessionLabel }),
+    ...(options?.sessionWidth === undefined
+      ? {}
+      : { sessionWidth: options.sessionWidth }),
+    ...(options?.sessionScope === undefined
+      ? {}
+      : { sessionScope: options.sessionScope }),
   };
 }
 
@@ -211,12 +241,9 @@ describe("LocalUserAuthorizer", () => {
       makeDetails({ sessionLabel: "Yes, for 'read' tool" }),
     );
 
-    expect(decisionFn).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(String),
-      expect.anything(),
-      { sessionLabel: "Yes, for 'read' tool" },
-    );
+    expect(labelOptionsOf(decisionFn)).toEqual({
+      sessionLabel: "Yes, for 'read' tool",
+    });
   });
 
   describe("session label for a path ask that proves no direction", () => {
@@ -235,12 +262,9 @@ describe("LocalUserAuthorizer", () => {
         }),
       );
 
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        { sessionLabel: 'Yes, allow access to "/r/a/*" for this session' },
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual({
+        sessionLabel: 'Yes, allow access to "/r/a/*" for this session',
+      });
     });
 
     it("names a bare path approval by its pattern", async () => {
@@ -253,12 +277,9 @@ describe("LocalUserAuthorizer", () => {
         }),
       );
 
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        { sessionLabel: 'Yes, allow access to "/r/*" for this session' },
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual({
+        sessionLabel: 'Yes, allow access to "/r/*" for this session',
+      });
     });
 
     it("keeps a gate-supplied label over the fallback", async () => {
@@ -272,12 +293,9 @@ describe("LocalUserAuthorizer", () => {
         }),
       );
 
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        { sessionLabel: 'Yes, allow edit "/r/*" for this session' },
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual({
+        sessionLabel: 'Yes, allow edit "/r/*" for this session',
+      });
     });
 
     it("adds no label for a grant on a non-path surface", async () => {
@@ -290,12 +308,7 @@ describe("LocalUserAuthorizer", () => {
         }),
       );
 
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        undefined,
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual({});
     });
   });
 
@@ -514,12 +527,7 @@ describe("LocalUserAuthorizer", () => {
       await new LocalUserAuthorizer(deps).authorize(
         makeDetails({ toolName: "bash", sessionApproval: { grants } }),
       );
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        expected,
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual(expected ?? {});
     }
 
     it("offers the width option when every grant proves one direction", async () => {
@@ -586,12 +594,7 @@ describe("LocalUserAuthorizer", () => {
     ) {
       const { deps, decisionFn } = makeDeps();
       await new LocalUserAuthorizer(deps).authorize(makeDetails(overrides));
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.any(String),
-        expect.anything(),
-        expected,
-      );
+      expect(labelOptionsOf(decisionFn)).toEqual(expected ?? {});
     }
 
     it("names each width's own denies on a directional ask's two rows", async () => {
