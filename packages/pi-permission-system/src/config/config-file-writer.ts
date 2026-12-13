@@ -14,7 +14,12 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { applyEdits, type ModificationOptions, modify } from "jsonc-parser";
+import {
+  applyEdits,
+  type ModificationOptions,
+  modify,
+  parse,
+} from "jsonc-parser";
 import {
   OWNER_ONLY_DIRECTORY_MODE,
   OWNER_ONLY_FILE_MODE,
@@ -25,9 +30,15 @@ import {
   type UnifiedConfigLoadResult,
   unreadableConfig,
 } from "./config-loader";
+import type { PermissionState } from "./config-schema";
 
 const TOP_LEVEL_EDIT_OPTIONS: ModificationOptions = {
   getInsertionIndex: () => 0,
+  formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" },
+};
+
+/** A rule is appended, `modify`'s default, so it lands last in its map. */
+const RULE_EDIT_OPTIONS: ModificationOptions = {
   formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" },
 };
 
@@ -89,6 +100,71 @@ export function writeConfigValues(
   });
 }
 
+/** One permission rule a save writes: `permission.<surface>.<pattern>`. */
+export interface ConfigRule {
+  readonly surface: string;
+  readonly pattern: string;
+  readonly action: "allow" | "deny";
+}
+
+/** A rule as it would land, with the action it replaces when that differs. */
+export interface ConfigRulePreview extends ConfigRule {
+  readonly replaces?: PermissionState;
+}
+
+/** What a save of rules would do to a file, or why it would be refused. */
+export type ConfigRulePreviewResult =
+  | { kind: "ready"; rules: readonly ConfigRulePreview[] }
+  | { kind: "refused"; issues: readonly string[] };
+
+/**
+ * Write each rule as the last entry of its surface map in the config file at
+ * `target`, leaving every other key as it is (ADR 0016 §4).
+ *
+ * A key the file already holds is removed and re-added, so the saved rule is
+ * last in its map and last-match-wins gives it the final say in that file; a
+ * surface written as one action (`"bash": "ask"`) is first expanded to the
+ * map it means (`{ "*": "ask" }`). A repeated rule is written once. The same
+ * refusals, read-back, and restore as {@link writeConfigValues} apply.
+ */
+export function writeConfigRules(
+  target: ConfigWriteTarget,
+  rules: readonly ConfigRule[],
+  readBack: ConfigReadBack = loadUnifiedConfig,
+): ConfigWriteResult {
+  const unique = distinctRules(rules);
+  return writeEdit(target, readBack, {
+    apply: (text) => unique.reduce(setLastRule, text),
+    verify: (before, after) =>
+      rulesLandedLast(before, after, unique)
+        ? undefined
+        : `Editing '${target.path}' in place would not leave each saved rule last in its surface (a duplicated key?).`,
+  });
+}
+
+/**
+ * What {@link writeConfigRules} would write, read without writing: each rule
+ * with the action the file holds today for that exact surface and pattern,
+ * when it differs (ADR 0016 §4 point 7). Refused exactly when the write would
+ * be refused before editing: a misplaced destination or an invalid file.
+ */
+export function previewConfigRules(
+  target: ConfigWriteTarget,
+  rules: readonly ConfigRule[],
+): ConfigRulePreviewResult {
+  const existing = readWritable(target);
+  if (existing.kind === "refused") return existing;
+  return {
+    kind: "ready",
+    rules: distinctRules(rules).map((rule) => {
+      const current = actionAt(existing.config, rule);
+      return current === undefined || current === rule.action
+        ? rule
+        : { ...rule, replaces: current };
+    }),
+  };
+}
+
 /** One change to a config file's text, and the check that it did only that. */
 interface ConfigEdit {
   /** The edited text; `text` is `""` for a file that does not exist yet. */
@@ -111,26 +187,11 @@ function writeEdit(
   readBack: ConfigReadBack,
   edit: ConfigEdit,
 ): ConfigWriteResult {
-  const misplaced = destinationProblem(target);
-  if (misplaced !== undefined) {
-    return { kind: "refused", issues: [misplaced] };
-  }
+  const existing = readWritable(target);
+  if (existing.kind === "refused") return existing;
 
   const { path } = target;
-  let existing: UnifiedConfigLoadResult = { config: {}, issues: [] };
-  let existingText: string | undefined;
-  if (existsSync(path)) {
-    try {
-      existingText = readFileSync(path, "utf-8");
-    } catch (error) {
-      return { kind: "refused", issues: unreadableConfig(error).issues };
-    }
-    existing = parseUnifiedConfigText(existingText);
-  }
-  if (existing.issues.length > 0) {
-    return { kind: "refused", issues: existing.issues };
-  }
-
+  const existingText = existing.text;
   const candidate =
     existingText === undefined
       ? `${edit.apply("")}\n`
@@ -150,6 +211,41 @@ function writeEdit(
   const reread = readBack(path);
   if (reread.issues.length === 0) return written;
   return restore(path, existingText, reread.issues);
+}
+
+/** A file a write may edit, or why it may not be. */
+type WritableFile =
+  | {
+      kind: "ready";
+      /** The file's text, or `undefined` when it does not exist yet. */
+      text: string | undefined;
+      config: UnifiedConfigLoadResult["config"];
+    }
+  | { kind: "refused"; issues: readonly string[] };
+
+/**
+ * Read the file at `target` for editing: refuse a misplaced destination, and
+ * a file that exists but fails to read, parse, or validate.
+ */
+function readWritable(target: ConfigWriteTarget): WritableFile {
+  const misplaced = destinationProblem(target);
+  if (misplaced !== undefined) {
+    return { kind: "refused", issues: [misplaced] };
+  }
+  const { path } = target;
+  if (!existsSync(path)) {
+    return { kind: "ready", text: undefined, config: {} };
+  }
+  let text: string;
+  try {
+    text = readFileSync(path, "utf-8");
+  } catch (error) {
+    return { kind: "refused", issues: unreadableConfig(error).issues };
+  }
+  const parsed = parseUnifiedConfigText(text);
+  return parsed.issues.length > 0
+    ? { kind: "refused", issues: parsed.issues }
+    : { kind: "ready", text, config: parsed.config };
 }
 
 /**
@@ -253,6 +349,119 @@ function setTopLevelValues(
         ),
       text,
     );
+}
+
+/** `rules` without a repeated surface and pattern, first occurrence kept. */
+function distinctRules(rules: readonly ConfigRule[]): readonly ConfigRule[] {
+  const seen = new Set<string>();
+  return rules.filter((rule) => {
+    const key = JSON.stringify([rule.surface, rule.pattern]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Write `rule` into the JSONC `text` as the last entry of its surface map:
+ * expand a surface written as one action, remove the key if present, then
+ * append it (`modify`'s default insertion).
+ */
+function setLastRule(text: string, rule: ConfigRule): string {
+  const surfacePath = ["permission", rule.surface];
+  const rulePath = [...surfacePath, rule.pattern];
+  let edited = text;
+  const surface = surfaceValueIn(edited, rule.surface);
+  if (typeof surface === "string") {
+    edited = applyRuleEdit(edited, surfacePath, { "*": surface });
+  }
+  if (patternKeysIn(edited, rule.surface).includes(rule.pattern)) {
+    edited = applyRuleEdit(edited, rulePath, undefined);
+  }
+  return applyRuleEdit(edited, rulePath, rule.action);
+}
+
+function applyRuleEdit(
+  text: string,
+  path: readonly string[],
+  value: unknown,
+): string {
+  return applyEdits(text, modify(text, [...path], value, RULE_EDIT_OPTIONS));
+}
+
+/** The raw value of `permission.<surface>` in the JSONC `text`. */
+function surfaceValueIn(text: string, surface: string): unknown {
+  const root: unknown = parseJsonc(text);
+  if (!isRecord(root) || !isRecord(root.permission)) return undefined;
+  return root.permission[surface];
+}
+
+/** The pattern keys of `permission.<surface>` in the JSONC `text`, in order. */
+function patternKeysIn(text: string, surface: string): readonly string[] {
+  const value = surfaceValueIn(text, surface);
+  return isRecord(value) ? Object.keys(value) : [];
+}
+
+/**
+ * Whether `after` is `before` with `rules` applied, and each surface's saved
+ * rules are the last keys of its map, in save order. Key order is checked
+ * separately because deep equality ignores it.
+ */
+function rulesLandedLast(
+  before: UnifiedConfigLoadResult["config"],
+  after: UnifiedConfigLoadResult["config"],
+  rules: readonly ConfigRule[],
+): boolean {
+  const permission: Record<string, unknown> = isRecord(before.permission)
+    ? { ...before.permission }
+    : {};
+  for (const rule of rules) {
+    const surface = permission[rule.surface];
+    const map = isRecord(surface)
+      ? surface
+      : typeof surface === "string"
+        ? { "*": surface }
+        : {};
+    permission[rule.surface] = { ...map, [rule.pattern]: rule.action };
+  }
+  if (!isDeepStrictEqual(after, { ...before, permission })) return false;
+
+  const afterPermission = isRecord(after.permission) ? after.permission : {};
+  return [...Map.groupBy(rules, (rule) => rule.surface)].every(
+    ([surface, saved]) => {
+      const map = afterPermission[surface];
+      const keys = isRecord(map) ? Object.keys(map) : [];
+      return isDeepStrictEqual(
+        keys.slice(-saved.length),
+        saved.map((rule) => rule.pattern),
+      );
+    },
+  );
+}
+
+/**
+ * The action `config` holds for exactly `rule`'s surface and pattern: a
+ * surface written as one action holds it for `*`, and a deny written with a
+ * reason holds `deny`.
+ */
+function actionAt(
+  config: UnifiedConfigLoadResult["config"],
+  rule: ConfigRule,
+): PermissionState | undefined {
+  const surface = config.permission?.[rule.surface];
+  if (typeof surface === "string") {
+    return rule.pattern === "*" ? surface : undefined;
+  }
+  const value = surface?.[rule.pattern];
+  return typeof value === "string" ? value : value?.action;
+}
+
+function parseJsonc(text: string): unknown {
+  return parse(text, undefined, { allowTrailingComma: true });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

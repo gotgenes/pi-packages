@@ -8,9 +8,12 @@ import {
   statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   type ConfigWriteTarget,
+  previewConfigRules,
+  writeConfigRules,
   writeConfigValues,
 } from "#src/config/config-file-writer";
 import { createTmpFixture, type TmpFixture } from "#test/helpers/tmp-fixture";
@@ -347,6 +350,217 @@ describe("writeConfigValues", () => {
           { debugLog: true },
         ),
       ).toEqual({ kind: "written" });
+    });
+  });
+});
+
+describe("writeConfigRules", () => {
+  let fixture: TmpFixture;
+  let dir: string;
+  let path: string;
+  let target: ConfigWriteTarget;
+
+  beforeEach(() => {
+    fixture = createTmpFixture();
+    dir = fixture.dir("config-rule-writer-");
+    path = join(dir, "config.local.json");
+    target = { path, root: dir };
+  });
+
+  afterEach(() => {
+    fixture.cleanup();
+  });
+
+  /** The written file, parsed; key order is what last-match-wins reads. */
+  function parsed(): { permission: Record<string, unknown> } {
+    return parseJsonc(readFileSync(path, "utf-8")) as {
+      permission: Record<string, unknown>;
+    };
+  }
+
+  it("creates an absent file holding the rule", () => {
+    expect(
+      writeConfigRules(target, [
+        { surface: "bash", pattern: "git push *", action: "allow" },
+      ]),
+    ).toEqual({ kind: "written" });
+    expect(parsed()).toEqual({
+      permission: { bash: { "git push *": "allow" } },
+    });
+  });
+
+  it("appends a rule as the last key of its surface, keeping comments and other surfaces", () => {
+    fixture.file(
+      dir,
+      "config.local.json",
+      '{\n  // mine\n  "permission": {\n    "bash": { "*": "ask", "git *": "ask" },\n    "read": "allow"\n  }\n}\n',
+    );
+
+    expect(
+      writeConfigRules(target, [
+        { surface: "bash", pattern: "git push *", action: "deny" },
+      ]),
+    ).toEqual({ kind: "written" });
+
+    const text = readFileSync(path, "utf-8");
+    expect(text).toContain("// mine");
+    expect(parsed().permission).toEqual({
+      bash: { "*": "ask", "git *": "ask", "git push *": "deny" },
+      read: "allow",
+    });
+    expect(Object.keys(parsed().permission.bash as object)).toEqual([
+      "*",
+      "git *",
+      "git push *",
+    ]);
+  });
+
+  it("moves an existing key with another action to the end of its surface", () => {
+    fixture.file(
+      dir,
+      "config.local.json",
+      JSON.stringify({
+        permission: { bash: { "git push *": "deny", "git *": "ask" } },
+      }),
+    );
+
+    expect(
+      writeConfigRules(target, [
+        { surface: "bash", pattern: "git push *", action: "allow" },
+      ]),
+    ).toEqual({ kind: "written" });
+
+    expect(Object.entries(parsed().permission.bash as object)).toEqual([
+      ["git *", "ask"],
+      ["git push *", "allow"],
+    ]);
+  });
+
+  it("expands a surface written as one action before adding to it", () => {
+    fixture.file(
+      dir,
+      "config.local.json",
+      JSON.stringify({ permission: { bash: "ask" } }),
+    );
+
+    expect(
+      writeConfigRules(target, [
+        { surface: "bash", pattern: "git push *", action: "deny" },
+      ]),
+    ).toEqual({ kind: "written" });
+
+    expect(Object.entries(parsed().permission.bash as object)).toEqual([
+      ["*", "ask"],
+      ["git push *", "deny"],
+    ]);
+  });
+
+  it("writes rules on two surfaces in one save, and a repeated rule once", () => {
+    expect(
+      writeConfigRules(target, [
+        { surface: "path_read", pattern: "/r/a", action: "allow" },
+        { surface: "path_read", pattern: "/r/a/*", action: "allow" },
+        { surface: "bash", pattern: "ls *", action: "allow" },
+        { surface: "path_read", pattern: "/r/a", action: "allow" },
+      ]),
+    ).toEqual({ kind: "written" });
+
+    expect(parsed().permission).toEqual({
+      path_read: { "/r/a": "allow", "/r/a/*": "allow" },
+      bash: { "ls *": "allow" },
+    });
+  });
+
+  it("is refused over an invalid file, leaving it byte-identical", () => {
+    const original = '{ "permission": {}, "typoKey": true }';
+    fixture.file(dir, "config.local.json", original);
+
+    expect(
+      writeConfigRules(target, [
+        { surface: "bash", pattern: "ls *", action: "allow" },
+      ]),
+    ).toEqual({
+      kind: "refused",
+      issues: ["Unrecognized config key 'typoKey'."],
+    });
+    expect(readFileSync(path, "utf-8")).toBe(original);
+  });
+});
+
+describe("previewConfigRules", () => {
+  let fixture: TmpFixture;
+  let dir: string;
+  let target: ConfigWriteTarget;
+
+  beforeEach(() => {
+    fixture = createTmpFixture();
+    dir = fixture.dir("config-rule-preview-");
+    target = { path: join(dir, "config.local.json"), root: dir };
+  });
+
+  afterEach(() => {
+    fixture.cleanup();
+  });
+
+  it("names the action a changed rule replaces, and nothing for an unchanged or new one", () => {
+    fixture.file(
+      dir,
+      "config.local.json",
+      JSON.stringify({
+        permission: {
+          bash: {
+            "git push *": { action: "deny", reason: "ask first" },
+            "ls *": "allow",
+          },
+          read: "ask",
+        },
+      }),
+    );
+
+    expect(
+      previewConfigRules(target, [
+        { surface: "bash", pattern: "git push *", action: "allow" },
+        { surface: "bash", pattern: "ls *", action: "allow" },
+        { surface: "bash", pattern: "cat *", action: "allow" },
+        { surface: "read", pattern: "*", action: "allow" },
+      ]),
+    ).toEqual({
+      kind: "ready",
+      rules: [
+        {
+          surface: "bash",
+          pattern: "git push *",
+          action: "allow",
+          replaces: "deny",
+        },
+        { surface: "bash", pattern: "ls *", action: "allow" },
+        { surface: "bash", pattern: "cat *", action: "allow" },
+        { surface: "read", pattern: "*", action: "allow", replaces: "ask" },
+      ],
+    });
+  });
+
+  it("previews an absent file as all new rules", () => {
+    expect(
+      previewConfigRules(target, [
+        { surface: "bash", pattern: "ls *", action: "deny" },
+      ]),
+    ).toEqual({
+      kind: "ready",
+      rules: [{ surface: "bash", pattern: "ls *", action: "deny" }],
+    });
+  });
+
+  it("refuses an invalid file", () => {
+    fixture.file(dir, "config.local.json", '{ "typoKey": true }');
+
+    expect(
+      previewConfigRules(target, [
+        { surface: "bash", pattern: "ls *", action: "deny" },
+      ]),
+    ).toEqual({
+      kind: "refused",
+      issues: ["Unrecognized config key 'typoKey'."],
     });
   });
 });
