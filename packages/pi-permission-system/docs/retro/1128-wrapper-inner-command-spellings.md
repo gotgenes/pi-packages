@@ -53,3 +53,63 @@ Two follow-ups were filed (#1186, #1187), each recorded out of scope against Pha
 - Surviving mutations, each predicted or explained: a start-only span key in `spellerOfWords` (the speller is asked only about whole argument nodes); including the terminator word in the trailing-word scan (`\;` cannot spell `-C`); the glob refusal row against the resolver's own glob check (the classifier rejects the token first).
 - A disposable spike file was staged once by `git add -A` and caught by the pre-commit hooks; delete spikes before any wide `git add`.
 - Pre-completion reviewer: round 1 FAIL, rounds 2–6 WARN; every WARN was fixed or filed by operator decision, and round 6 found no loosening of any other peel consumer.
+
+## Stage: Final Retrospective (2026-12-13T17:20:25Z)
+
+### Session summary
+
+One session ran all four stages: planning (with a full prototype), five planned TDD steps, six pre-completion review rounds, ship, and this retro.
+It shipped as `pi-permission-system` 52.0.0 with two `fix!` commits and one `fix:` for a shipped `\;`-truncation bug, and filed #1186 and #1187 as out-of-scope follow-ups.
+
+### Observations
+
+#### What went well
+
+- The planning-time prototype predicted the implementation's test fallout exactly: the 3 red tests the plan named were the 3 the TDD steps flipped, and the measured predicted-effect table held row for row.
+- The `mutate` tool caught two broken probes before commit that would otherwise have shipped as vacuous pins: the "never relieves an ask on the wrapper's own text" row (the chain's `cd /tmp` unit also asked on `*`) and the first `fd -x cat a` reader row (a bare name naming nothing is never spelled).
+- The pre-completion reviewer verified tool behaviour against installed binaries (`fd` 10.5.2, `find`) rather than `--help`, which turned two plausible-looking claims (`fd -C`, `+` terminators) into measured findings.
+- `git commit --fixup` plus `rebase --autosquash` kept the unpushed history to two clean `fix!` commits across four rounds of folded fixes; a `git diff <backup-tag> HEAD --stat` after each rebase confirmed the tree never changed.
+
+#### What caused friction
+
+- `rule-ignored` (reviewer-caught) — the plan's Design Overview rested on an unverified universal claim: the relief's inner spelling "is built only from words the primary speller resolved, the same words the bare command's own spelling is built from".
+  The primary speller resolves a wrapper's words *as the wrapper's arguments*, which differs from the bare command in the head word, `find -execdir`/`-okdir`, `fd -C` (before and after the `\;`), the shell/template wrappers, nested exec layers, and pattern-first positionals.
+  `.pi/prompts/plan-issue.md` already says to enumerate both directions when a design changes the evidence a guard reads and to verify a universal claim about the new source; the package skill already says a relieving change lists the inputs it must refuse.
+  Impact: five extra review rounds (1 FAIL, 4 WARN with fixes), four history rewrites, two follow-up issues, and a planning-stage invariant table that had to be corrected.
+- `slip` (self-identified) — a disposable spike file (`test/zz/r.test.ts`) was staged by `git add -A`; the pre-commit Biome hook rejected the commit.
+  Impact: one rejected commit, no rework.
+- `slip` (self-identified) — a prefix-assignment `F=… node -e` left `$F` unset for the following commands in the same call, so the first plan-note commit staged nothing.
+  Impact: one re-run.
+- `slip` (self-identified) — the plan draft used backslash-escaped backticks inside single-backtick code spans; caught by grep before the commit and switched to double-backtick delimiters.
+  Impact: one edit.
+- `judgment` (self-identified) — the first `-execdir` fixup targeted the deny-walk commit, but its code depended on `asBareCommand` from the later commit, so the autosquash rebase conflicted and was aborted, then retargeted.
+  Impact: one aborted rebase, about six tool calls.
+- `rule-ignored` (mechanism fired) — `ask_user` was blocked twice for a message with no text block, as recorded in earlier retros (`packages/pi-permission-system/docs/retro/1165-domain-vocabulary.md`, `packages/pi-subagents/docs/retro/1179-child-project-trust.md`); the guard worked and the gates went out as plain text.
+  Impact: none beyond the re-send.
+
+#### What the operator steered
+
+Every gate took the agent's recommended option; none went against a recommendation, and no reach was stated.
+
+- `steer:choice`: "A + B: relief and deny walk", the recommended scope at the planning gate.
+- `steer:choice`: "Fix 1.
+  2 (a), file an issue.", the recommended fix for the round-1 FAIL and the recommended residual-plus-issue for the pattern-first case.
+- `steer:choice`: "1, I think." and "1", the recommended out-of-scope dispositions for #1186 and #1187.
+- `steer:choice`: "Fix them all.", "Fix both.", "File it.", the recommended dispositions of the round-2, round-3, and round-6 findings.
+
+The earlier reviewer-WARN `steer:choice` the operator confirmed as general (`packages/pi-subagents/docs/retro/1179-child-project-trust.md`) concerns keeping versus fixing a finding, not this pattern.
+
+### Diagnostic details
+
+- **Model-performance correlation** — all seven subagent runs (one `tidy-first-assessor`, six `pre-completion-reviewer` rounds) ran on `anthropic/claude-opus-5-5`, attributed from their task transcripts; appropriate for adversarial review, and the reviewer's binary-verified findings justified it.
+- **Escalation-delay tracking** — no stretch exceeded five consecutive calls on one error; the longest was the aborted-then-retargeted fixup rebase (about six calls including the conflict resolution).
+- **Feedback-loop gap analysis** — no gap: each step ran its file, the killing mutations, and `pnpm run check` before committing, and all four root gates ran after every review round.
+- **Root cause of the review-round count** — the design had no oracle for its central invariant ("a wrapped command is decided no looser than the bare command"); each round found one more input by reading code.
+  The existing metamorphic suite (`test/handlers/gates/bash-command-metamorphic.test.ts`) could not, because its resolvers match `intent.command` only and ignore spellings.
+
+### Changes made
+
+1. Filed [#1188] (operator decision): a spelling-aware property test over `decideBashChain` that a wrapper never decides its command looser than the bare command, the mechanism for the `rule-ignored` planning finding above.
+2. `packages/pi-permission-system/docs/architecture/architecture.md`: recorded [#1188] as out of scope for the Phase 16 roadmap (operator decision), with its reference definition.
+
+[#1188]: https://github.com/gotgenes/pi-packages/issues/1188
