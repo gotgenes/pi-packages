@@ -39,9 +39,10 @@ export type PermissionPromptDecision = {
    */
   sessionGrantWidth?: SessionGrantWidth;
   /**
-   * The grants a session-scoped answer covers when an authorizer link narrowed
-   * the ask before it was answered, so the recorder grants what the human was
-   * shown rather than the gate's suggestion for the whole ask.
+   * The grants a session-scoped answer covers when they differ from the gate's
+   * suggestion: an authorizer link narrowed the ask before it was answered, or
+   * the human edited the proposed patterns at the prompt (ADR 0016 §7). The
+   * recorder grants what the human approved rather than the suggestion.
    *
    * Absent means the gate's own suggestion; empty means nothing. The two must
    * never be conflated: absence falls back to the wider grant.
@@ -99,15 +100,20 @@ const DENY_WITH_REASON_OPTION = "No, provide reason";
  * gate result, and the forwarded wire), so the narrow grant serializes
  * exactly as it did before the width option existed. Shared by the inline
  * dialog's model and the `select` fallback, so the two cannot disagree.
+ *
+ * `editedGrants` names the grants when the human edited the proposal; absent
+ * leaves `narrowedGrants` absent, which means the gate's own suggestion.
  */
 export function sessionApproval(
   state: "approved_for_session" | "approved_for_serving_session",
   width: SessionGrantWidth,
+  editedGrants?: readonly ApprovalGrant[],
 ): UnattributedDecision {
   return {
     approved: true,
     state,
     ...(width === "family" ? { sessionGrantWidth: width } : {}),
+    ...(editedGrants === undefined ? {} : { narrowedGrants: editedGrants }),
   };
 }
 
@@ -168,6 +174,11 @@ export interface RequestPermissionOptions {
     subagentLabel: string;
     servingSessionLabel: string;
   };
+  /**
+   * The session suggestion's grants, which the human may edit before granting
+   * them (ADR 0016 §7). Absent offers no edit.
+   */
+  proposal?: readonly ApprovalGrant[];
 }
 
 /**

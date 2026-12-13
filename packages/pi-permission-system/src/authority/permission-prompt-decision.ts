@@ -1,5 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
 import type { DialogKeyBindings, PromptAction } from "#src/config/dialog-keys";
-import type { SessionGrantWidth } from "#src/session/approval-grant";
+import type {
+  ApprovalGrant,
+  SessionGrantWidth,
+} from "#src/session/approval-grant";
 import {
   createDeniedPermissionDecision,
   normalizePermissionDenialReason,
@@ -19,7 +23,7 @@ import {
  */
 
 /** Which sub-view the dialog is showing. */
-export type PromptStep = "decision" | "reason" | "scope";
+export type PromptStep = "decision" | "reason" | "scope" | "edit";
 
 /**
  * The decisions in display order.
@@ -34,6 +38,7 @@ const OPTION_ORDER: readonly PromptAction[] = [
   "approveSessionBoth",
   "deny",
   "denyWithReason",
+  "editPattern",
 ];
 
 /**
@@ -64,9 +69,15 @@ function isOffered(action: PromptAction, config: PromptModelConfig): boolean {
     case "denyWithReason":
       return true;
     case "editPattern":
+      return (config.proposal?.length ?? 0) > 0;
     case "saveRule":
       return false;
   }
+}
+
+/** Whether `action` opens another step rather than deciding. */
+function opensStep(action: PromptAction): boolean {
+  return action === "editPattern" || action === "saveRule";
 }
 
 const OPTION_VERBS: Record<PromptAction, string> = {
@@ -105,6 +116,22 @@ export interface PromptModelConfig {
    * default) or the whole serving session.
    */
   sessionScope?: NonNullable<RequestPermissionOptions["sessionScope"]>;
+  /**
+   * The session suggestion's grants, which the human may edit (ADR 0016 §7).
+   *
+   * Absent or empty offers no edit row.
+   */
+  proposal?: readonly ApprovalGrant[];
+}
+
+/** The edit step's progress through the proposal, one grant at a time. */
+export interface PromptEditState {
+  /** The grant whose pattern the editor holds. */
+  index: number;
+  /** Every grant as edited so far; `null` marks one the human dropped. */
+  pending: readonly (ApprovalGrant | null)[];
+  /** Set when a submit would drop the last remaining grant. */
+  error?: string;
 }
 
 /** The re-render view state the component draws from. */
@@ -128,6 +155,15 @@ export interface PromptViewState {
    * backed out of cannot ride along with a later narrow choice.
    */
   grantWidth: SessionGrantWidth;
+  /**
+   * The proposal as the human edited it, when that differs from the config's.
+   *
+   * Absent means unedited, which is also what a session choice must carry on
+   * `narrowedGrants`: absence there means the gate's suggestion.
+   */
+  editedProposal?: readonly ApprovalGrant[];
+  /** Set only on the edit step. */
+  edit?: PromptEditState;
 }
 
 /** An input event the reducer understands. */
@@ -136,7 +172,8 @@ export type PromptEvent =
   | { type: "hotkey"; action: PromptAction }
   | { type: "confirm" }
   | { type: "cancel" }
-  | { type: "submitReason"; draft: string };
+  | { type: "submitReason"; draft: string }
+  | { type: "submitPattern"; draft: string };
 
 /** Either a re-render or a terminal decision. */
 export type PromptOutcome =
@@ -177,7 +214,17 @@ export function reducePrompt(
       return reduceReasonStep(state, event);
     case "scope":
       return reduceScopeStep(state, event);
+    case "edit":
+      return reduceEditStep(config, state, event);
   }
+}
+
+/** The proposal a choice made now would grant or save. */
+export function currentProposal(
+  config: PromptModelConfig,
+  state: PromptViewState,
+): readonly ApprovalGrant[] {
+  return state.editedProposal ?? config.proposal ?? [];
 }
 
 function reduceDecisionStep(
@@ -206,6 +253,7 @@ function reduceDecisionStep(
     case "cancel":
       return { kind: "decision", decision: createDeniedPermissionDecision() };
     case "submitReason":
+    case "submitPattern":
       return render(state);
   }
 }
@@ -215,7 +263,11 @@ function pressHotkey(
   state: PromptViewState,
   action: PromptAction,
 ): PromptOutcome {
-  if (!config.doublePressToConfirm || state.armedAction === action) {
+  if (
+    !config.doublePressToConfirm ||
+    state.armedAction === action ||
+    opensStep(action)
+  ) {
     return commit(config, state, action);
   }
   return render({
@@ -240,6 +292,14 @@ function commit(
     case "deny":
       return { kind: "decision", decision: createDeniedPermissionDecision() };
     case "editPattern":
+      return render({
+        ...state,
+        step: "edit",
+        highlightedAction: "editPattern",
+        armedAction: undefined,
+        hint: "",
+        edit: { index: 0, pending: currentProposal(config, state) },
+      });
     case "saveRule":
       return render(state);
     case "denyWithReason":
@@ -270,7 +330,11 @@ function commit(
       }
       return {
         kind: "decision",
-        decision: sessionApproval("approved_for_session", grantWidth),
+        decision: sessionApproval(
+          "approved_for_session",
+          grantWidth,
+          state.editedProposal,
+        ),
       };
     }
   }
@@ -314,6 +378,7 @@ function reduceScopeStep(
             ? "approved_for_serving_session"
             : "approved_for_session",
           state.grantWidth,
+          state.editedProposal,
         ),
       };
     case "cancel":
@@ -324,9 +389,54 @@ function reduceScopeStep(
 }
 
 /**
+ * The edit step: each submit sets the current grant's pattern (an empty one
+ * drops the grant) and moves on; the last submit returns to the decision step
+ * with the edited proposal, and escape returns with it unchanged.
+ */
+function reduceEditStep(
+  config: PromptModelConfig,
+  state: PromptViewState,
+  event: PromptEvent,
+): PromptOutcome {
+  const { edit } = state;
+  if (edit === undefined) return render(returnToDecision(state));
+  if (event.type === "cancel") return render(returnToDecision(state));
+  if (event.type !== "submitPattern") return render(state);
+
+  const pattern = event.draft.trim();
+  const current = edit.pending[edit.index];
+  const others = edit.pending.filter(
+    (grant, index) => index !== edit.index && grant !== null,
+  );
+  if (pattern === "" && others.length === 0) {
+    return render({
+      ...state,
+      edit: { ...edit, error: "At least one pattern is required." },
+    });
+  }
+  const pending = edit.pending.with(
+    edit.index,
+    pattern === "" || current === null
+      ? null
+      : { surface: current.surface, pattern },
+  );
+  if (edit.index + 1 < pending.length) {
+    return render({ ...state, edit: { index: edit.index + 1, pending } });
+  }
+  const edited = pending.filter((grant) => grant !== null);
+  return render({
+    ...returnToDecision(state),
+    editedProposal: isDeepStrictEqual(edited, config.proposal ?? [])
+      ? undefined
+      : edited,
+  });
+}
+
+/**
  * Back out of a follow-up step to the decision step, clearing everything the
- * step left behind: an armed key, its hint, a reason error, and a width the
- * user chose on the way in, so none of them rides along with a later choice.
+ * step left behind: an armed key, its hint, a reason error, an edit in
+ * progress, and a width the user chose on the way in, so none of them rides
+ * along with a later choice.
  */
 function returnToDecision(state: PromptViewState): PromptViewState {
   return {
@@ -336,6 +446,7 @@ function returnToDecision(state: PromptViewState): PromptViewState {
     hint: "",
     reasonError: undefined,
     grantWidth: "proven",
+    edit: undefined,
   };
 }
 

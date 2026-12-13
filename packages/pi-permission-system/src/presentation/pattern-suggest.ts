@@ -185,6 +185,23 @@ export function buildDirectionalSessionLabels(
 }
 
 /**
+ * Label the session rows once the human edited the proposed patterns.
+ *
+ * The gate's labels described its own suggestion (and the config denies that
+ * suggestion would cover), so after an edit both rows name the edited targets
+ * instead.
+ */
+export function buildEditedSessionLabels(
+  grants: readonly ApprovalGrant[],
+): DirectionalSessionLabels {
+  const target = describeGrantTarget(grants);
+  return {
+    sessionLabel: `Yes, for this session: ${target}`,
+    widenedLabel: `Yes, for this session in both directions: ${target}`,
+  };
+}
+
+/**
  * Label a session grant on the `path` / `external_directory` families that
  * proves no direction (an extension tool, `edit`), so the option still names
  * its scope instead of the dialog's bare default, with the config denies the

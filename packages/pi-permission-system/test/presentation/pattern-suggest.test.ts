@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   bashCoveredDenies,
   buildDirectionalSessionLabels,
+  buildEditedSessionLabels,
   buildForwardedScopeLabels,
   buildPathAccessSessionLabel,
   type CoveredDenies,
@@ -303,6 +304,30 @@ describe("suggestPathSessionPattern", () => {
       label:
         'Yes, allow write "/proj/src/a.ts" for this session (config denies "/proj/src/secrets/*", "src/keys/*")',
     });
+  });
+});
+
+describe("buildEditedSessionLabels", () => {
+  it("names the edited bash patterns on both rows", () => {
+    expect(
+      buildEditedSessionLabels([
+        { surface: "bash", pattern: "git push origin *" },
+        { surface: "bash", pattern: "ls" },
+      ]),
+    ).toEqual({
+      sessionLabel: 'Yes, for this session: "git push origin *", "ls"',
+      widenedLabel:
+        'Yes, for this session in both directions: "git push origin *", "ls"',
+    });
+  });
+
+  it("names an edited directory approval by its contents", () => {
+    expect(
+      buildEditedSessionLabels([
+        { surface: "path_read", pattern: "/r" },
+        { surface: "path_read", pattern: "/r/*" },
+      ]).sessionLabel,
+    ).toBe('Yes, for this session: "/r/*"');
   });
 });
 

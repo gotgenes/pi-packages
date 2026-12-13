@@ -122,7 +122,7 @@ function releasedDecision(reason: string): PermissionPromptDecision {
 }
 
 /**
- * The dialog options this ask offers, composed from three independent groups.
+ * The dialog options this ask offers, composed from four independent groups.
  *
  * The label names what the session grant covers: the proven direction and
  * target for a directional path ask, else a gate-supplied label, else the
@@ -131,7 +131,7 @@ function releasedDecision(reason: string): PermissionPromptDecision {
  * (#813). A label built here from the grants names the config denies each
  * width's grant would cover; a gate-supplied label already names its own. A
  * forwarded ask additionally offers the scope choice (subagent vs whole
- * session).
+ * session). An ask with a suggestion offers its grants for editing.
  *
  * They compose rather than exclude: a forwarded path ask offers all three, and
  * an ask that qualifies for none passes `undefined` so the dialog keeps its
@@ -166,6 +166,9 @@ function buildRequestOptions(
           ),
         }
       : {}),
+    // Local and forwarded alike: an edited grant rides `narrowedGrants`, which
+    // the forwarded response already carries to the child.
+    ...(grants.length > 0 ? { proposal: grants } : {}),
   };
   return Object.keys(options).length > 0 ? options : undefined;
 }

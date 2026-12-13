@@ -936,4 +936,88 @@ describe("presentInlinePermissionPrompt", () => {
       expect(setToolsExpanded).not.toHaveBeenCalled();
     });
   });
+
+  describe("edit pattern", () => {
+    const PROPOSAL = [
+      { surface: "path_read", pattern: "/repo" },
+      { surface: "path_read", pattern: "/repo/*" },
+    ];
+
+    it("offers the edit row only for an ask with a proposal", () => {
+      const { view, captured } = makeFakeView(false);
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        proposal: PROPOSAL,
+      });
+      expect(decisionOptionKeys(captured)).toEqual(["y", "s", "n", "r", "e"]);
+      expect(captured.component?.render(80)).toContain("  (e) Edit pattern");
+    });
+
+    it("shows each grant's surface and pattern in a prefilled editor", () => {
+      const { view, captured } = makeFakeView(false);
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        proposal: PROPOSAL,
+      });
+      captured.component?.handleInput("e");
+      const lines = captured.component?.render(80) ?? [];
+      expect(lines).toContain("Pattern 1 of 2 (path_read):");
+      expect(lines.join("\n")).toContain("/repo");
+    });
+
+    it("appends typing at the end of the prefilled pattern, and grants the edited patterns", async () => {
+      const decision = await runPrompt(
+        false,
+        ["e", "/", "a", ENTER, ESCAPE, ESCAPE],
+        {
+          proposal: PROPOSAL,
+        },
+      );
+      // Escape from the second grant backs out with the proposal unchanged,
+      // and escape on the decision step denies.
+      expect(decision).toEqual({ approved: false, state: "denied" });
+
+      const granted = await runPrompt(
+        false,
+        ["e", "/", "a", ENTER, ENTER, "s"],
+        { proposal: PROPOSAL },
+      );
+      expect(granted).toEqual({
+        approved: true,
+        state: "approved_for_session",
+        narrowedGrants: [
+          { surface: "path_read", pattern: "/repo/a" },
+          { surface: "path_read", pattern: "/repo/*" },
+        ],
+      });
+    });
+
+    it("labels the session row with the edited patterns", () => {
+      const { view, captured } = makeFakeView(false);
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        sessionLabel: 'Yes, allow reads to "/repo/*" for this session',
+        proposal: [{ surface: "bash", pattern: "git push *" }],
+      });
+      captured.component?.handleInput("e");
+      captured.component?.handleInput("\u007f");
+      captured.component?.handleInput("\u007f");
+      captured.component?.handleInput(paste(" origin *"));
+      captured.component?.handleInput(ENTER);
+      expect(captured.component?.render(80)).toContain(
+        '  (s) Yes, for this session: "git push origin *"',
+      );
+    });
+
+    it("shows the error when the last grant would be dropped", () => {
+      const { view, captured } = makeFakeView(false);
+      void presentInlinePermissionPrompt(view, "T", ASK, {
+        proposal: [{ surface: "bash", pattern: "ls" }],
+      });
+      captured.component?.handleInput("e");
+      captured.component?.handleInput("\u007f");
+      captured.component?.handleInput("\u007f");
+      captured.component?.handleInput(ENTER);
+      expect(captured.component?.render(80)).toContain(
+        "At least one pattern is required.",
+      );
+    });
+  });
 });

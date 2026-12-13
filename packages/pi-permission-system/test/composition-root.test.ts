@@ -3210,7 +3210,8 @@ describe("configured prompt preferences reach the inline dialog", () => {
     ) as Promise<{ block?: true }>;
     await sleep(0);
 
-    expect(optionKeys(render())).toEqual(["1", "2", "4", "5"]);
+    // `e` edits the tool's session pattern; nothing remapped onto it.
+    expect(optionKeys(render())).toEqual(["1", "2", "4", "5", "e"]);
 
     // The default letter is no longer live; the configured one commits.
     press("n");
@@ -3259,7 +3260,7 @@ describe("configured prompt preferences reach the inline dialog", () => {
       ctx,
     ) as Promise<{ block?: true }>;
     await sleep(0);
-    expect(optionKeys(render())).toEqual(["y", "s", "n", "r"]);
+    expect(optionKeys(render())).toEqual(["y", "s", "n", "r", "e"]);
     press("n");
     press("n");
     expect((await decision).block).toBe(true);

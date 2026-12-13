@@ -18,6 +18,7 @@ import {
   renderPromptDialog,
 } from "#src/presentation/dialog-renderer";
 import { fitLinesToWidth } from "#src/presentation/line-fitting";
+import { buildEditedSessionLabels } from "#src/presentation/pattern-suggest";
 import {
   type PromptNotice,
   renderPromptNotification,
@@ -224,6 +225,7 @@ export function presentInlinePermissionPrompt(
     sessionLabel: options?.sessionLabel ?? DEFAULT_SESSION_LABEL,
     widthLabel: options?.sessionWidth?.label,
     sessionScope: options?.sessionScope,
+    proposal: options?.proposal,
     keys: view.dialogKeys,
   };
   return view.ui.custom<UnattributedDecision | undefined>(
@@ -329,6 +331,14 @@ class PermissionPromptComponent implements Component {
           key: "reason",
           toEvent: (draft) => ({ type: "submitReason", draft }),
         };
+      case "edit": {
+        const index = state.edit?.index ?? 0;
+        return {
+          key: `edit:${index}`,
+          initial: state.edit?.pending[index]?.pattern,
+          toEvent: (draft) => ({ type: "submitPattern", draft }),
+        };
+      }
       case "decision":
       case "scope":
         return undefined;
@@ -356,6 +366,11 @@ class PermissionPromptComponent implements Component {
     editor.onEscape = () => {
       this.apply({ type: "cancel" });
     };
+    if (spec.initial !== undefined) {
+      // Delivered as a paste, which leaves the cursor after the text whatever
+      // the user's keybindings; `setValue` would leave it at the start.
+      editor.handleInput(`\u001b[200~${spec.initial}\u001b[201~`);
+    }
     return editor;
   }
 
@@ -375,6 +390,8 @@ class PermissionPromptComponent implements Component {
         return this.renderReason(width);
       case "scope":
         return this.renderScope();
+      case "edit":
+        return this.renderEdit(width);
     }
   }
 
@@ -480,9 +497,10 @@ class PermissionPromptComponent implements Component {
       return { type: "cancel" };
     }
     if (this.state.step === "decision") {
-      const action = visibleActions(this.config).find((option) =>
-        matchesKey(data, this.boundKey(option)),
-      );
+      const action = visibleActions(this.config).find((option) => {
+        const key = this.boundKey(option);
+        return key !== undefined && matchesKey(data, key);
+      });
       if (action) {
         return { type: "hotkey", action };
       }
@@ -512,7 +530,7 @@ class PermissionPromptComponent implements Component {
       "",
       ...this.renderOptionRows(
         visibleActions(this.config).map((action) => ({
-          text: `(${this.boundKey(action)}) ${this.labelFor(action)}`,
+          text: this.rowText(action),
           selected: this.state.highlightedAction === action,
         })),
       ),
@@ -526,10 +544,18 @@ class PermissionPromptComponent implements Component {
    * The character that selects an option, as a key identifier.
    *
    * The cast is total by construction: a binding is one printable character,
-   * which is exactly what pi-tui's matcher accepts as a `KeyId`.
+   * which is exactly what pi-tui's matcher accepts as a `KeyId`. An edit or
+   * save action whose default a remapped decision took has none.
    */
-  private boundKey(action: PromptAction): KeyId {
-    return this.config.keys[action] as KeyId;
+  private boundKey(action: PromptAction): KeyId | undefined {
+    return this.config.keys[action] as KeyId | undefined;
+  }
+
+  /** An option row: its hotkey, when it has one, and its label. */
+  private rowText(action: PromptAction): string {
+    const key = this.boundKey(action);
+    const label = this.labelFor(action);
+    return key === undefined ? label : `(${key}) ${label}`;
   }
 
   /**
@@ -537,11 +563,47 @@ class PermissionPromptComponent implements Component {
    * naming what they grant, and the rest are fixed.
    */
   private labelFor(action: PromptAction): string {
-    if (action === "approveSession") return this.config.sessionLabel;
+    const edited =
+      this.state.editedProposal === undefined
+        ? undefined
+        : buildEditedSessionLabels(this.state.editedProposal);
+    if (action === "approveSession") {
+      return edited?.sessionLabel ?? this.config.sessionLabel;
+    }
     if (action === "approveSessionBoth") {
-      return this.config.widthLabel ?? OPTION_LABELS.approveSessionBoth;
+      return (
+        edited?.widenedLabel ??
+        this.config.widthLabel ??
+        OPTION_LABELS.approveSessionBoth
+      );
     }
     return OPTION_LABELS[action];
+  }
+
+  /** The edit step: which grant of how many, its surface, and the editor. */
+  private renderEdit(width: number): string[] {
+    const edit = this.state.edit;
+    const index = edit?.index ?? 0;
+    const total = edit?.pending.length ?? 0;
+    const surface = edit?.pending[index]?.surface ?? "";
+    const lines = [
+      this.theme.fg("accent", this.title),
+      ...this.renderAsk(width).lines,
+      "",
+      `Pattern ${index + 1} of ${total} (${surface}):`,
+      ...(this.editor?.render(width) ?? []),
+    ];
+    if (edit?.error) {
+      lines.push(this.theme.fg("error", edit.error));
+    }
+    lines.push("");
+    lines.push(
+      this.theme.fg(
+        "muted",
+        `enter ${index + 1 < total ? "next" : "done"} · empty drops it · esc back`,
+      ),
+    );
+    return lines;
   }
 
   private renderReason(width: number): string[] {
@@ -593,5 +655,7 @@ class PermissionPromptComponent implements Component {
 /** A step's text field: the key naming one visit, and what a submit means. */
 interface LineEditorSpec {
   readonly key: string;
+  /** The text the field opens with; absent opens it empty. */
+  readonly initial?: string;
   readonly toEvent: (draft: string) => PromptEvent;
 }

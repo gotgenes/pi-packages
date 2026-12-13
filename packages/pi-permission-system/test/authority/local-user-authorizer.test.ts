@@ -396,7 +396,7 @@ describe("LocalUserAuthorizer", () => {
       );
     });
 
-    it("offers a sessionScope when the forwarded ask carries a suggestion", async () => {
+    it("offers a sessionScope and the proposal when the forwarded ask carries a suggestion", async () => {
       const { deps, decisionFn } = makeDeps();
       const authorizer = new LocalUserAuthorizer(deps);
 
@@ -422,6 +422,7 @@ describe("LocalUserAuthorizer", () => {
             servingSessionLabel:
               'The whole session — allow bash "git *" for parent and all subagents',
           },
+          proposal: [{ surface: "bash", pattern: "git *" }],
         },
       );
     });
@@ -481,18 +482,13 @@ describe("LocalUserAuthorizer", () => {
         }),
       );
 
-      expect(decisionFn).toHaveBeenCalledWith(
-        expect.anything(),
-        "Permission Required (Subagent)",
-        expect.anything(),
-        {
-          sessionScope: {
-            subagentLabel: "This subagent ('Explore') only",
-            servingSessionLabel:
-              'The whole session — allow bash "cd sub*", "npm test*" for parent and all subagents',
-          },
+      expect(labelOptionsOf(decisionFn)).toEqual({
+        sessionScope: {
+          subagentLabel: "This subagent ('Explore') only",
+          servingSessionLabel:
+            'The whole session — allow bash "cd sub*", "npm test*" for parent and all subagents',
         },
-      );
+      });
     });
 
     it("offers no sessionScope for a forwarded ask without a suggestion", async () => {
@@ -514,6 +510,36 @@ describe("LocalUserAuthorizer", () => {
         expect.anything(),
         undefined,
       );
+    });
+  });
+
+  describe("editable proposal", () => {
+    it("offers a local ask's grants for editing", async () => {
+      const { deps, decisionFn } = makeDeps();
+      const grants = [
+        { surface: "bash", pattern: "cd sub*" },
+        { surface: "bash", pattern: "npm test*" },
+      ];
+
+      await new LocalUserAuthorizer(deps).authorize(
+        makeDetails({ toolName: "bash", sessionApproval: { grants } }),
+      );
+
+      expect(vi.mocked(decisionFn).mock.calls[0]?.[3]?.proposal).toEqual(
+        grants,
+      );
+    });
+
+    it("offers nothing to edit for an ask with no suggestion", async () => {
+      const { deps, decisionFn } = makeDeps();
+
+      await new LocalUserAuthorizer(deps).authorize(
+        makeDetails({ sessionApproval: { grants: [] } }),
+      );
+
+      expect(
+        vi.mocked(decisionFn).mock.calls[0]?.[3]?.proposal,
+      ).toBeUndefined();
     });
   });
 
