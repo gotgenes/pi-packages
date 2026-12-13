@@ -1679,14 +1679,19 @@ describe("BashProgram", () => {
         expect(await executedUnitsOf(command)).toBeUndefined();
       });
 
-      it("spells no argument of the command it runs", async () => {
+      it("spells each argument of the command it runs as the command's own word", async () => {
         const program = await BashProgram.parse("sudo rm builds/x", normalizer);
         expect(program.commands()).toEqual([
           {
             text: "sudo rm builds/x",
             wrapperKind: "indirection",
             executedUnit: "rm builds/x",
-            executedCommandUnits: [{ text: "rm builds/x" }],
+            executedCommandUnits: [
+              {
+                text: "rm builds/x",
+                spellings: ["rm /projects/my-app/builds/x"],
+              },
+            ],
             spellings: ["sudo rm /projects/my-app/builds/x"],
           },
         ]);
@@ -1694,13 +1699,41 @@ describe("BashProgram", () => {
 
       it("borrows no spelling from a primary word at the same offsets", async () => {
         // The primary tree's speller answers by source span, and `c/d` in the
-        // re-parsed `rm c/d` sits at the span `a/b` holds in the command.
+        // re-parsed `rm c/d` sits at the span `a/b` holds in the command, so
+        // the re-parse is spelled from the peeled words alone.
         const program = await BashProgram.parse(
           "ls a/b; sudo rm c/d",
           normalizer,
         );
         expect(program.commands()[1].executedCommandUnits).toEqual([
-          { text: "rm c/d" },
+          { text: "rm c/d", spellings: ["rm /projects/my-app/c/d"] },
+        ]);
+      });
+
+      it("spells the command behind nested wrappers", async () => {
+        expect(await executedUnitsOf("sudo timeout 5 rm builds/x")).toEqual([
+          { text: "rm builds/x", spellings: ["rm /projects/my-app/builds/x"] },
+        ]);
+      });
+
+      it("spells no argument of an inline shell's payload", async () => {
+        expect(await executedUnitsOf("bash -c 'rm builds/x'")).toEqual([
+          { text: "rm builds/x" },
+        ]);
+      });
+
+      it("spells no argument of a salvaged wrapper's command", async () => {
+        const program = await BashProgram.parse(
+          "cat <<'MSG' 2>&1 | sudo rm builds/x\nmsg\nMSG",
+          normalizer,
+        );
+        const salvaged = program
+          .commands()
+          .filter((unit) => unit.salvaged === true && unit.wrapperKind);
+        // The salvage reads the region twice, so the wrapper is listed twice.
+        expect(salvaged.map((unit) => unit.executedCommandUnits)).toEqual([
+          [{ text: "rm builds/x" }],
+          [{ text: "rm builds/x" }],
         ]);
       });
     });

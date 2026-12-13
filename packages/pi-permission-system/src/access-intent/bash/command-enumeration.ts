@@ -12,6 +12,7 @@ import { REDIRECT_NODE_TYPES, redirectMayWriteFile } from "./redirect-analysis";
 import {
   type CommandWord,
   classifyWrapperWords,
+  type ExecutedUnit,
   executedUnitOf,
   floorExemptionOf,
   inlineShellPayloadIndex,
@@ -58,7 +59,9 @@ export interface BashCommand {
    * The command units of the command this wrapper unit runs, enumerated from a
    * re-parse of {@link executedUnit}: one unit for a peeled indirection, the
    * payload program's units for an inline shell. Read only to tighten: a deny
-   * among them denies the wrapper unit. Absent for an ordinary command, a
+   * among them denies the wrapper unit. A peeled command's units carry the
+   * argument spellings its words had in the unit, so a deny written against
+   * an absolute path reaches them; a payload's words were never resolved. Absent for an ordinary command, a
    * wrapper with no established executed command, and a `time ( … )` unit,
    * whose subshell's commands are units of their own.
    */
@@ -98,7 +101,9 @@ export interface BashCommand {
    * `${HOME}` in a program that leaves `HOME` alone
    * ({@link WordReader.spellHomeAtStart}), and the argument spelling, in which
    * every argument word the {@link ArgumentSpeller} resolved to an absolute
-   * path is replaced by that path (#910).
+   * path is replaced by that path (#910). A unit enumerated from a wrapper's
+   * executed command takes each word's spelling from the wrapper's own word
+   * at the same place.
    */
   readonly spellings?: readonly string[];
 }
@@ -154,8 +159,8 @@ interface UnitScope {
    * What an argument word's absolute spelling is, from the party that resolved
    * the program's paths. Relayed unchanged, including into nested executions:
    * it answers by node, so each unit asks about its own words. Absent for a
-   * salvaged region or an executed command's re-parse, whose nodes are not the
-   * primary tree's.
+   * salvaged region, whose nodes are not the primary tree's; an executed
+   * command's re-parse gets one of its own, built from the words it peeled.
    */
   readonly speller?: ArgumentSpeller;
   /**
@@ -209,18 +214,45 @@ function salvagedScope(words: WordReader, reparser: BashReparser): UnitScope {
  * than the unit that runs it.
  *
  * It starts fresh, as a salvaged region's does: the re-parse is a program of
- * its own, so no enclosing context, redirect, or parse failure is its, and it
- * carries no `ArgumentSpeller`, whose answers name the primary tree's nodes.
- * Nothing here can relieve: the units are read only for a deny.
+ * its own, so no enclosing context, redirect, or parse failure is its. The
+ * enclosing `ArgumentSpeller` answers for the primary tree's nodes, so it is
+ * not relayed; the re-parse is spelled instead by the executed unit's own
+ * words, each answering for its span of the executed text, which is the
+ * re-parse's source. A payload's words were never parsed, so an inline
+ * shell's re-parse has no speller. Nothing here can relieve: the units are
+ * read only for a deny.
  */
-function executedScope(scope: UnitScope): UnitScope {
-  return {
+function executedScope(scope: UnitScope, executed: ExecutedUnit): UnitScope {
+  const fresh: UnitScope = {
     writesViaRedirect: false,
     parseUnresolved: false,
     salvaged: false,
     words: scope.words,
     reparser: scope.reparser,
     executedDepth: scope.executedDepth + 1,
+  };
+  const speller = spellerOfWords(executed.words);
+  return speller === undefined ? fresh : { ...fresh, speller };
+}
+
+/**
+ * An `ArgumentSpeller` answering, for a node spanning exactly one of `words`
+ * in the text the words index, that word's absolute spelling; `undefined` when
+ * no word is spelled.
+ */
+function spellerOfWords(
+  words: readonly CommandWord[],
+): ArgumentSpeller | undefined {
+  const spellings = new Map<string, string>();
+  for (const { offset, text, absoluteSpelling } of words) {
+    if (absoluteSpelling !== undefined) {
+      spellings.set(`${offset}:${offset + text.length}`, absoluteSpelling);
+    }
+  }
+  if (spellings.size === 0) return undefined;
+  return {
+    absoluteSpellingOf: (node) =>
+      spellings.get(`${node.startIndex}:${node.endIndex}`),
   };
 }
 
@@ -610,7 +642,8 @@ function makeCommandUnit(
   } = {},
 ): BashCommand {
   const { text, words } = readCommandUnit(node, scope);
-  const executedUnit = executedUnitOf(text, words)?.text;
+  const executed = executedUnitOf(text, words);
+  const executedUnit = executed?.text;
   return makeUnit(text, scope, {
     spellings: spellingsOf(text, words, scope.words),
     wrapperKind: classifyWrapperWords(words),
@@ -619,9 +652,9 @@ function makeCommandUnit(
       known.floorExemption ??
       floorExemptionOf(words, redirectedScope(node, scope)),
     executedCommandUnits:
-      executedUnit === undefined || known.executedCommandEnumerated
+      executed === null || known.executedCommandEnumerated
         ? undefined
-        : executedCommandUnitsOf(executedUnit, scope),
+        : executedCommandUnitsOf(executed, scope),
   });
 }
 
@@ -635,18 +668,22 @@ function makeCommandUnit(
  * {@link MAX_UNWRAP_DEPTH} nested re-parses; each reads a strict substring of
  * the one before, so the bound caps cost rather than ensuring termination.
  *
+ * The executed unit's own words spell the re-parse: each re-parsed word that
+ * sits on a peeled word's span takes that word's absolute spelling, so the
+ * command a wrapper runs is spelled as the bare command would be.
+ *
  * The tree is deleted before returning: the units it yields are plain strings.
  */
 function executedCommandUnitsOf(
-  text: string,
+  executed: ExecutedUnit,
   scope: UnitScope,
 ): BashCommand[] | undefined {
   if (scope.executedDepth >= MAX_UNWRAP_DEPTH) return undefined;
-  const tree = scope.reparser.parse(text);
+  const tree = scope.reparser.parse(executed.text);
   if (!tree) return undefined;
   try {
     const out: BashCommand[] = [];
-    collectCommandsInto(tree.rootNode, executedScope(scope), out);
+    collectCommandsInto(tree.rootNode, executedScope(scope, executed), out);
     return out.length === 0 ? undefined : out;
   } finally {
     tree.delete();

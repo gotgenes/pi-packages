@@ -1206,6 +1206,36 @@ describe("resolveBashCommandCheck: a rule written with an absolute path", () => 
       expect(result.state).toBe("allow");
     });
   });
+
+  describe("denies the command a wrapper runs in its absolute spelling", () => {
+    const policy = { "*": "allow", "rm /tmp/agent-builds/*": "deny" } as const;
+
+    it.each([
+      "sudo rm agent-builds/x",
+      "xargs rm agent-builds/x",
+      "time rm agent-builds/x",
+      "time sudo rm agent-builds/x",
+    ])("behind %s", (wrapped) => {
+      const result = decide(policy, `cd /tmp && ${wrapped}`);
+      expect({
+        state: result.state,
+        command: result.command,
+        matchedPattern: result.matchedPattern,
+        matchedSpelling: result.matchedSpelling,
+      }).toEqual({
+        state: "deny",
+        command: wrapped,
+        matchedPattern: "rm /tmp/agent-builds/*",
+        matchedSpelling: "rm /tmp/agent-builds/x",
+      });
+    });
+
+    it("but not inside an inline shell's payload, whose words are unresolved", () => {
+      const result = decide(policy, "cd /tmp && bash -c 'rm agent-builds/x'");
+      expect(result.state).toBe("ask");
+      expect(result.matchedPattern).toBe("<opaque-bash-wrapper>");
+    });
+  });
 });
 
 describe("resolveBashCommandCheck: the floor that raised an ask", () => {
@@ -1418,7 +1448,9 @@ describe("resolveBashCommandCheck: the units a chain leaves asking", () => {
           command: "time rm builds/x",
           spellings: [`time rm ${cwd}/builds/x`],
           matchedPattern: "rm *",
-          executedCommands: [{ command: "rm builds/x" }],
+          executedCommands: [
+            { command: "rm builds/x", spellings: [`rm ${cwd}/builds/x`] },
+          ],
         },
       ]);
     });
