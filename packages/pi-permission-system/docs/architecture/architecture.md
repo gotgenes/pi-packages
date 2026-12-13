@@ -1322,6 +1322,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A pattern-first command behind a wrapper has its pattern spelled as a path, because the token collector reads a wrapper's arguments generically; it is a bash path-collection defect worked with the wrapper group [#926] decides, and shares nothing with the channel cause.
 - [#1187] — filed by [#1128]'s implementation; out of scope for the roadmap (operator decision).
   The wrapper peel reads only a `find` command's first exec clause and ends an exec clause at any `+`, so a reader earns the floor exemption for a command line that also runs or writes; it is a bash wrapper-parsing defect worked with the wrapper group [#926] decides, and shares nothing with the channel cause.
+- [#1188] — filed by the #1128 retrospective; out of scope for the roadmap (operator decision).
+  A spelling-aware property test that a wrapper never decides its command looser than the bare command; it is the oracle the wrapper group [#926] decides would run first, ahead of [#1186] and [#1187], and shares nothing with the channel cause.
 
 #### Deferred tidyings swept
 
@@ -2070,3 +2072,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1183]: https://github.com/gotgenes/pi-packages/issues/1183
 [#1186]: https://github.com/gotgenes/pi-packages/issues/1186
 [#1187]: https://github.com/gotgenes/pi-packages/issues/1187
+[#1188]: https://github.com/gotgenes/pi-packages/issues/1188
