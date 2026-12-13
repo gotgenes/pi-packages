@@ -664,6 +664,18 @@ describe("BashProgram", () => {
         expect(program.commands()).toEqual([{ text }]);
       });
 
+      it("spells an argument after the redirect at its place in the unit", async () => {
+        // One space joins the words where the redirect sat, so the argument's
+        // place in the unit is not its place in the source.
+        const program = await BashProgram.parse(
+          "rm  2>/dev/null   builds/x",
+          normalizer,
+        );
+        expect(program.commands()).toEqual([
+          { text: "rm builds/x", spellings: ["rm /projects/my-app/builds/x"] },
+        ]);
+      });
+
       it("gives the words to the last command of a list", async () => {
         const program = await BashProgram.parse(
           "cd a && git 2>/dev/null push --force",
