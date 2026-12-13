@@ -93,10 +93,14 @@ const DENY_WITH_REASON_OPTION = "No, provide reason";
 
 /**
  * A session-granting decision, naming its width only when it is not the
- * default — so a narrow grant serializes exactly as it did before the width
- * option existed.
+ * default.
+ *
+ * Absent means `"proven"` everywhere this value travels (the decision, the
+ * gate result, and the forwarded wire), so the narrow grant serializes
+ * exactly as it did before the width option existed. Shared by the inline
+ * dialog's model and the `select` fallback, so the two cannot disagree.
  */
-function sessionApproval(
+export function sessionApproval(
   state: "approved_for_session" | "approved_for_serving_session",
   width: SessionGrantWidth,
 ): UnattributedDecision {

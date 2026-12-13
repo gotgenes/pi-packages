@@ -4,6 +4,7 @@ import {
   createDeniedPermissionDecision,
   normalizePermissionDenialReason,
   type RequestPermissionOptions,
+  sessionApproval,
   type UnattributedDecision,
 } from "./permission-dialog";
 
@@ -252,29 +253,10 @@ function commit(
       }
       return {
         kind: "decision",
-        decision: sessionDecision("approved_for_session", grantWidth),
+        decision: sessionApproval("approved_for_session", grantWidth),
       };
     }
   }
-}
-
-/**
- * A session-granting decision, naming its width only when it is not the
- * default.
- *
- * Absent means `"proven"` everywhere this value travels — the decision, the
- * gate result, and the forwarded wire — so the narrow grant serializes
- * exactly as it did before the option existed.
- */
-function sessionDecision(
-  state: "approved_for_session" | "approved_for_serving_session",
-  width: SessionGrantWidth,
-): UnattributedDecision {
-  return {
-    approved: true,
-    state,
-    ...(width === "family" ? { sessionGrantWidth: width } : {}),
-  };
 }
 
 function reduceReasonStep(
@@ -317,7 +299,7 @@ function reduceScopeStep(
     case "confirm":
       return {
         kind: "decision",
-        decision: sessionDecision(
+        decision: sessionApproval(
           state.scopeServing
             ? "approved_for_serving_session"
             : "approved_for_session",
