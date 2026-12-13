@@ -50,3 +50,9 @@ Root tests went from 297 to 331 (+34), and every named killing mutation killed e
 - Reviewer warnings, both open and each a single-commit fix:
   1. `restore()`'s throw-to-`false` path and the `classifyRun`-throws path have no test, so deleting the `try/catch` in `restore()` would survive the suite.
   2. A run with a non-zero exit, no failed assertion and no failed suite (for example a Vitest unhandled error) reports an empty `errored` detail; falling back to `firstLine(stderr)` would close it.
+
+## Stage: User Note (2026-12-13T01:45:01Z)
+
+When pre-completion reviewer warnings are outstanding, do not recommend `/ship` or `/sync-worktree`; first ask the operator how to resolve them.
+Recommend those next steps only once the warnings have been addressed.
+The TDD stage's summary for this issue recommended `/sync-worktree` with both WARN findings still open.
