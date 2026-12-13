@@ -135,10 +135,11 @@ export interface ForwardedAccessFacts {
   /**
    * Every unit of a bash chain the child left asking, each with the floor its
    * `allow` takes, the spellings the child matched it in, the config denies its
-   * session pattern avoided, and, for a wrapper, the commands it runs. `matchValues` names only the chain's winner, and the
-   * serving node's answer approves the whole tool call, so it judges each of
-   * these instead. Absent for a non-bash ask and for a bash ask raised without
-   * a chain (the empty parse), where `matchValues` is the whole command.
+   * session pattern avoided, and, for a wrapper, the commands it runs.
+   * `matchValues` names only the chain's winner, and the serving node's answer
+   * approves the whole tool call, so it judges each of these instead. Absent
+   * for a non-bash ask and for a bash ask raised without a chain (the empty
+   * parse), where `matchValues` is the whole command.
    */
   askingUnits?: AskingBashUnit[];
   /**

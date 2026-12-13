@@ -104,9 +104,9 @@ function narrowedSessionOption(
   // covered denies: the exact command where its arity pattern covered one.
   const suggestion = suggestBashChainSessionPatterns(remaining);
   // Narrowing only ever shrinks the session option: it grants only patterns the
-  // original offered, so an ask that offered none gains none, and a unit whose
-  // facts disagree with the original grant (a requester that predates them, or
-  // a forged one) leaves the narrowed ask with no session option at all.
+  // original offered, so an ask that offered none gains none, and a pattern a
+  // unit's facts yield that was offered for no unit (a requester that predates
+  // them, or a forged one) leaves the narrowed ask with no session option.
   const offered = offeredApproval?.grants ?? [];
   const grantable =
     suggestion.patterns.length > 0 &&
