@@ -23,7 +23,7 @@ import {
   unreadableConfig,
 } from "./config-loader";
 
-const EDIT_OPTIONS: ModificationOptions = {
+const TOP_LEVEL_EDIT_OPTIONS: ModificationOptions = {
   getInsertionIndex: () => 0,
   formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" },
 };
@@ -55,6 +55,32 @@ export function writeConfigValues(
   path: string,
   values: Readonly<Record<string, unknown>>,
 ): ConfigWriteResult {
+  return writeEdit(path, {
+    apply: (text) => setTopLevelValues(text, values),
+    verify: (before, after) =>
+      isDeepStrictEqual(after, { ...before, ...values })
+        ? undefined
+        : `Editing '${path}' in place would change content the save does not set (a duplicated key?).`,
+  });
+}
+
+/** One change to a config file's text, and the check that it did only that. */
+interface ConfigEdit {
+  /** The edited text; `text` is `""` for a file that does not exist yet. */
+  apply(text: string): string;
+  /** Why the edited config is not what the edit meant to produce, or `undefined`. */
+  verify(
+    before: UnifiedConfigLoadResult["config"],
+    after: UnifiedConfigLoadResult["config"],
+  ): string | undefined;
+}
+
+/**
+ * The one write pipeline every config edit goes through (ADR 0016 §4): refuse
+ * a file that fails to read, parse, or validate; apply the edit to its text;
+ * validate and verify the result; replace the file atomically.
+ */
+function writeEdit(path: string, edit: ConfigEdit): ConfigWriteResult {
   let existing: UnifiedConfigLoadResult = { config: {}, issues: [] };
   let existingText: string | undefined;
   if (existsSync(path)) {
@@ -71,19 +97,15 @@ export function writeConfigValues(
 
   const candidate =
     existingText === undefined
-      ? `${setTopLevelValues("", values)}\n`
-      : setTopLevelValues(existingText, values);
+      ? `${edit.apply("")}\n`
+      : edit.apply(existingText);
   const result = parseUnifiedConfigText(candidate);
   if (result.issues.length > 0) {
     return { kind: "refused", issues: result.issues };
   }
-  if (!isDeepStrictEqual(result.config, { ...existing.config, ...values })) {
-    return {
-      kind: "refused",
-      issues: [
-        `Editing '${path}' in place would change content the save does not set (a duplicated key?).`,
-      ],
-    };
+  const mismatch = edit.verify(existing.config, result.config);
+  if (mismatch !== undefined) {
+    return { kind: "refused", issues: [mismatch] };
   }
 
   return replaceFile(path, candidate);
@@ -101,7 +123,10 @@ function setTopLevelValues(
     .toReversed()
     .reduce(
       (edited, [key, value]) =>
-        applyEdits(edited, modify(edited, [key], value, EDIT_OPTIONS)),
+        applyEdits(
+          edited,
+          modify(edited, [key], value, TOP_LEVEL_EDIT_OPTIONS),
+        ),
       text,
     );
 }
