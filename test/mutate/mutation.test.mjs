@@ -489,6 +489,39 @@ describe("runMutation", () => {
       });
     });
 
+    it("reports a restore whose write throws instead of rejecting", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const writeFile = io.writeFile;
+      let calls = 0;
+      io.writeFile = (path, data) => {
+        calls += 1;
+        if (calls > 1) throw new Error("EACCES: permission denied");
+        writeFile(path, data);
+      };
+      const exec = vi.fn(async () => {
+        io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
+        return { code: 1, killed: false, stderr: "" };
+      });
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: false,
+        verdict: "killed",
+        testsRun: 1,
+        failedTests: [
+          { name: "a > is 1", message: "AssertionError: expected 2 to be 1" },
+        ],
+      });
+    });
+
     it("reports errored when the run wrote no report", async () => {
       const io = memoryIo({ [TARGET]: ORIGINAL });
       const exec = vi.fn(async () => ({
