@@ -3,14 +3,16 @@ import {
   closeSync,
   existsSync,
   fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { applyEdits, type ModificationOptions, modify } from "jsonc-parser";
 import {
@@ -27,6 +29,15 @@ const TOP_LEVEL_EDIT_OPTIONS: ModificationOptions = {
   getInsertionIndex: () => 0,
   formattingOptions: { insertSpaces: true, tabSize: 2, eol: "\n" },
 };
+
+/**
+ * Where a write may land: the file, and the directory it must resolve inside
+ * once every symbolic link on the way is followed (ADR 0016 §4 point 5).
+ */
+export interface ConfigWriteTarget {
+  readonly path: string;
+  readonly root: string;
+}
 
 /** What became of a request to set values in a config file. */
 export type ConfigWriteResult =
@@ -52,10 +63,11 @@ export type ConfigWriteResult =
  * is created.
  */
 export function writeConfigValues(
-  path: string,
+  target: ConfigWriteTarget,
   values: Readonly<Record<string, unknown>>,
 ): ConfigWriteResult {
-  return writeEdit(path, {
+  const { path } = target;
+  return writeEdit(target, {
     apply: (text) => setTopLevelValues(text, values),
     verify: (before, after) =>
       isDeepStrictEqual(after, { ...before, ...values })
@@ -77,10 +89,20 @@ interface ConfigEdit {
 
 /**
  * The one write pipeline every config edit goes through (ADR 0016 §4): refuse
- * a file that fails to read, parse, or validate; apply the edit to its text;
- * validate and verify the result; replace the file atomically.
+ * a destination that is a link or resolves outside its root; refuse a file
+ * that fails to read, parse, or validate; apply the edit to its text; validate
+ * and verify the result; replace the file atomically.
  */
-function writeEdit(path: string, edit: ConfigEdit): ConfigWriteResult {
+function writeEdit(
+  target: ConfigWriteTarget,
+  edit: ConfigEdit,
+): ConfigWriteResult {
+  const misplaced = destinationProblem(target);
+  if (misplaced !== undefined) {
+    return { kind: "refused", issues: [misplaced] };
+  }
+
+  const { path } = target;
   let existing: UnifiedConfigLoadResult = { config: {}, issues: [] };
   let existingText: string | undefined;
   if (existsSync(path)) {
@@ -109,6 +131,58 @@ function writeEdit(path: string, edit: ConfigEdit): ConfigWriteResult {
   }
 
   return replaceFile(path, candidate);
+}
+
+/**
+ * Why `target` may not be written, or `undefined` when it may.
+ *
+ * A link at the path itself is refused because the atomic rename would
+ * replace the link with a regular file, leaving the file it points to as it
+ * was. A directory that resolves outside the root is refused because it would
+ * carry the write somewhere the target's owner never named. Both sides are
+ * resolved, so a root reached through a link (`/var` → `/private/var`) still
+ * contains its own files.
+ */
+function destinationProblem({
+  path,
+  root,
+}: ConfigWriteTarget): string | undefined {
+  if (isSymbolicLink(path)) {
+    return `'${path}' is a symbolic link; saving would replace the link rather than the file it points to.`;
+  }
+  const fromRoot = relative(
+    resolveExisting(root),
+    resolveExisting(dirname(path)),
+  );
+  const outside =
+    fromRoot === ".." ||
+    fromRoot.startsWith(`..${sep}`) ||
+    isAbsolute(fromRoot);
+  return outside ? `'${path}' resolves outside '${root}'.` : undefined;
+}
+
+function isSymbolicLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `path` with every link in its existing part followed: the nearest ancestor
+ * that exists is resolved, and the part not created yet is appended as it is.
+ */
+function resolveExisting(path: string): string {
+  const missing: string[] = [];
+  let current = path;
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) return path;
+    missing.unshift(basename(current));
+    current = parent;
+  }
+  return join(realpathSync(current), ...missing);
 }
 
 /**

@@ -14,7 +14,7 @@ import {
   findLegacyPolicyFiles,
   loadAndMergeConfigs,
 } from "./config-loader";
-import { getGlobalLocalConfigPath } from "./config-paths";
+import { getGlobalConfigDir, getGlobalLocalConfigPath } from "./config-paths";
 import { buildResolvedConfigLogEntry } from "./config-reporter";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -236,7 +236,13 @@ export class ConfigStore
       if (value !== undefined) written[key] = value;
     }
 
-    const result = writeConfigValues(path, written);
+    // The root is the file's own directory: the operator owns everything under
+    // the agent directory, links included, so only a link at the file itself
+    // (which the write would replace) is refused.
+    const result = writeConfigValues(
+      { path, root: getGlobalConfigDir(this.deps.agentDir) },
+      written,
+    );
     if (result.kind === "refused") {
       ctx.ui.notify(refusalNotice(path, result.issues), "error");
       return false;

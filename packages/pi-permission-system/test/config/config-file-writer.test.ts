@@ -1,18 +1,31 @@
-import { chmodSync, existsSync, readFileSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { writeConfigValues } from "#src/config/config-file-writer";
+import {
+  type ConfigWriteTarget,
+  writeConfigValues,
+} from "#src/config/config-file-writer";
 import { createTmpFixture, type TmpFixture } from "#test/helpers/tmp-fixture";
 
 describe("writeConfigValues", () => {
   let fixture: TmpFixture;
   let dir: string;
   let path: string;
+  let target: ConfigWriteTarget;
 
   beforeEach(() => {
     fixture = createTmpFixture();
     dir = fixture.dir("config-file-writer-");
     path = join(dir, "config.json");
+    target = { path, root: dir };
   });
 
   afterEach(() => {
@@ -25,7 +38,7 @@ describe("writeConfigValues", () => {
 
   describe("a file it may write", () => {
     it("creates an absent file holding the values", () => {
-      expect(writeConfigValues(path, { debugLog: true })).toEqual({
+      expect(writeConfigValues(target, { debugLog: true })).toEqual({
         kind: "written",
       });
       expect(readBack()).toEqual({ debugLog: true });
@@ -41,7 +54,7 @@ describe("writeConfigValues", () => {
         }),
       );
 
-      expect(writeConfigValues(path, { debugLog: false })).toEqual({
+      expect(writeConfigValues(target, { debugLog: false })).toEqual({
         kind: "written",
       });
       expect(readBack()).toEqual({
@@ -60,7 +73,7 @@ describe("writeConfigValues", () => {
       );
 
       expect(
-        writeConfigValues(path, {
+        writeConfigValues(target, {
           permissionReviewLog: true,
           debugLog: false,
           doublePressToConfirm: false,
@@ -89,7 +102,7 @@ describe("writeConfigValues", () => {
         '{\n  "debugLog": true, // was on\n  "permission": { "*": "ask" }\n}\n',
       );
 
-      expect(writeConfigValues(path, { debugLog: false })).toEqual({
+      expect(writeConfigValues(target, { debugLog: false })).toEqual({
         kind: "written",
       });
 
@@ -104,7 +117,7 @@ describe("writeConfigValues", () => {
       const original = '{"debugLog": true, "debugLog": true}';
       fixture.file(dir, "config.json", original);
 
-      const result = writeConfigValues(path, { debugLog: false });
+      const result = writeConfigValues(target, { debugLog: false });
 
       expect(result.kind).toBe("refused");
       expect(readFileSync(path, "utf-8")).toBe(original);
@@ -117,7 +130,7 @@ describe("writeConfigValues", () => {
         '{\n  "permission": { "bash": { "rm *": "deny" } },\n  "typoKey": true\n}\n';
       fixture.file(dir, "config.json", original);
 
-      expect(writeConfigValues(path, { debugLog: true })).toEqual({
+      expect(writeConfigValues(target, { debugLog: true })).toEqual({
         kind: "refused",
         issues: ["Unrecognized config key 'typoKey'."],
       });
@@ -127,7 +140,7 @@ describe("writeConfigValues", () => {
     it("is refused when it is not JSON, and left byte-identical", () => {
       fixture.file(dir, "config.json", "not valid json {{{");
 
-      const result = writeConfigValues(path, { debugLog: true });
+      const result = writeConfigValues(target, { debugLog: true });
 
       expect(result.kind).toBe("refused");
       // The message comes from the JSON parser, so only its lead is ours.
@@ -140,14 +153,16 @@ describe("writeConfigValues", () => {
     it("is refused when it is empty", () => {
       fixture.file(dir, "config.json", "");
 
-      expect(writeConfigValues(path, { debugLog: true }).kind).toBe("refused");
+      expect(writeConfigValues(target, { debugLog: true }).kind).toBe(
+        "refused",
+      );
       expect(readFileSync(path, "utf-8")).toBe("");
     });
 
     it("is refused when the path is a directory", () => {
       fixture.subdir(dir, "config.json");
 
-      const result = writeConfigValues(path, { debugLog: true });
+      const result = writeConfigValues(target, { debugLog: true });
 
       expect(result.kind).toBe("refused");
       // The message comes from `fs`, so only its lead is ours.
@@ -159,7 +174,7 @@ describe("writeConfigValues", () => {
 
   describe("a result that would not validate", () => {
     it("is refused, and nothing is written", () => {
-      expect(writeConfigValues(path, { debugLog: "on" })).toEqual({
+      expect(writeConfigValues(target, { debugLog: "on" })).toEqual({
         kind: "refused",
         issues: [
           "Invalid config value at 'debugLog': Invalid input: expected boolean, received string",
@@ -175,7 +190,7 @@ describe("writeConfigValues", () => {
       fixture.file(dir, "config.json", "{}");
       chmodSync(path, 0o644);
 
-      expect(writeConfigValues(path, { debugLog: true })).toEqual({
+      expect(writeConfigValues(target, { debugLog: true })).toEqual({
         kind: "written",
       });
 
@@ -185,7 +200,7 @@ describe("writeConfigValues", () => {
     it("is written past a stale temporary file a crashed save left behind", () => {
       fixture.file(dir, "config.json.tmp", "stale");
 
-      expect(writeConfigValues(path, { debugLog: true })).toEqual({
+      expect(writeConfigValues(target, { debugLog: true })).toEqual({
         kind: "written",
       });
 
@@ -197,10 +212,105 @@ describe("writeConfigValues", () => {
     it("reports the failure", () => {
       // A parent that is a regular file: creating the directory fails.
       const parent = fixture.file(dir, "not-a-directory");
-      const result = writeConfigValues(join(parent, "config.json"), {
-        debugLog: true,
-      });
+      const result = writeConfigValues(
+        { path: join(parent, "config.json"), root: dir },
+        { debugLog: true },
+      );
       expect(result.kind).toBe("failed");
+    });
+  });
+
+  // POSIX symlinks; creating one on win32 needs a privilege CI lacks.
+  describe.skipIf(process.platform === "win32")("a destination", () => {
+    it("is refused when it is a symbolic link, leaving the link and its target as they were", () => {
+      const elsewhere = fixture.file(fixture.dir(), "mine.json", "{}");
+      fixture.symlink(dir, "config.json", elsewhere);
+
+      expect(writeConfigValues(target, { debugLog: true })).toEqual({
+        kind: "refused",
+        issues: [
+          `'${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
+        ],
+      });
+      expect(lstatSync(path).isSymbolicLink()).toBe(true);
+      expect(readFileSync(elsewhere, "utf-8")).toBe("{}");
+    });
+
+    it("is refused when a dangling symbolic link sits at its path", () => {
+      fixture.symlink(dir, "config.json", join(dir, "absent.json"));
+
+      expect(writeConfigValues(target, { debugLog: true }).kind).toBe(
+        "refused",
+      );
+      expect(lstatSync(path).isSymbolicLink()).toBe(true);
+    });
+
+    it("is refused when its directory resolves outside its root", () => {
+      const root = fixture.subdir(dir, "root");
+      const elsewhere = fixture.dir();
+      fixture.symlink(root, "extension", elsewhere);
+      const escaping = join(root, "extension", "config.json");
+
+      expect(
+        writeConfigValues({ path: escaping, root }, { debugLog: true }),
+      ).toEqual({
+        kind: "refused",
+        issues: [`'${escaping}' resolves outside '${root}'.`],
+      });
+      expect(readdirSync(elsewhere)).toEqual([]);
+    });
+
+    it("is refused when a directory it would create sits under a link leading outside its root", () => {
+      const root = fixture.subdir(dir, "root");
+      fixture.symlink(root, "extension", fixture.dir());
+      const escaping = join(root, "extension", "nested", "config.json");
+
+      expect(
+        writeConfigValues({ path: escaping, root }, { debugLog: true }).kind,
+      ).toBe("refused");
+    });
+
+    it("is written when its root is itself a symbolic link", () => {
+      const real = fixture.subdir(dir, "real");
+      const linked = fixture.symlink(dir, "linked", real);
+
+      expect(
+        writeConfigValues(
+          { path: join(linked, "config.json"), root: linked },
+          { debugLog: true },
+        ),
+      ).toEqual({ kind: "written" });
+      expect(readFileSync(join(real, "config.json"), "utf-8")).toContain(
+        '"debugLog": true',
+      );
+    });
+
+    it("is written when its path and root spell one directory differently", () => {
+      // On darwin the temporary directory is `/var/…`, a link to
+      // `/private/var/…`, so the two spellings differ there.
+      expect(
+        writeConfigValues(
+          { path, root: realpathSync(dir) },
+          { debugLog: true },
+        ),
+      ).toEqual({ kind: "written" });
+      expect(
+        writeConfigValues(
+          { path: join(realpathSync(dir), "config.json"), root: dir },
+          { debugLog: false },
+        ),
+      ).toEqual({ kind: "written" });
+    });
+
+    it("is written when neither it nor its root exists yet", () => {
+      const root = join(dir, "absent", "extension");
+
+      expect(
+        writeConfigValues(
+          { path: join(root, "config.json"), root },
+          { debugLog: true },
+        ),
+      ).toEqual({ kind: "written" });
     });
   });
 });

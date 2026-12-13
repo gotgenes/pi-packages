@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -523,6 +523,33 @@ describe("ConfigStore", () => {
         expect(readdirSync(configDir)).toEqual(["config.local.json"]);
       });
     });
+
+    // POSIX symlinks; creating one on win32 needs a privilege CI lacks.
+    describe.skipIf(process.platform === "win32")(
+      "when the file is a symbolic link",
+      () => {
+        it("refuses, leaving the link and the file it points to as they were", () => {
+          const dotfile = fixture.file(fixture.dir(), "pi.json", "{}");
+          const path = fixture.symlink(
+            getGlobalConfigDir(agentDir),
+            "config.local.json",
+            dotfile,
+          );
+          const mockNotify = vi.fn();
+          const ctx = makeCommandCtx({ ui: { notify: mockNotify } as never });
+          const { store } = makeStore();
+
+          expect(store.save({ debugLog: true }, ctx)).toBe(false);
+
+          expect(mockNotify).toHaveBeenCalledWith(
+            `Refusing to save permission-system settings: '${path}' has problems a save would overwrite. Fix them by hand, then try again:\n- '${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
+            "error",
+          );
+          expect(lstatSync(path).isSymbolicLink()).toBe(true);
+          expect(readFileSync(dotfile, "utf-8")).toBe("{}");
+        });
+      },
+    );
   });
 
   // ── logResolvedPaths() ─────────────────────────────────────────────────
