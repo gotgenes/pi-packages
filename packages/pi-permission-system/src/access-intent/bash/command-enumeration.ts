@@ -844,13 +844,14 @@ function argumentSpellingOf(
   words: readonly CommandWord[],
 ): string | undefined {
   const spelledWords = words.filter(
-    (word) => word.absoluteSpelling !== undefined,
+    (word): word is CommandWord & { absoluteSpelling: string } =>
+      word.absoluteSpelling !== undefined,
   );
   if (spelledWords.length === 0) return undefined;
   let spelled = "";
   let from = 0;
   for (const { offset, text: wordText, absoluteSpelling } of spelledWords) {
-    spelled += text.slice(from, offset) + (absoluteSpelling ?? wordText);
+    spelled += text.slice(from, offset) + absoluteSpelling;
     from = offset + wordText.length;
   }
   return spelled + text.slice(from);
