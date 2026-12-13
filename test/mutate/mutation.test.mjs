@@ -4,6 +4,7 @@ import {
   classifyRun,
   locateMutation,
   runMutation,
+  toToolResult,
   vitestInvocation,
 } from "../../scripts/mutate/mutation.mjs";
 import { memoryIo } from "../helpers/memory-io.mjs";
@@ -511,6 +512,140 @@ describe("runMutation", () => {
         testsRun: 0,
         failedTests: [],
         detail: 'no Vitest report: No projects matched the filters in "/repo"',
+      });
+    });
+  });
+});
+
+describe("toToolResult", () => {
+  describe("a run whose restore verified", () => {
+    it("lists each failing test for a kill", () => {
+      expect(
+        toToolResult({
+          outcome: "ran",
+          path: "src/a.ts",
+          restored: true,
+          verdict: "killed",
+          testsRun: 4,
+          failedTests: [
+            { name: "a > is 1", message: "AssertionError: expected 2 to be 1" },
+            {
+              name: "a > is odd",
+              message: "AssertionError: expected false to be true",
+            },
+          ],
+        }),
+      ).toEqual({
+        text: [
+          "killed: 2 of 4 tests failed",
+          "  × a > is 1: AssertionError: expected 2 to be 1",
+          "  × a > is odd: AssertionError: expected false to be true",
+          "src/a.ts restored and verified.",
+        ].join("\n"),
+        isError: false,
+      });
+    });
+
+    it("reports a survival as a finding, not an error", () => {
+      expect(
+        toToolResult({
+          outcome: "ran",
+          path: "src/a.ts",
+          restored: true,
+          verdict: "survived",
+          testsRun: 4,
+          failedTests: [],
+        }),
+      ).toEqual({
+        text: "survived: all 4 tests passed\nsrc/a.ts restored and verified.",
+        isError: false,
+      });
+    });
+
+    it("says a no-tests run executed nothing", () => {
+      expect(
+        toToolResult({
+          outcome: "ran",
+          path: "src/a.ts",
+          restored: true,
+          verdict: "no-tests",
+          testsRun: 0,
+          failedTests: [],
+        }),
+      ).toEqual({
+        text: "no-tests: the run executed no test; check test_path and test_name\nsrc/a.ts restored and verified.",
+        isError: false,
+      });
+    });
+
+    it("gives the reason for an errored run", () => {
+      expect(
+        toToolResult({
+          outcome: "ran",
+          path: "src/a.ts",
+          restored: true,
+          verdict: "errored",
+          testsRun: 0,
+          failedTests: [],
+          detail: "Transform failed with 1 error:",
+        }),
+      ).toEqual({
+        text: "errored: Transform failed with 1 error: (not a discrimination signal)\nsrc/a.ts restored and verified.",
+        isError: false,
+      });
+    });
+  });
+
+  it("leads with RESTORE FAILED when the restore did not verify", () => {
+    expect(
+      toToolResult({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: false,
+        verdict: "killed",
+        testsRun: 1,
+        failedTests: [
+          { name: "a > is 1", message: "AssertionError: expected 2 to be 1" },
+        ],
+      }),
+    ).toEqual({
+      text: [
+        "RESTORE FAILED: src/a.ts still holds the mutation; restore it before anything else.",
+        "killed: 1 of 1 tests failed",
+        "  × a > is 1: AssertionError: expected 2 to be 1",
+      ].join("\n"),
+      isError: true,
+    });
+  });
+
+  describe("a refusal", () => {
+    it("suggests a reflow when find matched nothing", () => {
+      expect(
+        toToolResult({
+          outcome: "refused",
+          path: "src/a.ts",
+          matches: 0,
+          reason: "find occurs 0 times; it must occur exactly once",
+        }),
+      ).toEqual({
+        text: [
+          "mutate refused src/a.ts: find occurs 0 times; it must occur exactly once",
+          "pi-autoformat may have reflowed the file since find was composed; re-read it and copy find from the current text.",
+        ].join("\n"),
+        isError: true,
+      });
+    });
+
+    it("gives the reason alone otherwise", () => {
+      expect(
+        toToolResult({
+          outcome: "refused",
+          path: "../outside.ts",
+          reason: "path escapes the repo root: ../outside.ts",
+        }),
+      ).toEqual({
+        text: "mutate refused ../outside.ts: path escapes the repo root: ../outside.ts",
+        isError: true,
       });
     });
   });

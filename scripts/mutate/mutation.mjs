@@ -226,6 +226,63 @@ export async function runMutation(request, { cwd, reportFile, io, exec }) {
 }
 
 /**
+ * Render a mutation result as the tool's text and error flag.
+ *
+ * A survived, no-tests, or errored verdict is a finding about the tests, so
+ * only a refusal and a restore that did not verify are tool errors.
+ *
+ * @param {MutationResult} result
+ * @returns {{ text: string, isError: boolean }}
+ */
+export function toToolResult(result) {
+  if (result.outcome === "refused") {
+    const lines = [`mutate refused ${result.path}: ${result.reason}`];
+    if (result.matches === 0) {
+      lines.push(
+        "pi-autoformat may have reflowed the file since find was composed; re-read it and copy find from the current text.",
+      );
+    }
+    return { text: lines.join("\n"), isError: true };
+  }
+  const verdict = verdictLines(result);
+  if (!result.restored) {
+    return {
+      text: [
+        `RESTORE FAILED: ${result.path} still holds the mutation; restore it before anything else.`,
+        ...verdict,
+      ].join("\n"),
+      isError: true,
+    };
+  }
+  return {
+    text: [...verdict, `${result.path} restored and verified.`].join("\n"),
+    isError: false,
+  };
+}
+
+/**
+ * @param {Classification} classification
+ * @returns {string[]}
+ */
+function verdictLines({ verdict, testsRun, failedTests, detail }) {
+  switch (verdict) {
+    case "killed":
+      return [
+        `killed: ${failedTests.length} of ${testsRun} tests failed`,
+        ...failedTests.map((test) => `  × ${test.name}: ${test.message}`),
+      ];
+    case "survived":
+      return [`survived: all ${testsRun} tests passed`];
+    case "no-tests":
+      return [
+        "no-tests: the run executed no test; check test_path and test_name",
+      ];
+    case "errored":
+      return [`errored: ${detail} (not a discrimination signal)`];
+  }
+}
+
+/**
  * @param {Io} io
  * @param {string} reportFile
  * @returns {string | undefined}
