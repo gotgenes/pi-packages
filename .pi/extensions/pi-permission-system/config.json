@@ -5,7 +5,7 @@
       "pnpm add*": "ask",
       "cd packages/*": {
         "action": "deny",
-        "reason": "Run package-scoped work from the repo root: `pnpm --filter @gotgenes/<pkg> run|exec …` or `pnpm -C packages/<pkg> …`, and root-relative paths (`packages/<pkg>/src/…`) for grep, sed, and read. A package-directory cwd breaks fallow's root-relative zones and mixes up relative paths"
+        "reason": "Stay at the repo root and write package paths out in full (`packages/<pkg>/src/…`) for grep, sed, and read. Do not bind the path to a shell variable (`P=packages/<pkg>`): that hides it from the permission gate. For scripts use `pnpm --filter @gotgenes/<pkg> run|exec …` or `pnpm -C packages/<pkg> …`. A package-directory cwd breaks fallow's root-relative zones and mixes up relative paths"
       },
       "rg -r*": {
         "action": "deny",
