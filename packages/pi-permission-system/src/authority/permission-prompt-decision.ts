@@ -36,10 +36,6 @@ const OPTION_ORDER: readonly PromptAction[] = [
   "denyWithReason",
 ];
 
-const NARROW_OPTION_ORDER: readonly PromptAction[] = OPTION_ORDER.filter(
-  (action) => action !== "approveSessionBoth",
-);
-
 /**
  * The decision step's options, in display order.
  *
@@ -54,7 +50,20 @@ const NARROW_OPTION_ORDER: readonly PromptAction[] = OPTION_ORDER.filter(
 export function visibleActions(
   config: PromptModelConfig,
 ): readonly PromptAction[] {
-  return config.widthLabel ? OPTION_ORDER : NARROW_OPTION_ORDER;
+  return OPTION_ORDER.filter((action) => isOffered(action, config));
+}
+
+/** Whether this ask offers `action`: one case per conditional row. */
+function isOffered(action: PromptAction, config: PromptModelConfig): boolean {
+  switch (action) {
+    case "approveSessionBoth":
+      return config.widthLabel !== undefined;
+    case "approve":
+    case "approveSession":
+    case "deny":
+    case "denyWithReason":
+      return true;
+  }
 }
 
 const OPTION_VERBS: Record<PromptAction, string> = {
@@ -264,14 +273,7 @@ function reduceReasonStep(
   event: PromptEvent,
 ): PromptOutcome {
   if (event.type === "cancel") {
-    return render({
-      ...state,
-      step: "decision",
-      armedAction: undefined,
-      hint: "",
-      reasonError: undefined,
-      grantWidth: "proven",
-    });
+    return render(returnToDecision(state));
   }
   if (event.type === "submitReason") {
     const reason = normalizePermissionDenialReason(event.draft);
@@ -307,16 +309,26 @@ function reduceScopeStep(
         ),
       };
     case "cancel":
-      return render({
-        ...state,
-        step: "decision",
-        armedAction: undefined,
-        hint: "",
-        grantWidth: "proven",
-      });
+      return render(returnToDecision(state));
     default:
       return render(state);
   }
+}
+
+/**
+ * Back out of a follow-up step to the decision step, clearing everything the
+ * step left behind: an armed key, its hint, a reason error, and a width the
+ * user chose on the way in, so none of them rides along with a later choice.
+ */
+function returnToDecision(state: PromptViewState): PromptViewState {
+  return {
+    ...state,
+    step: "decision",
+    armedAction: undefined,
+    hint: "",
+    reasonError: undefined,
+    grantWidth: "proven",
+  };
 }
 
 function shiftAction(
