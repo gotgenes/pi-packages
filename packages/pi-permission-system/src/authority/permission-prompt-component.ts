@@ -62,7 +62,12 @@ import {
 /** The subset of the session UI surface the inline dialog needs. */
 export type PermissionPromptUi = Pick<
   ExtensionUIContext,
-  "select" | "input" | "custom" | "getToolsExpanded" | "setToolsExpanded"
+  | "select"
+  | "input"
+  | "custom"
+  | "notify"
+  | "getToolsExpanded"
+  | "setToolsExpanded"
 >;
 
 /** The keybindings surface the dialog consults; only `matches` is read (ISP). */
@@ -235,6 +240,7 @@ export function presentInlinePermissionPrompt(
     saveScopes: options?.saveScopes,
     restriction: options?.restriction,
     banner: options?.banner,
+    editedProposal: options?.editedProposal,
     keys: view.dialogKeys,
   };
   return view.ui.custom<UnattributedChoice | undefined>(

@@ -126,7 +126,8 @@ function makeLocalCtx(): ExtensionContext {
     cwd: "/test/project",
     hasUI: true,
     mode: "tui",
-    ui: { select: vi.fn(), input: vi.fn(), custom: vi.fn() },
+    isProjectTrusted: () => true,
+    ui: { select: vi.fn(), input: vi.fn(), custom: vi.fn(), notify: vi.fn() },
     sessionManager: {
       getSessionId: vi.fn().mockReturnValue(null),
       getSessionName: vi.fn((): string | undefined => undefined),

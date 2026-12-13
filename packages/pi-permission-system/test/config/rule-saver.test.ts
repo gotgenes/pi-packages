@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getGlobalConfigDir,
+  getGlobalConfigPath,
   getGlobalLocalConfigPath,
+  getProjectConfigPath,
   getProjectLocalConfigPath,
 } from "#src/config/config-paths";
 import { RuleSaver } from "#src/config/rule-saver";
@@ -68,7 +70,11 @@ describe("RuleSaver", () => {
           },
           "req-1",
         ),
-      ).toEqual({ kind: "written", file });
+      ).toEqual({
+        kind: "written",
+        file,
+        sharedFile: getGlobalConfigPath(agentDir),
+      });
 
       expect(readJson(file)).toEqual({
         permission: { bash: { "git push *": "allow" } },
@@ -99,7 +105,11 @@ describe("RuleSaver", () => {
           },
           "req-2",
         ),
-      ).toEqual({ kind: "written", file });
+      ).toEqual({
+        kind: "written",
+        file,
+        sharedFile: getProjectConfigPath(cwd),
+      });
 
       expect(readJson(getProjectLocalConfigPath(cwd))).toEqual({
         permission: { bash: { "rm *": "deny" } },

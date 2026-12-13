@@ -137,6 +137,7 @@ export function makeAuthorizerSelectionDeps(
         decidedBy: DECIDED_BY_HUMAN,
       }),
     forwardingDir: overrides.forwardingDir ?? "/tmp/forwarding",
+    agentDir: overrides.agentDir ?? "/tmp/agent",
     registry: overrides.registry,
     serving:
       overrides.serving ??

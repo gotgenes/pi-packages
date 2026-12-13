@@ -8,7 +8,9 @@ import {
 } from "./config-file-writer";
 import {
   getGlobalConfigDir,
+  getGlobalConfigPath,
   getGlobalLocalConfigPath,
+  getProjectConfigPath,
   getProjectLocalConfigPath,
 } from "./config-paths";
 
@@ -40,7 +42,12 @@ export type RuleSavePreview =
 
 /** What became of a save. */
 export type RuleSaveOutcome =
-  | { readonly kind: "written"; readonly file: string }
+  | {
+      readonly kind: "written";
+      readonly file: string;
+      /** The scope's `config.json`, where a rule goes to be shared. */
+      readonly sharedFile: string;
+    }
   | {
       readonly kind: "refused" | "failed" | "restored";
       readonly file: string;
@@ -139,11 +146,17 @@ export class RuleSaver implements RuleSaving {
     const written = writeConfigRules(target, rules);
     const result: RuleSaveOutcome =
       written.kind === "written"
-        ? { kind: "written", file }
+        ? { kind: "written", file, sharedFile: this.sharedFileOf(save.scope) }
         : written.kind === "refused"
           ? { kind: "refused", file, message: written.issues.join("; ") }
           : { kind: written.kind, file, message: written.message };
     return { file, rules: preview.rules, result };
+  }
+
+  private sharedFileOf(scope: SaveScope): string {
+    return scope === "global"
+      ? getGlobalConfigPath(this.deps.agentDir)
+      : getProjectConfigPath(this.deps.cwd);
   }
 
   private mayWrite(scope: SaveScope): boolean {

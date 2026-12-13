@@ -155,6 +155,8 @@ export interface PromptModelConfig {
   restriction?: "deny-only";
   /** A line the decision step shows above the title: why a save did not land. */
   banner?: string;
+  /** The proposal as already edited, when the prompt is shown again. */
+  editedProposal?: readonly ApprovalGrant[];
 }
 
 /** The edit step's progress through the proposal, one grant at a time. */
@@ -225,6 +227,11 @@ export function initialPromptState(config: PromptModelConfig): PromptViewState {
     reasonError: undefined,
     scopeServing: false,
     grantWidth: "proven",
+    editedProposal:
+      config.editedProposal === undefined ||
+      isDeepStrictEqual(config.editedProposal, config.proposal ?? [])
+        ? undefined
+        : config.editedProposal,
   };
 }
 

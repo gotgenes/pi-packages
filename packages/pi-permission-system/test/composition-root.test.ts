@@ -43,6 +43,7 @@ import {
 } from "#src/authority/subagent-lifecycle-events";
 import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
 import {
+  getGlobalConfigDir,
   getGlobalConfigPath,
   getGlobalLogsDir,
   REVIEW_LOG_FILENAME,
@@ -51,6 +52,7 @@ import { DEFAULT_EXTENSION_CONFIG } from "#src/config/extension-config";
 import { SESSION_ENDED_REASON } from "#src/handlers/lifecycle";
 import { getPermissionsService } from "#src/service";
 import {
+  PERMISSIONS_DECISION_CHANNEL,
   PERMISSIONS_READY_CHANNEL,
   type PermissionsReadyEvent,
 } from "#src/service/permission-events";
@@ -3210,8 +3212,8 @@ describe("configured prompt preferences reach the inline dialog", () => {
     ) as Promise<{ block?: true }>;
     await sleep(0);
 
-    // `e` edits the tool's session pattern; nothing remapped onto it.
-    expect(optionKeys(render())).toEqual(["1", "2", "4", "5", "e"]);
+    // `e` edits the session pattern and `p` saves it; nothing remapped onto them.
+    expect(optionKeys(render())).toEqual(["1", "2", "4", "5", "e", "p"]);
 
     // The default letter is no longer live; the configured one commits.
     press("n");
@@ -3260,7 +3262,7 @@ describe("configured prompt preferences reach the inline dialog", () => {
       ctx,
     ) as Promise<{ block?: true }>;
     await sleep(0);
-    expect(optionKeys(render())).toEqual(["y", "s", "n", "r", "e"]);
+    expect(optionKeys(render())).toEqual(["y", "s", "n", "r", "e", "p"]);
     press("n");
     press("n");
     expect((await decision).block).toBe(true);
@@ -3435,6 +3437,132 @@ describe("configured prompt preferences reach the inline dialog", () => {
       }
 
       expect(count(notified, clampNotice)).toBe(1);
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
+  });
+
+  describe("saving a rule from the prompt", () => {
+    const ARROW_DOWN = "\u001b[B";
+    const ENTER = "\r";
+
+    /** Ask about `git push origin main` and wait for the dialog to show. */
+    async function askToPush(
+      pi: ReturnType<typeof makeFakePi>,
+      ctx: unknown,
+      render: () => string[],
+      toolCallId: string,
+    ): Promise<{
+      decision: Promise<{ block?: true; reason?: string } | undefined>;
+    }> {
+      const decision = pi.fire(
+        "tool_call",
+        {
+          toolName: "bash",
+          toolCallId,
+          input: { command: "git push origin main" },
+        },
+        ctx,
+      ) as Promise<{ block?: true; reason?: string } | undefined>;
+      await vi.waitFor(() => {
+        expect(optionKeys(render())).toContain("p");
+      });
+      return { decision };
+    }
+
+    it("allows the call, writes the rule to the global local file, and lets the next call through unasked", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", bash: { "*": "ask" } } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-save-global-"));
+      const pi = makeFakePi({ toolNames: ["bash"] });
+      bootExtension(pi);
+      const { ctx, render, press, notified } = makeTuiCtx(cwd);
+      await fireSessionStart(pi, ctx);
+      const decisions: { origin: unknown }[] = [];
+      pi.events.on(PERMISSIONS_DECISION_CHANNEL, (event) => {
+        decisions.push(event as { origin: unknown });
+      });
+
+      const { decision } = await askToPush(pi, ctx, render, "save-global-1");
+      press("p");
+      expect(render()).toContain("  Allow everywhere");
+      press(ARROW_DOWN);
+      press(ENTER);
+      await vi.waitFor(() => {
+        expect(render()).toContain("Scope: everywhere (global)");
+      });
+      press(ENTER);
+
+      expect((await decision)?.block).toBeUndefined();
+      const file = join(getGlobalConfigDir(agentDir), "config.local.json");
+      expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
+        permission: { bash: { "git push *": "allow" } },
+      });
+      expect(notified).toContain(
+        `Saved allow bash "git push *" to ${file}. To share it, move it into ${getGlobalConfigPath(agentDir)}, by hand or by asking the agent.`,
+      );
+
+      // The rule decides the next call at once, with no dialog to answer.
+      const next = await pi.fire(
+        "tool_call",
+        {
+          toolName: "bash",
+          toolCallId: "save-global-2",
+          input: { command: "git push origin main" },
+        },
+        ctx,
+      );
+      expect((next as { block?: true } | undefined)?.block).toBeUndefined();
+      // Decided by the saved rule, not by a session grant the save left behind.
+      expect(decisions.at(-1)?.origin).toEqual({
+        layer: "config",
+        scope: "global-local",
+        file,
+      });
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("denies the call, writes the rule to the project local file, and denies the next call unasked", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", bash: { "*": "ask" } } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-save-project-"));
+      const pi = makeFakePi({ toolNames: ["bash"] });
+      bootExtension(pi);
+      const { ctx, render, press } = makeTuiCtx(cwd);
+      await fireSessionStart(pi, ctx);
+
+      const { decision } = await askToPush(pi, ctx, render, "save-project-1");
+      press("p");
+      press(ARROW_DOWN);
+      press(ARROW_DOWN);
+      press(ENTER);
+      await vi.waitFor(() => {
+        expect(render()).toContain("Scope: this project");
+      });
+      press(ENTER);
+
+      expect((await decision)?.block).toBe(true);
+      const file = join(
+        cwd,
+        ".pi",
+        "extensions",
+        "pi-permission-system",
+        "config.local.json",
+      );
+      expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
+        permission: { bash: { "git push *": "deny" } },
+      });
+
+      const next = (await pi.fire(
+        "tool_call",
+        {
+          toolName: "bash",
+          toolCallId: "save-project-2",
+          input: { command: "git push origin main" },
+        },
+        ctx,
+      )) as { block?: true; reason?: string } | undefined;
+      expect(next?.block).toBe(true);
+      expect(next?.reason).toContain("git push *");
 
       rmSync(cwd, { recursive: true, force: true });
     });

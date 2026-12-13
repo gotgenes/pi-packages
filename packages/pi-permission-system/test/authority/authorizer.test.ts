@@ -11,6 +11,7 @@ import {
   neutralizeSubagentEnvHints,
 } from "#test/helpers/authorizer-fixtures";
 import { makeSubagentRegistry } from "#test/helpers/forwarding-fixtures";
+import { makePromptDetails } from "#test/helpers/prompt-details-fixtures";
 
 neutralizeSubagentEnvHints();
 
@@ -25,6 +26,7 @@ function makeCtx(hasUI: boolean): ExtensionContext {
       getSessionId: vi.fn().mockReturnValue("session-1"),
       getSessionDir: vi.fn().mockReturnValue("/sessions/session-1"),
       getEntries: vi.fn().mockReturnValue([]),
+      getSessionName: vi.fn((): string | undefined => undefined),
     },
   } as unknown as ExtensionContext;
 }
@@ -73,6 +75,36 @@ describe("selectAuthorizer", () => {
       );
       expect(authority.terminal).toBeInstanceOf(DenyingAuthorizer);
     });
+  });
+
+  describe("where the human's prompt may save a rule", () => {
+    it.each([
+      [true, ["project", "global"]],
+      [false, ["global"]],
+    ])(
+      "follows the session's project trust (trusted: %s)",
+      async (trusted, saveScopes) => {
+        const deps = makeDeps();
+        const ctx = {
+          ...(makeCtx(true) as object),
+          cwd: "/w/repo",
+          isProjectTrusted: () => trusted,
+        } as unknown as ExtensionContext;
+
+        await selectAuthorizer(ctx, deps).terminal.authorize(
+          makePromptDetails({
+            sessionApproval: {
+              grants: [{ surface: "bash", pattern: "git push *" }],
+            },
+          }),
+        );
+
+        expect(
+          vi.mocked(deps.requestPermissionDecision).mock.calls[0]?.[3]
+            ?.saveScopes,
+        ).toEqual(saveScopes);
+      },
+    );
   });
 
   describe("chain role", () => {

@@ -3,10 +3,20 @@ import { AskDialogQueue } from "#src/authority/ask-dialog-queue";
 import { LocalUserAuthorizer } from "#src/authority/local-user-authorizer";
 import type {
   PermissionPromptDecision,
+  PromptChoice,
   RequestPermissionOptions,
 } from "#src/authority/permission-dialog";
-import { requestPermissionDecision } from "#src/authority/permission-prompt-component";
+import {
+  type confirmRuleSave,
+  requestPermissionDecision,
+} from "#src/authority/permission-prompt-component";
 import type { PromptPermissionDetails } from "#src/authority/permission-prompter";
+import type {
+  RuleSave,
+  RuleSaveOutcome,
+  RuleSavePreview,
+  SaveScope,
+} from "#src/config/rule-saver";
 import type { NotificationSession } from "#src/presentation/prompt-notification";
 import { DECIDED_BY_HUMAN } from "#test/helpers/decision-fixtures";
 import {
@@ -38,8 +48,36 @@ function makePromptUi() {
     select: vi.fn(),
     input: vi.fn(),
     custom: vi.fn(),
+    notify: vi.fn<(message: string, type?: string) => void>(),
     getToolsExpanded: vi.fn(() => false),
     setToolsExpanded: vi.fn(),
+  };
+}
+
+const SAVED_FILE = "/agent/extensions/pi-permission-system/config.local.json";
+const SHARED_FILE = "/agent/extensions/pi-permission-system/config.json";
+
+/**
+ * A `RuleSaving` double: both destinations, a preview of new rules, and a
+ * save that lands. Unannotated so each method keeps its `vi.fn()` access.
+ */
+function makeRules() {
+  return {
+    destinations: vi.fn((): readonly SaveScope[] => ["project", "global"]),
+    preview: vi.fn(
+      (save: RuleSave): RuleSavePreview => ({
+        kind: "ready",
+        file: SAVED_FILE,
+        rules: save.rules.map((rule) => ({ ...rule, action: save.action })),
+      }),
+    ),
+    save: vi.fn(
+      (_save: RuleSave, _requestId: string): RuleSaveOutcome => ({
+        kind: "written",
+        file: SAVED_FILE,
+        sharedFile: SHARED_FILE,
+      }),
+    ),
   };
 }
 
@@ -117,6 +155,8 @@ function makeDeps(
       state: "approved",
       decidedBy: DECIDED_BY_HUMAN,
     });
+  const rules = makeRules();
+  const confirmFn = vi.fn<typeof confirmRuleSave>().mockResolvedValue(true);
   return {
     deps: {
       ui,
@@ -125,13 +165,17 @@ function makeDeps(
       dialogs,
       getPromptPreferences: () => makePromptPreferences(),
       requestPermissionDecision: decisionFn,
+      confirmRuleSave: confirmFn,
       describeSession,
+      rules,
     },
     describeSession,
     events,
     dialogs,
     ui,
     decisionFn,
+    rules,
+    confirmFn,
   };
 }
 
@@ -510,6 +554,203 @@ describe("LocalUserAuthorizer", () => {
         expect.anything(),
         undefined,
       );
+    });
+  });
+
+  describe("saving a rule", () => {
+    const GRANTS = [{ surface: "bash", pattern: "git push *" }];
+
+    function bashAsk(overrides: Partial<PromptPermissionDetails> = {}) {
+      return makeDetails({
+        toolName: "bash",
+        sessionApproval: { grants: GRANTS },
+        ...overrides,
+      });
+    }
+
+    /** A decision function answering each presentation in turn. */
+    function answering(...answers: PromptChoice[]) {
+      const fn = vi.fn<typeof requestPermissionDecision>();
+      for (const answer of answers) fn.mockResolvedValueOnce(answer);
+      return fn;
+    }
+
+    function saveChoice(
+      action: "allow" | "deny",
+      scope: SaveScope,
+    ): PromptChoice {
+      return {
+        save: { action, scope, grants: GRANTS },
+        decidedBy: DECIDED_BY_HUMAN,
+      };
+    }
+
+    describe("where a save may go", () => {
+      it("offers a local ask the destinations the saver allows now", async () => {
+        const { deps, decisionFn, rules } = makeDeps();
+        rules.destinations.mockReturnValue(["global"]);
+
+        await new LocalUserAuthorizer(deps).authorize(bashAsk());
+
+        expect(vi.mocked(decisionFn).mock.calls[0]?.[3]?.saveScopes).toEqual([
+          "global",
+        ]);
+      });
+
+      it("offers a forwarded ask nowhere", async () => {
+        const { deps, decisionFn, rules } = makeDeps();
+
+        await new LocalUserAuthorizer(deps).authorize(
+          bashAsk({
+            forwarding: {
+              requesterAgentName: "Explore",
+              requesterSessionId: "child-session",
+            },
+          }),
+        );
+
+        expect(
+          vi.mocked(decisionFn).mock.calls[0]?.[3]?.saveScopes,
+        ).toBeUndefined();
+        expect(rules.destinations).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("a save that lands", () => {
+      it("approves an allow save once, writing the rule and telling the human where", async () => {
+        const { deps, rules, ui, confirmFn } = makeDeps({
+          requestPermissionDecision: answering(saveChoice("allow", "global")),
+        });
+
+        const decision = await new LocalUserAuthorizer(deps).authorize(
+          bashAsk(),
+        );
+
+        expect(decision).toEqual({
+          approved: true,
+          state: "approved",
+          decidedBy: DECIDED_BY_HUMAN,
+        });
+        expect(confirmFn).toHaveBeenCalledWith(
+          { mode: "tui", ui },
+          "Permission Required",
+          {
+            lines: [
+              "allow  bash  git push *",
+              "",
+              "Scope: everywhere (global)",
+              `File:  ${SAVED_FILE}`,
+            ],
+            file: SAVED_FILE,
+          },
+        );
+        expect(rules.save).toHaveBeenCalledWith(
+          { scope: "global", action: "allow", rules: GRANTS },
+          "req-123",
+        );
+        expect(ui.notify).toHaveBeenCalledWith(
+          `Saved allow bash "git push *" to ${SAVED_FILE}. To share it, move it into ${SHARED_FILE}, by hand or by asking the agent.`,
+          "info",
+        );
+      });
+
+      it("denies a deny save, after confirming the project summary too", async () => {
+        const { deps, rules, confirmFn } = makeDeps({
+          requestPermissionDecision: answering(saveChoice("deny", "project")),
+        });
+
+        const decision = await new LocalUserAuthorizer(deps).authorize(
+          bashAsk(),
+        );
+
+        expect(decision).toEqual({
+          approved: false,
+          state: "denied",
+          decidedBy: DECIDED_BY_HUMAN,
+        });
+        expect(confirmFn).toHaveBeenCalledTimes(1);
+        expect(rules.save).toHaveBeenCalledWith(
+          { scope: "project", action: "deny", rules: GRANTS },
+          "req-123",
+        );
+      });
+    });
+
+    describe("backing out of the summary", () => {
+      it("shows the prompt again with the save's patterns, writing nothing", async () => {
+        const edited = [{ surface: "bash", pattern: "git push origin *" }];
+        const decisionFn = answering(
+          {
+            save: { action: "allow", scope: "global", grants: edited },
+            decidedBy: DECIDED_BY_HUMAN,
+          },
+          APPROVED,
+        );
+        const { deps, rules, confirmFn } = makeDeps({
+          requestPermissionDecision: decisionFn,
+        });
+        confirmFn.mockResolvedValueOnce(false);
+
+        const decision = await new LocalUserAuthorizer(deps).authorize(
+          bashAsk(),
+        );
+
+        expect(decision).toEqual(APPROVED);
+        expect(rules.save).not.toHaveBeenCalled();
+        expect(decisionFn).toHaveBeenCalledTimes(2);
+        expect(decisionFn.mock.calls[1]?.[3]?.editedProposal).toEqual(edited);
+        expect(decisionFn.mock.calls[1]?.[3]?.proposal).toEqual(GRANTS);
+      });
+    });
+
+    describe("while the summary is open", () => {
+      it("writes nothing once the ask was released", async () => {
+        const dialogs = new AskDialogQueue();
+        const summary = Promise.withResolvers<boolean>();
+        const { deps, rules, confirmFn } = makeDeps({
+          dialogs,
+          requestPermissionDecision: answering(saveChoice("allow", "global")),
+        });
+        confirmFn.mockReturnValueOnce(summary.promise);
+
+        const decision = new LocalUserAuthorizer(deps).authorize(bashAsk());
+        await settleMicrotasks();
+        dialogs.releaseAll("the session ended");
+        summary.resolve(true);
+        await settleMicrotasks();
+
+        await expect(decision).resolves.toEqual({
+          approved: false,
+          state: "denied",
+          confirmationUnavailable: true,
+          denialReason: "the session ended",
+          decidedBy: { kind: "unavailable", reason: "the session ended" },
+        });
+        expect(rules.save).not.toHaveBeenCalled();
+      });
+
+      it("presents no other ask", async () => {
+        const dialogs = new AskDialogQueue();
+        const summary = Promise.withResolvers<boolean>();
+        const decisionFn = answering(saveChoice("allow", "global"), APPROVED);
+        const { deps, confirmFn } = makeDeps({
+          dialogs,
+          requestPermissionDecision: decisionFn,
+        });
+        confirmFn.mockReturnValueOnce(summary.promise);
+        const authorizer = new LocalUserAuthorizer(deps);
+
+        const first = authorizer.authorize(bashAsk());
+        await settleMicrotasks();
+        const second = authorizer.authorize(makeDetails());
+        await settleMicrotasks();
+
+        expect(decisionFn).toHaveBeenCalledTimes(1);
+        summary.resolve(true);
+        await first;
+        await second;
+        expect(decisionFn).toHaveBeenCalledTimes(2);
+      });
     });
   });
 

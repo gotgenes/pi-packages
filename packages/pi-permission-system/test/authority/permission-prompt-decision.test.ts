@@ -821,6 +821,36 @@ describe("reducePrompt", () => {
         });
       });
 
+      it("keeps an edit carried over to a prompt shown again", () => {
+        const edited = [PROPOSAL[1]];
+        const config = makeConfig({
+          proposal: PROPOSAL,
+          editedProposal: edited,
+          doublePressToConfirm: false,
+        });
+        expect(
+          reducePrompt(config, initialPromptState(config), {
+            type: "hotkey",
+            action: "approveSession",
+          }),
+        ).toEqual({
+          kind: "decision",
+          decision: {
+            approved: true,
+            state: "approved_for_session",
+            narrowedGrants: edited,
+          },
+        });
+      });
+
+      it("treats a carried-over proposal equal to the suggestion as unedited", () => {
+        const config = makeConfig({
+          proposal: PROPOSAL,
+          editedProposal: [...PROPOSAL],
+        });
+        expect(initialPromptState(config).editedProposal).toBeUndefined();
+      });
+
       it("names no grants when the proposal was not edited", () => {
         const config = makeConfig({
           proposal: PROPOSAL,

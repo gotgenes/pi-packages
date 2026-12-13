@@ -196,6 +196,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     }),
     requestPermissionDecision,
     forwardingDir: paths.forwardingDir,
+    agentDir,
     registry: subagentRegistry,
     serving: servingLiveness,
     getForwardingTimeoutMs: () =>

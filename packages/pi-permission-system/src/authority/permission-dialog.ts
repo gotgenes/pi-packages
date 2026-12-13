@@ -223,6 +223,11 @@ export interface RequestPermissionOptions {
   restriction?: "deny-only";
   /** Opens the prompt with this line above its title: why a save did not land. */
   banner?: string;
+  /**
+   * The proposal as the human already edited it, when the prompt is shown
+   * again; `proposal` stays the gate's suggestion it is compared with.
+   */
+  editedProposal?: readonly ApprovalGrant[];
 }
 
 /**
