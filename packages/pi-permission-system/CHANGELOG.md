@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [52.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.1.1...pi-permission-system-v52.0.0) (2026-12-13)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** **breaking:** a bash deny written with an absolute path reaches the command a wrapper runs ([bd96fe7](https://github.com/gotgenes/pi-packages/commit/bd96fe722fb9434f2d38e5ffc6e29a2e3427f28f)), closes [#1128](https://github.com/gotgenes/pi-packages/issues/1128)
+* **pi-permission-system:** **breaking:** time, timeout, nice, stdbuf, and setsid match the command they run in its absolute-path spelling ([8a25ab1](https://github.com/gotgenes/pi-packages/commit/8a25ab18eb768fc483fd42bd76369c31534ff0d9)), closes [#1128](https://github.com/gotgenes/pi-packages/issues/1128)
+* **pi-permission-system:** a word after \; or + behind a wrapper is matched as part of the command it runs ([5c6c90c](https://github.com/gotgenes/pi-packages/commit/5c6c90c8d8ffb4469759954ea50d9dcd62f1cc43)), closes [#1128](https://github.com/gotgenes/pi-packages/issues/1128)
+
+### Documentation
+
+* **pi-permission-system:** state where a wrapped command's spellings differ from the bare command's ([3840807](https://github.com/gotgenes/pi-packages/commit/38408071adef40a6e57c5663063c77a2ea4e306f))
+
 ## [51.1.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.1.0...pi-permission-system-v51.1.1) (2026-12-13)
 
 
