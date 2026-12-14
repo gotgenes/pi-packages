@@ -280,6 +280,18 @@ describe("resolveDialogKeys", () => {
         });
       });
 
+      it("refuse both overrides when they claim one character", () => {
+        expect(resolve({ editPattern: "x", saveRule: "x" })).toEqual({
+          keys: DEFAULT_DIALOG_KEYS,
+          issues: [
+            'permissionDialogKeys.editPattern: "x" is already bound to another ' +
+              'decision; keeping the default "e".',
+            'permissionDialogKeys.saveRule: "x" is already bound to another ' +
+              'decision; keeping the default "p".',
+          ],
+        });
+      });
+
       it("apply a swap, since neither keeps the other's key", () => {
         expect(resolve({ editPattern: "p", saveRule: "e" })).toEqual({
           keys: { ...DEFAULT_DIALOG_KEYS, editPattern: "p", saveRule: "e" },

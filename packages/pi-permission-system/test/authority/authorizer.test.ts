@@ -1,8 +1,5 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ParentAuthorizer } from "#src/authority/approval-escalator";
 import { selectAuthorizer } from "#src/authority/authorizer";
 import { DenyingAuthorizer } from "#src/authority/denying-authorizer";
@@ -17,6 +14,7 @@ import {
 import { DECIDED_BY_HUMAN } from "#test/helpers/decision-fixtures";
 import { makeSubagentRegistry } from "#test/helpers/forwarding-fixtures";
 import { makePromptDetails } from "#test/helpers/prompt-details-fixtures";
+import { createTmpFixture } from "#test/helpers/tmp-fixture";
 
 neutralizeSubagentEnvHints();
 
@@ -112,8 +110,12 @@ describe("selectAuthorizer", () => {
     );
 
     it("confirms a save through the injected summary", async () => {
+      const fixture = createTmpFixture();
+      onTestFinished(() => {
+        fixture.cleanup();
+      });
       const deps = makeDeps({
-        agentDir: mkdtempSync(join(tmpdir(), "authorizer-agent-")),
+        agentDir: fixture.dir("authorizer-agent-"),
         confirmRuleSave: vi
           .fn<typeof confirmRuleSave>()
           .mockResolvedValue(false),

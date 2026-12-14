@@ -17,6 +17,7 @@ import type { AuthorizerSelectionConstructorDeps } from "#src/authority/authoriz
 import { AutoApproval } from "#src/authority/auto-approval";
 import { ForwardingLivenessJudge } from "#src/authority/forwarding-liveness";
 import { SUBAGENT_ENV_HINT_KEYS } from "#src/authority/permission-forwarding";
+import type { confirmRuleSave } from "#src/authority/permission-prompt-component";
 import type { PermissionPrompterApi } from "#src/authority/permission-prompter";
 import { ServingSessionRegistry } from "#src/authority/serving-registry";
 import type { SubagentDetector } from "#src/authority/subagent-detection";
@@ -138,7 +139,8 @@ export function makeAuthorizerSelectionDeps(
       }),
     // Backs out by default, so no test writes through the real saver by accident.
     confirmRuleSave:
-      overrides.confirmRuleSave ?? vi.fn().mockResolvedValue(false),
+      overrides.confirmRuleSave ??
+      vi.fn<typeof confirmRuleSave>().mockResolvedValue(false),
     forwardingDir: overrides.forwardingDir ?? "/tmp/forwarding",
     agentDir: overrides.agentDir ?? "/tmp/agent",
     registry: overrides.registry,
