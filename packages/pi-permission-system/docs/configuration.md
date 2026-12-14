@@ -33,7 +33,7 @@ See [migration/0644-project-trust-gating.md](migration/0644-project-trust-gating
 
 A `config.local.json` takes the same keys as a `config.json` and is validated the same way.
 It is for policy and settings that belong to you and this machine rather than to everyone who shares the `config.json`: a personal `allow` for one project, or a debug switch.
-The `/permission-system` settings modal saves its settings to the global `config.local.json`; no `config.json` is ever written by the extension, and you can write either local file by hand.
+The `/permission-system` settings modal saves its settings to the global `config.local.json`, and a rule you [save from the permission prompt](#saving-a-rule-from-the-prompt) goes to the global or the project `config.local.json`; no `config.json` is ever written by the extension, and you can write either local file by hand.
 
 The project `config.local.json` sits inside the repository, so add it to the repository's `.gitignore`:
 
@@ -77,7 +77,7 @@ permission:
 
 A surface whose every pattern resolves to `deny` is withheld from the agent entirely.
 
-Scalar fields (`debugLog`, `permissionReviewLog`, `doublePressToConfirm`, `forwardingTimeoutMs`, `promptTimeoutMs`, `promptMaxRows`, `promptFieldMaxWidth`) use simple replacement.
+Scalar fields (`debugLog`, `permissionReviewLog`, `doublePressToConfirm`, `projectSaveSummary`, `forwardingTimeoutMs`, `promptTimeoutMs`, `promptMaxRows`, `promptFieldMaxWidth`) use simple replacement.
 `permissionDialogKeys` replaces the whole map rather than merging entry by entry, so the map that was validated is the map that applies.
 `promptNotifications` likewise replaces the whole list, so a project `[]` turns off a global list.
 
@@ -101,6 +101,7 @@ This clamp is deny-preserving and applied at composition; a floored `ask` escala
   "debugLog": false,
   "permissionReviewLog": true,
   "doublePressToConfirm": true,
+  "projectSaveSummary": true,
   "forwardingTimeoutMs": 600000,
   // "promptTimeoutMs": 60000, // opt-in: deny a prompt nobody answers (unset = no timer)
   "piInfrastructureReadPaths": [],
@@ -152,7 +153,8 @@ This clamp is deny-preserving and applied at composition; a floored `ask` escala
 | `debugLog`                  | `false`  | Enables verbose diagnostic logging to `logs/pi-permission-system-debug.jsonl`                                                                                                                                                                         |
 | `permissionReviewLog`       | `true`   | Enables the permission request/denial review log at `logs/pi-permission-system-permission-review.jsonl`. Records bash command strings, masked only where a name binds the secret — see [Log file sensitivity](#log-file-sensitivity)                  |
 | `doublePressToConfirm`      | `true`   | Requires a confirming second press of a decision hotkey in the inline TUI dialog (see below). TUI sessions only; set to `false` for single-press.                                                                                                     |
-| `permissionDialogKeys`      | —        | Remaps the inline TUI dialog's decision hotkeys (see below). One printable character per decision; omitted decisions keep `y` / `s` / `b` / `n` / `r`.                                                                                                |
+| `permissionDialogKeys`      | —        | Remaps the inline TUI dialog's decision hotkeys (see below). One printable character per decision; omitted decisions keep `y` / `s` / `b` / `n` / `r`, and the edit and save rows keep `e` / `p`.                                                     |
+| `projectSaveSummary`        | `true`   | Shows the summary before a rule saved from the prompt is written into this project's `config.local.json` (see [Saving a rule from the prompt](#saving-a-rule-from-the-prompt)). A global save always shows it.                                        |
 | `promptNotifications`       | `[]`     | Terminal notifications to emit when the inline TUI dialog opens: `"bell"`, `"osc9"`, `"osc777"` (see below). Empty for none.                                                                                                                          |
 | `forwardingTimeoutMs`       | `600000` | How long a subagent waits for the parent session to answer a forwarded permission request, in milliseconds. A child whose parent is not draining its inbox gives up in ~2 s regardless, whether that parent runs in this process or its own.          |
 | `promptTimeoutMs`           | —        | How long a permission prompt, once shown, waits for an answer before it is dismissed and the request denied, in milliseconds. Unset (the default) means no timer. See [Unanswered prompts](#unanswered-prompts).                                      |
@@ -171,14 +173,16 @@ A longer list makes the file invalid, so it is rejected like any other invalid v
 Both logs write to `~/.pi/agent/extensions/pi-permission-system/logs/`.
 No debug output is printed to the terminal.
 
-The `/permission-system` settings modal and `/permission-system reset` save `permissionReviewLog`, `debugLog`, and `doublePressToConfirm` to the global [`config.local.json`](#machine-local-files), never to a `config.json`; `/permission-system path` names both global files.
-A toggle saves only the setting it changed, and `reset` saves all three defaults.
+The `/permission-system` settings modal and `/permission-system reset` save `permissionReviewLog`, `debugLog`, `doublePressToConfirm`, and `projectSaveSummary` to the global [`config.local.json`](#machine-local-files), never to a `config.json`; `/permission-system path` names both global files.
+A toggle saves only the setting it changed, and `reset` saves all four defaults.
 The project files are read after the global local file, so a setting a trusted project also sets keeps the project's value after a toggle.
 The modal's first row, "Auto-approve (this session)", is not a knob: it turns [auto-approve](#auto-approve) on or off for this session and writes nothing.
 The save edits the file in place: your rules, comments, and every other key are kept, and a knob the file does not yet set is added at the top.
 Adding a knob can re-indent a file written on a single line, or an entry that shares a line with the opening `{`; a comment on the `{` line ends up after the last added knob.
 When the existing file fails to parse or validate, the save is refused with a notice naming the file and each problem, and the file is left untouched; fix it by hand, then toggle again.
 The saved file is written atomically and is readable by its owner only (mode `0600`).
+A symbolic link at the file's path is refused rather than replaced, since the write would swap the link for a regular file and leave the file it points to unchanged.
+After the write the file is read back, and if it does not read back clean the original is restored and the save reported as failed.
 
 ### Inline permission dialog (TUI)
 
@@ -191,14 +195,54 @@ In an interactive **TUI** session, an `ask` decision opens an inline keybind dia
 | `b` | Approve for this session in **both** directions (see below)       |
 | `n` | Deny                                                              |
 | `r` | Deny with a reason (opens an inline editor; a reason is required) |
+| `e` | Edit the proposed pattern before choosing (see below)             |
+| `p` | Save as a rule… (see below)                                       |
 
 `b` appears only for an ask whose paths all prove the same direction — a read or a write, but not both.
-Every other ask shows the four options above without it.
+`e` and `p` appear only for an ask with a session suggestion, and `p` never for an ask forwarded from a subagent.
 See [session-approvals.md](session-approvals.md#grant-direction) for what the two widths grant.
 
 Arrow keys / `j`/`k` move the highlight, `enter` confirms the highlighted option, and `esc` denies.
 With `doublePressToConfirm` enabled (the default), a hotkey **arms** its action and shows a `Press y again to approve.` hint; press the same key again to commit.
 Set `doublePressToConfirm` to `false` to commit on the first press.
+`e` and `p` open a step rather than decide, so they act on the first press either way.
+
+#### Editing the pattern
+
+`e` opens the proposed pattern in Pi's line editor, one grant at a time: `Pattern 1 of 2 (path_read):` above the pattern, with the cursor at its end.
+A directory approval is two grants (the directory and its contents), and a bash chain is one per command.
+`enter` keeps the text and moves to the next grant; emptying a pattern drops its grant, though at least one must remain; `esc` goes back with the proposal unchanged.
+The surface is shown and cannot be changed.
+The session option (`s`, and `b` where offered) then grants the patterns as you left them, and its label names them; so does a save.
+A config `deny` still outranks a widened session pattern ([session-approvals.md](session-approvals.md)).
+
+#### Saving a rule from the prompt
+
+`p` opens **Save as a rule…**, which lists where the proposed pattern (as edited) can be saved:
+
+```text
+Save "git push *" as:
+▶ Allow in this project
+  Allow everywhere
+  Deny in this project
+  Deny everywhere
+```
+
+The project rows appear only in a trusted project.
+A project rule goes to `<cwd>/.pi/extensions/pi-permission-system/config.local.json` and a global one to `~/.pi/agent/extensions/pi-permission-system/config.local.json` ([Machine-local files](#machine-local-files)); a `config.json` is never written.
+Only the human at this session's own prompt can save: an ask forwarded from a subagent, a judge's verdict, and an auto-approval are never saved.
+
+Before writing, a summary shows each exact rule, the scope, and the file, and marks a pattern the file already holds with another action as a replacement (`allow  bash  git push *  (replaces deny)`); `enter` saves and `esc` goes back to the prompt.
+A global save always shows it; set `projectSaveSummary` to `false` to save a project rule as soon as you choose it.
+The rule is written as the last entry of its surface in that file, so it has the final say there, and it decides the next matching call.
+The current call is then allowed once (an allow rule) or denied (a deny rule), and a notice names the file and how to share the rule: move it into that scope's `config.json`, by hand or by asking the agent.
+
+The write follows the same rules as the settings modal's: an invalid file or a symbolic link is refused, the edit keeps your comments and other keys, and a file that does not read back is restored.
+A save that does not land shows the prompt again with the reason at its top, so you can choose again.
+After a failed **deny** save, the prompt shown again offers only the choices that deny (`n`, `r`, and saving again), so a call you chose to deny cannot be approved by mistake.
+Each save writes a `permission_rule.saved` or `permission_rule.save_failed` entry to the review log, naming the request, the scope, each rule, the file, and the outcome.
+
+In a non-TUI session the same choices appear in the `select` prompt: **Edit pattern** asks about each grant (keep it, type a new pattern with the current one shown as the placeholder, or drop it), **Save as a rule…** lists the rows plus **Back**, and the summary offers **Save to `<file>`** or **Back**.
 
 #### Remapping the hotkeys
 
@@ -216,7 +260,8 @@ Set `permissionDialogKeys` to bind any decision to a different key:
 }
 ```
 
-The five decision names above are the only keys the map accepts, and each is optional — a decision you do not name keeps its default letter.
+The map also accepts `editPattern` and `saveRule`; those seven names are the only keys it accepts, and each is optional — a decision you do not name keeps its default letter.
+`e` and `p` give way to a remapped decision: when one of the five takes either letter, that row keeps no hotkey and is reached with the arrow keys, and your remap stands.
 
 This exists for input method editors.
 While an IME is composing — Chinese Pinyin or Wubi, Japanese, Korean — a letter keypress is consumed by the candidate buffer and never reaches the terminal, so `y` and `n` do nothing and the dialog looks frozen.

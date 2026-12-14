@@ -64,8 +64,9 @@ All permissions use one of three states:
 | `deny`  | Blocks the action with an error message  |
 | `ask`   | Prompts the user for confirmation via UI |
 
-When the dialog prompts, you can approve once or approve a pattern for the rest of the session.
-In an interactive TUI session the prompt is an inline keybind dialog — `y` approve, `s` approve for this session, `n` deny, `r` deny with a reason — where each hotkey arms and a second press confirms (configurable via `doublePressToConfirm`).
+When the dialog prompts, you can approve once, approve a pattern for the rest of the session, or save it as a rule that outlives the session.
+In an interactive TUI session the prompt is an inline keybind dialog — `y` approve, `s` approve for this session, `n` deny, `r` deny with a reason, `e` edit the proposed pattern, `p` save it as a rule — where each decision hotkey arms and a second press confirms (configurable via `doublePressToConfirm`).
+A saved rule, allow or deny, goes to this project's or your global `config.local.json` after a summary of the exact rule and file, never to a `config.json`; only the human at the session's own prompt can save one ([details](docs/configuration.md#saving-a-rule-from-the-prompt)).
 The hotkeys themselves are remappable through `permissionDialogKeys`, which matters if you type with an input method editor: composition mode swallows letter keys before they reach the terminal, and digits do not.
 Set `promptNotifications` (for example `["bell"]`) and the dialog also rings the terminal as it opens, so a session waiting on you in another tab or pane gets flagged.
 On Pi 1.5.0 or later the dialog also reports the session as blocked on a permission decision (OSC 7501 program status), so a terminal or multiplexer that shows program status flags it with nothing to configure.

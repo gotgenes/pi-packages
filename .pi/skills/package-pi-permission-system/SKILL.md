@@ -98,7 +98,7 @@ One unified config file per scope, following the `pi-autoformat` convention (`ex
 
 - **Global config**: `~/.pi/agent/extensions/pi-permission-system/config.json` (respects `PI_CODING_AGENT_DIR`)
 - **Project config**: `<cwd>/.pi/extensions/pi-permission-system/config.json`
-- **Machine-local files**: a `config.local.json` beside each `config.json`, each its own scope (`global-local`, `project-local`) read right after it; the only file the package writes (the modal's knobs), so no `config.json` is machine-written (ADR 0016 §4)
+- **Machine-local files**: a `config.local.json` beside each `config.json`, each its own scope (`global-local`, `project-local`) read right after it; the only file the package writes (the modal's knobs and a rule saved from the prompt, both through `src/config/config-file-writer.ts`), so no `config.json` is machine-written (ADR 0016 §4)
 - **Per-agent overrides**: YAML frontmatter in agent definition files
 
 Merge precedence: global, global-local, project, project-local, then per-agent frontmatter, each overriding the ones before it.

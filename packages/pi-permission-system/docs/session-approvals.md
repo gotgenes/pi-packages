@@ -12,6 +12,10 @@ Subsequent requests that match the pattern skip the prompt for the remainder of 
 A file-access ask adds a fifth option — see [Grant direction](#grant-direction).
 
 Session approvals are ephemeral — they are never persisted to disk and are cleared on `session_shutdown`.
+To keep a ruling past the session, save it as a rule from the same prompt instead ([Saving a rule from the prompt](configuration.md#saving-a-rule-from-the-prompt)).
+
+The suggested pattern is editable before you choose: `e` (or **Edit pattern** outside the TUI) opens each of the ask's patterns in turn, and the session option then grants the patterns as you left them, under a label naming them ([Editing the pattern](configuration.md#editing-the-pattern)).
+Widening one is safe against your config: a config `deny` still outranks it.
 
 A session approval never overrides a config `deny`.
 When the config denies a value, that `deny` is final, whatever session rule also matches it ([ADR 0016](decisions/0016-policy-channels.md) §7).

@@ -141,7 +141,7 @@ The three project scopes load only for a trusted project; see [project trust](#p
 ### Local config file
 
 A `config.local.json` beside a scope's `config.json`, holding the same keys, for policy and settings that belong to one person on one machine rather than to everyone who shares the `config.json`.
-Each is its own [scope](#scope), read right after its `config.json`; it is the only file the package itself writes, so no `config.json` is ever machine-written ([ADR 0016](decisions/0016-policy-channels.md) §4).
+Each is its own [scope](#scope), read right after its `config.json`; it is the only file the package itself writes (the settings modal's knobs and [saved rules](#saved-rule)), so no `config.json` is ever machine-written ([ADR 0016](decisions/0016-policy-channels.md) §4).
 
 ### Channel
 
@@ -171,7 +171,15 @@ It is held in memory, in the session [layer](#layer) after every config rule, an
 It ranks below every config `deny`: a `deny` the rest of the composed policy resolves to is final, whatever session rule also matches ([ADR 0016](decisions/0016-policy-channels.md) §7).
 For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`), unless that pattern would cover a config `deny`; then the suggestion is the exact command, and the prompt names the deny.
 A path suggestion is its directory scope, unless that scope would cover a config `deny` on its surface; then it is the exact path, and the prompt names the deny.
+The human may edit the suggested patterns before choosing, and the session rule then holds the edited ones.
 See [docs/session-approvals.md](session-approvals.md).
+
+### Saved rule
+
+A config rule a human saved from this node's own prompt into a [local config file](#local-config-file): allow or deny, for this project (a trusted project only) or everywhere ([ADR 0016](decisions/0016-policy-channels.md) §4).
+It is an ordinary config rule from then on, with the rule origin of the `project-local` or `global-local` scope, written as the last entry of its surface in that file.
+A forwarded ask, a [judgment](#judgment), and an [auto-approval](#auto-approve) are never saved.
+See [docs/configuration.md](configuration.md#saving-a-rule-from-the-prompt).
 
 ### Auto-approve
 
