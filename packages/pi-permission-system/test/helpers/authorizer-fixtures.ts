@@ -136,6 +136,9 @@ export function makeAuthorizerSelectionDeps(
         state: "approved",
         decidedBy: DECIDED_BY_HUMAN,
       }),
+    // Backs out by default, so no test writes through the real saver by accident.
+    confirmRuleSave:
+      overrides.confirmRuleSave ?? vi.fn().mockResolvedValue(false),
     forwardingDir: overrides.forwardingDir ?? "/tmp/forwarding",
     agentDir: overrides.agentDir ?? "/tmp/agent",
     registry: overrides.registry,

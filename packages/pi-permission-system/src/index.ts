@@ -25,7 +25,10 @@ import {
   InheritingToolInputFormatterLookup,
 } from "#src/authority/inherited-registrations";
 import { PERMISSION_FORWARDING_TIMEOUT_MS } from "#src/authority/permission-forwarding";
-import { requestPermissionDecision } from "#src/authority/permission-prompt-component";
+import {
+  confirmRuleSave,
+  requestPermissionDecision,
+} from "#src/authority/permission-prompt-component";
 import { PermissionPrompter } from "#src/authority/permission-prompter";
 import {
   composeServingAnnouncers,
@@ -196,6 +199,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       promptTimeoutMs: configStore.current().promptTimeoutMs,
     }),
     requestPermissionDecision,
+    confirmRuleSave,
     forwardingDir: paths.forwardingDir,
     agentDir,
     registry: subagentRegistry,

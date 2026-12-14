@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, vi } from "vitest";
 import { ParentAuthorizer } from "#src/authority/approval-escalator";
@@ -5,11 +8,13 @@ import { selectAuthorizer } from "#src/authority/authorizer";
 import { DenyingAuthorizer } from "#src/authority/denying-authorizer";
 import type { TargetServingLookup } from "#src/authority/forwarding-liveness";
 import { LocalUserAuthorizer } from "#src/authority/local-user-authorizer";
+import type { confirmRuleSave } from "#src/authority/permission-prompt-component";
 import {
   makeAuthorizerSelectionDeps as makeDeps,
   makeDetection,
   neutralizeSubagentEnvHints,
 } from "#test/helpers/authorizer-fixtures";
+import { DECIDED_BY_HUMAN } from "#test/helpers/decision-fixtures";
 import { makeSubagentRegistry } from "#test/helpers/forwarding-fixtures";
 import { makePromptDetails } from "#test/helpers/prompt-details-fixtures";
 
@@ -105,6 +110,38 @@ describe("selectAuthorizer", () => {
         ).toEqual(saveScopes);
       },
     );
+
+    it("confirms a save through the injected summary", async () => {
+      const deps = makeDeps({
+        agentDir: mkdtempSync(join(tmpdir(), "authorizer-agent-")),
+        confirmRuleSave: vi
+          .fn<typeof confirmRuleSave>()
+          .mockResolvedValue(false),
+      });
+      vi.mocked(deps.requestPermissionDecision).mockResolvedValueOnce({
+        save: {
+          action: "allow",
+          scope: "global",
+          grants: [{ surface: "bash", pattern: "git push *" }],
+        },
+        decidedBy: DECIDED_BY_HUMAN,
+      });
+      const ctx = {
+        ...(makeCtx(true) as object),
+        cwd: "/w/repo",
+        isProjectTrusted: () => false,
+      } as unknown as ExtensionContext;
+
+      await selectAuthorizer(ctx, deps).terminal.authorize(
+        makePromptDetails({
+          sessionApproval: {
+            grants: [{ surface: "bash", pattern: "git push *" }],
+          },
+        }),
+      );
+
+      expect(deps.confirmRuleSave).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("chain role", () => {

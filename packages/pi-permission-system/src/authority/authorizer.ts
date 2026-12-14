@@ -12,10 +12,10 @@ import { LocalUserAuthorizer } from "./local-user-authorizer";
 import type { PermissionPromptDecision } from "./permission-dialog";
 import type { PermissionForwardingTarget } from "./permission-forwarding";
 import { resolvePermissionForwardingTarget } from "./permission-forwarding";
-import {
+import type {
   confirmRuleSave,
-  type PromptPreferences,
-  type requestPermissionDecision,
+  PromptPreferences,
+  requestPermissionDecision,
 } from "./permission-prompt-component";
 import type { PromptPermissionDetails } from "./permission-prompter";
 import type { SubagentDetector } from "./subagent-detection";
@@ -131,6 +131,8 @@ export interface AuthorizerSelectionDeps {
   getPromptPreferences: () => PromptPreferences;
   /** Injected for testability; production callers pass the real function. */
   requestPermissionDecision: typeof requestPermissionDecision;
+  /** Injected for testability; production callers pass the real function. */
+  confirmRuleSave: typeof confirmRuleSave;
   /** Forwarding directory `ParentAuthorizer` reads/writes request and response files under. */
   forwardingDir: string;
   /** The agent directory, whose global `config.local.json` a prompt may save into. */
@@ -169,7 +171,7 @@ export function selectAuthorizer(
           dialogs: deps.dialogs,
           getPromptPreferences: deps.getPromptPreferences,
           requestPermissionDecision: deps.requestPermissionDecision,
-          confirmRuleSave,
+          confirmRuleSave: deps.confirmRuleSave,
           describeSession: () => ({
             name: ctx.sessionManager.getSessionName(),
             cwd: ctx.cwd,
