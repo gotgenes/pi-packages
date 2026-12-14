@@ -12,6 +12,7 @@ import {
 } from "#src/presentation/prompt-notification";
 import {
   describeRuleSave,
+  FORWARDED_SAVE_BANNER,
   ruleSaveFailureBanner,
   ruleSaveNotice,
 } from "#src/presentation/rule-save-summary";
@@ -173,6 +174,11 @@ class LocalAsk {
     decidedBy: Decider,
     followUp: FollowUp | undefined,
   ): Promise<PermissionPromptDecision> {
+    // The dialog offers no save row on a forwarded ask; a save choice that
+    // arrives anyway is refused here, before anything is read or written.
+    if (this.details.forwarding) {
+      return this.retry(save, FORWARDED_SAVE_BANNER);
+    }
     const request: RuleSave = {
       scope: save.scope,
       action: save.action,
@@ -180,7 +186,10 @@ class LocalAsk {
     };
     const preview = this.deps.rules.preview(request);
     if (preview.kind === "refused") {
-      return this.retry(save, preview.file, preview.issues.join("; "));
+      return this.retry(
+        save,
+        ruleSaveFailureBanner(preview.file, preview.issues.join("; ")),
+      );
     }
     // A global save always shows its summary, since it applies everywhere;
     // a project summary is the operator's to turn off.
@@ -214,7 +223,10 @@ class LocalAsk {
     }
     const outcome = this.deps.rules.save(request, this.details.requestId);
     if (outcome.kind !== "written") {
-      return this.retry(save, outcome.file, outcome.message);
+      return this.retry(
+        save,
+        ruleSaveFailureBanner(outcome.file, outcome.message),
+      );
     }
     this.deps.ui.notify(
       ruleSaveNotice({
@@ -231,15 +243,14 @@ class LocalAsk {
       : { ...createDeniedPermissionDecision(), decidedBy };
   }
 
-  /** Show the prompt again after a save that did not land. */
+  /** Show the prompt again, headed by why a save did not land. */
   private retry(
     save: PromptSave,
-    file: string,
-    message: string,
+    banner: string,
   ): Promise<PermissionPromptDecision> {
     return this.ask({
       editedProposal: save.grants,
-      banner: ruleSaveFailureBanner(file, message),
+      banner,
       ...(save.action === "deny" ? { restriction: "deny-only" } : {}),
     });
   }

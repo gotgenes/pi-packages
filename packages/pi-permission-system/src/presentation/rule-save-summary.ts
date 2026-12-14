@@ -76,6 +76,13 @@ export function ruleSaveNotice(save: {
   return `Saved ${save.action} ${rules} to ${save.file}. ${share}, move it into ${save.sharedFile}, by hand or by asking the agent.`;
 }
 
+/**
+ * The banner a re-shown prompt opens with when a save was chosen on a
+ * subagent's request, which only that subagent's own prompt may save.
+ */
+export const FORWARDED_SAVE_BANNER =
+  "A subagent's request cannot be saved as a rule; nothing was saved.";
+
 /** The banner a re-shown prompt opens with after a save did not land. */
 export function ruleSaveFailureBanner(file: string, message: string): string {
   return `Could not save to ${file}: ${message}`;

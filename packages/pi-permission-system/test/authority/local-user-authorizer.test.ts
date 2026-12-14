@@ -614,6 +614,44 @@ describe("LocalUserAuthorizer", () => {
         ).toBeUndefined();
         expect(rules.destinations).not.toHaveBeenCalled();
       });
+
+      describe("a save choice on a forwarded ask", () => {
+        const forwarded = {
+          forwarding: {
+            requesterAgentName: "Explore",
+            requesterSessionId: "child-session",
+          },
+        };
+
+        it("is refused without writing, and the prompt is shown again with why", async () => {
+          const decisionFn = answering(saveChoice("allow", "global"), APPROVED);
+          const { deps, rules, confirmFn } = makeDeps({
+            requestPermissionDecision: decisionFn,
+          });
+
+          expect(
+            await new LocalUserAuthorizer(deps).authorize(bashAsk(forwarded)),
+          ).toEqual(APPROVED);
+
+          expect(rules.preview).not.toHaveBeenCalled();
+          expect(confirmFn).not.toHaveBeenCalled();
+          expect(rules.save).not.toHaveBeenCalled();
+          const options = decisionFn.mock.calls[1]?.[3];
+          expect(options?.banner).toBe(
+            "A subagent's request cannot be saved as a rule; nothing was saved.",
+          );
+          expect(options?.restriction).toBeUndefined();
+        });
+
+        it("leaves only the ways out that deny after a deny save", async () => {
+          const decisionFn = answering(saveChoice("deny", "global"), APPROVED);
+          const { deps } = makeDeps({ requestPermissionDecision: decisionFn });
+
+          await new LocalUserAuthorizer(deps).authorize(bashAsk(forwarded));
+
+          expect(decisionFn.mock.calls[1]?.[3]?.restriction).toBe("deny-only");
+        });
+      });
     });
 
     describe("a save that lands", () => {
