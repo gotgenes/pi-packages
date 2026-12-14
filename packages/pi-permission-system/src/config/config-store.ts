@@ -243,6 +243,13 @@ export class ConfigStore
       { path, root: getGlobalConfigDir(this.deps.agentDir) },
       written,
     );
+    if (result.kind === "misplaced") {
+      ctx.ui.notify(
+        `Refusing to save permission-system settings: ${result.message} Nothing was written.`,
+        "error",
+      );
+      return false;
+    }
     if (result.kind === "refused") {
       ctx.ui.notify(refusalNotice(path, result.issues), "error");
       return false;

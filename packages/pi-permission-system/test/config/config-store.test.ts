@@ -576,7 +576,7 @@ describe("ConfigStore", () => {
           expect(store.save({ debugLog: true }, ctx)).toBe(false);
 
           expect(mockNotify).toHaveBeenCalledWith(
-            `Refusing to save permission-system settings: '${path}' has problems a save would overwrite. Fix them by hand, then try again:\n- '${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
+            `Refusing to save permission-system settings: '${path}' is a symbolic link; saving would replace the link rather than the file it points to. Nothing was written.`,
             "error",
           );
           expect(lstatSync(path).isSymbolicLink()).toBe(true);

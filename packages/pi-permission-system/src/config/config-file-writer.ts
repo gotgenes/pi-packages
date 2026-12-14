@@ -54,6 +54,8 @@ export interface ConfigWriteTarget {
 /** What became of a request to set values in a config file. */
 export type ConfigWriteResult =
   | { kind: "written" }
+  /** The destination is a link, or resolves outside its root; nothing was written. */
+  | { kind: "misplaced"; message: string }
   /** The file, or the edit, has problems; nothing was written. */
   | { kind: "refused"; issues: readonly string[] }
   /** The write itself failed; the file is as it was. */
@@ -115,6 +117,7 @@ export interface ConfigRulePreview extends ConfigRule {
 /** What a save of rules would do to a file, or why it would be refused. */
 export type ConfigRulePreviewResult =
   | { kind: "ready"; rules: readonly ConfigRulePreview[] }
+  | { kind: "misplaced"; message: string }
   | { kind: "refused"; issues: readonly string[] };
 
 /**
@@ -145,15 +148,15 @@ export function writeConfigRules(
 /**
  * What {@link writeConfigRules} would write, read without writing: each rule
  * with the action the file holds today for that exact surface and pattern,
- * when it differs (ADR 0016 §4 point 7). Refused exactly when the write would
- * be refused before editing: a misplaced destination or an invalid file.
+ * when it differs (ADR 0016 §4 point 7). Misplaced or refused exactly when the
+ * write would be before editing: a misplaced destination or an invalid file.
  */
 export function previewConfigRules(
   target: ConfigWriteTarget,
   rules: readonly ConfigRule[],
 ): ConfigRulePreviewResult {
   const existing = readWritable(target);
-  if (existing.kind === "refused") return existing;
+  if (existing.kind !== "ready") return existing;
   return {
     kind: "ready",
     rules: distinctRules(rules).map((rule) => {
@@ -188,7 +191,7 @@ function writeEdit(
   edit: ConfigEdit,
 ): ConfigWriteResult {
   const existing = readWritable(target);
-  if (existing.kind === "refused") return existing;
+  if (existing.kind !== "ready") return existing;
 
   const { path } = target;
   const existingText = existing.text;
@@ -221,6 +224,7 @@ type WritableFile =
       text: string | undefined;
       config: UnifiedConfigLoadResult["config"];
     }
+  | { kind: "misplaced"; message: string }
   | { kind: "refused"; issues: readonly string[] };
 
 /**
@@ -230,7 +234,7 @@ type WritableFile =
 function readWritable(target: ConfigWriteTarget): WritableFile {
   const misplaced = destinationProblem(target);
   if (misplaced !== undefined) {
-    return { kind: "refused", issues: [misplaced] };
+    return { kind: "misplaced", message: misplaced };
   }
   const { path } = target;
   if (!existsSync(path)) {

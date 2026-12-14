@@ -95,7 +95,7 @@ export class RuleSaver implements RuleSaving {
     const preview = previewConfigRules(target, rulesOf(save));
     return preview.kind === "ready"
       ? { kind: "ready", file: target.path, rules: preview.rules }
-      : { kind: "refused", file: target.path, issues: preview.issues };
+      : { kind: "refused", file: target.path, issues: issuesOf(preview) };
   }
 
   save(save: RuleSave, requestId: string): RuleSaveOutcome {
@@ -136,19 +136,23 @@ export class RuleSaver implements RuleSaving {
       };
     }
     const preview = previewConfigRules(target, rules);
-    if (preview.kind === "refused") {
+    if (preview.kind !== "ready") {
       return {
         file,
         rules,
-        result: { kind: "refused", file, message: preview.issues.join("; ") },
+        result: {
+          kind: "refused",
+          file,
+          message: issuesOf(preview).join("; "),
+        },
       };
     }
     const written = writeConfigRules(target, rules);
     const result: RuleSaveOutcome =
       written.kind === "written"
         ? { kind: "written", file, sharedFile: this.sharedFileOf(save.scope) }
-        : written.kind === "refused"
-          ? { kind: "refused", file, message: written.issues.join("; ") }
+        : written.kind === "refused" || written.kind === "misplaced"
+          ? { kind: "refused", file, message: issuesOf(written).join("; ") }
           : { kind: written.kind, file, message: written.message };
     return { file, rules: preview.rules, result };
   }
@@ -172,6 +176,18 @@ export class RuleSaver implements RuleSaving {
         }
       : { path: getProjectLocalConfigPath(cwd), root: cwd };
   }
+}
+
+/**
+ * Why the writer would not touch the file: a misplaced destination and an
+ * invalid file are both a refusal at the prompt, whose banner names the file.
+ */
+function issuesOf(
+  result:
+    | { readonly kind: "misplaced"; readonly message: string }
+    | { readonly kind: "refused"; readonly issues: readonly string[] },
+): readonly string[] {
+  return result.kind === "misplaced" ? [result.message] : result.issues;
 }
 
 function rulesOf(save: RuleSave): readonly ConfigRule[] {

@@ -266,10 +266,8 @@ describe("writeConfigValues", () => {
       fixture.symlink(dir, "config.json", elsewhere);
 
       expect(writeConfigValues(target, { debugLog: true })).toEqual({
-        kind: "refused",
-        issues: [
-          `'${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
-        ],
+        kind: "misplaced",
+        message: `'${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
       });
       expect(lstatSync(path).isSymbolicLink()).toBe(true);
       expect(readFileSync(elsewhere, "utf-8")).toBe("{}");
@@ -279,7 +277,7 @@ describe("writeConfigValues", () => {
       fixture.symlink(dir, "config.json", join(dir, "absent.json"));
 
       expect(writeConfigValues(target, { debugLog: true }).kind).toBe(
-        "refused",
+        "misplaced",
       );
       expect(lstatSync(path).isSymbolicLink()).toBe(true);
     });
@@ -293,8 +291,8 @@ describe("writeConfigValues", () => {
       expect(
         writeConfigValues({ path: escaping, root }, { debugLog: true }),
       ).toEqual({
-        kind: "refused",
-        issues: [`'${escaping}' resolves outside '${root}'.`],
+        kind: "misplaced",
+        message: `'${escaping}' resolves outside '${root}'.`,
       });
       expect(readdirSync(elsewhere)).toEqual([]);
     });
@@ -306,7 +304,7 @@ describe("writeConfigValues", () => {
 
       expect(
         writeConfigValues({ path: escaping, root }, { debugLog: true }).kind,
-      ).toBe("refused");
+      ).toBe("misplaced");
     });
 
     it("is written when its root is itself a symbolic link", () => {
@@ -563,4 +561,25 @@ describe("previewConfigRules", () => {
       issues: ["Unrecognized config key 'typoKey'."],
     });
   });
+
+  // POSIX symlinks; creating one on win32 needs a privilege CI lacks.
+  it.skipIf(process.platform === "win32")(
+    "reports a destination that is a symbolic link as misplaced",
+    () => {
+      const path = fixture.symlink(
+        dir,
+        "config.local.json",
+        fixture.file(fixture.dir(), "mine.json", "{}"),
+      );
+
+      expect(
+        previewConfigRules(target, [
+          { surface: "bash", pattern: "ls *", action: "deny" },
+        ]),
+      ).toEqual({
+        kind: "misplaced",
+        message: `'${path}' is a symbolic link; saving would replace the link rather than the file it points to.`,
+      });
+    },
+  );
 });
