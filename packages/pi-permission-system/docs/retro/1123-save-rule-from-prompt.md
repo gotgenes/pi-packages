@@ -87,3 +87,24 @@ The operator chose to fix all of the following in a new session, since this one 
 5. Give the modal's symlink refusal its own notice wording instead of `refusalNotice`'s invalid-file text.
 
 The `mock.calls[N]?.[k]` assertion style was not selected.
+
+## Stage: Implementation — TDD, reviewer warnings (2026-12-14T04:26:05Z)
+
+### Session summary
+
+Resolved the five operator-chosen reviewer warnings in six commits (two `fix:`, two `refactor:`, one `docs:`, one `test:`), each with a red and a killing mutation where it changed code.
+The `pi-permission-system` suite grew from 7307 to 7315 passing tests (+8); `check`, root `lint`, `test`, and `fallow dead-code` are green.
+
+### Observations
+
+- Warning 1 (`dialog-keys.ts`): an accepted override of a yielding action now joins the `taken` set, so the other yielding action's default gives way to it; a yielding action with an override always keeps it, since the settle loop already refused one that collides.
+  `docs/configuration.md` and the `dialog-keys.ts` architecture entry say the rows yield to each other too.
+- Warning 3: the `details.forwarding` guard at the top of `LocalAsk.save` re-shows the prompt with `FORWARDED_SAVE_BANNER` (deny-only after a deny save) rather than deciding the ask; `retry` now takes the banner instead of a file and message.
+  Typed `refactor:`, since the dialog offers no save row on a forwarded ask, so no user can reach it.
+- Warning 4: `confirmRuleSave` arrives through `AuthorizerSelectionDeps` like `requestPermissionDecision`.
+  The shared fixture's default backs out (resolves `false`), so no test writes through the real `RuleSaver` into `/tmp/agent` by accident.
+- Warning 5: a design choice made without a gate.
+  The writer reports a misplaced destination as its own `misplaced` result kind (with a `message`) instead of `refused` with issues, so `ConfigStore.save()` picks its notice from the kind, not by matching the text.
+  `RuleSaver` folds `misplaced` into its `refused` outcome through `issuesOf`, so the prompt's banner and the `permission_rule.save_failed` record are byte-for-byte unchanged (pinned by `rule-saver.test.ts`).
+- Delta pre-completion reviewer: PASS; it re-derived the binding invariant over its own inputs, swaps and cascades included.
+  Its three minor test-hygiene notes landed in the closing `test:` commit after the PASS, which was not re-reviewed since it is test-only: a pin for two yielding overrides on one character (its mutation kills it), a typed `vi.fn<typeof confirmRuleSave>()` fixture default, and temp-dir cleanup in `authorizer.test.ts`.
