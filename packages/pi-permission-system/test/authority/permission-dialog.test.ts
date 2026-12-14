@@ -454,6 +454,231 @@ describe("requestPermissionDecisionFromUi", () => {
       expect(result).toEqual({ approved: false, state: "denied" });
     });
   });
+
+  describe("edit and save", () => {
+    const PROPOSAL = [
+      { surface: "bash", pattern: "cd sub*" },
+      { surface: "bash", pattern: "npm test*" },
+    ];
+
+    /** A `select`/`input` double answering each call from its own queue. */
+    function scripted(selects: (string | undefined)[], inputs: string[] = []) {
+      const select = vi.fn(
+        (_title: string, _options: string[]): Promise<string | undefined> =>
+          Promise.resolve(selects.shift()),
+      );
+      const input = vi.fn(
+        (_title: string, _placeholder?: string): Promise<string | undefined> =>
+          Promise.resolve(inputs.shift()),
+      );
+      return { ui: { select, input }, select, input };
+    }
+
+    it("offers edit and save rows only when the ask has a proposal and somewhere to save", async () => {
+      const plain = scripted(["No"]);
+      await requestPermissionDecisionFromUi(plain.ui, "T", "M");
+      expect(plain.select.mock.calls[0]?.[1]).toEqual([
+        "Yes",
+        "Yes, for this session",
+        "No",
+        "No, provide reason",
+      ]);
+
+      const full = scripted(["No"]);
+      await requestPermissionDecisionFromUi(full.ui, "T", "M", {
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+      });
+      expect(full.select.mock.calls[0]?.[1]).toEqual([
+        "Yes",
+        "Yes, for this session",
+        "No",
+        "No, provide reason",
+        "Edit pattern",
+        "Save as a rule…",
+      ]);
+    });
+
+    it("edits each pattern, then grants the edited patterns for the session", async () => {
+      const { ui, select } = scripted(
+        [
+          "Edit pattern",
+          "Edit…",
+          "Keep npm test*",
+          'Yes, for this session: "cd lib*", "npm test*"',
+        ],
+        ["cd lib*"],
+      );
+
+      const result = await requestPermissionDecisionFromUi(ui, "T", "M", {
+        proposal: PROPOSAL,
+      });
+
+      expect(select.mock.calls[1]).toEqual([
+        "T\nPattern 1 of 2 (bash): cd sub*",
+        ["Keep cd sub*", "Edit…", "Drop"],
+        expect.anything(),
+      ]);
+      expect(result).toEqual({
+        approved: true,
+        state: "approved_for_session",
+        narrowedGrants: [
+          { surface: "bash", pattern: "cd lib*" },
+          { surface: "bash", pattern: "npm test*" },
+        ],
+      });
+    });
+
+    it("keeps a pattern when the new one is left empty", async () => {
+      const { ui } = scripted(
+        ["Edit pattern", "Edit…", "Keep npm test*", "Yes, for this session"],
+        [""],
+      );
+
+      expect(
+        await requestPermissionDecisionFromUi(ui, "T", "M", {
+          proposal: PROPOSAL,
+        }),
+      ).toStrictEqual({ approved: true, state: "approved_for_session" });
+    });
+
+    it("drops a grant, and offers no drop for the last one left", async () => {
+      const { ui, select } = scripted([
+        "Edit pattern",
+        "Drop",
+        "Keep npm test*",
+        'Yes, for this session: "npm test*"',
+      ]);
+
+      const result = await requestPermissionDecisionFromUi(ui, "T", "M", {
+        proposal: PROPOSAL,
+      });
+
+      expect(select.mock.calls[2]?.[1]).toEqual(["Keep npm test*", "Edit…"]);
+      expect(result).toEqual({
+        approved: true,
+        state: "approved_for_session",
+        narrowedGrants: [PROPOSAL[1]],
+      });
+    });
+
+    it("saves the current proposal at the chosen row", async () => {
+      const { ui, select } = scripted(["Save as a rule…", "Deny everywhere"]);
+
+      const result = await requestPermissionDecisionFromUi(ui, "T", "M", {
+        proposal: PROPOSAL,
+        saveScopes: ["project", "global"],
+      });
+
+      expect(select.mock.calls[1]).toEqual([
+        'T\nSave "cd sub*", "npm test*" as:',
+        [
+          "Allow in this project",
+          "Allow everywhere",
+          "Deny in this project",
+          "Deny everywhere",
+          "Back",
+        ],
+        expect.anything(),
+      ]);
+      expect(result).toEqual({
+        save: { action: "deny", scope: "global", grants: PROPOSAL },
+      });
+    });
+
+    it("asks again when the save step is backed out of", async () => {
+      const { ui } = scripted(["Save as a rule…", "Back", "Yes"]);
+
+      expect(
+        await requestPermissionDecisionFromUi(ui, "T", "M", {
+          proposal: PROPOSAL,
+          saveScopes: ["global"],
+        }),
+      ).toEqual({ approved: true, state: "approved" });
+    });
+
+    it("answers nothing when the window dismisses an edit", async () => {
+      const window = new AbortController();
+      const select = vi.fn(
+        (_title: string, options: string[]): Promise<string | undefined> => {
+          if (options.includes("Edit pattern")) {
+            return Promise.resolve("Edit pattern");
+          }
+          window.abort();
+          return Promise.resolve(undefined);
+        },
+      );
+
+      expect(
+        await requestPermissionDecisionFromUi(
+          { select, input: vi.fn() },
+          "T",
+          "M",
+          { proposal: PROPOSAL },
+          window.signal,
+        ),
+      ).toBeUndefined();
+    });
+
+    it("answers nothing when the window dismisses a new pattern being typed", async () => {
+      const window = new AbortController();
+      // A dismissed host dialog answers `undefined`, as every later one would.
+      const select = vi.fn(
+        (_title: string, options: string[]): Promise<string | undefined> =>
+          Promise.resolve(
+            window.signal.aborted
+              ? undefined
+              : options.includes("Edit pattern")
+                ? "Edit pattern"
+                : "Edit…",
+          ),
+      );
+      const input = vi.fn((): Promise<string | undefined> => {
+        window.abort();
+        return Promise.resolve(undefined);
+      });
+
+      expect(
+        await requestPermissionDecisionFromUi(
+          { select, input },
+          "T",
+          "M",
+          { proposal: PROPOSAL },
+          window.signal,
+        ),
+      ).toBeUndefined();
+      // Nothing more is shown once the window dismissed the prompt.
+      expect(select).toHaveBeenCalledTimes(2);
+      expect(input).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens with the banner above the title", async () => {
+      const { ui, select } = scripted(["No"]);
+      await requestPermissionDecisionFromUi(ui, "T", "M", {
+        banner: "Could not save to /a: torn",
+      });
+      expect(select.mock.calls[0]?.[0]).toBe(
+        "Could not save to /a: torn\nT\nM",
+      );
+    });
+
+    it("offers only the ways out that deny on a deny-only prompt", async () => {
+      const { ui, select } = scripted(["Save as a rule…", "Back", "No"]);
+      await requestPermissionDecisionFromUi(ui, "T", "M", {
+        proposal: PROPOSAL,
+        saveScopes: ["global"],
+        sessionWidth: { label: "Both" },
+        restriction: "deny-only",
+      });
+      expect(select.mock.calls[0]?.[1]).toEqual([
+        "No",
+        "No, provide reason",
+        "Edit pattern",
+        "Save as a rule…",
+      ]);
+      expect(select.mock.calls[1]?.[1]).toEqual(["Deny everywhere", "Back"]);
+    });
+  });
 });
 
 describe("normalizePermissionDenialReason", () => {

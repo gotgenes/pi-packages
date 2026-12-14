@@ -11,6 +11,7 @@ import {
   normalizePermissionDenialReason,
   type PromptSave,
   type RequestPermissionOptions,
+  saveRowsFor,
   sessionApproval,
   type UnattributedDecision,
 } from "./permission-dialog";
@@ -89,11 +90,7 @@ function isOffered(action: PromptAction, config: PromptModelConfig): boolean {
  * before everywhere, and only the deny rows on a deny-only prompt.
  */
 export function saveRows(config: PromptModelConfig): readonly SaveRow[] {
-  const actions: readonly SaveRow["action"][] =
-    config.restriction === "deny-only" ? ["deny"] : ["allow", "deny"];
-  return actions.flatMap((action) =>
-    (config.saveScopes ?? []).map((scope) => ({ action, scope })),
-  );
+  return saveRowsFor(config.saveScopes, config.restriction);
 }
 
 /** Whether `action` opens another step rather than deciding. */

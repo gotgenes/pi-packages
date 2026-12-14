@@ -1,4 +1,12 @@
+import { isDeepStrictEqual } from "node:util";
+import type { PromptAction } from "#src/config/dialog-keys";
 import type { SaveScope } from "#src/config/rule-saver";
+import { buildEditedSessionLabels } from "#src/presentation/pattern-suggest";
+import {
+  type SaveRow,
+  saveRowLabel,
+  saveStepHeader,
+} from "#src/presentation/rule-save-summary";
 import type {
   ApprovalGrant,
   SessionGrantWidth,
@@ -122,10 +130,31 @@ export interface PermissionDecisionUi {
   ): Promise<string | undefined>;
 }
 
+/**
+ * The save step's rows, in display order: allow before deny, this project
+ * before everywhere, and only the deny rows on a deny-only prompt. Shared by
+ * the inline dialog and the `select` fallback, so the two list the same rows.
+ */
+export function saveRowsFor(
+  scopes: readonly SaveScope[] | undefined,
+  restriction: "deny-only" | undefined,
+): readonly SaveRow[] {
+  const actions: readonly SaveRow["action"][] =
+    restriction === "deny-only" ? ["deny"] : ["allow", "deny"];
+  return actions.flatMap((action) =>
+    (scopes ?? []).map((scope) => ({ action, scope })),
+  );
+}
+
 const APPROVE_OPTION = "Yes";
 const APPROVE_FOR_SESSION_OPTION = "Yes, for this session";
 const DENY_OPTION = "No";
 const DENY_WITH_REASON_OPTION = "No, provide reason";
+const EDIT_OPTION = "Edit pattern";
+const SAVE_OPTION = "Save as a rule…";
+const EDIT_ONE_OPTION = "Edit…";
+const DROP_OPTION = "Drop";
+const BACK_OPTION = "Back";
 
 /**
  * A session-granting decision, naming its width only when it is not the
@@ -245,45 +274,154 @@ export async function requestPermissionDecisionFromUi(
   message: string,
   options?: RequestPermissionOptions,
   signal?: AbortSignal,
-): Promise<UnattributedDecision | undefined> {
+): Promise<UnattributedChoice | undefined> {
   const dialogs = new FallbackDialogs(ui, title, signal);
-  const sessionOption = options?.sessionLabel ?? APPROVE_FOR_SESSION_OPTION;
-  const widthOption = options?.sessionWidth?.label;
-  const decisionOptions = [
-    APPROVE_OPTION,
-    sessionOption,
-    ...(widthOption ? [widthOption] : []),
-    DENY_OPTION,
-    DENY_WITH_REASON_OPTION,
-  ];
-
-  const selected = await dialogs.select(message, decisionOptions);
+  const roster = fallbackRoster(options);
+  const selected = await dialogs.select(
+    message,
+    roster.entries.map((entry) => entry.label),
+    options?.banner,
+  );
   if (selected === DISMISSED) {
     return undefined;
   }
+  // The first entry carrying the label: approving rows lead, as they did
+  // before the roster grew.
+  const action = roster.entries.find((entry) => entry.label === selected);
+  return answerFallback(action?.action, dialogs, roster, options, (next) =>
+    requestPermissionDecisionFromUi(ui, title, message, next, signal),
+  );
+}
 
-  if (selected === APPROVE_OPTION) {
-    return {
-      approved: true,
-      state: "approved",
-    };
+/** One fallback option: the text the host lists, and what choosing it does. */
+interface FallbackEntry {
+  readonly label: string;
+  readonly action: PromptAction;
+}
+
+/** What one fallback presentation offers, derived from its options. */
+interface FallbackRoster {
+  readonly entries: readonly FallbackEntry[];
+  /** The proposal a choice now grants or saves. */
+  readonly current: readonly ApprovalGrant[];
+  /** The grants a session choice carries, when the human edited the proposal. */
+  readonly edited: readonly ApprovalGrant[] | undefined;
+  readonly rows: readonly SaveRow[];
+}
+
+/**
+ * The fallback's options, in display order: the approving rows unless the
+ * prompt is deny-only, the two denials, then editing and saving when the ask
+ * has a proposal (and, for saving, somewhere to save it).
+ */
+function fallbackRoster(options?: RequestPermissionOptions): FallbackRoster {
+  const proposal = options?.proposal ?? [];
+  const edited =
+    options?.editedProposal === undefined ||
+    isDeepStrictEqual(options.editedProposal, proposal)
+      ? undefined
+      : options.editedProposal;
+  const current = edited ?? proposal;
+  const rows =
+    current.length > 0
+      ? saveRowsFor(options?.saveScopes, options?.restriction)
+      : [];
+  const approves = options?.restriction !== "deny-only";
+  const labels = fallbackLabels(options, edited);
+  const offered: Record<PromptAction, boolean> = {
+    approve: approves,
+    approveSession: approves,
+    approveSessionBoth: approves && labels.approveSessionBoth !== undefined,
+    deny: true,
+    denyWithReason: true,
+    editPattern: current.length > 0,
+    saveRule: rows.length > 0,
+  };
+  const entries = FALLBACK_ORDER.flatMap((action) => {
+    const label = labels[action];
+    return offered[action] && label !== undefined ? [{ action, label }] : [];
+  });
+  return { entries, current, edited, rows };
+}
+
+const FALLBACK_ORDER: readonly PromptAction[] = [
+  "approve",
+  "approveSession",
+  "approveSessionBoth",
+  "deny",
+  "denyWithReason",
+  "editPattern",
+  "saveRule",
+];
+
+/** Each option's text; the session rows name the edited patterns after an edit. */
+function fallbackLabels(
+  options: RequestPermissionOptions | undefined,
+  edited: readonly ApprovalGrant[] | undefined,
+): Record<PromptAction, string | undefined> {
+  const editedLabels = edited ? buildEditedSessionLabels(edited) : undefined;
+  return {
+    approve: APPROVE_OPTION,
+    approveSession:
+      editedLabels?.sessionLabel ??
+      options?.sessionLabel ??
+      APPROVE_FOR_SESSION_OPTION,
+    approveSessionBoth: options?.sessionWidth
+      ? (editedLabels?.widenedLabel ?? options.sessionWidth.label)
+      : undefined,
+    deny: DENY_OPTION,
+    denyWithReason: DENY_WITH_REASON_OPTION,
+    editPattern: EDIT_OPTION,
+    saveRule: SAVE_OPTION,
+  };
+}
+
+/**
+ * Carry out the chosen fallback option. Editing, and backing out of the save
+ * step, ask again through `askAgain` with the options the prompt continues
+ * under; anything unrecognized denies, as a cancel does.
+ */
+async function answerFallback(
+  action: PromptAction | undefined,
+  dialogs: FallbackDialogs,
+  roster: FallbackRoster,
+  options: RequestPermissionOptions | undefined,
+  askAgain: (
+    options: RequestPermissionOptions | undefined,
+  ) => Promise<UnattributedChoice | undefined>,
+): Promise<UnattributedChoice | undefined> {
+  switch (action) {
+    case "approve":
+      return { approved: true, state: "approved" };
+    case "approveSession":
+    case "approveSessionBoth": {
+      // The two session options differ only in the width they grant; the
+      // scope question is the same for both.
+      const width: SessionGrantWidth =
+        action === "approveSessionBoth" ? "family" : "proven";
+      return options?.sessionScope
+        ? askSessionScope(dialogs, options.sessionScope, width, roster.edited)
+        : sessionApproval("approved_for_session", width, roster.edited);
+    }
+    case "denyWithReason":
+      return askDenialReason(dialogs);
+    case "editPattern": {
+      const next = await askEdits(dialogs, roster.current);
+      return next === DISMISSED
+        ? undefined
+        : askAgain({ ...options, editedProposal: next });
+    }
+    case "saveRule": {
+      const row = await askSaveRow(dialogs, roster.rows, roster.current);
+      if (row === DISMISSED) return undefined;
+      return row === undefined
+        ? askAgain(options)
+        : { save: { ...row, grants: roster.current } };
+    }
+    case "deny":
+    case undefined:
+      return createDeniedPermissionDecision();
   }
-
-  if (selected === sessionOption || (widthOption && selected === widthOption)) {
-    // The two session options differ only in the width they grant; the scope
-    // question is the same for both.
-    const width: SessionGrantWidth =
-      selected === widthOption ? "family" : "proven";
-    return options?.sessionScope
-      ? askSessionScope(dialogs, options.sessionScope, width)
-      : sessionApproval("approved_for_session", width);
-  }
-
-  if (selected === DENY_WITH_REASON_OPTION) {
-    return askDenialReason(dialogs);
-  }
-
-  return createDeniedPermissionDecision();
 }
 
 /** A follow-up dialog the answer window dismissed, which no human answered. */
@@ -301,12 +439,16 @@ class FallbackDialogs {
     private readonly signal: AbortSignal | undefined,
   ) {}
 
+  /** `banner`, when set, opens the dialog above the title. */
   async select(
     question: string,
     options: string[],
+    banner?: string,
   ): Promise<string | undefined | typeof DISMISSED> {
+    const heading =
+      banner === undefined ? this.title : `${banner}\n${this.title}`;
     return this.settle(
-      await this.ui.select(`${this.title}\n${question}`, options, {
+      await this.ui.select(`${heading}\n${question}`, options, {
         signal: this.signal,
       }),
     );
@@ -337,6 +479,7 @@ async function askSessionScope(
   dialogs: FallbackDialogs,
   scope: NonNullable<RequestPermissionOptions["sessionScope"]>,
   width: SessionGrantWidth,
+  editedGrants: readonly ApprovalGrant[] | undefined,
 ): Promise<UnattributedDecision | undefined> {
   const chosen = await dialogs.select("Apply this session grant to:", [
     scope.subagentLabel,
@@ -352,7 +495,59 @@ async function askSessionScope(
       ? "approved_for_serving_session"
       : "approved_for_session",
     width,
+    editedGrants,
   );
+}
+
+/**
+ * Walk the proposal one grant at a time: keep the pattern, type a new one
+ * (an empty answer keeps it), or drop the grant, which the last one left
+ * cannot be. The host's `input` has no prefill, so the current pattern is
+ * shown as its placeholder.
+ */
+async function askEdits(
+  dialogs: FallbackDialogs,
+  grants: readonly ApprovalGrant[],
+): Promise<readonly ApprovalGrant[] | typeof DISMISSED> {
+  const pending: (ApprovalGrant | null)[] = [...grants];
+  for (const [index, grant] of grants.entries()) {
+    const others = pending.filter(
+      (kept, at) => kept !== null && at !== index,
+    ).length;
+    const keep = `Keep ${grant.pattern}`;
+    const choice = await dialogs.select(
+      `Pattern ${index + 1} of ${grants.length} (${grant.surface}): ${grant.pattern}`,
+      [keep, EDIT_ONE_OPTION, ...(others > 0 ? [DROP_OPTION] : [])],
+    );
+    if (choice === DISMISSED) return DISMISSED;
+    if (choice === DROP_OPTION) {
+      pending[index] = null;
+    } else if (choice === EDIT_ONE_OPTION) {
+      const typed = await dialogs.input(
+        `New pattern for ${grant.surface} (empty keeps it)`,
+        grant.pattern,
+      );
+      if (typed === DISMISSED) return DISMISSED;
+      const pattern = typed?.trim() ?? "";
+      if (pattern !== "") pending[index] = { surface: grant.surface, pattern };
+    }
+  }
+  return pending.filter((grant) => grant !== null);
+}
+
+/** The save step: one row per action and scope, plus a way back. */
+async function askSaveRow(
+  dialogs: FallbackDialogs,
+  rows: readonly SaveRow[],
+  grants: readonly ApprovalGrant[],
+): Promise<SaveRow | undefined | typeof DISMISSED> {
+  const labels = rows.map(saveRowLabel);
+  const chosen = await dialogs.select(saveStepHeader(grants), [
+    ...labels,
+    BACK_OPTION,
+  ]);
+  if (chosen === DISMISSED) return DISMISSED;
+  return rows.find((_row, index) => labels[index] === chosen);
 }
 
 /** The optional reason a denial is shown back to the agent with. */

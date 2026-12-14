@@ -1544,6 +1544,8 @@ describe("the bash session suggestion reads the policy's denies", () => {
         'Yes, allow bash "systemctl restart nginx" for this session (config denies "systemctl restart trader")',
         "No",
         "No, provide reason",
+        "Edit pattern",
+        "Save as a rule…",
       ],
     ]);
 
@@ -1593,6 +1595,8 @@ describe("a path session suggestion reads the policy's denies", () => {
         `Yes, allow reads and writes to "${file}" for this session (config denies "src/secrets/*")`,
         "No",
         "No, provide reason",
+        "Edit pattern",
+        "Save as a rule…",
       ],
     ]);
 
@@ -3518,6 +3522,58 @@ describe("configured prompt preferences reach the inline dialog", () => {
         scope: "global-local",
         file,
       });
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("saves a rule through the select fallback too", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", bash: { "*": "ask" } } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-save-select-"));
+      const pi = makeFakePi({ toolNames: ["bash"] });
+      bootExtension(pi);
+      const asked: string[][] = [];
+      const ctx = makeBaseCtx(cwd, "select-session", {
+        select: async (_title: string, options: string[]) => {
+          asked.push(options);
+          return Promise.resolve(
+            options.find(
+              (option) =>
+                option === "Save as a rule…" ||
+                option === "Allow everywhere" ||
+                option.startsWith("Save to "),
+            ),
+          );
+        },
+      });
+      await fireSessionStart(pi, ctx);
+
+      const decision = (await pi.fire(
+        "tool_call",
+        {
+          toolName: "bash",
+          toolCallId: "save-select-1",
+          input: { command: "git push origin main" },
+        },
+        ctx,
+      )) as { block?: true } | undefined;
+
+      expect(decision?.block).toBeUndefined();
+      expect(asked).toHaveLength(3);
+      const file = join(getGlobalConfigDir(agentDir), "config.local.json");
+      expect(JSON.parse(readFileSync(file, "utf-8"))).toEqual({
+        permission: { bash: { "git push *": "allow" } },
+      });
+
+      await pi.fire(
+        "tool_call",
+        {
+          toolName: "bash",
+          toolCallId: "save-select-2",
+          input: { command: "git push origin main" },
+        },
+        ctx,
+      );
+      expect(asked).toHaveLength(3);
 
       rmSync(cwd, { recursive: true, force: true });
     });
