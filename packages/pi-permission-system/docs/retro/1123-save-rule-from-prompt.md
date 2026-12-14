@@ -75,3 +75,15 @@ The `pi-permission-system` suite grew from 7178 to 7307 passing tests (+129); `c
   - `src/config/dialog-keys.ts`: the two yielding actions give way to the five decisions but not to each other, so `{ editPattern: "p" }` binds both rows to `p` with no issue (the save row's marker is dead; nothing approves through it);
   - `docs/architecture/architecture.md`: the `permission-prompt-component.ts` entry joined two sentences, so the `app.tools.expand` clause reads as part of `confirmRuleSave` and is stale (expand also works on the save step and is blocked on the edit step); the `config-store.ts` entry does not mention the `restored` outcome or the root guard;
   - optional: a `details.forwarding` guard at the top of `LocalAsk.save` as defense in depth; `confirmRuleSave` imported directly in `authorizer.ts` while `requestPermissionDecision` is injected; the modal's symlink refusal reuses the invalid-file wording ("has problems a save would overwrite"); some tests assert through `mock.calls[N]?.[k]`.
+
+#### Reviewer warnings: operator decision
+
+The operator chose to fix all of the following in a new session, since this one ran high on context; `/ship` waits for them and a delta re-review.
+
+1. `fix`: the edit and save rows yield to each other too, so no override binds both to one key (a `dialog-keys.test.ts` case for `{ editPattern: "p" }` and `{ saveRule: "e" }`).
+2. `docs`: split and correct the architecture doc's `permission-prompt-component.ts` entry (`app.tools.expand` works on the decision, scope, and save steps, never while an editor is open), and add the `restored` outcome and the destination guard to the `config-store.ts` entry.
+3. A `details.forwarding` guard at the top of `LocalAsk.save`, refusing the save without writing.
+4. Inject `confirmRuleSave` through `AuthorizerSelectionDeps`, as `requestPermissionDecision` is.
+5. Give the modal's symlink refusal its own notice wording instead of `refusalNotice`'s invalid-file text.
+
+The `mock.calls[N]?.[k]` assertion style was not selected.
