@@ -250,5 +250,42 @@ describe("resolveDialogKeys", () => {
         issues: [],
       });
     });
+
+    describe("yield to each other", () => {
+      it("leave the save row unbound when the edit row takes its default", () => {
+        expect(resolve({ editPattern: "p" })).toStrictEqual({
+          keys: {
+            approve: "y",
+            approveSession: "s",
+            approveSessionBoth: "b",
+            deny: "n",
+            denyWithReason: "r",
+            editPattern: "p",
+          },
+          issues: [],
+        });
+      });
+
+      it("leave the edit row unbound when the save row takes its default", () => {
+        expect(resolve({ saveRule: "e" })).toStrictEqual({
+          keys: {
+            approve: "y",
+            approveSession: "s",
+            approveSessionBoth: "b",
+            deny: "n",
+            denyWithReason: "r",
+            saveRule: "e",
+          },
+          issues: [],
+        });
+      });
+
+      it("apply a swap, since neither keeps the other's key", () => {
+        expect(resolve({ editPattern: "p", saveRule: "e" })).toEqual({
+          keys: { ...DEFAULT_DIALOG_KEYS, editPattern: "p", saveRule: "e" },
+          issues: [],
+        });
+      });
+    });
   });
 });

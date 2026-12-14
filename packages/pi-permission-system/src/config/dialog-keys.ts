@@ -25,9 +25,10 @@ export type PromptAction =
 /**
  * The actions added after users had remapped the five decisions.
  *
- * Each yields its default character to an override of one of the five, and
- * is then left unbound (reached with ↑/↓), so no remap made before these
- * actions existed is refused on upgrade.
+ * Each yields its default character to an override of one of the five, or of
+ * the other yielding action, and is then left unbound (reached with ↑/↓), so
+ * no remap made before these actions existed is refused on upgrade, and no
+ * remap binds two rows to one character.
  */
 const YIELDING_ACTIONS = ["editPattern", "saveRule"] as const;
 
@@ -182,12 +183,20 @@ export function resolveDialogKeys(
     denyWithReason: bound("denyWithReason"),
   };
   // An accepted override of a yielding action never matches a decision's key
-  // (the loop above settled that), so only a default can give way here.
-  const taken = new Set<string>(Object.values(decisions));
+  // or the other yielding action's override (the loop above settled that), so
+  // only a default can give way here: to a decision, or to the other yielding
+  // action's override.
+  const taken = new Set<string>([
+    ...Object.values(decisions),
+    ...YIELDING_ACTIONS.flatMap((action) => accepted.get(action) ?? []),
+  ]);
   const yielded: Partial<Record<YieldingAction, string>> = {};
   for (const action of YIELDING_ACTIONS) {
-    if (!taken.has(bound(action))) {
-      yielded[action] = bound(action);
+    const override = accepted.get(action);
+    if (override !== undefined) {
+      yielded[action] = override;
+    } else if (!taken.has(DEFAULT_DIALOG_KEYS[action])) {
+      yielded[action] = DEFAULT_DIALOG_KEYS[action];
     }
   }
   return { keys: { ...decisions, ...yielded }, issues };

@@ -261,7 +261,7 @@ Set `permissionDialogKeys` to bind any decision to a different key:
 ```
 
 The map also accepts `editPattern` and `saveRule`; those seven names are the only keys it accepts, and each is optional — a decision you do not name keeps its default letter.
-`e` and `p` give way to a remapped decision: when one of the five takes either letter, that row keeps no hotkey and is reached with the arrow keys, and your remap stands.
+`e` and `p` give way to a remap: when one of the five decisions, or the other of these two rows, takes either letter, that row keeps no hotkey and is reached with the arrow keys, and your remap stands.
 
 This exists for input method editors.
 While an IME is composing — Chinese Pinyin or Wubi, Japanese, Korean — a letter keypress is consumed by the candidate buffer and never reaches the terminal, so `y` and `n` do nothing and the dialog looks frozen.
