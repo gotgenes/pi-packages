@@ -46,3 +46,32 @@ The design follows PR #692's split, where the dialog returns a private save choi
 #### Deferred tidyings
 
 - `src/authority/authorizer.ts`: `AuthorizerSelectionDeps` (10+ fields) could group its local-prompt fields into one parameter object; rewires `index.ts` and fixtures, too wide for this change.
+
+## Stage: Implementation — TDD (2026-12-14T00:29:28Z)
+
+### Session summary
+
+Implemented the plan's 22 steps as 21 commits plus docs (step 18 dropped): the write contract's points 5–7, the rule saver, the edit and save rows in the inline dialog and the `select` fallback, the save loop in `LocalUserAuthorizer`, and the `projectSaveSummary` knob.
+The `pi-permission-system` suite grew from 7178 to 7307 passing tests (+129); `check`, root `lint`, `test`, and `fallow dead-code` are green.
+
+### Observations
+
+- Deviations, each recorded in its commit body:
+  - step 3's read-back is a `readBack` parameter defaulting to `loadUnifiedConfig` rather than passed by `ConfigStore`;
+  - steps 14 and 15 split differently: the reducer's new `save` outcome does not compile without the component's handling, so the save-step render and the `UnattributedChoice`/`PromptChoice` union landed in step 14, and step 15 kept `confirmRuleSave` and the banner; the banner is config the component renders, with no reducer state;
+  - step 16 carried the failure arm too (the retry is the same method), so step 17 became a `test:` commit pinning it;
+  - step 18 (derive `runtimeKnobValues` from the knob list) was dropped because it needed an `as` cast;
+  - a re-shown prompt needed `editedProposal` on the options and the model, so the gate's `proposal` stays the comparison base and a session choice after Back or a retry still carries the edit.
+- Step 10's third mutation (`accepted.has(action) ||` removed) survived: the settle loop already makes an accepted override of a yielding action collision-free, so the clause was dead and was removed.
+- The planned composition-root kill for "a saved allow records a session rule" survived (the next call is allowed either way); the acceptance test now asserts the second call's decision `origin` is the `global-local` config rule, which kills it.
+- The `index.ts` `projectSaveSummary` wiring survived every unit test; a composition-root test with the knob off now pins it.
+- `fallow audit` (pre-commit) rejected step 21's first commit: the fallback reached cyclomatic 41 / cognitive 34.
+  It became a roster value (`fallbackRoster`) plus a dispatch (`answerFallback`).
+- A composition-root helper returning the decision promise from an `async` function flattened it, so `await askToPush(...)` waited on the decision itself and hung; it returns `{ decision }` now.
+- A hand-built gate-test ctx lacked `isProjectTrusted` (the package skill's named hazard); the terminal now reads it on every local ask with grants.
+- Pre-completion reviewer: WARN.
+  All eight re-derived invariants hold (human-only saves, trust at offer and write, no write outside the target, deny-only re-prompt, unedited choices carry no `narrowedGrants`, one `ui_prompt` per request, no write after release, modal behavior kept).
+- Reviewer warnings (open, for the operator):
+  - `src/config/dialog-keys.ts`: the two yielding actions give way to the five decisions but not to each other, so `{ editPattern: "p" }` binds both rows to `p` with no issue (the save row's marker is dead; nothing approves through it);
+  - `docs/architecture/architecture.md`: the `permission-prompt-component.ts` entry joined two sentences, so the `app.tools.expand` clause reads as part of `confirmRuleSave` and is stale (expand also works on the save step and is blocked on the edit step); the `config-store.ts` entry does not mention the `restored` outcome or the root guard;
+  - optional: a `details.forwarding` guard at the top of `LocalAsk.save` as defense in depth; `confirmRuleSave` imported directly in `authorizer.ts` while `requestPermissionDecision` is injected; the modal's symlink refusal reuses the invalid-file wording ("has problems a save would overwrite"); some tests assert through `mock.calls[N]?.[k]`.
