@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [52.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v52.0.0...pi-permission-system-v52.1.0) (2026-12-15)
+
+
+### Features
+
+* **pi-permission-system:** the session pattern is editable at the prompt ([b14f7e0](https://github.com/gotgenes/pi-packages/commit/b14f7e0798e6668ae18a182805d24cf4915438b4)), closes [#1123](https://github.com/gotgenes/pi-packages/issues/1123)
+* **pi-permission-system:** save an approval or a denial from the prompt into config.local.json ([de97025](https://github.com/gotgenes/pi-packages/commit/de9702545f037188d4bce26f1c7ba074ee15b038)), closes [#1123](https://github.com/gotgenes/pi-packages/issues/1123)
+* **pi-permission-system:** the project save summary can be turned off ([4661272](https://github.com/gotgenes/pi-packages/commit/4661272d0d4711c65848f2234b7c766ec3afdefc))
+* **pi-permission-system:** the select fallback offers edit and save ([a3f0730](https://github.com/gotgenes/pi-packages/commit/a3f07306cdb88cc6798f2fc9c14ecd6afd0356a9)), closes [#1123](https://github.com/gotgenes/pi-packages/issues/1123)
+
+### Bug Fixes
+
+* **pi-permission-system:** a /permission-system save refuses a symlinked config.local.json ([1a37ba9](https://github.com/gotgenes/pi-packages/commit/1a37ba9cb14dde9b05324afa493438cad1614442))
+* **pi-permission-system:** a config save that does not read back restores the original file ([a7be75c](https://github.com/gotgenes/pi-packages/commit/a7be75c8a9a917c02998c3379a47f220ac96f144))
+* **pi-permission-system:** a remapped edit or save hotkey never binds both rows to one key ([fbc68b9](https://github.com/gotgenes/pi-packages/commit/fbc68b9a9738a84b1b0573f3d90519630fd4907b)), closes [#1123](https://github.com/gotgenes/pi-packages/issues/1123)
+* **pi-permission-system:** a /permission-system save refused for a symlinked file says so, not that the file has problems ([3bca86a](https://github.com/gotgenes/pi-packages/commit/3bca86a80c8bbb979f1cf470ef2da30f956fe999)), closes [#1123](https://github.com/gotgenes/pi-packages/issues/1123)
+
+### Documentation
+
+* **pi-permission-system:** list alternative Pi permission, approval, and sandbox extensions ([195fd4a](https://github.com/gotgenes/pi-packages/commit/195fd4a92d8adab4f674914d6cae2fb9fc3755c9))
+* **pi-permission-system:** record the complexity review and its instruments ([d9cb762](https://github.com/gotgenes/pi-packages/commit/d9cb762b0cfc3c1b8530552b8c7b963bf9fbed65)), closes [#1128](https://github.com/gotgenes/pi-packages/issues/1128)
+* **pi-permission-system:** document saving a rule from the prompt ([c169b34](https://github.com/gotgenes/pi-packages/commit/c169b347feb53f8a70cbd137f4e59129ce3aa675))
+
 ## [52.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v51.1.1...pi-permission-system-v52.0.0) (2026-12-13)
 
 
