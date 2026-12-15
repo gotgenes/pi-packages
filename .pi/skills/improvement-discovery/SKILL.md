@@ -239,7 +239,7 @@ The plan should produce:
    - Title, with the step's issue number as its identity
    - **Cause** — the first-principles structural cause the step dissolves (name it explicitly), with any fallow signal cited as the _symptom_ of that cause, not the motivation.
      A step whose only stated justification is a fallow finding is a symptom-driven step; trace it to a cause or drop it.
-   - What smell it addresses (Category A–F)
+   - What smell it addresses (Category A–G)
    - Specific files/functions targeted
    - Expected measurable outcome (LOC reduction, complexity drop, bag field reduction)
    - **Commit type** — the conventional-commit type the step's release vehicle carries (`fix:`, `feat:`, `refactor:`, …), including a `!` where the operator has settled the bump note as breaking; write `to be decided at plan time` rather than guessing when the step is design-first.
