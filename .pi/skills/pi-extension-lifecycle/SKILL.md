@@ -40,19 +40,26 @@ OUTER LOOP ───────────────────────
 │ │  Extract tool calls from assistant message
 │ │      │
 │ │      ▼
-│ │  Execute tool calls SEQUENTIALLY:
+│ │  Execute the batch: parallel by default, sequential when
+│ │  any call names an executionMode: "sequential" tool
 │ │  ┌──────────────────────────────────────────────┐
-│ │  │ For each tool call:                          │
+│ │  │ Parallel: for each call, in order:           │
 │ │  │   tool_execution_start                       │
-│ │  │   tool_call (beforeToolCall)                  │
+│ │  │   tool_call (beforeToolCall)                 │
 │ │  │     → can BLOCK (returns error to agent)     │
 │ │  │     → can MODIFY input (mutate event.input)  │
-│ │  │     → handler is AWAITED before tool runs    │
+│ │  │     → handler is AWAITED                     │
+│ │  │ then the prepared calls execute concurrently:│
 │ │  │   ┄┄┄ tool executes ┄┄┄                      │
-│ │  │   tool_execution_end                         │
-│ │  │   tool_result (afterToolCall)                 │
+│ │  │   tool_result (afterToolCall)                │
 │ │  │     → can MODIFY result content/details      │
 │ │  │     → handler is AWAITED                     │
+│ │  │   tool_execution_end                         │
+│ │  │ (each call finishes on its own schedule)     │
+│ │  │                                              │
+│ │  │ Sequential: each call runs tool_call →       │
+│ │  │   execute → tool_result → tool_execution_end │
+│ │  │   before the next call starts                │
 │ │  └──────────────────────────────────────────────┘
 │ │      │
 │ │      ▼
@@ -221,33 +228,30 @@ Returning `{ block: true, reason: "..." }` from a `tool_call` handler:
 
 ## Empirical session data patterns
 
-Analysis of 4,925 tool-using turns across multiple projects (pi-autoformat, pi-permission-system, and others):
+Measured 2026-12-15 over every top-level session file in the local store (`~/.pi/agent/sessions`: 1,342 files across 169 project directories, 2026-04-22 to 2026-12-15).
+A turn is one assistant message, and its tool calls are one batch.
+Calls nested inside `codemode` (246 turns) are invisible to these counts, and subagent transcripts under `tasks/` are not included.
 
-| Pattern                                   | Count | %     |
-| ----------------------------------------- | ----- | ----- |
-| Single-tool turns                         | 4,515 | 91.7% |
-| Multi-tool turns                          | 410   | 8.3%  |
-| Same-file edits within one turn           | 0     | 0%    |
-| Read-after-write to same file in one turn | 0     | 0%    |
-| Write + git commit in same turn           | 0     | 0%    |
-| Average mutation-turn streak length       | 4.6   | —     |
+| Pattern                                                         | Count   | % of tool-using turns |
+| --------------------------------------------------------------- | ------- | --------------------- |
+| Tool-using turns                                                | 133,827 | —                     |
+| Single-tool turns                                               | 117,976 | 88.2%                 |
+| Multi-tool turns                                                | 15,851  | 11.8%                 |
+| Two `write`/`edit` calls on one path                            | 4       | 0.00%                 |
+| A `read`/`grep`/`find`/`ls` call on a path the same turn writes | 50      | 0.04%                 |
+| A `write`/`edit` and a `bash` call in one turn                  | 1,829   | 1.37%                 |
+| A `write`/`edit` and a `git commit` in one turn                 | 326     | 0.24%                 |
+
+The write-and-commit turn is recent: 2 of them before 2026-09 and 324 since, reaching 121 of the 10,867 tool-using turns in 2026-11 and 2026-12 (1.1%).
 
 ### What multi-tool turns look like
 
-Multi-tool turns are almost exclusively non-conflicting combinations:
-
-- `read + read` (reading multiple files)
-- `bash + bash` (running multiple commands)
-- `read + bash` (read a file, then run a test)
-- `bash + read` (check output, then read a file)
-
-The LLM does not generate two edits to the same file in one response.
-It does not write a file and then read it back in the same response.
-It does not write a file and commit it in the same response.
+The most common batches are `bash + bash` (3,749), `read + read` (2,303), `bash + read` (1,924), `bash + edit` (1,329), and `edit + edit` (532, nearly all on different paths).
+Two edits to one file in one batch, or a read of a file the same batch writes, stay rare.
 
 ### What commit patterns look like
 
-The typical commit flow across turns:
+The common commit flow still spans turns:
 
 ```text
 Turn N:   edit src/foo.ts              (single tool)
@@ -256,13 +260,14 @@ Turn N+2: bash("vitest run")           (single tool)
 Turn N+3: bash("git add ... \n git commit -m '...'")  (single tool)
 ```
 
-`git add` and `git commit` are always in the same bash command (newline or `&&` separated).
-They never appear in the same turn as a write/edit tool call.
+It is no longer the only flow: a `git commit` now shares a batch with the `write`/`edit` it commits in about one tool-using turn in a hundred.
 
 ### Design implications
 
-1. **Formatting at `turn_end` is safe** — no risk of corrupting a pending edit's `oldText` or a read's `offset`, because there are zero instances of same-file read/edit-after-write within a turn.
-2. **`turn_end` flush catches the pre-commit case** — writes and commits are always in different turns, so files are formatted before any subsequent commit.
+1. **Formatting at `turn_end` never lands between the calls of one batch.**
+   Every call in a batch finishes before `turn_end`, so a formatter there cannot change a file under a pending call in the same batch; the cost moves to the next turn, whose `oldText` may have been composed from the pre-format text.
+2. **A commit in the same batch as its write escapes the `turn_end` flush.**
+   A parallel batch executes its calls concurrently, so the `git commit` runs before `turn_end`, and can run before the write itself lands.
+   Nothing intercepts that commit today; closing the gap would take a `tool_call` handler on the commit, or a repository pre-commit hook that formats.
 3. **Steering messages at `turn_end`** are the natural notification channel — the agent sees them before its next LLM call.
 4. **`agent_end` is too late for intra-loop formatting** but serves as a safety net for files added outside the turn loop (e.g. via EventBus).
-5. **`tool_call` interception for git commit** is unnecessary given `turn_end` formatting — the intra-turn write+commit pattern does not occur in practice.
