@@ -342,7 +342,6 @@ These are failure modes and corrections discovered empirically.
   When moving toward the _correct_ architecture makes something _harder_ to test, suspect a domain boundary drawn through the middle of a class before you blame the architecture.
   The friction is information: it marks a seam where two domains with different owners, change-rates, or directions of dependency are fused.
   Surface the seam (extract the domain) and the test usually gets _easier_, not harder — a better design is more straightforward to test.
-  Worked example: pushing pi-subagents toward a tell-don't-ask, dependency-inverted target made three things harder to test — constructing a passive record, a metrics firehose, and shared `resultConsumed` state — and each dissolved into a distinct domain (lifecycle state, a metrics projection, result delivery) once surfaced.
   The limit: this is a heuristic, not a law.
   A residue of friction is essential, not structural — asynchronous observation (subscription teardown, event ordering) is genuinely harder to test than a synchronous pull no matter how well the boundaries are drawn, and Pi itself pays that cost.
   Suspect a buried boundary first; force a redraw onto the irreducible async residue and you invent a seam that isn't there.
@@ -350,11 +349,5 @@ These are failure modes and corrections discovered empirically.
 
 ### Structural preferences
 
-- **Dissolve bags ≤ 4 fields into plain parameters** — the interface adds ceremony without clarity at that size.
-- **Keep bags ≥ 5 fields but destructure in the signature** — eliminates `deps.` noise while keeping the grouped contract.
-- **Push platform types (ExtensionContext, SDK types) to boundaries** — domain code should depend on domain interfaces, not SDK imports.
 - **Observer > callback threading** — when 3+ layers pass callbacks, replace with subscribe-at-the-boundary.
 - **Snapshot > live reference** — when mutable parent state is read at spawn time and never updated, freeze it into a data object.
-- **Pure function > method on wide class** — if the logic doesn't need instance state, extract it.
-- **Lifecycle object > method extraction** — when mutable `let` variables are shared across closures, the fix is an object that owns that state, not extracting methods that still close over the variables.
-- **Behavior on domain object > orchestration in manager** — when a manager reaches into a data object 10+× to check status and perform transitions, the object is anemic; move the behavior to the object itself.

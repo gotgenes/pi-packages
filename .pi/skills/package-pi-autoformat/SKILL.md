@@ -53,23 +53,11 @@ The acceptance suites (`test/acceptance.test.ts`, `test/fallback-acceptance.test
 
 ## Testing
 
-- Test formatter resolution, execution order, and failure handling.
-- Test prompt-end batching behavior.
-- Test custom formatter command configuration.
-- Test multiple formatter chains for the same file type.
-- Test config loading, merge precedence, and validation issues.
-
 Vitest splits this package into two projects.
 `pnpm test` runs the `unit` project only, so a green run does **not** exercise the real `pi` CLI; `pnpm run test:acceptance` runs the real-CLI suite and `pnpm run test:all` runs both.
-The split keeps those child-process spawns off the workspace-wide `pnpm -r run test`, where they used to time out under load and red a package the session never touched.
+The split keeps those child-process spawns off the workspace-wide `pnpm -r run test`.
 When adding a test that calls `runRpcSession`, add its path to `ACCEPTANCE_FILES` in `test/acceptance-files.ts` — `test/project-partition.test.ts` fails if you do not.
 
 ## Notes for Agents
-
-Before implementing, understand:
-
-1. The timing tradeoffs between tool-mode and prompt-mode formatting.
-2. The need to support repository-specific formatter chains.
-3. The chosen config layout and merge precedence.
 
 Do not assume commit-time hooks are an acceptable primary formatting mechanism.

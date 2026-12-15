@@ -15,7 +15,6 @@ Type a commit by what a user can observe once it lands, not by what it adds to t
 A module no code imports yet is `refactor:` however new it is; the commit that wires it up carries the `feat:`/`fix:`.
 For a breaking change, place the `!` **after** the scope: `fix(pkg)!:` / `feat(pkg)!:` — never `fix!(pkg):`, which the grammar rejects, so the commit is dropped and the major bump skipped.
 The `!` carries the major bump even on a type that is otherwise skipped from the changelog, such as `refactor(pkg)!:` — `protect_breaking_commits` in `cliff.toml` is what preserves that; do not remove it.
-A `commit-msg` hook runs [`committed`](https://github.com/crate-ci/committed) (wired via `prek`, installed by `pnpm install`) and enforces this deterministically: a malformed header fails locally before it can mis-version a release.
 When a `prek` hook fails to **install** (a network error building the hook env — e.g. `uv` fetching `setuptools`, not a lint/grammar failure), it blocks the commit without having run any check.
 Run the equivalent gate manually (`pnpm exec rumdl check`, `pnpm run lint`) and, once clean, commit with `--no-verify`.
 This applies only to a hook *install* failure — a hook that runs and *reports* a violation is a real gate; fix it, never `--no-verify` past it.
@@ -81,14 +80,11 @@ A scripted rebase reports `Successfully rebased` even when the sequence editor m
 Verify by diffing the subjects, and confirm the content is untouched with `git diff <backup-tag> HEAD`.
 After `git reset --soft HEAD~N`, all N commits' changes are staged together — to re-split into separate commits, run `git reset` (mixed) first, then `git add` per commit.
 A commit a pre-commit hook rejected never moved `HEAD`, so a following `git reset --soft HEAD~1` undoes the *previous* commit — confirm with `git log -1` first.
-`git checkout <ref> -- <path>` to revert any probe — an A/B swap, a killing mutation, a type-check spike — destroys uncommitted work: the restore half (`git checkout HEAD -- <path>`) restores HEAD, which is the *previous* commit while the current step is still uncommitted.
-Back both sides up as files first — `cp` the working state aside, `git show <ref>:<path> >` the baseline — and swap with `cp` in both directions; never lead the restore with `rm -rf <path>`, which the permission gate denies mid-command and leaves a partial tree.
 Staged deletions from `git rm` ride along with the next `git commit` even when you `git add` only unrelated paths — commit with an explicit pathspec (`git commit -- <paths>`) or check `git status` first.
 Before `git commit --amend`, confirm HEAD is your own commit (`git log -1`) — a concurrent session may have committed since yours, and amend rewrites whatever HEAD points at.
 
 ## `gh` commands that mutate state
 
-- To check a GitHub issue/PR's state (including upstream repos), use `gh issue view N --repo owner/repo`, not web search.
 - Never run a state-mutating command (`gh issue close`, `gh pr merge`, `git push`) to discover what it does — it executes.
   Probe with a read-only query (`gh api .../issues/N --jq .state`) or `--help`.
   When such a command fails with a transient error (HTTP 5xx), verify whether it applied before retrying — `gh pr merge` can 503 after the merge lands.

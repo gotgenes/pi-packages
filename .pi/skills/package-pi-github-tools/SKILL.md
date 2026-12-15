@@ -61,5 +61,4 @@ Paths are relative to the Pi checkout.
 - Mock `runCommand` in `lib/` tests to avoid real `gh` calls — every lib test should run offline.
 - Mock `sleep` too when a test exercises retry backoff or a polling wait; assert the delays (`1000`, `4000`, `9000`) rather than waiting them out.
 - A polling loop returns `aborted: cancelled by user` only when the signal actually fired, so an abort test must abort the controller from inside the mocked `sleep` rejection.
-- Test backoff timing, progress formatting, timeout handling, structured output.
 - `tools/` wrappers are thin and tested lightly.

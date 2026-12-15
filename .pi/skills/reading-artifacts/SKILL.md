@@ -39,6 +39,8 @@ To survey activity on a topic, include pull requests: `gh issue list` never retu
 
 Check an ADR's frontmatter `status:` before citing it.
 
+To check a GitHub issue/PR's state (including upstream repos), use `gh issue view N --repo owner/repo`, not web search.
+
 ## Roadmap steps
 
 A roadmap step's `Outcome:` line is written from the symptom at phase-planning time, before anyone traced the mechanism, so it can promise relief the change does not produce for the example it names.

@@ -101,9 +101,7 @@ pnpm --silent fallow dead-code --trace <file>:<symbol> --quiet
 pnpm --silent fallow dead-code --type-aware --symbol-impact <file>:<symbol> --quiet
 ```
 
-`--symbol-impact` used to miss consumers that pass the symbol as an **object-literal shorthand property**: on 3.22.0 it reported only the test for `session/prompts.ts:buildAgentPrompt`, missing `src/index.ts`.
-On 3.46.0 it lists both (measured).
-Keep running `--trace` beside it: the two read different evidence, and a consumer shape neither has been checked against can still fall between them.
+Keep running `--trace` beside `--symbol-impact`: the two read different evidence, and a consumer shape neither has been checked against can still fall between them.
 
 ## Health snapshots and trends
 
@@ -220,14 +218,13 @@ pnpm fallow dead-code        # verify
 ## Key gotchas
 
 1. The default run resolves the module graph syntactically, so a fully dynamic `import(variable)` is not resolved; `--type-aware` does not change that.
-2. Re-export chains through barrel files are resolved correctly.
-3. `--changed-since` is additive — only new issues in changed files.
-4. Never run `fallow watch` — it is interactive and never exits.
-5. The human-readable `health --targets` output omits the "Refactoring targets" section entirely when there are zero targets — to confirm a file dropped off the list, use `--format json` and check the `targets` array is empty rather than grepping the text output.
-6. Class-member liveness is keyed off `implements` clauses: a member reached only through a structural type the class does not explicitly `implements` reads as dead once the last `implements` is removed.
+2. `--changed-since` is additive — only new issues in changed files.
+3. Never run `fallow watch` — it is interactive and never exits.
+4. The human-readable `health --targets` output omits the "Refactoring targets" section entirely when there are zero targets — to confirm a file dropped off the list, use `--format json` and check the `targets` array is empty rather than grepping the text output.
+5. Class-member liveness is keyed off `implements` clauses: a member reached only through a structural type the class does not explicitly `implements` reads as dead once the last `implements` is removed.
    `--type-aware` resolves part of this, but abstains on a member reached through a field typed by a structural interface (`SubagentManagerLike`).
    So prefer re-declaring the genuine contract (`implements ThatInterface`), and keep a suppression for the structural-field case.
    If the consumer is wired via an object-literal property (which fallow cannot trace), prefer moving the read into a traced closure body at the composition root (e.g. `getX: () => owner.member`) over a suppression; suppress only when neither is practical.
    A test helper that returns the instance inside an object literal (`return { provider, live }`) hides its call sites the same way — return the instance directly and pass collaborators in as parameters.
-7. `similar-code` (semantic overlap `dupes` cannot see) requires an explicit local model download via `fallow similar-code setup`.
+6. `similar-code` (semantic overlap `dupes` cannot see) requires an explicit local model download via `fallow similar-code setup`.
    It is opt-in and nothing in this repo's workflow runs it.

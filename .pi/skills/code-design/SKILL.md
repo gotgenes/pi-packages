@@ -114,15 +114,6 @@ Concrete class types expose private fields to TypeScript's structural checker, f
 Do not reach through an injected collaborator to talk to a stranger.
 If multiple callers do the same reach-through, the missing abstraction is a method on the intermediate object that delegates internally.
 
-### Scattered resets
-
-When the same set of fields is reset to the same values in multiple places, extract a single method (`reset()`, `shutdown()`) on the owning object.
-
-### Parameter relay
-
-When a new parameter must flow through a callback chain, check whether the intermediaries actually need it.
-If they only relay it, the parameter belongs on an object the endpoints share — not threaded through every layer.
-
 ### Thread decisions, not discriminators
 
 When every consumer of a parameter opens with the same mapping (`const impl = platform === "win32" ? winPath : posixPath`), the parameter is a raw discriminator each site re-interprets.
@@ -166,10 +157,6 @@ Recommend the explicit option in a design gate unless it widens a shared type.
 
 When a system decides on the user's behalf, record what decided and on what basis — not only the outcome.
 A log showing `approved` without _approved by whom_ cannot distinguish a human approval from an auto-approval, which is the distinction an audit needs.
-
-### Preparatory refactoring (tidy first)
-
-Before planning or landing a refactor as one atomic commit, ask whether a preparatory step would shrink it — a pure-addition interface, or migrating tests to a shared fixture — landed as separate commits first.
 
 ### Removing code you shipped
 
@@ -280,3 +267,10 @@ A `||`-for-defaulting on a non-nullable primitive (e.g. `string`) does not trip 
 
 Tagging an exported symbol `@deprecated` makes `@typescript-eslint/no-deprecated` an error at every internal call site — including the tests that pin the deprecated path's preserved behavior.
 Add a file-level `eslint-disable` with a reason to those tests; do not drop the tag or migrate them to the replacement.
+
+### prefer-nullish-coalescing on an intentional `||`
+
+- When `prefer-nullish-coalescing` flags `||`, check whether the left side could be a falsy non-null value (`""`, `0`, `false`) that the code intentionally converts to the fallback.
+  If so, keep `||` and add `// eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- || intentional: converts falsy values to fallback`.
+  The rule also flags the equivalent `x ? x : y` ternary, so do not reach for a ternary to dodge it — use `x || y` with the disable.
+  Do not mechanically replace `||` with `??` without verifying test expectations.

@@ -155,13 +155,6 @@ A missing export throws `is not a function` at runtime but surfaces as `TS2305` 
 - When a multi-file run reports a failure, re-run the failing file alone, unpiped — a `grep`/`sed` filter over Vitest output often matches nothing and prints empty, which reads as "no failure" rather than "wrong filter".
 - A live check through the real CLI names the model with its provider (`pi -p --model anthropic/claude-sonnet-5-5`); a bare alias fails when two authenticated providers serve it.
 
-## Operator semantics
-
-- When `prefer-nullish-coalescing` flags `||`, check whether the left side could be a falsy non-null value (`""`, `0`, `false`) that the code intentionally converts to the fallback.
-  If so, keep `||` and add `// eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- || intentional: converts falsy values to fallback`.
-  The rule also flags the equivalent `x ? x : y` ternary, so do not reach for a ternary to dodge it — use `x || y` with the disable.
-  Do not mechanically replace `||` with `??` without verifying test expectations.
-
 ## TDD planning rules
 
 ### Step sequencing and breakage
@@ -223,5 +216,3 @@ A missing export throws `is not a function` at runtime but surfaces as `TS2305` 
 ### Exploration before planning
 
 - When integrating an unfamiliar library or data structure, write a disposable exploratory script first to inspect the actual runtime shape — and exercise the full variety of inputs you will use, since environment dependencies (e.g. a required global init) can be variant-specific and a one-representative probe gives false confidence.
-- When a TDD plan extracts a locally-declared type that shadows an SDK type, verify whether the SDK exports the type before planning around the local copy.
-  Dead fallback branches in the local type produce dead test cases and unnecessary complexity.

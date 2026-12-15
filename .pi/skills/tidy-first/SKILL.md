@@ -9,9 +9,6 @@ description: |
 
 The assessment runs in a **subagent** so the many-files read does not consume the planning agent's context.
 
-Planning is the right moment because the plan is the artifact that must absorb the answer.
-An assessment that arrives at implementation time can only contradict a frozen plan; one that arrives here reshapes the TDD Order before anything is committed to.
-
 ## Applicability gate
 
 Dispatch the assessor when the plan will **create or modify `src/` or `test/` files**.

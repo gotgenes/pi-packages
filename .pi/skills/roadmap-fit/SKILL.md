@@ -83,4 +83,3 @@ git commit -m "docs(<PKG>): disposition #N against Phase N"
 ```
 
 Keep it out of the session's own commits — it is roadmap bookkeeping, not part of the change under way.
-A package's `docs/architecture` is excluded from its release scope, so this commit cuts no release.

@@ -54,8 +54,6 @@ A package's internal docs directories — `docs/plans`, `docs/retro`, `docs/arch
 Adding one of those subdirectories needs no configuration edit; adding a differently named one does.
 So does adding a file *directly* under `packages/<pkg>/docs/`: the exclusions match `docs/<sub>/**`, so `docs/fallow-snapshot.json` cuts a release even though the `files` allowlist keeps it out of the tarball.
 Tarball scope and release scope are different lists — check the one you mean.
-Commits that only touch excluded paths do not trigger releases, and neither do files outside the package tree.
-A package's own `CHANGELOG.md` is excluded too, so a release commit never re-enters the next changelog.
 
 ## A package's first release
 

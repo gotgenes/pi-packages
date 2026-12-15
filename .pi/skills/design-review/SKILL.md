@@ -9,8 +9,6 @@ metadata:
 
 # Design Review
 
-Use this skill to audit a module (or a set of related modules) for structural smells before they accumulate into a large refactoring.
-
 ## When to invoke
 
 - A shared interface (options bag, config type, handler params) is gaining a new field.

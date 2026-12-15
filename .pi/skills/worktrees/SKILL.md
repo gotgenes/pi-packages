@@ -45,9 +45,7 @@ The close and release steps are identical in both lanes — no branching at all 
 
 - Partition work by package — one package per peer.
   Two peers touching `pnpm-lock.yaml` or the same package's source is the main parallel-work hazard.
-- A worktree branch still needs both halves: `/sync-worktree` in the peer, then `/ship` at the root.
-  `/ship` refuses to run anywhere but the root checkout on `main`, so it cannot be used as the peer's half.
-- Whoever lands second rebases first: if `/ship`'s ff-merge fails, the peer re-runs `/sync-worktree` to rebase onto the new `origin/main` (a non-linear merge into `main` is rejected by design).
+- `/ship` refuses to run anywhere but the root checkout on `main`, so it cannot be used as the peer's half.
 - Land a pending worktree branch before committing unrelated work to `main`.
   An intervening root commit to `main` stales the peer's completed `/sync-worktree` rebase, so the ff-merge is rejected and the peer must re-rebase.
   An **unpushed** root commit is the sharper form — the peer rebases onto `origin/main`, cannot see it, and its rebase is a no-op, so it cannot self-correct.

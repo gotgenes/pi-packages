@@ -53,3 +53,8 @@ Inserting a new *sibling* block (a second `describe`, a new function) mid-file c
 It fires on `Edit`/`Write` only, so a file appended with a shell heredoc skips formatting entirely and fails `pnpm run lint` — append source with `Write`/`Edit` too, not just markdown.
 It also merges a new `export type { … }` statement into an adjacent one and emits the merge unformatted, so the pre-commit hook rewrites the file and rejects the commit.
 Write the merged statement by hand.
+
+## Swapping a file against a git ref
+
+`git checkout <ref> -- <path>` to revert any probe — an A/B swap, a killing mutation, a type-check spike — destroys uncommitted work: the restore half (`git checkout HEAD -- <path>`) restores HEAD, which is the *previous* commit while the current step is still uncommitted.
+Back both sides up as files first — `cp` the working state aside, `git show <ref>:<path> >` the baseline — and swap with `cp` in both directions; never lead the restore with `rm -rf <path>`, which the permission gate denies mid-command and leaves a partial tree.
