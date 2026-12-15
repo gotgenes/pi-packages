@@ -276,7 +276,7 @@ Record each new issue number in the plan's Non-Goals / Open Questions.
 Take that number from `gh issue create`'s output, and resolve any SHA the issue body cites with `git rev-parse` — a number or hash authored into the draft is wrong by whatever landed since.
 File nothing speculative — only follow-ups the plan concretely names.
 
-After filing, load the `roadmap-fit` skill and follow it for each new issue — an issue spun off while its package has an open improvement phase gets a recorded disposition now, not at phase close.
+Before filing, load the `roadmap-fit` skill and follow it for each new issue: its duplicate search comes first, and an issue spun off while its package has an open improvement phase gets a recorded disposition now, not at phase close.
 The skill exits at its first step when no phase is open.
 
 ## Commit
@@ -336,3 +336,4 @@ Wrap code identifiers, filenames, and text containing underscores in backticks i
 When appending a new stage to an existing retro, anchor the `Edit` on the file's last line or use `Write` with the full content — the repeated `### Observations` / `### Session summary` headers make header-anchored edits ambiguous.
 
 Then print a 5-line summary of the plan's key decisions, end with the next command (`/tdd-plan` or `/build-plan`) on its own line, and stop.
+Recommend running it in a fresh session: the plan and this stage entry carry the handoff, and planning's reads would otherwise fill the implementation's context.

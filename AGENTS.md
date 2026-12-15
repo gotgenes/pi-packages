@@ -39,6 +39,7 @@ This project uses **pnpm** exclusively — never `npm` or `npx`.
 A `commit-msg` hook (`committed`, via `prek`) rejects a malformed Conventional Commits header; pre-commit hooks reject stray invisible characters, decode literal Unicode escapes in markdown prose and code comments, and run Biome, ESLint, `rumdl fmt`, and `fallow audit --staged`.
 Pi's own source is checked out beside this repo (`../pi` from the root, `../../pi` from a worktree) and tracks Pi's `main`, ahead of the pinned dependency.
 Run package-scoped work from the repo root and write package paths out in full (`packages/<pkg>/src/`); never bind one to a shell variable (`P=packages/<pkg>`), which hides the path from the permission gate.
+`codemode` writes a cut-off result's remainder to `$TMPDIR` (`/var/folders/…` on macOS), which the permission policy asks before reading; load skills with parallel `Read` calls in one message, not one batched `codemode` call.
 
 ### Tool-injected messages
 
