@@ -57,10 +57,13 @@ export function parseAgentFrontmatter(
 function yamlMarkersInPermissionBlock(markdown: string): string[] {
   const text = frontmatterText(markdown);
   if (text === null) return [];
-  const block = parseDocument(text).get("permission", true);
-  if (!isNode(block)) return [];
+  const document = parseDocument(text);
+  // A `permission` key the tree lookup cannot find is spelled through an
+  // alias (`*k :`), so the block cannot be told apart: every marker in the
+  // frontmatter counts, and the alias key is always among them.
+  const block = document.get("permission", true);
   const markers: string[] = [];
-  visit(block, {
+  visit(isNode(block) ? block : document, {
     Node(_key, node) {
       if (isAlias(node)) {
         markers.push(`YAML alias '*${node.source}'`);
