@@ -594,6 +594,18 @@ export function detectUnusableDialogKeys(
  * Returns an empty config with an issue if the file cannot be parsed.
  */
 export function loadUnifiedConfig(path: string): UnifiedConfigLoadResult {
+  return loadConfigFile(path, parseUnifiedConfigText);
+}
+
+/**
+ * Load a file whose text `parse` turns into a config: an absent file is an
+ * empty config with no issues, an unreadable one a single read failure, and
+ * `parse` is called only with text that was read.
+ */
+export function loadConfigFile(
+  path: string,
+  parse: (raw: string) => UnifiedConfigLoadResult,
+): UnifiedConfigLoadResult {
   if (!existsSync(path)) {
     return { config: {}, issues: [] };
   }
@@ -604,7 +616,7 @@ export function loadUnifiedConfig(path: string): UnifiedConfigLoadResult {
   } catch (error) {
     return unreadableConfig(error);
   }
-  return parseUnifiedConfigText(raw);
+  return parse(raw);
 }
 
 /**

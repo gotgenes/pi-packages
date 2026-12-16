@@ -1,6 +1,7 @@
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigFileReader } from "#src/config/config-file-reader";
+import type { UnifiedConfigLoadResult } from "#src/config/config-loader";
 import {
   advanceStamp,
   createTmpFixture,
@@ -81,6 +82,49 @@ describe("ConfigFileReader", () => {
       expect(first.config).toEqual({});
       expect(first.issues).toEqual(["Unrecognized config key 'debugLo'."]);
       expect(second).toBe(first);
+    });
+  });
+
+  describe("a reader given its own parser", () => {
+    it("parses a file's text through that parser", () => {
+      const path = fixture.file(dir, "agent.md", "not json");
+      const parse = vi.fn(
+        (raw: string): UnifiedConfigLoadResult => ({
+          config: { debugLog: raw === "not json" },
+          issues: [],
+        }),
+      );
+      const reader = new ConfigFileReader(parse);
+
+      expect(reader.read(path).config).toEqual({ debugLog: true });
+      expect(parse).toHaveBeenCalledWith("not json");
+    });
+
+    it("reads an absent file as empty without calling the parser", () => {
+      const parse = vi.fn(
+        (): UnifiedConfigLoadResult => ({ config: {}, issues: ["parsed"] }),
+      );
+      const reader = new ConfigFileReader(parse);
+
+      expect(reader.read(join(dir, "agent.md"))).toStrictEqual({
+        config: {},
+        issues: [],
+        stamp: "missing",
+      });
+      expect(parse).not.toHaveBeenCalled();
+    });
+
+    it("reads an unreadable file as a read failure without calling the parser", () => {
+      const path = fixture.subdir(dir, "agent.md");
+      const parse = vi.fn(
+        (): UnifiedConfigLoadResult => ({ config: {}, issues: ["parsed"] }),
+      );
+      const reader = new ConfigFileReader(parse);
+
+      expect(reader.read(path).issues).toEqual([
+        expect.stringMatching(/^Failed to read config: EISDIR/),
+      ]);
+      expect(parse).not.toHaveBeenCalled();
     });
   });
 
