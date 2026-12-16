@@ -166,6 +166,22 @@ Third-party packages are maintained by their authors; review one before granting
 
 ## Upgrading
 
+### The major after 52.x — an agent's `permission:` block is validated strictly
+
+An agent definition's frontmatter is now read as YAML, with the parser pi-subagents reads the same file with, and its `permission:` block is validated as a config file's `permission` object is.
+A problem with an agent file now makes that agent's scope invalid, which [fails closed](docs/configuration.md#merge-precedence): every `allow` it would inherit prompts until the file is fixed, and the policy notice names the file and each problem.
+
+Three shapes that used to load now fail closed:
+
+- A frontmatter that is not valid YAML: an unquoted key starting with `*` (`*: deny`; write `"*": deny`), a key written twice in one map, or an unquoted colon followed by a space inside a value.
+- A malformed `permission:` block: an unknown action (`"git push *": denny`), a value that is not a map, or a `permission:` key with nothing beneath it; the bad entries used to be dropped silently.
+- A pattern map under the universal `"*"` key, in an agent file or a config file; the fallback used to become `ask`.
+  Give `"*"` a single action.
+  A global config file holding one now contributes no rules, as any invalid global file does.
+
+In the other direction, a comment after a value (`bash: allow # trusted`), a flow map, and a quoted pattern containing `:` (`"exa:*": allow`) are now read as written, where the old parser dropped or misread them, so such an entry now takes effect.
+See [Frontmatter Format](docs/configuration.md#frontmatter-format).
+
 ### The major after 46.x — a decision's origin is a structured rule origin
 
 The `origin` a decision reports is no longer a scope name but an object naming the rule's layer and, for a rule a config file wrote, its scope and that file: `{ "layer": "config", "scope": "project-local", "file": "…/config.local.json" }`.

@@ -36,7 +36,8 @@ The two layers compose additively:
 
 The `permission:` key uses a flat policy map.
 Each top-level key is either a tool name (for per-tool policy) or a named surface (`bash`, `mcp`, `skill`, `external_directory`, `special`).
-The special key `"*"` is the universal fallback.
+The special key `"*"` is the universal fallback, and takes a single action.
+The block is validated as the permission system's config file is, and a malformed one fails closed for that agent: every `allow` it would inherit prompts instead, until the file is fixed (see [Frontmatter Format](../configuration.md#frontmatter-format)).
 
 ### Minimal example
 

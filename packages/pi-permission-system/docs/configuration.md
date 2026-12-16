@@ -62,6 +62,7 @@ A string value is shorthand for `{ "*": action }` here too: a global `bash: "all
 Within one scope the file's own order decides, so write a catch-all before its exceptions.
 
 The universal `permission["*"]` is the exception: it is not a rule but the fallback for a check no rule matches, and the last scope that sets it decides.
+Its value is a single action; a pattern map under `"*"` is rejected, since no pattern would ever be matched against it.
 An agent's `"*": "deny"` therefore does not override a global `bash: { "git *": "allow" }`.
 To lock an agent out of a surface the global config grants, give the agent that surface's catch-all:
 
@@ -83,6 +84,7 @@ Scalar fields (`debugLog`, `permissionReviewLog`, `doublePressToConfirm`, `proje
 
 **Invalid higher-precedence scope fails closed.**
 If a scope above the global config file (either local file, the project config, global agent frontmatter, or project agent frontmatter) is present but fails to load or validate, it no longer contributes an empty scope that silently inherits the lower scope's rules.
+For an agent definition file, that means a frontmatter that is not valid YAML or a malformed `permission:` block (see [Frontmatter Format](#frontmatter-format)).
 Instead the effective policy is floored so nothing resolves more permissively than `ask`: every `allow` (including one inherited from a lower scope) is clamped to `ask`, while `deny` and `ask` are unchanged.
 So a global `bash: allow` cannot remain effective behind a project scope that was meant to deny bash but contains a typo — bash prompts until the invalid config is fixed.
 A validation warning plus a distinct fail-closed notice are emitted, and a fix + reload restores the intended policy.
@@ -1565,11 +1567,11 @@ name: my-agent
 permission:
   read: allow
   write: deny
-  mcp: allow
   bash:
     git *: ask
     git status: allow
   mcp:
+    "*": allow
     chrome_devtools_*: deny
     exa_*: allow
   skill:
@@ -1583,11 +1585,16 @@ Path: `<cwd>/.pi/agents/<agent>.md`
 
 Project agent files are resolved from Pi's current session `cwd`, so they are workspace-specific and do **not** move under `PI_CODING_AGENT_DIR`.
 
-### Frontmatter Limitations
+### Frontmatter Format
 
-The frontmatter parser is intentionally minimal.
-Use only `key: value` scalars and nested maps.
-Avoid arrays, multi-line scalars, and YAML anchors.
+The frontmatter is YAML, read with Pi's own frontmatter parser, the one pi-subagents reads the same file with.
+Comments, flow maps (`bash: { "git push *": deny }`), and quoted patterns containing `:` (`"exa:*": allow`) are read as written.
+Quote a key that starts with `*`: an unquoted `*: deny` is a YAML alias, not a key, and fails to parse.
+A key may appear only once in a map, so merge a surface's string shorthand into its pattern map as a `"*"` entry rather than writing the surface twice.
+
+The `permission:` block is validated exactly as a config file's `permission` object is, with the same messages; the frontmatter's other keys (`name`, `description`, `tools`, …) are not read.
+A frontmatter that is not valid YAML, or a malformed `permission:` block (an unknown action, a misspelled directional surface, a `permission:` key with nothing beneath it), makes that agent's scope invalid, which [fails closed](#merge-precedence).
+The policy notice names the agent file and each problem, by its absolute path, for example `'/home/me/.pi/agent/agents/coder.md': Invalid config value at 'permission.bash': Invalid input`.
 
 ---
 
