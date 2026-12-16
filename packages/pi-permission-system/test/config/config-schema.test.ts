@@ -234,7 +234,7 @@ describe("unifiedConfigSchema", () => {
       },
     );
 
-    it.each(["*", "path", "external_directory", "bash", "mcp", "skill"])(
+    it.each(["path", "external_directory", "bash", "mcp", "skill"])(
       "accepts %s as a pattern map",
       (surface) => {
         expect(
@@ -255,6 +255,23 @@ describe("unifiedConfigSchema", () => {
         ).toBe(false);
       },
     );
+
+    describe("the universal fallback", () => {
+      it("accepts a single action", () => {
+        expect(
+          unifiedConfigSchema.safeParse({ permission: { "*": "deny" } })
+            .success,
+        ).toBe(true);
+      });
+
+      it("rejects a pattern map, which no check would ever read", () => {
+        expect(
+          unifiedConfigSchema.safeParse({
+            permission: { "*": { "*": "deny" } },
+          }).success,
+        ).toBe(false);
+      });
+    });
   });
 
   describe("shellTools field", () => {

@@ -177,16 +177,9 @@
       "type": "object",
       "properties": {
         "*": {
-          "description": "Universal fallback — the action used when no surface-specific rule matches. Omitted, it defaults to ask.",
-          "markdownDescription": "Universal fallback — the action used when **no** surface-specific rule matches.\n\n`{ \"*\": \"ask\" }` is the least-privilege posture, and is what an omitted `\"*\"` means anyway. It replaces `defaultPolicy.tools` from the legacy config format.\n\nA surface-specific rule always beats it, whatever the key order in the file.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/permissionState"
-            },
-            {
-              "$ref": "#/$defs/permissionMap"
-            }
-          ]
+          "description": "Universal fallback — the action used when no surface-specific rule matches. A single action, not a pattern map. Omitted, it defaults to ask.",
+          "markdownDescription": "Universal fallback — the action used when **no** surface-specific rule matches.\n\nIts value is a single action (`allow`, `deny`, or `ask`), never a pattern map: it answers a check no rule matched, so there is no pattern to match.\n\n`{ \"*\": \"ask\" }` is the least-privilege posture, and is what an omitted `\"*\"` means anyway. It replaces `defaultPolicy.tools` from the legacy config format.\n\nA surface-specific rule always beats it, whatever the key order in the file.",
+          "$ref": "#/$defs/permissionState"
         },
         "path": {
           "description": "Cross-cutting gate for file access by path pattern, across every path-aware tool. Sugar for both directions.",

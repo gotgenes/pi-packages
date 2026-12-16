@@ -1,6 +1,5 @@
 import type { PolicyScope } from "#src/config/policy-loader";
 import type { FlatPermissionConfig, PermissionState } from "#src/types";
-import { isPermissionState } from "#src/types";
 import {
   expandDirectionalSugar,
   normalizeFlatConfig,
@@ -66,8 +65,9 @@ export function composeScopes(
       file: scope.file,
     };
     const permission = expandDirectionalSugar(scope.config.permission);
-    if (Object.hasOwn(permission, "*")) {
-      universalFallback = universalFallbackOf(permission["*"], policyFile);
+    const fallback = permission["*"];
+    if (fallback !== undefined) {
+      universalFallback = universalFallbackOf(fallback, policyFile);
     }
     const written = scopeRules(permission, policyFile);
     const relocation = relocateMcpToolKeyRules(written);
@@ -79,18 +79,12 @@ export function composeScopes(
   return { rules, writtenRules, universalFallback, relocatedMcpToolKeys };
 }
 
-/**
- * A scope's universal `"*"` as the fallback. A value that is not an action (a
- * pattern map, which the schema admits) falls back to `ask`.
- */
+/** A scope's universal `"*"` as the fallback, attributed to its file. */
 function universalFallbackOf(
-  value: FlatPermissionConfig["*"],
+  action: PermissionState,
   policyFile: ScopedPolicyFile,
 ): UniversalFallback {
-  return {
-    action: isPermissionState(value) ? value : "ask",
-    origin: { layer: "default", ...policyFile },
-  };
+  return { action, origin: { layer: "default", ...policyFile } };
 }
 
 /** One scope's config-layer rules: every key but the universal `"*"`. */

@@ -271,6 +271,19 @@ describe("loadUnifiedConfig", () => {
     expect(result.issues.length).toBeGreaterThan(0);
   });
 
+  it("rejects a pattern map under the universal fallback", () => {
+    const configPath = join(tempDir, "config.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({ permission: { "*": { "*": "deny" } } }),
+    );
+
+    expect(loadUnifiedConfig(configPath)).toEqual({
+      config: {},
+      issues: ["Invalid config value at 'permission.*': Invalid input"],
+    });
+  });
+
   it("accepts permission as object with mixed string and object values", () => {
     const configPath = join(tempDir, "config.json");
     writeFileSync(

@@ -218,6 +218,22 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("rejects a pattern map under the universal fallback", () => {
+      const markdown = [
+        "---",
+        "permission:",
+        '  "*":',
+        '    "*": deny',
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: ["Invalid config value at 'permission.*': Invalid input"],
+      });
+    });
+
     it("rejects a misspelled directional surface", () => {
       const markdown = [
         "---",

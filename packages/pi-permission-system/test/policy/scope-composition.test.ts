@@ -377,24 +377,5 @@ describe("composeScopes", () => {
         "read",
       ]);
     });
-
-    it("falls back to ask, attributed to the scope, when that scope's value is not an action", () => {
-      const composed = composeScopes([
-        {
-          name: "global",
-          file: "/global.json",
-          config: { permission: { "*": "allow" } },
-        },
-        {
-          name: "agent",
-          file: "/agents/coder.md",
-          config: { permission: { "*": { "*": "deny" } } },
-        },
-      ]);
-      expect(composed.universalFallback).toEqual({
-        action: "ask",
-        origin: { layer: "default", scope: "agent", file: "/agents/coder.md" },
-      });
-    });
   });
 });
