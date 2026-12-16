@@ -173,7 +173,7 @@ A problem with an agent file now makes that agent's scope invalid, which [fails 
 
 Three shapes that used to load now fail closed:
 
-- A frontmatter that is not valid YAML: an unquoted key starting with `*` (`*: deny`; write `"*": deny`), a key written twice in one map, or an unquoted colon followed by a space inside a value.
+- A frontmatter that is not valid YAML, or a `permission:` block holding a YAML tag, anchor, or alias: an unquoted key starting with `*`, `!`, or `&` (`*: deny`; write `"*": deny`), a key written twice in one map, or an unquoted colon followed by a space inside a value.
 - A malformed `permission:` block: an unknown action (`"git push *": denny`), a value that is not a map, or a `permission:` key with nothing beneath it; the bad entries used to be dropped silently.
 - A pattern map under the universal `"*"` key, in an agent file or a config file; the fallback used to become `ask`.
   Give `"*"` a single action.

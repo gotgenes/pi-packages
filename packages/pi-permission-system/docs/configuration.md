@@ -1589,7 +1589,7 @@ Project agent files are resolved from Pi's current session `cwd`, so they are wo
 
 The frontmatter is YAML, read with Pi's own frontmatter parser, the one pi-subagents reads the same file with.
 Comments, flow maps (`bash: { "git push *": deny }`), and quoted patterns containing `:` (`"exa:*": allow`) are read as written.
-Quote a key that starts with `*`: an unquoted `*: deny` is a YAML alias, not a key, and fails to parse.
+Quote a pattern that starts with `*`, `!`, or `&`: YAML reads an unquoted one as an alias, a tag, or an anchor rather than a key, so it fails to parse or is rejected (a YAML tag, anchor, or alias anywhere in the `permission:` block makes the block invalid).
 A key may appear only once in a map, so merge a surface's string shorthand into its pattern map as a `"*"` entry rather than writing the surface twice.
 
 The `permission:` block is validated exactly as a config file's `permission` object is, with the same messages; the frontmatter's other keys (`name`, `description`, `tools`, …) are not read.
