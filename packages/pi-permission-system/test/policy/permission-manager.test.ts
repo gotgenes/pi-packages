@@ -166,13 +166,17 @@ describe("PermissionManager", () => {
             config("project-local"),
           );
           const agentsDir = fixture.subdir(baseDir, "agents");
-          const agentPatterns = Object.entries(bash.agent ?? {})
-            .map(([pattern, action]) => `    "${pattern}": ${action}`)
-            .join("\n");
+          // A row with no agent patterns writes no `permission:` block: an
+          // empty `bash:` key is YAML `null`, which the schema rejects.
+          const agentPermission = bash.agent
+            ? `permission:\n  bash:\n${Object.entries(bash.agent)
+                .map(([pattern, action]) => `    "${pattern}": ${action}\n`)
+                .join("")}`
+            : "";
           fixture.file(
             agentsDir,
             "coder.md",
-            `---\npermission:\n  bash:\n${agentPatterns}\n---\n`,
+            `---\nname: coder\n${agentPermission}---\n`,
           );
           const manager = createManagerFromPaths({
             globalConfigPath,
