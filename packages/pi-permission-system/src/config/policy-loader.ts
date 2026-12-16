@@ -181,34 +181,40 @@ export class FilePolicyLoader implements PolicyLoader {
     const configFiles = options.configFiles ?? new ConfigFileReader();
     const globalPath = options.globalConfigPath ?? defaultGlobalConfigPath();
     const projectPath = options.projectGlobalConfigPath ?? null;
+    const configScope = (
+      name: ScopeName,
+      path: string | null,
+      floorsWhenInvalid: boolean,
+    ): ScopeSource =>
+      new ScopeSource(
+        name,
+        floorsWhenInvalid,
+        new FixedFileLocator(path),
+        configFiles,
+      );
+    // Each agent scope gets its own reader: a definition file is parsed for
+    // its frontmatter, never into the config-file parse `ConfigStore` shares.
+    const agentScope = (name: ScopeName, dir: string | null): ScopeSource =>
+      new ScopeSource(
+        name,
+        true,
+        new AgentFileLocator(dir),
+        new ConfigFileReader(parseAgentFrontmatter),
+      );
     // Global is the lowest precedence, so nothing more permissive is
     // inherited beneath it: an invalid global file does not floor. Each
     // machine-local file sits beside its scope's `config.json`, read after it.
     this.scopeSources = [
-      new ConfigFileScopeSource("global", globalPath, false, configFiles),
-      new ConfigFileScopeSource(
-        "global-local",
-        getLocalConfigPathBeside(globalPath),
-        true,
-        configFiles,
-      ),
-      new ConfigFileScopeSource("project", projectPath, true, configFiles),
-      new ConfigFileScopeSource(
+      configScope("global", globalPath, false),
+      configScope("global-local", getLocalConfigPathBeside(globalPath), true),
+      configScope("project", projectPath, true),
+      configScope(
         "project-local",
         projectPath === null ? null : getLocalConfigPathBeside(projectPath),
         true,
-        configFiles,
       ),
-      new AgentFileScopeSource(
-        "agent",
-        options.agentsDir ?? defaultAgentsDir(),
-        true,
-      ),
-      new AgentFileScopeSource(
-        "project-agent",
-        options.projectAgentsDir ?? null,
-        true,
-      ),
+      agentScope("agent", options.agentsDir ?? defaultAgentsDir()),
+      agentScope("project-agent", options.projectAgentsDir ?? null),
     ];
     this.globalMcpConfigPath =
       options.globalMcpConfigPath ?? defaultGlobalMcpConfigPath();
@@ -267,54 +273,71 @@ export class FilePolicyLoader implements PolicyLoader {
 // Scope sources
 // ---------------------------------------------------------------------------
 
-/** One config scope's file, read with mtime caching. */
-interface ScopeSource {
-  scope(agentName?: string): PolicyScope;
-  /** The file's mtime stamp, for the loader's combined cache stamp. */
-  stamp(agentName?: string): string;
-  resolvedPath(): ResolvedScopePath;
+/** Which file holds a scope, for the running agent. */
+interface ScopeFileLocator {
+  /** The file to read, or `null` (no project configured, no agent running). */
+  fileFor(agentName?: string): string | null;
+  /** What the resolved-paths report names: the file, or the agents directory. */
+  readonly location: string | null;
+}
+
+/** A scope held in one fixed file, whichever agent is running. */
+class FixedFileLocator implements ScopeFileLocator {
+  constructor(readonly location: string | null) {}
+
+  fileFor(): string | null {
+    return this.location;
+  }
 }
 
 /**
- * A scope held in one config file (a `config.json`, or the machine-local
- * `config.local.json` beside it), validated strictly. A file that is present
- * but rejected (parse error or schema rejection) marks the scope `invalid`; an
- * absent file, or no path at all, is a plain empty scope.
- *
- * The file is read through the reader `ConfigStore` shares, so the policy and
- * the extension settings derive from one parse. A config file's schema errors
- * are not kept here: `ConfigStore` reports them, so this source reads them
- * only to decide whether the scope is invalid (#953).
+ * A scope held in the running agent's definition file, one file per agent
+ * name under a directory. The directory is what it reports: which agent's
+ * file loads is decided per check.
  */
-class ConfigFileScopeSource implements ScopeSource {
-  private cache: FileCacheEntry<ScopeConfig> | null = null;
+class AgentFileLocator implements ScopeFileLocator {
+  constructor(readonly location: string | null) {}
+
+  fileFor(agentName?: string): string | null {
+    return this.location && agentName
+      ? join(this.location, `${agentName}.md`)
+      : null;
+  }
+}
+
+/**
+ * One config scope: the file its locator names, read through its reader with
+ * caching. A file that is present but rejected (unreadable, unparseable, or
+ * schema-rejected) marks the scope `invalid`; an absent file, or no file at
+ * all, is a plain empty scope.
+ */
+class ScopeSource {
+  /** Keyed by the scope's file, on the stamp the reader parsed it at. */
+  private readonly cache = new Map<string, FileCacheEntry<ScopeConfig>>();
 
   constructor(
     private readonly name: ScopeName,
-    private readonly path: string | null,
     private readonly floorsWhenInvalid: boolean,
-    private readonly configFiles: ConfigFileSource,
+    private readonly locator: ScopeFileLocator,
+    private readonly reader: ConfigFileSource,
   ) {}
 
-  scope(): PolicyScope {
+  scope(agentName?: string): PolicyScope {
     const { name, floorsWhenInvalid } = this;
-    if (this.path === null) {
+    const file = this.locator.fileFor(agentName);
+    if (file === null) {
       return { name, floorsWhenInvalid, file: null, config: {} };
     }
-    return {
-      name,
-      floorsWhenInvalid,
-      file: this.path,
-      config: this.load(this.path),
-    };
+    return { name, floorsWhenInvalid, file, config: this.load(file) };
   }
 
-  private load(path: string): ScopeConfig {
+  private load(file: string): ScopeConfig {
     // Keyed on the stamp the reader parsed at, so the two caches cannot
     // disagree about which version of the file this is.
-    const { stamp, config, issues } = this.configFiles.read(path);
-    if (this.cache?.stamp === stamp) {
-      return this.cache.value;
+    const { stamp, config, issues } = this.reader.read(file);
+    const cached = this.cache.get(file);
+    if (cached?.stamp === stamp) {
+      return cached.value;
     }
 
     const value: ScopeConfig = {
@@ -322,95 +345,22 @@ class ConfigFileScopeSource implements ScopeSource {
       ...(issues.length > 0 ? { invalid: true } : {}),
     };
 
-    this.cache = { stamp, value };
+    this.cache.set(file, { stamp, value });
     return value;
   }
 
-  stamp(): string {
-    return this.path ? fileStamp(this.path) : "none";
-  }
-
-  resolvedPath(): ResolvedScopePath {
-    return {
-      name: this.name,
-      path: this.path,
-      exists: this.path ? existsSync(this.path) : false,
-    };
-  }
-}
-
-/**
- * A scope held in the `permission:` block of an agent definition's
- * frontmatter, one file per agent name under a directory.
- */
-class AgentFileScopeSource implements ScopeSource {
-  /** Keyed by the agent's definition file. */
-  private readonly cache = new Map<string, FileCacheEntry<ScopeConfig>>();
-
-  constructor(
-    private readonly name: ScopeName,
-    private readonly dir: string | null,
-    private readonly floorsWhenInvalid: boolean,
-  ) {}
-
-  scope(agentName?: string): PolicyScope {
-    const { name, floorsWhenInvalid } = this;
-    const file = this.fileFor(agentName);
-    if (file === null) {
-      return { name, floorsWhenInvalid, file: null, config: {} };
-    }
-    return {
-      name,
-      floorsWhenInvalid,
-      file,
-      config: this.load(file),
-    };
-  }
-
-  /** The running agent's definition file, or `null` with no dir or agent. */
-  private fileFor(agentName?: string): string | null {
-    return this.dir && agentName ? join(this.dir, `${agentName}.md`) : null;
-  }
-
-  private load(filePath: string): ScopeConfig {
-    const stamp = fileStamp(filePath);
-    const cached = this.cache.get(filePath);
-    if (cached?.stamp === stamp) {
-      return cached.value;
-    }
-
-    // An absent file (stat failed) is a legitimately-empty scope, not invalid;
-    // only a present-but-unreadable file fails closed.
-    if (stamp === "missing") {
-      const value: ScopeConfig = {};
-      this.cache.set(filePath, { stamp, value });
-      return value;
-    }
-
-    let value: ScopeConfig;
-    try {
-      const markdown = readFileSync(filePath, "utf-8");
-      value = { permission: parseAgentFrontmatter(markdown).config.permission };
-    } catch {
-      // The file exists (stat succeeded above) but could not be read or
-      // parsed — fail closed for this scope (#646).
-      value = { invalid: true };
-    }
-
-    this.cache.set(filePath, { stamp, value });
-    return value;
-  }
-
+  /** The file's mtime stamp, for the loader's combined cache stamp. */
   stamp(agentName?: string): string {
-    const file = this.fileFor(agentName);
-    return file === null ? "none" : fileStamp(file);
+    const file = this.locator.fileFor(agentName);
+    return file === null ? "none" : this.reader.stamp(file);
   }
 
   resolvedPath(): ResolvedScopePath {
+    const { location } = this.locator;
     return {
       name: this.name,
-      path: this.dir,
-      exists: this.dir ? existsSync(this.dir) : false,
+      path: location,
+      exists: location ? existsSync(location) : false,
     };
   }
 }
