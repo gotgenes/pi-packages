@@ -156,7 +156,28 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
-    it("drops an entry whose action is not a permission state", () => {
+    it("loads only the block, ignoring the frontmatter's other keys", () => {
+      const markdown = [
+        "---",
+        "name: coder",
+        "description: Writes code",
+        "tools: [read, bash]",
+        "max_turns: 5",
+        "permission:",
+        "  read: allow",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { read: "allow" } },
+        issues: [],
+      });
+    });
+  });
+
+  describe("a malformed permission block", () => {
+    it("rejects an entry whose action is not a permission state", () => {
       const markdown = [
         "---",
         "permission:",
@@ -168,8 +189,49 @@ describe("parseAgentFrontmatter", () => {
       ].join("\n");
 
       expect(parseAgentFrontmatter(markdown)).toStrictEqual({
-        config: { permission: { bash: { "git status": "allow" } } },
-        issues: [],
+        config: {},
+        issues: ["Invalid config value at 'permission.bash': Invalid input"],
+      });
+    });
+
+    it("rejects a block that is not a map", () => {
+      expect(
+        parseAgentFrontmatter("---\npermission: deny\n---\n"),
+      ).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': Invalid input: expected object, received string",
+        ],
+      });
+    });
+
+    it("rejects an empty permission key, which an indentation slip leaves", () => {
+      const markdown = ["---", "permission:", "bash: deny", "---", ""].join(
+        "\n",
+      );
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': Invalid input: expected object, received null",
+        ],
+      });
+    });
+
+    it("rejects a misspelled directional surface", () => {
+      const markdown = [
+        "---",
+        "permission:",
+        '  path_wrote: { "*": deny }',
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission.path_wrote': Unknown directional surface key \"path_wrote\". The legal spellings are path_read, path_write, external_directory_read, external_directory_write.",
+        ],
       });
     });
   });

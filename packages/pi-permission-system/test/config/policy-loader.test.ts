@@ -332,6 +332,16 @@ describe("FilePolicyLoader agent scope", () => {
       expect.stringMatching(/^Failed to read config: EISDIR/),
     ]);
   });
+
+  it("marks the scope invalid, with its issue, when the permission block is malformed", () => {
+    const { loader } = makeLoader({
+      agents: { coder: "---\npermission:\n  bash: alow\n---\n" },
+    });
+    expect(scopeConfig(loader, "agent", "coder")).toEqual({
+      invalid: true,
+      issues: ["Invalid config value at 'permission.bash': Invalid input"],
+    });
+  });
 });
 
 describe("FilePolicyLoader project-agent scope", () => {

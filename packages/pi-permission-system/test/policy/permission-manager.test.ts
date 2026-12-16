@@ -1549,6 +1549,28 @@ permission:
               "are clamped to 'ask' for this session until the configuration is corrected.",
           ]);
         });
+
+        it("floors and names the file when its permission block is malformed", () => {
+          const { manager, agentFile } = managerWithAgent(
+            { bash: { "*": "allow" } },
+            '---\nname: coder\npermission:\n  bash:\n    "git push *": denny\n---\n',
+          );
+
+          const result = checkTool(
+            manager,
+            "bash",
+            { command: "git push origin" },
+            "coder",
+          );
+
+          expect(result.state).toBe("ask");
+          expect(result.ruleFloor).toBe("fail-closed");
+          expect(manager.getPolicyIssues("coder")).toEqual([
+            `'${agentFile}': Invalid config value at 'permission.bash': Invalid input`,
+            "Invalid agent configuration detected — failing closed: 'allow' rules " +
+              "are clamped to 'ask' for this session until the configuration is corrected.",
+          ]);
+        });
       });
     });
 

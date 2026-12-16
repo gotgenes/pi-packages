@@ -1,18 +1,19 @@
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { toRecord } from "#src/value-guards";
 import {
-  normalizeFlatPermissionValue,
   type UnifiedConfigLoadResult,
   unreadableConfig,
+  validateUnifiedConfig,
 } from "./config-loader";
 
 /**
- * An agent definition's `permission:` block, read from its frontmatter.
+ * An agent definition's `permission:` block, validated as a config file's
+ * `permission` object is, with the same per-issue messages.
  *
  * The frontmatter is YAML, parsed as pi-subagents parses the same file, so a
- * frontmatter that is not valid YAML is a read failure. It carries keys other
- * than `permission` (name, description, model, …), so only the block is
- * extracted, and its malformed entries are dropped.
+ * frontmatter that is not valid YAML is a read failure. Its other keys (name,
+ * description, model, …) are not read: only the block is handed to the
+ * config schema, so the rest of the document stays free-form.
  */
 export function parseAgentFrontmatter(
   markdown: string,
@@ -24,11 +25,11 @@ export function parseAgentFrontmatter(
     return unreadableConfig(error);
   }
   // A scalar or list root holds no keys, so no `permission` block.
-  const permission = normalizeFlatPermissionValue(
-    toRecord(frontmatter).permission,
-  );
-  return {
-    config: permission === undefined ? {} : { permission },
-    issues: [],
-  };
+  const record = toRecord(frontmatter);
+  if (!Object.hasOwn(record, "permission")) {
+    return { config: {}, issues: [] };
+  }
+  // An empty `permission:` key is YAML `null`, which the schema rejects: an
+  // indentation slip that empties the block must not read as no rules.
+  return validateUnifiedConfig({ permission: record.permission });
 }
