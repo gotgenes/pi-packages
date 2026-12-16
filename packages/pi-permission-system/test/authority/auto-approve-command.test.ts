@@ -163,7 +163,10 @@ describe("registerAutoApproveCommand", () => {
 
     expect(registerCommand).toHaveBeenCalledWith(
       "permission-system:auto-approve",
-      expect.objectContaining({ handler: expect.any(Function) }),
+      expect.objectContaining({
+        description: "on|off [scope] status help · Tab→o",
+        handler: expect.any(Function),
+      }),
     );
   });
 });

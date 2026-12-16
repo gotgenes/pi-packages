@@ -161,8 +161,7 @@ export function registerAutoApproveCommand(
   controller: AutoApproveCommandController,
 ): void {
   pi.registerCommand(AUTO_APPROVE_COMMAND, {
-    description:
-      "Auto-approve asks every authorizer link defers, for this session only",
+    description: "on|off [scope] status help · Tab→o",
     getArgumentCompletions,
     handler: (args, ctx) => {
       handleAutoApproveCommand(args, ctx, controller);
