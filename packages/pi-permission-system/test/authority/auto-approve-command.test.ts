@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { assert, describe, expect, it, vi } from "vitest";
 import { AutoApproval } from "#src/authority/auto-approval";
 import {
   AUTO_APPROVE_COMMAND,
@@ -150,17 +151,65 @@ describe("handleAutoApproveCommand", () => {
 });
 
 describe("registerAutoApproveCommand", () => {
-  it("registers the command in the package's namespace", () => {
-    const registerCommand = vi.fn();
-
+  function setup() {
+    const registerCommand = vi.fn<ExtensionAPI["registerCommand"]>();
+    const approval = new AutoApproval();
     registerAutoApproveCommand(
       { registerCommand },
-      {
-        approval: new AutoApproval(),
-        role: { adjudicatesLocally: () => true },
-      },
+      { approval, role: { adjudicatesLocally: () => true } },
     );
+    const complete = registerCommand.mock.calls[0][1].getArgumentCompletions;
+    assert.isDefined(complete);
+    return { registerCommand, approval, complete };
+  }
 
+  it("suggests executable arguments with their literal labels", async () => {
+    const { complete } = setup();
+    const values = [
+      "on",
+      "off",
+      "on own",
+      "on forwarded",
+      "off own",
+      "off forwarded",
+      "status",
+      "help",
+    ];
+
+    expect(await complete("")).toEqual(
+      values.map((value) => ({ value, label: value })),
+    );
+    expect(await complete("on ")).toEqual([
+      { value: "on own", label: "on own" },
+      { value: "on forwarded", label: "on forwarded" },
+    ]);
+    expect(await complete("on  o")).toEqual([
+      { value: "on own", label: "on own" },
+    ]);
+    expect(await complete("OFF f")).toEqual([
+      { value: "off forwarded", label: "off forwarded" },
+    ]);
+    expect(await complete("on agent ")).toBeNull();
+    expect(await complete("bogus")).toBeNull();
+  });
+
+  it("completes off agent with the exact names currently enabled", async () => {
+    const { complete, approval } = setup();
+    const reviewer = { kind: "agent", agentName: "Reviewer" } as const;
+    approval.enable(reviewer, "command");
+    approval.enable({ kind: "agent", agentName: "worker" }, "command");
+
+    expect(await complete("off  agent  R")).toEqual([
+      { value: "off agent Reviewer", label: "off agent Reviewer" },
+    ]);
+    approval.disable(reviewer);
+    expect(await complete("off agent ")).toEqual([
+      { value: "off agent worker", label: "off agent worker" },
+    ]);
+  });
+
+  it("registers the command in the package's namespace", () => {
+    const { registerCommand } = setup();
     expect(registerCommand).toHaveBeenCalledWith(
       "permission-system:auto-approve",
       expect.objectContaining({

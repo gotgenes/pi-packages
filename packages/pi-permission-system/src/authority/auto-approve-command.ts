@@ -24,27 +24,15 @@ const USAGE_TEXT =
   "Asks every authorizer link defers are allowed instead of prompted; a deny still denies. Nothing is written to a file.";
 
 const COMMAND_ARGUMENTS = [
-  {
-    value: "on",
-    label: "Turn auto-approve on",
-    description: "Auto-approve this session's own and forwarded asks",
-  },
-  {
-    value: "off",
-    label: "Turn auto-approve off",
-    description: "Prompt again for every ask",
-  },
-  {
-    value: "status",
-    label: "Show auto-approve",
-    description: "Report which scopes are on and what set each",
-  },
-  {
-    value: "help",
-    label: "Show help",
-    description: "Display command usage",
-  },
-] as const;
+  "on",
+  "off",
+  "on own",
+  "on forwarded",
+  "off own",
+  "off forwarded",
+  "status",
+  "help",
+];
 
 /** Parse the command's arguments into a request. */
 export function parseAutoApproveArgs(args: string): AutoApproveRequest {
@@ -90,24 +78,16 @@ function parseScope(words: readonly string[]): AutoApproveScope | undefined {
   }
 }
 
-function getArgumentCompletions(
-  argumentPrefix: string,
-): Array<{ value: string; label: string; description: string }> | null {
-  const normalized = argumentPrefix.trim().toLowerCase();
-  if (normalized.includes(" ")) {
-    return null;
-  }
-  const filtered = COMMAND_ARGUMENTS.filter((item) =>
-    item.value.startsWith(normalized),
-  );
-  return filtered.length > 0 ? [...filtered] : null;
-}
-
 /** What the command drives: the session's state, and this node's chain role. */
 export interface AutoApproveCommandController {
   approval: Pick<
     AutoApproval,
-    "enable" | "disable" | "describe" | "syncStatus" | "isActive"
+    | "enable"
+    | "disable"
+    | "describe"
+    | "syncStatus"
+    | "isActive"
+    | "activeAgentNames"
   >;
   /** Whether this node decides its own asks or relays them (ADR 0007 §7). */
   role: AdjudicationRole;
@@ -162,7 +142,18 @@ export function registerAutoApproveCommand(
 ): void {
   pi.registerCommand(AUTO_APPROVE_COMMAND, {
     description: "on|off [scope] status help · Tab→o",
-    getArgumentCompletions,
+    getArgumentCompletions(prefix) {
+      const typed = prefix.trimStart().replace(/\s+/g, " ").toLowerCase();
+      const values = [
+        ...COMMAND_ARGUMENTS,
+        ...controller.approval
+          .activeAgentNames()
+          .map((name) => `off agent ${name}`),
+      ].filter((value) => value.toLowerCase().startsWith(typed));
+      return values.length
+        ? values.map((value) => ({ value, label: value }))
+        : null;
+    },
     handler: (args, ctx) => {
       handleAutoApproveCommand(args, ctx, controller);
       return Promise.resolve();

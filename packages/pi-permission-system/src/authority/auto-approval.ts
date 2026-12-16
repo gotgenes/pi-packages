@@ -162,6 +162,13 @@ export class AutoApproval
     return false;
   }
 
+  /** Agents with a named grant, for completing `off agent <name>`. */
+  activeAgentNames(): string[] {
+    return [...this.scopes.values()].flatMap(({ scope }) =>
+      scope.kind === "agent" ? [scope.agentName] : [],
+    );
+  }
+
   /** Whether any scope is on. */
   isActive(): boolean {
     return this.scopes.size > 0;
