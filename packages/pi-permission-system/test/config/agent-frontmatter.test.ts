@@ -53,6 +53,38 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("reads a file with a byte order mark and CRLF line endings", () => {
+      const markdown = "\uFEFF---\r\npermission:\r\n  bash: deny\r\n---\r\n";
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { bash: "deny" } },
+        issues: [],
+      });
+    });
+
+    it("finds a YAML tag in a file with a byte order mark and CRLF line endings", () => {
+      const markdown =
+        "\uFEFF---\r\npermission:\r\n  bash:\r\n    !x: allow\r\n---\r\n";
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML tag '!x:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
+    it("finds a YAML tag in a file with CR line endings", () => {
+      const markdown = "---\rpermission:\r  bash:\r    !x: allow\r---\r";
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML tag '!x:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
     it("reads a list root as empty", () => {
       expect(parseAgentFrontmatter("---\n- a\n- b\n---\n")).toStrictEqual({
         config: {},
