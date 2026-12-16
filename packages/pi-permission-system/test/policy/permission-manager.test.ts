@@ -93,6 +93,17 @@ function checkPath(
   );
 }
 
+/**
+ * Matches a policy issue naming `file` whose problem starts with `start`; the
+ * rest is a parser's or the platform's message.
+ */
+function fileIssueStartingWith(file: string, start: string): unknown {
+  const prefix = `'${file}': ${start}`;
+  return expect.stringMatching(
+    new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+  );
+}
+
 describe("PermissionManager", () => {
   describe("scope composition", () => {
     describe("universal fallback", () => {
@@ -1423,13 +1434,10 @@ permission:
           };
         }
 
-        /** The issue an unreadable agent file reports; the message is the platform's. */
+        /** The issue an unreadable agent file reports. */
         function unreadableAgentIssue(file: string | undefined): unknown {
           if (file === undefined) throw new Error("no agent file");
-          const prefix = `'${file}': Failed to read config: EISDIR`;
-          return expect.stringMatching(
-            new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
-          );
+          return fileIssueStartingWith(file, "Failed to read config: EISDIR");
         }
 
         function failClosedNotice(named: string): string {
@@ -1487,6 +1495,59 @@ permission:
           expect(result.state).toBe("ask");
           expect(result.origin).toEqual({ layer: "default" });
           expect(manager.getPolicyIssues("coder")).toEqual([]);
+        });
+      });
+
+      describe("over an agent definition file", () => {
+        let fixture: TmpFixture;
+
+        beforeEach(() => {
+          fixture = createTmpFixture();
+        });
+
+        afterEach(() => {
+          fixture.cleanup();
+        });
+
+        /** A manager over a global config and `coder`'s definition file. */
+        function managerWithAgent(
+          global: Record<string, unknown>,
+          agentMarkdown: string,
+        ): { manager: PermissionManager; agentFile: string } {
+          const baseDir = fixture.dir("agent-file-");
+          const globalConfigPath = fixture.file(
+            baseDir,
+            "config.json",
+            JSON.stringify({ permission: global }),
+          );
+          const agentsDir = fixture.subdir(baseDir, "agents");
+          const agentFile = fixture.file(agentsDir, "coder.md", agentMarkdown);
+          const manager = createManagerFromPaths({
+            globalConfigPath,
+            agentsDir,
+            mcpServerNames: [],
+          });
+          return { manager, agentFile };
+        }
+
+        it("floors and names the file when its frontmatter is not valid YAML", () => {
+          const { manager, agentFile } = managerWithAgent(
+            { read: "allow" },
+            "---\nname: coder\nname: coder\n---\n",
+          );
+
+          const result = checkTool(manager, "read", {}, "coder");
+
+          expect(result.state).toBe("ask");
+          expect(result.ruleFloor).toBe("fail-closed");
+          expect(manager.getPolicyIssues("coder")).toEqual([
+            fileIssueStartingWith(
+              agentFile,
+              "Failed to read config: Map keys must be unique",
+            ),
+            "Invalid agent configuration detected — failing closed: 'allow' rules " +
+              "are clamped to 'ask' for this session until the configuration is corrected.",
+          ]);
         });
       });
     });
