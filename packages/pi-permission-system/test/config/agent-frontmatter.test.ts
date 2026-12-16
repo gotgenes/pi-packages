@@ -176,6 +176,96 @@ describe("parseAgentFrontmatter", () => {
     });
   });
 
+  describe("a YAML tag, anchor, or alias in the permission block", () => {
+    // YAML strips these markers from the value it hands back, so `!x: allow`
+    // as a surface's only pattern would read as a surface-wide allow.
+    it("rejects a tag that an unquoted pattern starting with ! becomes", () => {
+      const markdown = [
+        "---",
+        "permission:",
+        "  bash:",
+        "    !important: allow",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML tag '!important:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
+    it("rejects an anchor that an unquoted pattern starting with & becomes", () => {
+      const markdown = [
+        "---",
+        "permission:",
+        "  bash:",
+        "    &x: allow",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML anchor '&x:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
+    it("rejects an alias to a value outside the block", () => {
+      const markdown = [
+        "---",
+        "name: &n allow",
+        "permission:",
+        "  bash: *n",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML alias '*n' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
+    it("reads a quoted pattern starting with ! as written", () => {
+      const markdown = [
+        "---",
+        "permission:",
+        "  bash:",
+        '    "!important": allow',
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { bash: { "!important": "allow" } } },
+        issues: [],
+      });
+    });
+
+    it("ignores a tag outside the block", () => {
+      const markdown = [
+        "---",
+        "model: !custom sonnet",
+        "permission:",
+        "  bash: deny",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { bash: "deny" } },
+        issues: [],
+      });
+    });
+  });
+
   describe("a malformed permission block", () => {
     it("rejects an entry whose action is not a permission state", () => {
       const markdown = [

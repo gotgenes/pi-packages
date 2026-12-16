@@ -1,4 +1,5 @@
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import { isAlias, isNode, parseDocument, visit } from "yaml";
 import { toRecord } from "#src/value-guards";
 import {
   type UnifiedConfigLoadResult,
@@ -29,7 +30,57 @@ export function parseAgentFrontmatter(
   if (!Object.hasOwn(record, "permission")) {
     return { config: {}, issues: [] };
   }
+  const markers = yamlMarkersInPermissionBlock(markdown);
+  if (markers.length > 0) {
+    return {
+      config: {},
+      issues: markers.map(
+        (marker) =>
+          `Invalid config value at 'permission': ${marker} is not allowed; ` +
+          "quote a key or value that starts with '!', '&', or '*'.",
+      ),
+    };
+  }
   // An empty `permission:` key is YAML `null`, which the schema rejects: an
   // indentation slip that empties the block must not read as no rules.
   return validateUnifiedConfig({ permission: record.permission });
+}
+
+/**
+ * Each YAML tag, anchor, and alias inside the `permission:` block, described.
+ *
+ * YAML strips these markers from the values it returns, so an unquoted
+ * pattern starting with `!` or `&` vanishes and its action lands on the
+ * surface itself (`bash: { !x: allow }` reads as `bash: allow`). The values
+ * cannot show it, so the block's syntax tree is read for them.
+ */
+function yamlMarkersInPermissionBlock(markdown: string): string[] {
+  const text = frontmatterText(markdown);
+  if (text === null) return [];
+  const block = parseDocument(text).get("permission", true);
+  if (!isNode(block)) return [];
+  const markers: string[] = [];
+  visit(block, {
+    Node(_key, node) {
+      if (isAlias(node)) {
+        markers.push(`YAML alias '*${node.source}'`);
+        return;
+      }
+      if (node.tag) markers.push(`YAML tag '${node.tag}'`);
+      if (node.anchor) markers.push(`YAML anchor '&${node.anchor}'`);
+    },
+  });
+  return markers;
+}
+
+/**
+ * The frontmatter's YAML text, delimited as `parseFrontmatter` delimits it
+ * (a leading BOM stripped, line endings normalized, `---` to the next line
+ * opening with `---`), or `null` when there is none.
+ */
+function frontmatterText(markdown: string): string | null {
+  const normalized = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (!normalized.startsWith("---")) return null;
+  const end = normalized.indexOf("\n---", 3);
+  return end === -1 ? null : normalized.slice(4, end);
 }
