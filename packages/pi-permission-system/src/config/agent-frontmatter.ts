@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { isAlias, isNode, parseDocument, visit } from "yaml";
-import { toRecord } from "#src/value-guards";
+import { isPlainRecord, toRecord } from "#src/value-guards";
 import {
   type UnifiedConfigLoadResult,
   unreadableConfig,
@@ -56,7 +56,8 @@ export function parseAgentFrontmatter(
  * cannot show it, so the block's syntax tree is read for them.
  *
  * `permission` is the value Pi's parse returned for the block. The tree's
- * `permission` node is read only when it holds that value: a key spelled
+ * `permission` node is read only when it holds that value, key order
+ * included: a key spelled
  * another way (an alias `*k :`, a `!!binary` key) can resolve to
  * `permission` and shadow the literal key, or stand in for a missing one, so
  * when the found node is not the block Pi returned, or there is none, every
@@ -71,7 +72,7 @@ function yamlMarkersInPermissionBlock(
   const document = parseDocument(text);
   const block = document.get("permission", true);
   const isReturnedBlock =
-    isNode(block) && isDeepStrictEqual(block.toJS(document), permission);
+    isNode(block) && isSamePolicy(block.toJS(document), permission);
   const markers: string[] = [];
   visit(isReturnedBlock ? block : document, {
     Node(_key, node) {
@@ -84,6 +85,24 @@ function yamlMarkersInPermissionBlock(
     },
   });
   return markers;
+}
+
+/**
+ * Whether two parsed blocks are the same policy: equal values, and every
+ * map's keys in the same order, since the last matching pattern wins and
+ * `isDeepStrictEqual` ignores key order.
+ */
+function isSamePolicy(left: unknown, right: unknown): boolean {
+  return isDeepStrictEqual(left, right) && haveSameKeyOrder(left, right);
+}
+
+function haveSameKeyOrder(left: unknown, right: unknown): boolean {
+  if (!isPlainRecord(left) || !isPlainRecord(right)) return true;
+  const keys = Object.keys(left);
+  return (
+    isDeepStrictEqual(keys, Object.keys(right)) &&
+    keys.every((key) => haveSameKeyOrder(left[key], right[key]))
+  );
 }
 
 /**

@@ -350,6 +350,31 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("rejects a shadowing key whose block reorders the literal block's patterns", () => {
+      // The same entries in another order are another policy: the last
+      // matching pattern wins, so this order allows `rm *`.
+      const markdown = [
+        "---",
+        "permission:",
+        "  bash:",
+        '    "*": allow',
+        '    "rm *": deny',
+        "!!binary cGVybWlzc2lvbg==:",
+        "  bash:",
+        '    "rm *": deny',
+        '    "*": allow',
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML tag 'tag:yaml.org,2002:binary' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
     it("ignores an alias key outside the block that does not spell permission", () => {
       const markdown = [
         "---",
