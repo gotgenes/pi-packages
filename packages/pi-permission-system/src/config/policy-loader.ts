@@ -4,14 +4,10 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { ScopeName } from "#src/policy/rule";
 import type { ScopeConfig } from "#src/types";
 import { toRecord } from "#src/value-guards";
+import { parseAgentFrontmatter } from "./agent-frontmatter";
 import { ConfigFileReader, fileStamp } from "./config-file-reader";
-import {
-  type ConfigFileSource,
-  normalizeFlatPermissionValue,
-  stripJsonComments,
-} from "./config-loader";
+import { type ConfigFileSource, stripJsonComments } from "./config-loader";
 import { getGlobalConfigPath, getLocalConfigPathBeside } from "./config-paths";
-import { extractFrontmatter, parseSimpleYamlMap } from "./yaml-frontmatter";
 
 // ---------------------------------------------------------------------------
 // MCP server-name reading helpers
@@ -394,19 +390,7 @@ class AgentFileScopeSource implements ScopeSource {
     let value: ScopeConfig;
     try {
       const markdown = readFileSync(filePath, "utf-8");
-      const frontmatter = extractFrontmatter(markdown);
-      if (!frontmatter) {
-        value = {};
-      } else {
-        // Agent frontmatter carries non-config keys (name, description, model,
-        // …) alongside `permission`, so it is not validated by the strict
-        // config-file schema; only the `permission` block is extracted, and its
-        // malformed entries are dropped tolerantly as before.
-        const parsed = parseSimpleYamlMap(frontmatter);
-        value = {
-          permission: normalizeFlatPermissionValue(parsed.permission),
-        };
-      }
+      value = { permission: parseAgentFrontmatter(markdown).config.permission };
     } catch {
       // The file exists (stat succeeded above) but could not be read or
       // parsed — fail closed for this scope (#646).
