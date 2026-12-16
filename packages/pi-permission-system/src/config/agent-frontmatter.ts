@@ -1,5 +1,5 @@
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { isAlias, isNode, parseDocument, visit } from "yaml";
+import { isAlias, isMap, isNode, parseDocument, visit } from "yaml";
 import { toRecord } from "#src/value-guards";
 import {
   type UnifiedConfigLoadResult,
@@ -58,12 +58,14 @@ function yamlMarkersInPermissionBlock(markdown: string): string[] {
   const text = frontmatterText(markdown);
   if (text === null) return [];
   const document = parseDocument(text);
-  // A `permission` key the tree lookup cannot find is spelled through an
-  // alias (`*k :`), so the block cannot be told apart: every marker in the
-  // frontmatter counts, and the alias key is always among them.
+  // A root key spelled through an alias (`*k :`) can resolve to `permission`
+  // where the tree lookup cannot see it: it finds no node, or finds a
+  // literal `permission` key the alias's block shadows in Pi's parse. Then
+  // the block cannot be told apart, so every marker in the frontmatter
+  // counts, and the alias key is always among them.
   const block = document.get("permission", true);
   const markers: string[] = [];
-  visit(isNode(block) ? block : document, {
+  visit(isNode(block) && !hasAliasKey(document.contents) ? block : document, {
     Node(_key, node) {
       if (isAlias(node)) {
         markers.push(`YAML alias '*${node.source}'`);
@@ -74,6 +76,10 @@ function yamlMarkersInPermissionBlock(markdown: string): string[] {
     },
   });
   return markers;
+}
+
+function hasAliasKey(root: unknown): boolean {
+  return isMap(root) && root.items.some((pair) => isAlias(pair.key));
 }
 
 /**

@@ -286,6 +286,31 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("rejects an alias key that shadows a literal permission key", () => {
+      // Pi's parse keeps the later, alias-spelled block; the tree lookup
+      // finds the literal one first.
+      const markdown = [
+        "---",
+        "name: &k permission",
+        "permission:",
+        "  bash: deny",
+        "*k :",
+        "  bash:",
+        "    !x: allow",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML anchor '&k' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+          "Invalid config value at 'permission': YAML alias '*k' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+          "Invalid config value at 'permission': YAML tag '!x:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
     it("reads a quoted pattern starting with ! as written", () => {
       const markdown = [
         "---",
