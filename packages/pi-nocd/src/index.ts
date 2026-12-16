@@ -24,6 +24,12 @@ import {
 
 export default function piNocd(pi: ExtensionAPI): void {
   pi.on("before_agent_start", (event, ctx) => {
+    if (!event.systemPromptOptions) {
+      event.systemPromptOptions = {};
+    }
+    if (!event.systemPromptOptions.sections) {
+      event.systemPromptOptions.sections = {};
+    }
     event.systemPromptOptions.sections[WORKING_DIRECTORY_SECTION] =
       buildWorkingDirectoryPrompt(ctx.cwd);
   });
