@@ -327,6 +327,29 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("rejects a binary key that shadows a literal permission key", () => {
+      // The base64 decodes to `permission`: Pi's parse keeps this later block,
+      // while the tree lookup finds the literal one.
+      const markdown = [
+        "---",
+        "permission:",
+        "  bash: deny",
+        "!!binary cGVybWlzc2lvbg==:",
+        "  bash:",
+        "    !x: allow",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: {},
+        issues: [
+          "Invalid config value at 'permission': YAML tag 'tag:yaml.org,2002:binary' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+          "Invalid config value at 'permission': YAML tag '!x:' is not allowed; quote a key or value that starts with '!', '&', or '*'.",
+        ],
+      });
+    });
+
     it("ignores an alias key outside the block that does not spell permission", () => {
       const markdown = [
         "---",

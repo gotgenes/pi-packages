@@ -1,13 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import {
-  type Document,
-  isAlias,
-  isMap,
-  isNode,
-  isScalar,
-  parseDocument,
-  visit,
-} from "yaml";
+import { isAlias, isNode, parseDocument, visit } from "yaml";
 import { toRecord } from "#src/value-guards";
 import {
   type UnifiedConfigLoadResult,
@@ -38,7 +31,7 @@ export function parseAgentFrontmatter(
   if (!Object.hasOwn(record, "permission")) {
     return { config: {}, issues: [] };
   }
-  const markers = yamlMarkersInPermissionBlock(markdown);
+  const markers = yamlMarkersInPermissionBlock(markdown, record.permission);
   if (markers.length > 0) {
     return {
       config: {},
@@ -61,21 +54,26 @@ export function parseAgentFrontmatter(
  * pattern starting with `!` or `&` vanishes and its action lands on the
  * surface itself (`bash: { !x: allow }` reads as `bash: allow`). The values
  * cannot show it, so the block's syntax tree is read for them.
+ *
+ * `permission` is the value Pi's parse returned for the block. The tree's
+ * `permission` node is read only when it holds that value: a key spelled
+ * another way (an alias `*k :`, a `!!binary` key) can resolve to
+ * `permission` and shadow the literal key, or stand in for a missing one, so
+ * when the found node is not the block Pi returned, or there is none, every
+ * marker in the frontmatter counts. The key that shadowed it is itself one.
  */
-function yamlMarkersInPermissionBlock(markdown: string): string[] {
+function yamlMarkersInPermissionBlock(
+  markdown: string,
+  permission: unknown,
+): string[] {
   const text = frontmatterText(markdown);
   if (text === null) return [];
   const document = parseDocument(text);
-  // A root key spelled through an alias (`*k :`) that resolves to
-  // `permission` is invisible to the tree lookup: it finds no node, or finds
-  // a literal `permission` key the alias's block shadows in Pi's parse. Then
-  // the block cannot be told apart, so every marker in the frontmatter
-  // counts, and the alias key is always among them.
   const block = document.get("permission", true);
-  const blockIsKnown =
-    isNode(block) && !hasAliasKeySpellingPermission(document);
+  const isReturnedBlock =
+    isNode(block) && isDeepStrictEqual(block.toJS(document), permission);
   const markers: string[] = [];
-  visit(blockIsKnown ? block : document, {
+  visit(isReturnedBlock ? block : document, {
     Node(_key, node) {
       if (isAlias(node)) {
         markers.push(`YAML alias '*${node.source}'`);
@@ -86,18 +84,6 @@ function yamlMarkersInPermissionBlock(markdown: string): string[] {
     },
   });
   return markers;
-}
-
-function hasAliasKeySpellingPermission(document: Document): boolean {
-  const root = document.contents;
-  return (
-    isMap(root) &&
-    root.items.some(({ key }) => {
-      if (!isAlias(key)) return false;
-      const resolved = key.resolve(document);
-      return isScalar(resolved) && resolved.value === "permission";
-    })
-  );
 }
 
 /**
