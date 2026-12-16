@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [53.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v52.1.0...pi-permission-system-v53.0.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** name the agent file and its problem when an agent scope fails closed ([f9e41bb](https://github.com/gotgenes/pi-packages/commit/f9e41bb3a5b4d733e9d425d4f5b16bbb32eb6ace))
+* **pi-permission-system:** **breaking:** read an agent's frontmatter as YAML ([10c2a37](https://github.com/gotgenes/pi-packages/commit/10c2a374e4f9e69af032cb0498318920e1b25442)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** **breaking:** fail closed on a malformed agent permission block ([d0593bd](https://github.com/gotgenes/pi-packages/commit/d0593bd878d6f10a756799fc06216ddadceaa110)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** **breaking:** reject a pattern map under the universal "*" key ([15a3d9c](https://github.com/gotgenes/pi-packages/commit/15a3d9cb373eb4b64af494deeed73eccd4aa5349)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** fail closed on a YAML tag, anchor, or alias in an agent permission block ([dc94ba5](https://github.com/gotgenes/pi-packages/commit/dc94ba571b074de3e2a4f8fb267b6e19bbec7dd2)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** fail closed on a permission key written as a YAML alias ([5506c2b](https://github.com/gotgenes/pi-packages/commit/5506c2b40ef1a36d06e5a7d315d6f5411857999b)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** fail closed on an alias key that shadows a literal permission key ([1d20f5e](https://github.com/gotgenes/pi-packages/commit/1d20f5ea9bdd78aca86ea3e54024e0809e058307)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** read only an agent's permission block unless an alias key spells permission ([e20f301](https://github.com/gotgenes/pi-packages/commit/e20f30161428568bbafbb0c2c762268901f5ab57)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** check the permission block Pi's parse returned, however its key is spelled ([165f7f4](https://github.com/gotgenes/pi-packages/commit/165f7f4f98b883b1e59ee10beda2f32e929deb3b)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+* **pi-permission-system:** compare key order when matching the permission block Pi returned ([1701521](https://github.com/gotgenes/pi-packages/commit/1701521a1f4f20c1de2eb6cac7eb9922de330e03)), closes [#1127](https://github.com/gotgenes/pi-packages/issues/1127)
+
+### Documentation
+
+* **pi-permission-system:** document strict agent frontmatter ([7f02714](https://github.com/gotgenes/pi-packages/commit/7f02714b035c94a49c532446da22231cb1eb8199))
+* **pi-permission-system:** document that a YAML tag or anchor in an agent permission block fails closed ([29d891a](https://github.com/gotgenes/pi-packages/commit/29d891ac96c7b7c6eeb85f58d479316c98e15fe3))
+
 ## [52.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v52.0.0...pi-permission-system-v52.1.0) (2026-12-15)
 
 
