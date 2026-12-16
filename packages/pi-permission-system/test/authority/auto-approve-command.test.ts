@@ -10,7 +10,7 @@ import {
 
 describe("parseAutoApproveArgs", () => {
   it.each([
-    ["", { kind: "status" }],
+    ["", { kind: "summary" }],
     ["status", { kind: "status" }],
     ["help", { kind: "help" }],
     ["on", { kind: "on", scopes: [{ kind: "own" }, { kind: "forwarded" }] }],
@@ -99,6 +99,21 @@ describe("handleAutoApproveCommand", () => {
       "pi-permission-system",
       undefined,
     );
+  });
+
+  it("shows the current state and usage when run without arguments", () => {
+    const { approval, ctx, controller } = setup();
+
+    handleAutoApproveCommand("", ctx, controller);
+    approval.enable({ kind: "own" }, "flag");
+    handleAutoApproveCommand("  ", ctx, controller);
+
+    const usage = "Usage: on|off [own|forwarded|agent <name>] | status | help";
+    expect(ctx.ui.notify.mock.calls).toEqual([
+      [`auto-approve: off\n${usage}`, "info"],
+      [`auto-approve: own (flag)\n${usage}`, "info"],
+    ]);
+    expect(ctx.ui.setStatus).not.toHaveBeenCalled();
   });
 
   it("reports the state without changing it", () => {

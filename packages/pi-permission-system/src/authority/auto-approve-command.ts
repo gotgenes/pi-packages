@@ -12,12 +12,14 @@ export const AUTO_APPROVE_COMMAND = "permission-system:auto-approve";
 export type AutoApproveRequest =
   | { kind: "on"; scopes: AutoApproveScope[] }
   | { kind: "off"; scope?: AutoApproveScope }
+  | { kind: "summary" }
   | { kind: "status" }
   | { kind: "help" }
   | { kind: "usage" };
 
+const SYNTAX = "on|off [own|forwarded|agent <name>] | status | help";
 const USAGE_TEXT =
-  `Usage: /${AUTO_APPROVE_COMMAND} [on|off] [own|forwarded|agent <name>] | status | help\n` +
+  `Usage: /${AUTO_APPROVE_COMMAND} ${SYNTAX}\n` +
   "  on       auto-approve this session's own asks and every forwarded ask\n" +
   "  on own | on forwarded | on agent <name>   turn on one scope\n" +
   "  off      turn every scope off; off <scope> turns one off\n" +
@@ -39,6 +41,7 @@ export function parseAutoApproveArgs(args: string): AutoApproveRequest {
   const [verb = "", ...rest] = args.trim().split(/\s+/).filter(Boolean);
   switch (verb.toLowerCase()) {
     case "":
+      return { kind: "summary" };
     case "status":
       return rest.length === 0 ? { kind: "status" } : { kind: "usage" };
     case "help":
@@ -112,6 +115,12 @@ export function handleAutoApproveCommand(
       return;
     case "help":
       ctx.ui.notify(USAGE_TEXT, "info");
+      return;
+    case "summary":
+      ctx.ui.notify(
+        `auto-approve: ${approval.describe()}\nUsage: ${SYNTAX}`,
+        "info",
+      );
       return;
     case "status":
       ctx.ui.notify(`auto-approve: ${approval.describe()}`, "info");
