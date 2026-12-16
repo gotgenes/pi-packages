@@ -183,6 +183,11 @@ describe("FilePolicyLoader.loadScopes", () => {
     const { loader } = makeLoader({ globalConfig: { debugLo: true } });
     expect(scopeConfig(loader, "global").invalid).toBe(true);
   });
+
+  it("carries no issues for a rejected config file, which ConfigStore reports", () => {
+    const { loader } = makeLoader({ projectConfig: { debugLo: true } });
+    expect(scopeConfig(loader, "project").issues).toBeUndefined();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -321,6 +326,11 @@ describe("FilePolicyLoader agent scope", () => {
     fixture.subdir(agentsDir, "coder.md");
     const config = scopeConfig(loader, "agent", "coder");
     expect(config.invalid).toBe(true);
+    // Nothing else reads an agent file, so the scope carries what is wrong
+    // with it; the message after the prefix is the platform's.
+    expect(config.issues).toEqual([
+      expect.stringMatching(/^Failed to read config: EISDIR/),
+    ]);
   });
 });
 

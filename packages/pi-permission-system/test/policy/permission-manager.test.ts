@@ -1377,9 +1377,10 @@ permission:
          * file made invalid: malformed JSON for a config file, a directory at
          * the agent's file path (EISDIR) for agent frontmatter.
          */
-        function managerWithInvalid(
-          invalid: readonly ScopeName[],
-        ): PermissionManager {
+        function managerWithInvalid(invalid: readonly ScopeName[]): {
+          manager: PermissionManager;
+          agentFiles: Partial<Record<ScopeName, string>>;
+        } {
           const baseDir = fixture.dir("fail-closed-");
           const malformed = "{ not json";
           const globalConfigPath = fixture.file(
@@ -1406,13 +1407,29 @@ permission:
           if (invalid.includes("project-agent")) {
             fixture.subdir(projectAgentsDir, "coder.md");
           }
-          return createManagerFromPaths({
+          const manager = createManagerFromPaths({
             globalConfigPath,
             agentsDir,
             projectGlobalConfigPath,
             projectAgentsDir,
             mcpServerNames: [],
           });
+          return {
+            manager,
+            agentFiles: {
+              agent: join(agentsDir, "coder.md"),
+              "project-agent": join(projectAgentsDir, "coder.md"),
+            },
+          };
+        }
+
+        /** The issue an unreadable agent file reports; the message is the platform's. */
+        function unreadableAgentIssue(file: string | undefined): unknown {
+          if (file === undefined) throw new Error("no agent file");
+          const prefix = `'${file}': Failed to read config: EISDIR`;
+          return expect.stringMatching(
+            new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+          );
         }
 
         function failClosedNotice(named: string): string {
@@ -1422,34 +1439,50 @@ permission:
           );
         }
 
-        it.each<{ invalid: ScopeName[]; named: string }>([
-          { invalid: ["global-local"], named: "global-local" },
-          { invalid: ["project"], named: "project" },
-          { invalid: ["project-local"], named: "project-local" },
-          { invalid: ["agent"], named: "agent" },
-          { invalid: ["project-agent"], named: "project-agent" },
+        it.each<{
+          invalid: ScopeName[];
+          named: string;
+          /** The agent scopes whose file is named, with its problem. */
+          reported: ScopeName[];
+        }>([
+          { invalid: ["global-local"], named: "global-local", reported: [] },
+          { invalid: ["project"], named: "project", reported: [] },
+          { invalid: ["project-local"], named: "project-local", reported: [] },
+          { invalid: ["agent"], named: "agent", reported: ["agent"] },
+          {
+            invalid: ["project-agent"],
+            named: "project-agent",
+            reported: ["project-agent"],
+          },
           {
             invalid: ["project", "project-agent"],
             named: "project, project-agent",
+            reported: ["project-agent"],
           },
-        ])("floors the global allow and names $named", ({ invalid, named }) => {
-          const manager = managerWithInvalid(invalid);
-          const result = checkTool(manager, "read", {}, "coder");
-          expect(result.state).toBe("ask");
-          // The floor keeps the rule's origin: the global file still wrote it.
-          expect(result.ruleFloor).toBe("fail-closed");
-          expect(result.origin).toEqual({
-            layer: "config",
-            scope: "global",
-            file: expect.stringMatching(/\/config\.json$/),
-          });
-          expect(manager.getPolicyIssues("coder")).toEqual([
-            failClosedNotice(named),
-          ]);
-        });
+        ])(
+          "floors the global allow and names $named",
+          ({ invalid, named, reported }) => {
+            const { manager, agentFiles } = managerWithInvalid(invalid);
+            const result = checkTool(manager, "read", {}, "coder");
+            expect(result.state).toBe("ask");
+            // The floor keeps the rule's origin: the global file still wrote it.
+            expect(result.ruleFloor).toBe("fail-closed");
+            expect(result.origin).toEqual({
+              layer: "config",
+              scope: "global",
+              file: expect.stringMatching(/\/config\.json$/),
+            });
+            expect(manager.getPolicyIssues("coder")).toEqual([
+              ...reported.map((scope) =>
+                unreadableAgentIssue(agentFiles[scope]),
+              ),
+              failClosedNotice(named),
+            ]);
+          },
+        );
 
         it("neither floors nor reports an invalid global file", () => {
-          const manager = managerWithInvalid(["global"]);
+          const { manager } = managerWithInvalid(["global"]);
           const result = checkTool(manager, "read", {}, "coder");
           expect(result.state).toBe("ask");
           expect(result.origin).toEqual({ layer: "default" });
@@ -1524,6 +1557,27 @@ permission:
         const manager = createInMemoryGlobalManager({});
         const issues = manager.getPolicyIssues();
         expect(issues.length).toBe(0);
+      });
+
+      it("names an invalid agent file and its problem ahead of the fail-closed notice", () => {
+        const manager = createInMemoryManager([
+          {
+            name: "global",
+            config: { permission: { read: "allow" } },
+            floorsWhenInvalid: false,
+          },
+          {
+            name: "agent",
+            config: { invalid: true, issues: ["X"] },
+            floorsWhenInvalid: true,
+            file: "/in-memory/agent.md",
+          },
+        ]);
+        expect(manager.getPolicyIssues()).toEqual([
+          "'/in-memory/agent.md': X",
+          "Invalid agent configuration detected — failing closed: 'allow' rules " +
+            "are clamped to 'ask' for this session until the configuration is corrected.",
+        ]);
       });
 
       describe("over a rejected config file", () => {

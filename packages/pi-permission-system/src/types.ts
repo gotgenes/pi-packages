@@ -55,6 +55,12 @@ export interface ScopeConfig {
    * scopes (#646).
    */
   invalid?: boolean;
+  /**
+   * What is wrong with the scope's file, each without the file's name, when no
+   * other reporter delivers it. A config file's issues are left to
+   * `ConfigStore`, which reports the same parse (#953).
+   */
+  readonly issues?: readonly string[];
 }
 
 /**

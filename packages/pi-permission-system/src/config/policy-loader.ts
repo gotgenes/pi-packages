@@ -90,10 +90,7 @@ export type PolicyScope = {
 );
 
 /** The config of a scope with no location: no rules, never invalid. */
-interface EmptyScopeConfig {
-  readonly permission?: undefined;
-  readonly invalid?: undefined;
-}
+type EmptyScopeConfig = { readonly [K in keyof ScopeConfig]?: undefined };
 
 /**
  * Abstraction over file I/O for loading permission policy from disk.
@@ -181,26 +178,31 @@ export class FilePolicyLoader implements PolicyLoader {
     const configFiles = options.configFiles ?? new ConfigFileReader();
     const globalPath = options.globalConfigPath ?? defaultGlobalConfigPath();
     const projectPath = options.projectGlobalConfigPath ?? null;
+    // A config file's issues are `ConfigStore`'s to report: it reads the
+    // same parse, so carrying them here would report each twice (#953).
     const configScope = (
       name: ScopeName,
       path: string | null,
       floorsWhenInvalid: boolean,
     ): ScopeSource =>
-      new ScopeSource(
+      new ScopeSource({
         name,
         floorsWhenInvalid,
-        new FixedFileLocator(path),
-        configFiles,
-      );
+        locator: new FixedFileLocator(path),
+        reader: configFiles,
+        issuesReportedElsewhere: true,
+      });
     // Each agent scope gets its own reader: a definition file is parsed for
     // its frontmatter, never into the config-file parse `ConfigStore` shares.
+    // Nothing else reads an agent file, so its scope carries its issues.
     const agentScope = (name: ScopeName, dir: string | null): ScopeSource =>
-      new ScopeSource(
+      new ScopeSource({
         name,
-        true,
-        new AgentFileLocator(dir),
-        new ConfigFileReader(parseAgentFrontmatter),
-      );
+        floorsWhenInvalid: true,
+        locator: new AgentFileLocator(dir),
+        reader: new ConfigFileReader(parseAgentFrontmatter),
+        issuesReportedElsewhere: false,
+      });
     // Global is the lowest precedence, so nothing more permissive is
     // inherited beneath it: an invalid global file does not floor. Each
     // machine-local file sits beside its scope's `config.json`, read after it.
@@ -305,6 +307,19 @@ class AgentFileLocator implements ScopeFileLocator {
   }
 }
 
+interface ScopeSourceOptions {
+  readonly name: ScopeName;
+  /** Whether an invalid file at this scope floors the composed policy. */
+  readonly floorsWhenInvalid: boolean;
+  readonly locator: ScopeFileLocator;
+  readonly reader: ConfigFileSource;
+  /**
+   * Whether another reader of the same parse reports the file's issues, so
+   * the scope withholds them rather than have each reported twice.
+   */
+  readonly issuesReportedElsewhere: boolean;
+}
+
 /**
  * One config scope: the file its locator names, read through its reader with
  * caching. A file that is present but rejected (unreadable, unparseable, or
@@ -312,15 +327,21 @@ class AgentFileLocator implements ScopeFileLocator {
  * all, is a plain empty scope.
  */
 class ScopeSource {
+  private readonly name: ScopeName;
+  private readonly floorsWhenInvalid: boolean;
+  private readonly locator: ScopeFileLocator;
+  private readonly reader: ConfigFileSource;
+  private readonly issuesReportedElsewhere: boolean;
   /** Keyed by the scope's file, on the stamp the reader parsed it at. */
   private readonly cache = new Map<string, FileCacheEntry<ScopeConfig>>();
 
-  constructor(
-    private readonly name: ScopeName,
-    private readonly floorsWhenInvalid: boolean,
-    private readonly locator: ScopeFileLocator,
-    private readonly reader: ConfigFileSource,
-  ) {}
+  constructor(options: ScopeSourceOptions) {
+    this.name = options.name;
+    this.floorsWhenInvalid = options.floorsWhenInvalid;
+    this.locator = options.locator;
+    this.reader = options.reader;
+    this.issuesReportedElsewhere = options.issuesReportedElsewhere;
+  }
 
   scope(agentName?: string): PolicyScope {
     const { name, floorsWhenInvalid } = this;
@@ -343,6 +364,7 @@ class ScopeSource {
     const value: ScopeConfig = {
       permission: config.permission,
       ...(issues.length > 0 ? { invalid: true } : {}),
+      ...(issues.length > 0 && !this.issuesReportedElsewhere ? { issues } : {}),
     };
 
     this.cache.set(file, { stamp, value });
