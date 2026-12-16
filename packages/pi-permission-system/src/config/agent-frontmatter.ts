@@ -1,5 +1,13 @@
 import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { isAlias, isMap, isNode, parseDocument, visit } from "yaml";
+import {
+  type Document,
+  isAlias,
+  isMap,
+  isNode,
+  isScalar,
+  parseDocument,
+  visit,
+} from "yaml";
 import { toRecord } from "#src/value-guards";
 import {
   type UnifiedConfigLoadResult,
@@ -58,14 +66,16 @@ function yamlMarkersInPermissionBlock(markdown: string): string[] {
   const text = frontmatterText(markdown);
   if (text === null) return [];
   const document = parseDocument(text);
-  // A root key spelled through an alias (`*k :`) can resolve to `permission`
-  // where the tree lookup cannot see it: it finds no node, or finds a
-  // literal `permission` key the alias's block shadows in Pi's parse. Then
+  // A root key spelled through an alias (`*k :`) that resolves to
+  // `permission` is invisible to the tree lookup: it finds no node, or finds
+  // a literal `permission` key the alias's block shadows in Pi's parse. Then
   // the block cannot be told apart, so every marker in the frontmatter
   // counts, and the alias key is always among them.
   const block = document.get("permission", true);
+  const blockIsKnown =
+    isNode(block) && !hasAliasKeySpellingPermission(document);
   const markers: string[] = [];
-  visit(isNode(block) && !hasAliasKey(document.contents) ? block : document, {
+  visit(blockIsKnown ? block : document, {
     Node(_key, node) {
       if (isAlias(node)) {
         markers.push(`YAML alias '*${node.source}'`);
@@ -78,8 +88,16 @@ function yamlMarkersInPermissionBlock(markdown: string): string[] {
   return markers;
 }
 
-function hasAliasKey(root: unknown): boolean {
-  return isMap(root) && root.items.some((pair) => isAlias(pair.key));
+function hasAliasKeySpellingPermission(document: Document): boolean {
+  const root = document.contents;
+  return (
+    isMap(root) &&
+    root.items.some(({ key }) => {
+      if (!isAlias(key)) return false;
+      const resolved = key.resolve(document);
+      return isScalar(resolved) && resolved.value === "permission";
+    })
+  );
 }
 
 /**

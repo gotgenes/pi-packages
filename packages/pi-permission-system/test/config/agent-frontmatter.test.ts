@@ -327,6 +327,23 @@ describe("parseAgentFrontmatter", () => {
       });
     });
 
+    it("ignores an alias key outside the block that does not spell permission", () => {
+      const markdown = [
+        "---",
+        "name: &n foo",
+        "*n : bar",
+        "permission:",
+        "  bash: deny",
+        "---",
+        "",
+      ].join("\n");
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { bash: "deny" } },
+        issues: [],
+      });
+    });
+
     it("ignores a tag outside the block", () => {
       const markdown = [
         "---",
