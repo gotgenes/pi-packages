@@ -1327,6 +1327,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   The wrapper peel reads only a `find` command's first exec clause and ends an exec clause at any `+`, so a reader earns the floor exemption for a command line that also runs or writes; it is a bash wrapper-parsing defect worked with the wrapper group [#926] decides, and shares nothing with the channel cause.
 - [#1188] — filed by the #1128 retrospective; out of scope for the roadmap (operator decision).
   A spelling-aware property test that a wrapper never decides its command looser than the bare command; it is the oracle the wrapper group [#926] decides would run first, ahead of [#1186] and [#1187], and shares nothing with the channel cause.
+- [#1194] — filed by [#1127]'s implementation; becomes a new step after [#1127] (operator decision).
+  Pi's `parseFrontmatter` reads an agent file whose frontmatter opens with `---` and never closes as having no frontmatter, so it loads no rules and reports nothing; it is the one malformed shape [#1127]'s strictness does not reach, and [#1127] is complete.
 
 #### Deferred tidyings swept
 
@@ -1757,6 +1759,19 @@ Release: independent
 
 Release: independent
 
+#### [#1194] An agent file whose frontmatter never closes fails closed
+
+**Cause:** Pi's `parseFrontmatter` reads a file that opens with `---` and has no closing `---` as having no frontmatter, so `parseAgentFrontmatter` returns a valid, empty scope and the agent inherits the lower scopes' allows (ADR 0016 K3).
+
+- **Smell:** Category C (a fail-open read on a channel that can only tighten by being read).
+- **Target:** `src/config/agent-frontmatter.ts` (`parseAgentFrontmatter`, `frontmatterText`); `docs/configuration.md` (Frontmatter Format).
+- **Hard dependency:** [#1127].
+- **Design question the step must settle:** what counts as an opened block: Pi's own `startsWith("---")`, which also floors a body that opens with a Markdown thematic break, or a first line that is exactly `---`.
+- **Outcome:** an agent file whose frontmatter opens and never closes marks the agent scope invalid, floors the composed policy `allow` to `ask`, and is reported as `'<file>': Failed to read config: …`.
+- **Commit type:** `fix!:` — such a file loaded with no rules; it now floors.
+
+Release: independent
+
 #### [#1119] An unrestricted mode that allows everything and stays engaged
 
 **Cause:** the deny-overriding operation the authority model anticipates has no name of its own, so "yolo" is asked to mean it; ADR 0016 §6 names it and keeps it out of every file.
@@ -1856,6 +1871,7 @@ flowchart TD
     S1178["✅ #1178<br/>Forwarded wrapper keeps its floor"]
     S1123["✅ #1123<br/>Save from the prompt"]
     S1127["✅ #1127<br/>Strict frontmatter block"]
+    S1194["#1194<br/>Unclosed frontmatter fails closed"]
     S1119["#1119<br/>Unrestricted mode"]
     S1121["#1121<br/>Self-protection"]
     S1103["#1103<br/>Rules view and namespace"]
@@ -1875,6 +1891,7 @@ flowchart TD
     S1120 --> S1174
     S1164 --> S1176
     S1165 --> S1124
+    S1127 --> S1194
 
     S1133 -.soft.-> S1134
     S1133 -.soft.-> S1120
@@ -1891,7 +1908,7 @@ flowchart TD
 
 ### Parallel tracks
 
-- **Track A — scope order and strictness:** [#1133] → [#1134] → [#1108], then [#1127].
+- **Track A — scope order and strictness:** [#1133] → [#1134] → [#1108], then [#1127] → [#1194].
   Owns `src/policy/scope-composition.ts`, the scope list in `src/config/policy-loader.ts`, and `test/policy/`.
 - **Track B — one read, one write:** [#1102], and [#1126] → [#1028] → [#1125], converging on [#1122] → [#1165] → [#1124] → [#1123].
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
@@ -1910,7 +1927,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2081,3 +2098,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1186]: https://github.com/gotgenes/pi-packages/issues/1186
 [#1187]: https://github.com/gotgenes/pi-packages/issues/1187
 [#1188]: https://github.com/gotgenes/pi-packages/issues/1188
+[#1194]: https://github.com/gotgenes/pi-packages/issues/1194
