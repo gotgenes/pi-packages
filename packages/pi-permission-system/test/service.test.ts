@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccessIntent } from "#src/access-intent/access-intent";
 import { AuthorizerRegistry } from "#src/authority/authorizer-registry";
+import { PromptResponderRegistry } from "#src/authority/prompt-responder";
 import { posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { PermissionsService } from "#src/service";
@@ -85,6 +86,19 @@ describe("session-keyed accessor", () => {
     publishPermissionsService(parentSessionId, fresh);
     unpublishPermissionsService(parentSessionId, superseded);
     expect(getPermissionsService(parentSessionId)).toBe(fresh);
+  });
+
+  // The documented import-free contract (cross-extension-api.md): a consumer
+  // that does not depend on this package reads the map off globalThis by this
+  // exact key, so renaming the key or changing the shape is a breaking change.
+  it("publishes into a Map at the documented process-global key", () => {
+    const service = makeService();
+    publishPermissionsService(parentSessionId, service);
+    const map = (globalThis as Record<symbol, unknown>)[
+      Symbol.for("@gotgenes/pi-permission-system:session-services")
+    ];
+    expect(map).toBeInstanceOf(Map);
+    expect((map as Map<string, unknown>).get(parentSessionId)).toBe(service);
   });
 
   it("unpublish is safe to call for a session that published nothing", () => {
@@ -229,6 +243,7 @@ describe("service round-trip through the keyed locator", () => {
         new ToolInputFormatterRegistry(),
         new ToolAccessExtractorRegistry(),
         new AuthorizerRegistry(),
+        new PromptResponderRegistry(),
       ),
     );
   }

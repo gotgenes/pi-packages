@@ -24,6 +24,7 @@ describe("asDecider", () => {
     const variants: readonly Decider[] = [
       { kind: "user", via: "dialog" },
       { kind: "user", via: "select" },
+      { kind: "user", via: "responder", responder: "un-bien" },
       {
         kind: "authorizer",
         name: "model-judge",
@@ -154,6 +155,18 @@ describe("asDecider", () => {
       ["a missing kind", { via: "dialog" }],
       ["an unknown user surface", { kind: "user", via: "smoke-signal" }],
       ["a missing user surface", { kind: "user" }],
+      [
+        "a responder surface without a name",
+        { kind: "user", via: "responder" },
+      ],
+      [
+        "a responder surface with an empty name",
+        { kind: "user", via: "responder", responder: "" },
+      ],
+      [
+        "a responder surface with a non-string name",
+        { kind: "user", via: "responder", responder: 7 },
+      ],
       [
         "an unknown authorizer verdict",
         { kind: "authorizer", name: "j", verdict: "defer", reason: null },

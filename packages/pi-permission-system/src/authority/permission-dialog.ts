@@ -294,13 +294,13 @@ export async function requestPermissionDecisionFromUi(
 }
 
 /** One fallback option: the text the host lists, and what choosing it does. */
-interface FallbackEntry {
+export interface FallbackEntry {
   readonly label: string;
   readonly action: PromptAction;
 }
 
 /** What one fallback presentation offers, derived from its options. */
-interface FallbackRoster {
+export interface FallbackRoster {
   readonly entries: readonly FallbackEntry[];
   /** The proposal a choice now grants or saves. */
   readonly current: readonly ApprovalGrant[];
@@ -313,8 +313,14 @@ interface FallbackRoster {
  * The fallback's options, in display order: the approving rows unless the
  * prompt is deny-only, the two denials, then editing and saving when the ask
  * has a proposal (and, for saving, somewhere to save it).
+ *
+ * Also the source of what a prompt responder is offered (its decision rows,
+ * labels and edited grants), so a mirrored prompt cannot offer what the local
+ * one does not.
  */
-function fallbackRoster(options?: RequestPermissionOptions): FallbackRoster {
+export function fallbackRoster(
+  options?: RequestPermissionOptions,
+): FallbackRoster {
   const proposal = options?.proposal ?? [];
   const edited =
     options?.editedProposal === undefined ||

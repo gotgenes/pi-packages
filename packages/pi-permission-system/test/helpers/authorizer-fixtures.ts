@@ -143,6 +143,7 @@ export function makeAuthorizerSelectionDeps(
       vi.fn<typeof confirmRuleSave>().mockResolvedValue(false),
     forwardingDir: overrides.forwardingDir ?? "/tmp/forwarding",
     agentDir: overrides.agentDir ?? "/tmp/agent",
+    getPromptResponders: overrides.getPromptResponders ?? (() => []),
     registry: overrides.registry,
     serving:
       overrides.serving ??

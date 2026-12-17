@@ -36,6 +36,11 @@ export type AutoApproveScopeKind = "own" | "forwarded" | "agent";
 export type Decider =
   /** A human ruled, at the inline dialog or the `select`/`input` fallback. */
   | { kind: "user"; via: UserDecisionSurface }
+  /**
+   * A human ruled through an operator-named prompt responder that mirrored
+   * the prompt elsewhere (another device); `responder` is the configured name.
+   */
+  | { kind: "user"; via: "responder"; responder: string }
   /** A registered `authorizerChain` link ruled; `name` is the configured name. */
   | {
       kind: "authorizer";
@@ -182,6 +187,12 @@ function narrowDecider(
 }
 
 function narrowUser(candidate: Record<string, unknown>): Decider | undefined {
+  if (candidate.via === "responder") {
+    return typeof candidate.responder === "string" &&
+      candidate.responder.length > 0
+      ? { kind: "user", via: "responder", responder: candidate.responder }
+      : undefined;
+  }
   const via = USER_DECISION_SURFACES.find((entry) => entry === candidate.via);
   return via ? { kind: "user", via } : undefined;
 }
