@@ -37,6 +37,8 @@ A responder resolving `undefined`, throwing, or answering with an option the pro
 ### 2. The answer carries the whole decision
 
 The prompt offers the dialog's options by their stable `PromptAction` ids, with the dialog's labels, plus the forwarded scope choice when the dialog offers one.
+The options are the `select` fallback's roster, the same one the local prompt is built from, so a prompt shown again deny-only offers a responder only the denials, and one shown again after an edit names the edited patterns and carries them as `sessionGrants`, which a session answer grants as `narrowedGrants`.
+The edit and save steps (ADR 0016) are never offered: editing is a step on the local prompt, not a decision, and a save is private to this node's own prompt.
 An answer is `{ optionId, scope?, reason? }` and is read all-or-nothing against the options as built, never against the responder's copy (each responder is handed its own deep copy, since `readonly` is erased at run time), so a remote surface can grant exactly what the dialog could and nothing it could not.
 A remote deny reason is kept to one line of plain text, as the single-line local editor keeps it.
 A remote answer is the operator's answer given elsewhere: it is attributed `{ kind: "user", via: "responder", responder: name }` and resolves like a dialog answer.

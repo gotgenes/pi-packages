@@ -14,12 +14,10 @@
 import type { PromptAction } from "#src/config/dialog-keys";
 import type { DebugReviewLogger } from "#src/logging/session-logger";
 import type { PromptRequestFacts } from "#src/presentation/prompt-payload";
+import type { ApprovalGrant } from "#src/session/approval-grant";
 import {
-  APPROVE_FOR_SESSION_OPTION,
-  APPROVE_OPTION,
   createDeniedPermissionDecision,
-  DENY_OPTION,
-  DENY_WITH_REASON_OPTION,
+  fallbackRoster,
   type RequestPermissionOptions,
   sessionApproval,
   type UnattributedDecision,
@@ -34,6 +32,12 @@ export type PromptResponderAction = Exclude<
   PromptAction,
   "editPattern" | "saveRule"
 >;
+
+function isResponderAction(
+  action: PromptAction,
+): action is PromptResponderAction {
+  return action !== "editPattern" && action !== "saveRule";
+}
 
 /** One choice a responder may answer with, offered exactly as the dialog offers it. */
 export interface PromptResponderOption {
@@ -61,6 +65,12 @@ export interface PromptForResponder {
   /** The subagent that raised a forwarded ask; `null` for this session's own. */
   readonly agentName: string | null;
   readonly options: readonly PromptResponderOption[];
+  /**
+   * Present when the prompt is shown again after the human edited the
+   * proposed patterns: the grants a session option grants, which its label
+   * names. Absent means the gate's own suggestion.
+   */
+  readonly sessionGrants?: readonly ApprovalGrant[];
   /**
    * Present on a forwarded ask that offers a session grant: which scope a
    * session option applies to. An answer without `scope` takes `default`.
@@ -199,28 +209,31 @@ export interface PromptForResponderInput {
   options?: RequestPermissionOptions;
 }
 
-/** Build the prompt a responder is handed, offering exactly the dialog's options. */
+/**
+ * Build the prompt a responder is handed, offering exactly the dialog's
+ * decisions: the `select` fallback's roster, so a deny-only prompt offers only
+ * the denials and a re-shown edited prompt names (and grants) the edited
+ * patterns, less the edit and save steps no responder is offered.
+ */
 export function buildPromptForResponder(
   input: PromptForResponderInput,
 ): PromptForResponder {
   const { options } = input;
-  const offered: PromptResponderOption[] = [
-    { id: "approve", label: APPROVE_OPTION },
-    {
-      id: "approveSession",
-      label: options?.sessionLabel ?? APPROVE_FOR_SESSION_OPTION,
-    },
-    ...(options?.sessionWidth
-      ? [
-          {
-            id: "approveSessionBoth",
-            label: options.sessionWidth.label,
-          } as const,
-        ]
-      : []),
-    { id: "deny", label: DENY_OPTION },
-    { id: "denyWithReason", label: DENY_WITH_REASON_OPTION, needsReason: true },
-  ];
+  const roster = fallbackRoster(options);
+  const offered = roster.entries.flatMap(
+    ({ action, label }): PromptResponderOption[] =>
+      isResponderAction(action)
+        ? [
+            action === "denyWithReason"
+              ? { id: action, label, needsReason: true }
+              : { id: action, label },
+          ]
+        : [],
+  );
+  const offersSessionGrant = offered.some(
+    (option) =>
+      option.id === "approveSession" || option.id === "approveSessionBoth",
+  );
   return {
     version: 1,
     requestId: input.requestId,
@@ -229,7 +242,8 @@ export function buildPromptForResponder(
     request: input.request,
     agentName: input.agentName,
     options: offered,
-    ...(options?.sessionScope
+    ...(roster.edited === undefined ? {} : { sessionGrants: roster.edited }),
+    ...(options?.sessionScope && offersSessionGrant
       ? {
           scopeChoice: {
             default: "subagent",
@@ -263,7 +277,10 @@ export function readResponderAnswer(
   if ("cause" in parsed) {
     return { valid: false, cause: parsed.cause };
   }
-  return { valid: true, decision: decisionFor(parsed) };
+  return {
+    valid: true,
+    decision: decisionFor(parsed, prompt.sessionGrants),
+  };
 }
 
 /** A responder answer whose every field checked out against the prompt. */
@@ -312,11 +329,10 @@ function scopeProblemOf(
     : `scope ${JSON.stringify(scope)} is unknown`;
 }
 
-function decisionFor({
-  option,
-  scope,
-  reason,
-}: ParsedAnswer): UnattributedDecision {
+function decisionFor(
+  { option, scope, reason }: ParsedAnswer,
+  sessionGrants: readonly ApprovalGrant[] | undefined,
+): UnattributedDecision {
   switch (option.id) {
     case "approve":
       return { approved: true, state: "approved" };
@@ -327,6 +343,7 @@ function decisionFor({
           ? "approved_for_serving_session"
           : "approved_for_session",
         option.id === "approveSessionBoth" ? "family" : "proven",
+        sessionGrants,
       );
     case "deny":
       return createDeniedPermissionDecision();

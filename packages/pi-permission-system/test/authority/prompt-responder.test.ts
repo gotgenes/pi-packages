@@ -18,6 +18,8 @@ const REQUEST = {
   value: "rm x",
 } as unknown as PromptRequestFacts;
 
+const GRANT = { surface: "bash", pattern: "git push *" } as const;
+
 function prompt(
   options?: Parameters<typeof buildPromptForResponder>[0]["options"],
 ): PromptForResponder {
@@ -160,6 +162,53 @@ describe("buildPromptForResponder", () => {
       },
     });
   });
+
+  it("never offers the edit and save steps, which belong to the local prompt", () => {
+    const built = prompt({
+      proposal: [GRANT],
+      saveScopes: ["project", "global"],
+    });
+    expect(built.options.map((option) => option.id)).toEqual([
+      "approve",
+      "approveSession",
+      "deny",
+      "denyWithReason",
+    ]);
+  });
+
+  it("offers only the denials on a prompt re-shown deny-only", () => {
+    const built = prompt({
+      proposal: [GRANT],
+      saveScopes: ["project"],
+      sessionWidth: { label: "both" },
+      sessionScope: { subagentLabel: "sub", servingSessionLabel: "all" },
+      restriction: "deny-only",
+    });
+    expect(built.options.map((option) => option.id)).toEqual([
+      "deny",
+      "denyWithReason",
+    ]);
+    // No session option is offered, so there is no scope to choose.
+    expect(built.scopeChoice).toBeUndefined();
+  });
+
+  it("names and carries the edited grants on a prompt re-shown after an edit", () => {
+    const edited = { surface: "bash", pattern: "git push origin *" };
+    const built = prompt({
+      proposal: [GRANT],
+      sessionLabel: 'Yes, allow "git push *" for this session',
+      editedProposal: [edited],
+    });
+    expect(built.options[1]?.label).not.toBe(
+      'Yes, allow "git push *" for this session',
+    );
+    expect(built.options[1]?.label).toContain("git push origin *");
+    expect(built.sessionGrants).toEqual([edited]);
+    // An edit that matches the proposal is no edit.
+    expect(
+      prompt({ proposal: [GRANT], editedProposal: [GRANT] }).sessionGrants,
+    ).toBeUndefined();
+  });
 });
 
 describe("readResponderAnswer", () => {
@@ -209,6 +258,46 @@ describe("readResponderAnswer", () => {
     ["a non-string reason", { optionId: "denyWithReason", reason: 7 }],
   ])("rejects %s", (_label, answer) => {
     expect(readResponderAnswer(prompt(), answer).valid).toBe(false);
+  });
+
+  it("rejects an approval on a deny-only prompt", () => {
+    const denyOnly = prompt({ restriction: "deny-only" });
+    expect(readResponderAnswer(denyOnly, { optionId: "approve" }).valid).toBe(
+      false,
+    );
+    expect(
+      readResponderAnswer(denyOnly, { optionId: "approveSession" }).valid,
+    ).toBe(false);
+  });
+
+  it.each([["editPattern"], ["saveRule"]])(
+    "rejects %s, which no responder is offered",
+    (optionId) => {
+      const built = prompt({ proposal: [GRANT], saveScopes: ["project"] });
+      expect(readResponderAnswer(built, { optionId }).valid).toBe(false);
+    },
+  );
+
+  it("grants the edited patterns, not the gate's suggestion", () => {
+    const edited = { surface: "bash", pattern: "git push origin *" };
+    const built = prompt({ proposal: [GRANT], editedProposal: [edited] });
+    expect(readResponderAnswer(built, { optionId: "approveSession" })).toEqual({
+      valid: true,
+      decision: {
+        approved: true,
+        state: "approved_for_session",
+        narrowedGrants: [edited],
+      },
+    });
+  });
+
+  it("reads the edited grants from the prompt as built, not a responder's copy", () => {
+    const edited = { surface: "bash", pattern: "git push origin *" };
+    const built = prompt({ proposal: [GRANT], editedProposal: [edited] });
+    const copy = structuredClone(built) as { sessionGrants?: unknown[] };
+    copy.sessionGrants = [{ surface: "bash", pattern: "*" }];
+    const reading = readResponderAnswer(built, { optionId: "approveSession" });
+    expect(reading.valid && reading.decision.narrowedGrants).toEqual([edited]);
   });
 
   it("keeps a remote reason to one line of plain text, as the local editor does", () => {
