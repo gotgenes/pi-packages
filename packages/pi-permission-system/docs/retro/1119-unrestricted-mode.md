@@ -62,7 +62,8 @@ The pre-completion reviewer returned WARN with two documentation findings, both 
      Under `pi --unrestricted`, `off` followed by `/reload` turns the mode back on.
 - Reviewer residual, outside this package: a third-party extension that calls `sendUserMessage(…, { expandPromptTemplates: true })` from a model-driven tool could dispatch the command.
   Nothing in this repo does.
-- Live check: not run.
+- Live check: not run during TDD; run at `/ship` (operator decision), and it passed.
+  In a throwaway project whose `config.local.json` denies `touch *`, `pi -ne -e <checkout>/src/index.ts --approve -p … --unrestricted` ran `touch marker.txt` and logged `permission_request.unrestricted` with `resolvedAction: "deny"` and `decidedBy: { kind: "unrestricted", setter: "flag", scope: "own" }`; the same run without the flag was blocked by the rule.
 - Both WARNs resolved (operator: fix both) in the commit "say how long unrestricted mode lasts, and that setterOf covers it".
   Two delta reviews confirmed both against the source; they found `/fork`, `/clone`, and `/import` missing from the lifetime sentence, so it now names its commands as examples of any session start.
 
