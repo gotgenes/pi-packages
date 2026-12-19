@@ -46,14 +46,14 @@ export interface GateNotifier {
  * `PermissionGateHandler`, mirroring `ToolCallGatePipeline` for the `input`
  * path.
  *
- * `evaluate` is not `async` because it has no `await` of its own — it returns
- * `runner.run(...)` directly (`@typescript-eslint/require-await` would reject
- * an `async` body with no `await`).
+ * `evaluate` warns only after the runner has blocked a denied skill: the
+ * runner decides whether a check's deny holds, so a warning issued before it
+ * runs could announce a block that never happened.
  */
 export class SkillInputGatePipeline {
   constructor(private readonly inputs: SkillInputGateInputs) {}
 
-  evaluate(
+  async evaluate(
     skillName: string,
     agentName: string | null,
     notifier: GateNotifier,
@@ -64,13 +64,16 @@ export class SkillInputGatePipeline {
       { name: skillName },
       agentName ?? undefined,
     );
-    if (check.state === "deny") {
-      notifier.warn(formatSkillDenyNotice(skillName, agentName));
-    }
-    return runner.run(
+    const outcome = await runner.run(
       describeSkillInputGate(skillName, agentName, check),
       agentName,
     );
+    // A deny that blocked, not any block: a refused ask blocks too, and the
+    // notice says the policy forbids the skill.
+    if (check.state === "deny" && outcome.action === "block") {
+      notifier.warn(formatSkillDenyNotice(skillName, agentName));
+    }
+    return outcome;
   }
 }
 
