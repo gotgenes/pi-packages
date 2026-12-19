@@ -3,8 +3,8 @@ import { EXTENSION_ID } from "#src/config/extension-config";
 import type { TerminalAuthorizer } from "./authorizer";
 import type {
   AutoApproveScopeKind,
-  AutoApproveSetter,
   Decider,
+  RuntimeModeSetter,
 } from "./decider";
 import type { PermissionPromptDecision } from "./permission-dialog";
 import type { PromptPermissionDetails } from "./permission-prompter";
@@ -34,7 +34,7 @@ export interface AutoApproveGrants {
 
 interface ScopeEntry {
   scope: AutoApproveScope;
-  setter: AutoApproveSetter;
+  setter: RuntimeModeSetter;
 }
 
 /** Where the auto-approve indicator is shown: the session's status bar. */
@@ -104,7 +104,7 @@ export class AutoApproval
   }
 
   /** Turn `scope` on, recording `setter` as what did. */
-  enable(scope: AutoApproveScope, setter: AutoApproveSetter): void {
+  enable(scope: AutoApproveScope, setter: RuntimeModeSetter): void {
     this.scopes.set(scopeKey(scope), { scope, setter });
   }
 

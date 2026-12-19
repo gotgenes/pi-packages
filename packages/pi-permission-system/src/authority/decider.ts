@@ -24,8 +24,8 @@ import type {
 /** Which human-facing surface the operator answered on. */
 export type UserDecisionSurface = "dialog" | "select";
 
-/** What turned auto-approve on: the `--auto-approve` launch flag, or the session command. */
-export type AutoApproveSetter = "flag" | "command";
+/** What turned a runtime mode (auto-approve) on: its launch flag, or its session command. */
+export type RuntimeModeSetter = "flag" | "command";
 
 /**
  * Which asks an auto-approve scope covers: this node's own, every forwarded
@@ -60,7 +60,7 @@ export type Decider =
    */
   | {
       kind: "auto_approve";
-      setter: AutoApproveSetter;
+      setter: RuntimeModeSetter;
       scope: AutoApproveScopeKind;
     }
   /** A Pi infrastructure read, allowed by containment rather than by a rule. */
@@ -189,7 +189,7 @@ function narrowUser(candidate: Record<string, unknown>): Decider | undefined {
 function narrowAutoApprove(
   candidate: Record<string, unknown>,
 ): Decider | undefined {
-  const setter = AUTO_APPROVE_SETTERS.find(
+  const setter = RUNTIME_MODE_SETTERS.find(
     (entry) => entry === candidate.setter,
   );
   const scope = AUTO_APPROVE_SCOPE_KINDS.find(
@@ -373,10 +373,10 @@ const SESSION_GRANTED_BY = {
   serving: true,
 } as const satisfies Record<SessionGrantedBy, true>;
 
-const AUTO_APPROVE_SETTERS = [
+const RUNTIME_MODE_SETTERS = [
   "flag",
   "command",
-] as const satisfies readonly AutoApproveSetter[];
+] as const satisfies readonly RuntimeModeSetter[];
 
 const AUTO_APPROVE_SCOPE_KINDS = [
   "own",
