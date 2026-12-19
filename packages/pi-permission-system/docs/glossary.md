@@ -145,7 +145,7 @@ Each is its own [scope](#scope), read right after its `config.json`; it is the o
 
 ### Channel
 
-Any path by which something that changes a check's outcome reaches the package: a scope's file, agent frontmatter, the session layer, a runtime knob such as `debugLog`, or a launch flag such as `--auto-approve`.
+Any path by which something that changes a check's outcome reaches the package: a scope's file, agent frontmatter, the session layer, a runtime knob such as `debugLog`, or a launch flag such as `--auto-approve` or `--unrestricted`.
 Which channels are admissible, and at what precedence, is decided in [ADR 0016](decisions/0016-policy-channels.md).
 The authority model's "three channels" for reaching live authority use the word in that narrower sense.
 
@@ -188,6 +188,15 @@ It is a terminal reached after the chain, so links see every ask, and its decisi
 It is set in memory, never in a file: by the `--auto-approve` launch flag or the `/permission-system:auto-approve` command, scoped to this session's own asks, forwarded asks, or one requesting agent.
 It replaced yolo, the retired `yoloMode` key, which rewrote every `ask` to `allow` before the chain.
 See [Auto-approve is a terminal](architecture/architecture.md#auto-approve-is-a-terminal).
+
+### Unrestricted
+
+A per-node mode in which every [check](#check) that resolves to `deny` or `ask` is allowed, denies included, while the package keeps checking, logging, and attributing each one.
+It is an override at the [gate](#gate), after the check and before escalation: neither a [layer](#layer) nor a rewrite of the [composed policy](#composed-policy), which service queries keep reporting.
+A check that already allows keeps its own decider; an overridden one is recorded as `decidedBy: { kind: "unrestricted", setter, scope }` with resolution `unrestricted`, and its review entry keeps the [resolved action](#resolved-action) it overrode.
+It is set in memory, never in a file: by the `--unrestricted` launch flag (both scopes) or the `/permission-system:unrestricted` command, scoped to this node's own tool calls (`own`), those of every in-process descendant (`spawned`), or both.
+An out-of-process subagent stays restricted.
+See [Unrestricted overrides at the gate](architecture/architecture.md#unrestricted-overrides-at-the-gate).
 
 ### Fail-closed floor
 
@@ -441,14 +450,11 @@ An entry above uses the word as it is used today until its question is answered.
    This glossary uses the word only in [policy source](#policy-source).
 6. **Ruleset.**
    Whether it stays as the plain word for an ordered list of rules at any level (the code's `Ruleset`), or retires in favor of [composed policy](#composed-policy).
-7. **Unrestricted.**
-   Whether the planned final allow-all rule ([#1119]) is a fifth [layer](#layer) or a rewrite, decided when it is built.
-8. **Access.**
+7. **Access.**
    A name for the thing an [access intent](#access-intent) describes, apart from the description; declined for now as awkward.
-9. **Inline shell payloads.**
+8. **Inline shell payloads.**
    A `bash -c '…'` or `eval` payload is not enumerated into [command units](#command-unit), so the commands inside it have no unit to be checked as; [#481] floored such a wrapper to `ask` instead, and no open issue tracks enumerating it.
-10. **Effective policy.**
-    Undefined: the [composed policy](#composed-policy) names the whole, rewrites included.
+9. **Effective policy.**
+   Undefined: the [composed policy](#composed-policy) names the whole, rewrites included.
 
 [#481]: https://github.com/gotgenes/pi-packages/issues/481
-[#1119]: https://github.com/gotgenes/pi-packages/issues/1119

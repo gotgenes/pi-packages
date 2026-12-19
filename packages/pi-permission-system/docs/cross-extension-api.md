@@ -381,7 +381,7 @@ All three broadcasts are best-effort: a throwing listener cannot block permissio
 The permission system emits `permissions:ui_prompt` immediately before it invokes the active user-facing permission UI.
 This event is for integrations such as notification extensions that should alert only when the user needs to respond to a permission prompt.
 It is not a generic "permission request entered waiting state" event, and it does not imply the prompt will be approved.
-Policy decisions that resolve without an active UI prompt, such as `policy_allow`, `policy_deny`, `session_approved`, `infrastructure_auto_allowed`, or `auto_approved`, do not emit this event.
+Policy decisions that resolve without an active UI prompt, such as `policy_allow`, `policy_deny`, `session_approved`, `infrastructure_auto_allowed`, `auto_approved`, or `unrestricted`, do not emit this event.
 Non-UI child sessions also do not emit this event when they create a forwarded permission request; the parent UI session emits it immediately before showing the forwarded permission dialog.
 A forwarded request the parent's own recorded policy decides (a matching `allow` or `deny`) is answered without a prompt and emits no event; the event fires only when the parent is actually about to ask the human.
 The matching terminal `permissions:decision` is emitted in the parent session too, so a consumer that reacts to this event has a signal on the same bus telling it the prompt is over.
@@ -497,19 +497,19 @@ pi.events.on("permissions:decision", (raw) => {
 
 ### Payload Fields
 
-| Field            | Type                                        | Description                                                                                                                                       |
-| ---------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requestId`      | `string`                                    | Id of the permission request this decision resolves                                                                                               |
-| `surface`        | `string`                                    | Permission surface (`"bash"`, `"read"`, `"mcp"`, `"skill"`, `"external_directory"`, etc.)                                                         |
-| `value`          | `string`                                    | Value evaluated (command, tool name, skill name, path)                                                                                            |
-| `result`         | `"allow" \| "deny"`                         | Final outcome                                                                                                                                     |
-| `resolution`     | `string`                                    | How the outcome was reached (see table below)                                                                                                     |
-| `origin`         | `RuleOrigin \| null`                        | [Rule origin](#rule-origin) of the winning rule; `null` when no rule of this session produced the decision (a gate error, a served forwarded ask) |
-| `agentName`      | `string \| null`                            | Active agent name when known                                                                                                                      |
-| `matchedPattern` | `string \| null`                            | Pattern from the winning rule                                                                                                                     |
-| `ruleFloor`      | `"fail-closed" \| null`                     | `"fail-closed"` when the fail-closed floor rewrote the winning rule's `allow` to `ask`                                                            |
-| `setter`         | `"flag" \| "command" \| null`               | What turned on the runtime mode that decided: the `--auto-approve` launch flag or the session command; `null` when no runtime mode decided        |
-| `forwarding`     | `ForwardedPromptContext \| null` (optional) | Requesting subagent, on a decision made while serving a forwarded request; absent on a local decision                                             |
+| Field            | Type                                        | Description                                                                                                                                              |
+| ---------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestId`      | `string`                                    | Id of the permission request this decision resolves                                                                                                      |
+| `surface`        | `string`                                    | Permission surface (`"bash"`, `"read"`, `"mcp"`, `"skill"`, `"external_directory"`, etc.)                                                                |
+| `value`          | `string`                                    | Value evaluated (command, tool name, skill name, path)                                                                                                   |
+| `result`         | `"allow" \| "deny"`                         | Final outcome                                                                                                                                            |
+| `resolution`     | `string`                                    | How the outcome was reached (see table below)                                                                                                            |
+| `origin`         | `RuleOrigin \| null`                        | [Rule origin](#rule-origin) of the winning rule; `null` when no rule of this session produced the decision (a gate error, a served forwarded ask)        |
+| `agentName`      | `string \| null`                            | Active agent name when known                                                                                                                             |
+| `matchedPattern` | `string \| null`                            | Pattern from the winning rule                                                                                                                            |
+| `ruleFloor`      | `"fail-closed" \| null`                     | `"fail-closed"` when the fail-closed floor rewrote the winning rule's `allow` to `ask`                                                                   |
+| `setter`         | `"flag" \| "command" \| null`               | What turned on the runtime mode that decided (auto-approve or unrestricted): its launch flag or its session command; `null` when no runtime mode decided |
+| `forwarding`     | `ForwardedPromptContext \| null` (optional) | Requesting subagent, on a decision made while serving a forwarded request; absent on a local decision                                                    |
 
 ### Rule origin
 
@@ -531,21 +531,22 @@ A rule the fail-closed floor rewrote keeps its origin; the floor is reported bes
 
 ### Resolution Values
 
-| Value                         | Meaning                                                                                                                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `policy_allow`                | Config rule said allow — no prompt shown                                                                                                                                         |
-| `policy_deny`                 | Config rule said deny — blocked immediately                                                                                                                                      |
-| `session_approved`            | Covered by a session-level approval from earlier in the same session                                                                                                             |
-| `infrastructure_auto_allowed` | Read of a Pi infrastructure path — auto-allowed                                                                                                                                  |
-| `user_approved`               | User approved once via dialog                                                                                                                                                    |
-| `user_approved_for_session`   | User approved for the rest of the session                                                                                                                                        |
-| `user_denied`                 | User denied via dialog                                                                                                                                                           |
-| `authorizer_allowed`          | A registered `authorizerChain` link granted the ask — no human asked                                                                                                             |
-| `authorizer_denied`           | A registered `authorizerChain` link refused the ask — no human asked                                                                                                             |
-| `auto_approved`               | This session's auto-approve allowed an ask every `authorizerChain` link deferred — no human asked; `origin` is the asking rule's, and `setter` names what turned auto-approve on |
-| `confirmation_unavailable`    | State was `ask` but no UI was available — blocked                                                                                                                                |
-| `prompt_unanswered`           | A prompt was shown and nobody answered within `promptTimeoutMs` — denied                                                                                                         |
-| `gate_error`                  | The gate threw, or an escalation failed — blocked, fail-closed                                                                                                                   |
+| Value                         | Meaning                                                                                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policy_allow`                | Config rule said allow — no prompt shown                                                                                                                                                                              |
+| `policy_deny`                 | Config rule said deny — blocked immediately                                                                                                                                                                           |
+| `session_approved`            | Covered by a session-level approval from earlier in the same session                                                                                                                                                  |
+| `infrastructure_auto_allowed` | Read of a Pi infrastructure path — auto-allowed                                                                                                                                                                       |
+| `user_approved`               | User approved once via dialog                                                                                                                                                                                         |
+| `user_approved_for_session`   | User approved for the rest of the session                                                                                                                                                                             |
+| `user_denied`                 | User denied via dialog                                                                                                                                                                                                |
+| `authorizer_allowed`          | A registered `authorizerChain` link granted the ask — no human asked                                                                                                                                                  |
+| `authorizer_denied`           | A registered `authorizerChain` link refused the ask — no human asked                                                                                                                                                  |
+| `auto_approved`               | This session's auto-approve allowed an ask every `authorizerChain` link deferred — no human asked; `origin` is the asking rule's, and `setter` names what turned auto-approve on                                      |
+| `unrestricted`                | Unrestricted mode allowed a check that resolved `deny` or `ask`, before any escalation — no rule held, no link ran, no human asked; `origin` is the overridden rule's, and `setter` names what turned unrestricted on |
+| `confirmation_unavailable`    | State was `ask` but no UI was available — blocked                                                                                                                                                                     |
+| `prompt_unanswered`           | A prompt was shown and nobody answered within `promptTimeoutMs` — denied                                                                                                                                              |
+| `gate_error`                  | The gate threw, or an escalation failed — blocked, fail-closed                                                                                                                                                        |
 
 ### Recipe: bridging a prompt to an external notifier
 

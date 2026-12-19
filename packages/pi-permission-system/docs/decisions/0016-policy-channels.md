@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-16
-amended: 2026-12-02
+amended: 2026-12-19
 ---
 
 # 0016 — Which channels permission policy may enter through
@@ -15,6 +15,7 @@ It was settled interactively in [#799], in the pattern of ADR 0007, 0011, and 00
 The decisions are implemented by downstream issues (§ Disposition map); nothing changes in code with this record.
 Amended 2026-11-28 under §3: the install-directory legacy file is no longer detected, and two lost knobs can loosen a gate ([#1126]).
 Amended 2026-12-02 under §1: K5's published `origin` string is replaced by a structured rule origin rather than kept beside an additive field ([#1165]).
+Amended 2026-12-19 under §6: unrestricted is an override at the gate runner rather than a final rule after the session layer, and the out-of-process clause is deferred ([#1119]).
 
 ## Context
 
@@ -234,6 +235,18 @@ A separate, named mode that allows everything, denies included, while the packag
 - It is documented as meant for use inside an isolation boundary (ADR 0013 §8).
 - The zero-mechanism alternative is documented too: launching Pi without this extension (`pi -ne -e <each other extension>`).
 
+#### Amendment (2026-12-19, [#1119]): an override at the gate, not a final rule
+
+The first bullet's mechanism no longer works: since [#1120], the manager keeps a composed `deny` final before any session rule is read, so a rule appended after the session layer never overrides a deny.
+Unrestricted is instead an override in the gate runner, the one site every gate's check passes through: a check that resolves `deny` or `ask` is allowed there, after the check and before escalation, and decided by `{ kind: "unrestricted", setter, scope }`.
+The synthesized asks need no separate grant, since each arrives in the check's state.
+A check that already allows keeps its own decider, so the record names unrestricted only where it changed the outcome, and the review entry keeps the action the check resolved to and the asking rule's origin.
+It is neither a policy layer nor a rewrite of the composed ruleset: the service's queries keep reporting the composed policy, and a forwarded ask is answered by the serving node exactly as before.
+
+The out-of-process clause is deferred, with no adopter: `@gotgenes/pi-subagents` runs its children in-process, and no listed subprocess implementation sets the parent-session variable the clause would build on.
+It is tracked as [#1197]; until it lands, an out-of-process child stays restricted.
+The in-process registry entry, the setters, the scopes, and the loudness stand as decided above.
+
 ### 7. The session layer meets config
 
 - **A config `deny` outranks the session layer.**
@@ -402,4 +415,5 @@ Further implementation issues with no dependant: unrestricted (§6, [#1119]), se
 [#1125]: https://github.com/gotgenes/pi-packages/issues/1125
 [#1126]: https://github.com/gotgenes/pi-packages/issues/1126
 [#1165]: https://github.com/gotgenes/pi-packages/issues/1165
+[#1197]: https://github.com/gotgenes/pi-packages/issues/1197
 [#1127]: https://github.com/gotgenes/pi-packages/issues/1127

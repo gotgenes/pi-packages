@@ -530,6 +530,50 @@ A served ask appears in the serving session's log as `forwarded_permission.promp
 Auto-approve replaced `yoloMode`, which rewrote every `ask` to `allow` before the links ran, so no link ever saw an ask under it, and which the modal saved to the global file, where it reached every running session.
 A config that still sets `yoloMode` is warned that it is no longer read.
 
+### Unrestricted
+
+Unrestricted mode allows every tool call and `/skill:` invocation, denies included, while the extension keeps checking, logging, and attributing each one.
+Every check that resolves to `deny` or `ask` is allowed instead of blocked or prompted: a config `deny`, a `deny` on the command a wrapper runs (`sudo rm x` under `"rm *": "deny"`), the wrapper floor, and the unparseable-command floors alike.
+No prompt is shown and no [authorizer link](#authorizer-chain--case-by-case-decision-links) runs.
+It is set in memory, and never read from or written to a file.
+
+Use it only inside an isolation boundary, such as a container or a VM you can throw away.
+The zero-mechanism alternative is to launch Pi without this extension (`pi -ne -e <each other extension>`), which also turns off the review log.
+
+Two things turn it on:
+
+- the `--unrestricted` launch flag, which covers this session and every in-process subagent it spawns;
+- the `/permission-system:unrestricted` command.
+
+The flag has the same positional caveat as `--auto-approve`: write it after the prompt (`pi "fix the bug" --unrestricted`) or before another option (`pi --unrestricted -p "fix the bug"`).
+
+The command takes a scope:
+
+| Command                                                    | Effect                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------- |
+| `/permission-system:unrestricted on`                       | this session's tool calls and every in-process subagent's |
+| `/permission-system:unrestricted on own`                   | only this session's own tool calls                        |
+| `/permission-system:unrestricted on spawned`               | only the tool calls of in-process subagents               |
+| `/permission-system:unrestricted off [own\|spawned\|both]` | turn one scope off, or every scope (the flag's too)       |
+| `/permission-system:unrestricted status`                   | say which scopes are on and what set each                 |
+
+A bare `/permission-system:unrestricted` reports the status and changes nothing.
+Turning it on warns that config denies no longer hold.
+The status bar shows `unrestricted` while any scope is on, beside `auto-approve` when both are.
+An in-process subagent follows its parent's `spawned` scope live, so turning it off in the parent restricts a running subagent at its next tool call.
+A subagent in its own process stays restricted.
+While the mode covers a session, tools and skills hidden by a full deny are offered again at the next prompt; a tool call made before then is allowed whether or not the model knew of the tool.
+
+What it does not change:
+
+- A gate that fails still blocks (`gate_error`), and so does a call to a tool that is not registered.
+- A subagent's forwarded ask, when the subagent is not covered (an `own`-only parent, or a subagent in its own process), is answered by the serving session as before.
+- Service queries (`getPermissionsService(sessionId).checkPermission(…)`) report the configured policy: unrestricted is not policy.
+- No session approval is recorded, so turning the mode off asks again.
+
+The review log records each overridden check as `permission_request.unrestricted`, with `resolvedAction` (`deny` or `ask`, what the check resolved to), the asking rule's `origin`, and `decidedBy: { "kind": "unrestricted", "setter": "flag" | "command", "scope": "own" | "spawned" }`; the `permissions:decision` event reports `result: "allow"`, `resolution: "unrestricted"`, and the same `setter`.
+A check that already allows is recorded by the rule or session approval that allowed it, so `unrestricted` marks exactly what ran only because of the mode.
+
 ---
 
 ## Policy Reference

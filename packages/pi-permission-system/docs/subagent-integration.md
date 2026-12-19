@@ -159,6 +159,9 @@ This keeps `ask` policies usable even when the original permission check happens
 
 For in-process child sessions, detection and forwarding use the event-driven registration described above.
 
+The same registration carries a parent's [unrestricted mode](configuration.md#unrestricted) to its children: a child walks its parent links to the nearest ancestor whose `spawned` scope is on and is allowed there, live, without forwarding anything.
+An out-of-process child stays restricted: an implementation owes nothing for it, and the clause that would carry the mode across a process boundary is deferred until an implementation would use it ([#1197]).
+
 ### When nobody answers
 
 A forwarded request is only useful if some session is draining the inbox it was written into.
@@ -313,3 +316,4 @@ In this example the subagent extension restricts visibility to `bash` and `read`
 [ADR 0007]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0007-model-judge-authorizer-chain-adr.md
 [ADR 0012]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0012-cross-node-extension-contract.md
 [ADR-0002]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-subagents/docs/decisions/0002-extensions-on-a-minimal-core.md
+[#1197]: https://github.com/gotgenes/pi-packages/issues/1197
