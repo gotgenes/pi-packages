@@ -4,6 +4,7 @@ import {
   type Skill,
 } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it, vi } from "vitest";
+import type { UnrestrictedCoverage } from "#src/authority/unrestricted-mode";
 import type { ToolRegistry } from "#src/exposure/tool-registry";
 import {
   AgentPrepHandler,
@@ -72,12 +73,28 @@ function skillEvent(skills: Skill[]) {
   });
 }
 
+/** Deny the one skill named `deniedName`; every other check allows. */
+function denySkill(
+  permissionManager: ReturnType<typeof makeSetup>["permissionManager"],
+  deniedName: string,
+): void {
+  vi.mocked(permissionManager.check).mockImplementation((intent) =>
+    intent.surface === "skill" &&
+    intent.kind === "tool" &&
+    (intent.input as { name?: string }).name === deniedName
+      ? makeCheckResult({ state: "deny" })
+      : makeCheckResult(),
+  );
+}
+
 function makeSetup(opts?: {
   toolFullyDenied?: boolean;
   toolRegistry?: Partial<ToolRegistry>;
   registry?: ToolRegistry;
   /** Whether the node answers as a subagent child; a root by default. */
   isSubagentChild?: boolean;
+  /** Whether unrestricted mode covers the node; off by default. */
+  unrestricted?: UnrestrictedCoverage;
 }) {
   const {
     session,
@@ -118,6 +135,7 @@ function makeSetup(opts?: {
     logger,
     detector,
     policyIssues,
+    opts?.unrestricted ?? { covers: () => false },
   );
   return {
     handler,
@@ -266,19 +284,6 @@ describe("AgentPrepHandler.handle", () => {
   });
 
   describe("the skill catalogue", () => {
-    function denySkill(
-      permissionManager: ReturnType<typeof makeSetup>["permissionManager"],
-      deniedName: string,
-    ): void {
-      vi.mocked(permissionManager.check).mockImplementation((intent) =>
-        intent.surface === "skill" &&
-        intent.kind === "tool" &&
-        (intent.input as { name?: string }).name === deniedName
-          ? makeCheckResult({ state: "deny" })
-          : makeCheckResult(),
-      );
-    }
-
     it("drops a denied skill from the prompt options on every turn, not just the first", async () => {
       const { handler, permissionManager } = makeSetup();
       denySkill(permissionManager, "secret");
@@ -572,6 +577,62 @@ describe("AgentPrepHandler.handle", () => {
 
         expect(event.systemPromptOptions.sections).toEqual({});
       });
+    });
+  });
+
+  describe("while unrestricted mode covers the node", () => {
+    it("keeps a fully denied tool active", async () => {
+      const registry = makeStatefulToolRegistry({ active: ["read", "ls"] });
+      const { handler } = makeSetup({
+        registry,
+        toolFullyDenied: true,
+        unrestricted: { covers: () => true },
+      });
+
+      await handler.handle(makeEvent(), makeCtx());
+
+      expect(registry.getActive()).toEqual(["read", "ls"]);
+    });
+
+    it("keeps a denied skill in the catalogue", async () => {
+      const { handler, permissionManager } = makeSetup({
+        unrestricted: { covers: () => true },
+      });
+      denySkill(permissionManager, "secret");
+      const event = skillEvent([makeSkill("secret"), makeSkill("open")]);
+
+      await handler.handle(event, makeCtx());
+
+      expect(event.systemPromptOptions.skills.map((s) => s.name)).toEqual([
+        "secret",
+        "open",
+      ]);
+    });
+
+    it("hides the tool and the skill again at the next prompt once the mode is off", async () => {
+      let covered = true;
+      const registry = makeStatefulToolRegistry({ active: ["read", "ls"] });
+      const { handler, permissionManager } = makeSetup({
+        registry,
+        unrestricted: { covers: () => covered },
+      });
+      vi.mocked(permissionManager.isToolFullyDenied).mockImplementation(
+        (toolName: string) => toolName === "ls",
+      );
+      denySkill(permissionManager, "secret");
+      const skills = [makeSkill("secret"), makeSkill("open")];
+
+      await handler.handle(skillEvent(skills), makeCtx());
+      expect(registry.getActive()).toEqual(["read", "ls"]);
+
+      covered = false;
+      const event = skillEvent(skills);
+      await handler.handle(event, makeCtx());
+
+      expect(registry.getActive()).toEqual(["read"]);
+      expect(event.systemPromptOptions.skills.map((s) => s.name)).toEqual([
+        "open",
+      ]);
     });
   });
 

@@ -4,6 +4,7 @@ import type {
   NormalizedBuildSystemPromptOptions,
 } from "@earendil-works/pi-coding-agent";
 import type { SubagentDetector } from "#src/authority/subagent-detection";
+import type { UnrestrictedCoverage } from "#src/authority/unrestricted-mode";
 import type { PolicyIssueReporting } from "#src/config/policy-issue-reporter";
 import {
   visibleSkillPromptEntries,
@@ -83,9 +84,12 @@ export function shouldExposeTool(
  *   prompt names; driven here rather than in turn prep because the
  *   `<active_agent>` tag, the only name a pi-subagents child has, is read here
  *   (#953)
+ * - `unrestricted` — whether unrestricted mode covers this node, in which case
+ *   nothing is withheld for being denied: the gates allow every call
  *
  * The active set is recomputed from the session's pre-filter tool surface
- * every turn, so relaxing a rule restores the tool it had withheld (#873).
+ * every turn, so relaxing a rule restores the tool it had withheld (#873), and
+ * turning unrestricted mode off withholds it again at the next prompt.
  */
 export class AgentPrepHandler {
   constructor(
@@ -96,6 +100,7 @@ export class AgentPrepHandler {
     private readonly logger: DebugLogger,
     private readonly detector: SubagentDetector,
     private readonly policyIssues: PolicyIssueReporting,
+    private readonly unrestricted: UnrestrictedCoverage,
   ) {}
 
   // eslint-disable-next-line @typescript-eslint/require-await
@@ -114,10 +119,13 @@ export class AgentPrepHandler {
     // Policy is re-read by mtime, so this turn may compose a clamp the file
     // just caused; say so for the agent this turn runs as.
     this.policyIssues.report(agentName ?? undefined);
+    // Read once per prompt, so the tools and the skills agree.
+    const unrestricted = this.unrestricted.covers();
     const registered = readRegisteredTools(this.toolRegistry.getAll());
     const surface = this.session.resolveExposedTools(
       this.observeToolSurface(registered),
       (toolName) =>
+        unrestricted ||
         shouldExposeTool(toolName, agentName, (t, a) =>
           this.resolver.isToolFullyDenied(t, a),
         ),
@@ -161,11 +169,13 @@ export class AgentPrepHandler {
     // Denials are judged on the list Pi renders `<skills>` from, not on the
     // rendered prompt: that prompt predates this turn's tool changes, and on
     // the turn `read`/`bash` return from a full denial it lists no catalogue.
-    options.skills = withoutDeniedSkills(
-      options.skills,
-      this.resolver,
-      agentName,
-    );
+    if (!unrestricted) {
+      options.skills = withoutDeniedSkills(
+        options.skills,
+        this.resolver,
+        agentName,
+      );
+    }
     return {};
   }
 

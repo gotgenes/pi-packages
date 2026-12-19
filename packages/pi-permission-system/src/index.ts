@@ -394,6 +394,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     logger,
     subagentDetection,
     policyIssueReporter,
+    unrestrictedMode,
   );
 
   const gateRunner = new GateRunner(
