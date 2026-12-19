@@ -39,6 +39,10 @@ import { subscribeSubagentLifecycle } from "#src/authority/subagent-lifecycle-ev
 import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
 import { registerUnrestrictedCommand } from "#src/authority/unrestricted-command";
 import { UnrestrictedMode } from "#src/authority/unrestricted-mode";
+import {
+  getUnrestrictedSessionRegistry,
+  type SpawnedCoverage,
+} from "#src/authority/unrestricted-registry";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import { ConfigIssueReporter } from "#src/config/config-issue-reporter";
 import { registerPermissionSystemCommand } from "#src/config/config-modal";
@@ -186,11 +190,6 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       "Allow every tool call, denies included, in this session and its in-process subagents; every call is still logged",
   });
 
-  // This node's unrestricted scopes, in memory only, like auto-approve's.
-  const unrestrictedMode = new UnrestrictedMode(
-    () => pi.getFlag(UNRESTRICTED_FLAG) === true,
-  );
-
   // The filesystem half of the serving announcement. `servingRegistry` reaches
   // an in-process child through `globalThis`; a child in its own process shares
   // nothing but this directory, so the served session publishes a heartbeat
@@ -317,7 +316,6 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     approval: autoApproval,
     role: authorizerSelection,
   });
-  registerUnrestrictedCommand(pi, { mode: unrestrictedMode });
 
   // Explicitly annotated to break a type-inference cycle: the selection's
   // `getPermissionQuery` thunk closes over this service, and the service's
@@ -366,6 +364,23 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     pi.events,
     [unsubSubagentLifecycle],
   );
+
+  // This node's unrestricted scopes, in memory only, like auto-approve's. It
+  // publishes itself in the process-global registry for its in-process
+  // descendants, and reads its own ancestors' entries for a `spawned` scope
+  // that covers it; the entry is the one mode fact that crosses a node
+  // boundary (ADR 0016 §6).
+  const unrestrictedRegistry = getUnrestrictedSessionRegistry();
+  const unrestrictedMode = new UnrestrictedMode(
+    () => pi.getFlag(UNRESTRICTED_FLAG) === true,
+    unrestrictedRegistry,
+    new AncestorNodes<SpawnedCoverage>(
+      serviceLifecycle,
+      subagentRegistry,
+      (sessionId) => unrestrictedRegistry.get(sessionId),
+    ),
+  );
+  registerUnrestrictedCommand(pi, { mode: unrestrictedMode });
 
   const toolRegistry = {
     getAll: () => pi.getAllTools(),

@@ -1,9 +1,17 @@
 import { EXTENSION_ID } from "#src/config/extension-config";
+import {
+  readSessionId,
+  type SessionIdentityContext,
+} from "#src/session/session-identity";
 import type {
   Decider,
   RuntimeModeSetter,
   UnrestrictedScopeKind,
 } from "./decider";
+import type {
+  SpawnedCoverage,
+  UnrestrictedPublication,
+} from "./unrestricted-registry";
 
 /** The decider an unrestricted scope stamps on the call it allows. */
 export type UnrestrictedGrant = Extract<Decider, { kind: "unrestricted" }>;
@@ -29,14 +37,27 @@ export interface UnrestrictedStatusSink {
   ui: { setStatus(key: string, text: string | undefined): void };
 }
 
+/** What a session start hands the mode: its status bar and its session id. */
+export type UnrestrictedSessionContext = UnrestrictedStatusSink &
+  SessionIdentityContext;
+
 /**
- * The session-lifecycle half of unrestricted mode: read the launch flag and
- * show the indicator when a session starts, and take it down when it ends.
+ * The session-lifecycle half of unrestricted mode: read the launch flag,
+ * publish the mode for in-process descendants, and show the indicator when a
+ * session starts; withdraw and take the indicator down when it ends.
  */
 export interface UnrestrictedLifecycle {
-  start(ctx: UnrestrictedStatusSink): void;
+  start(ctx: UnrestrictedSessionContext): void;
   /** `ctx` is `null` when the session ends with no runtime context. */
   end(ctx: UnrestrictedStatusSink | null): void;
+}
+
+/**
+ * This node's in-process ancestors, nearest first; `AncestorNodes` over the
+ * unrestricted registry satisfies it.
+ */
+export interface SpawnedAncestors {
+  findFirst<T>(pick: (entry: SpawnedCoverage) => T | undefined): T | undefined;
 }
 
 /** The status-bar text shown while any unrestricted scope is on. */
@@ -60,31 +81,55 @@ const SCOPE_ORDER: readonly UnrestrictedScopeKind[] = ["own", "spawned"];
  * from or written to a file.
  */
 export class UnrestrictedMode
-  implements UnrestrictedGrants, UnrestrictedCoverage, UnrestrictedLifecycle
+  implements
+    UnrestrictedGrants,
+    UnrestrictedCoverage,
+    UnrestrictedLifecycle,
+    SpawnedCoverage
 {
   private readonly scopes = new Map<UnrestrictedScopeKind, RuntimeModeSetter>();
+  /** The session id this mode is published under, while it is. */
+  private publishedAs: string | null = null;
 
   /**
    * @param readLaunchFlag Whether the process was launched with
    *   `--unrestricted`. A reader rather than a value: Pi fills a flag's value
    *   only after the extension factory has run.
+   * @param publication Where this node announces its mode to in-process
+   *   descendants.
+   * @param ancestors This node's in-process ancestors, read for a `spawned`
+   *   scope that covers it.
    */
-  constructor(private readonly readLaunchFlag: () => boolean) {}
+  constructor(
+    private readonly readLaunchFlag: () => boolean,
+    private readonly publication: UnrestrictedPublication,
+    private readonly ancestors: SpawnedAncestors,
+  ) {}
 
   /**
    * Turn both scopes on when the process was launched with `--unrestricted`,
-   * then show the indicator.
+   * publish this mode under the session id, then show the indicator.
    */
-  start(ctx: UnrestrictedStatusSink): void {
+  start(ctx: UnrestrictedSessionContext): void {
     if (this.readLaunchFlag()) {
       this.enable("own", "flag");
       this.enable("spawned", "flag");
     }
+    this.withdraw();
+    const sessionId = readSessionId(ctx);
+    if (sessionId !== null) {
+      this.publication.publish(sessionId, this);
+      this.publishedAs = sessionId;
+    }
     this.syncStatus(ctx);
   }
 
-  /** Take the indicator down, when the session ends with a context. */
+  /**
+   * Withdraw this mode's publication whether or not a context remains, and
+   * take the indicator down when one does.
+   */
   end(ctx: UnrestrictedStatusSink | null): void {
+    this.withdraw();
     ctx?.ui.setStatus(STATUS_KEY, undefined);
   }
 
@@ -124,21 +169,42 @@ export class UnrestrictedMode
     return on.length === 0 ? "off" : on.join(", ");
   }
 
+  /** What turned this node's `spawned` scope on, for a descendant to read. */
+  spawnedSetter(): RuntimeModeSetter | null {
+    return this.scopes.get("spawned") ?? null;
+  }
+
   /**
    * The grant for this node's tool calls, or `null` when the mode does not
-   * cover them. Read live, so a toggle applies to the next check.
+   * cover them: this node's own scope first, then the nearest in-process
+   * ancestor whose `spawned` scope is on. Read live, in this node and in each
+   * ancestor, so a toggle applies to the next check.
    *
-   * `spawned` covers descendants only: this node's own calls are not spawned.
+   * This node's own `spawned` scope covers descendants only: its own calls are
+   * not spawned.
    */
   grantFor(): UnrestrictedGrant | null {
     const own = this.scopes.get("own");
-    return own === undefined
+    if (own !== undefined) {
+      return { kind: "unrestricted", setter: own, scope: "own" };
+    }
+    const inherited = this.ancestors.findFirst(
+      (entry) => entry.spawnedSetter() ?? undefined,
+    );
+    return inherited === undefined
       ? null
-      : { kind: "unrestricted", setter: own, scope: "own" };
+      : { kind: "unrestricted", setter: inherited, scope: "spawned" };
   }
 
   /** Whether the mode covers this node's tool calls. */
   covers(): boolean {
     return this.grantFor() !== null;
+  }
+
+  private withdraw(): void {
+    if (this.publishedAs !== null) {
+      this.publication.withdraw(this.publishedAs, this);
+      this.publishedAs = null;
+    }
   }
 }

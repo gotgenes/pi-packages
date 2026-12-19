@@ -70,6 +70,9 @@ const SERVING_REGISTRY_KEY = Symbol.for(
 const SESSION_SERVICES_KEY = Symbol.for(
   "@gotgenes/pi-permission-system:session-services",
 );
+const UNRESTRICTED_REGISTRY_KEY = Symbol.for(
+  "@gotgenes/pi-permission-system:unrestricted-registry",
+);
 
 /** The six events the factory must register a handler for. */
 const EXPECTED_HANDLERS = [
@@ -105,6 +108,8 @@ afterEach(() => {
   delete store[SERVING_REGISTRY_KEY];
   // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Symbol-keyed global property
   delete store[SESSION_SERVICES_KEY];
+  // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Symbol-keyed global property
+  delete store[UNRESTRICTED_REGISTRY_KEY];
   vi.unstubAllEnvs();
   rmSync(agentDir, { recursive: true, force: true });
 });
@@ -3114,6 +3119,100 @@ describe("unrestricted, set by --unrestricted or /permission-system:unrestricted
 
       expect(await fireBash(second, first.ctx, "rm -rf build")).toBe(true);
       rmSync(first.cwd, { recursive: true, force: true });
+    });
+  });
+
+  describe("inherited by in-process subagents", () => {
+    /**
+     * Boot a parent on its own bus, then a child (and optionally a grandchild)
+     * announced on its parent's bus, each on a bus of its own, as in production.
+     */
+    async function bootFamily(
+      parentArgs: string | null,
+      options: { flag?: boolean; grandchild?: boolean } = {},
+    ): Promise<{
+      parent: { pi: ReturnType<typeof makeFakePi>; ctx: unknown };
+      leaf: { pi: ReturnType<typeof makeFakePi>; ctx: unknown };
+      cwd: string;
+    }> {
+      writeGlobalConfig(policy);
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-unrestricted-family-"));
+      const parentBus = createEventBus();
+      const parentPi = bootExtension(
+        makeFakePi({
+          events: parentBus,
+          toolNames: TOOLS,
+          flagValues: options.flag === true ? { unrestricted: true } : {},
+        }),
+      );
+      const { ctx: parentCtx } = makeUiCtx(cwd, []);
+      await fireSessionStart(parentPi, parentCtx);
+      if (parentArgs !== null) {
+        await runCommand(parentPi, parentCtx, parentArgs);
+      }
+
+      const childBus = createEventBus();
+      const childPi = bootExtension(
+        makeFakePi({ events: childBus, toolNames: TOOLS }),
+      );
+      parentBus.emit(SUBAGENT_CHILD_SESSION_CREATED, {
+        sessionId: "child-1",
+        parentSessionId: "ui-session",
+      });
+      const childCtx = makeChildCtx(cwd, "child-1");
+      await fireSessionStart(childPi, childCtx);
+      let leaf = { pi: childPi, ctx: childCtx };
+
+      if (options.grandchild === true) {
+        const grandchildPi = bootExtension(
+          makeFakePi({ events: createEventBus(), toolNames: TOOLS }),
+        );
+        childBus.emit(SUBAGENT_CHILD_SESSION_CREATED, {
+          sessionId: "grandchild-1",
+          parentSessionId: "child-1",
+        });
+        const grandchildCtx = makeChildCtx(cwd, "grandchild-1");
+        await fireSessionStart(grandchildPi, grandchildCtx);
+        leaf = { pi: grandchildPi, ctx: grandchildCtx };
+      }
+      return { parent: { pi: parentPi, ctx: parentCtx }, leaf, cwd };
+    }
+
+    it("runs a child's denied command when the parent covers spawned, naming the spawned scope", async () => {
+      const { leaf, cwd } = await bootFamily(null, { flag: true });
+
+      expect(await fireBash(leaf.pi, leaf.ctx, "rm -rf build")).toBe(false);
+      expect(unrestrictedEntries()[0]?.decidedBy).toEqual({
+        kind: "unrestricted",
+        setter: "flag",
+        scope: "spawned",
+      });
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("leaves a child restricted when the parent covers only its own calls", async () => {
+      const { parent, leaf, cwd } = await bootFamily("on own");
+
+      expect(await fireBash(parent.pi, parent.ctx, "rm -rf build")).toBe(false);
+      expect(await fireBash(leaf.pi, leaf.ctx, "rm -rf build")).toBe(true);
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("restricts a running child at its next call once the parent turns spawned off", async () => {
+      const { parent, leaf, cwd } = await bootFamily("on");
+      expect(await fireBash(leaf.pi, leaf.ctx, "rm -rf build")).toBe(false);
+
+      await runCommand(parent.pi, parent.ctx, "off spawned");
+
+      expect(await fireBash(leaf.pi, leaf.ctx, "rm -rf build")).toBe(true);
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("covers a grandchild through a child that turned nothing on", async () => {
+      const { leaf, cwd } = await bootFamily("on both", { grandchild: true });
+
+      expect(await fireBash(leaf.pi, leaf.ctx, "rm -rf build")).toBe(false);
+      rmSync(cwd, { recursive: true, force: true });
     });
   });
 });

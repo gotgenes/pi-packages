@@ -9,6 +9,15 @@ import { UnrestrictedMode } from "#src/authority/unrestricted-mode";
 
 const STATUS_KEY = "pi-permission-system:unrestricted";
 
+/** A root node's mode: no ancestor, and a publication nobody reads. */
+function makeMode(): UnrestrictedMode {
+  return new UnrestrictedMode(
+    () => false,
+    { publish: () => {}, withdraw: () => {} },
+    { findFirst: () => undefined },
+  );
+}
+
 describe("parseUnrestrictedArgs", () => {
   it.each([
     ["", { kind: "status" }],
@@ -42,7 +51,7 @@ describe("parseUnrestrictedArgs", () => {
 
 describe("handleUnrestrictedCommand", () => {
   function setup() {
-    const mode = new UnrestrictedMode(() => false);
+    const mode = makeMode();
     const ctx = { ui: { notify: vi.fn(), setStatus: vi.fn() } };
     return { mode, ctx };
   }
@@ -127,10 +136,7 @@ describe("registerUnrestrictedCommand", () => {
   it("registers the command in the package's namespace", () => {
     const registerCommand = vi.fn();
 
-    registerUnrestrictedCommand(
-      { registerCommand },
-      { mode: new UnrestrictedMode(() => false) },
-    );
+    registerUnrestrictedCommand({ registerCommand }, { mode: makeMode() });
 
     expect(registerCommand).toHaveBeenCalledWith(
       "permission-system:unrestricted",
