@@ -1329,6 +1329,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A spelling-aware property test that a wrapper never decides its command looser than the bare command; it is the oracle the wrapper group [#926] decides would run first, ahead of [#1186] and [#1187], and shares nothing with the channel cause.
 - [#1194] — filed by [#1127]'s implementation; becomes a new step after [#1127] (operator decision).
   Pi's `parseFrontmatter` reads an agent file whose frontmatter opens with `---` and never closes as having no frontmatter, so it loads no rules and reports nothing; it is the one malformed shape [#1127]'s strictness does not reach, and [#1127] is complete.
+- [#1197] — filed by [#1119]'s planning; deferred to a later phase (operator decision).
+  ADR 0016 §6's provisional out-of-process clause for unrestricted, which no implementation would call yet: `@gotgenes/pi-subagents` spawns in-process, and neither known subprocess implementation sets `PI_SUBAGENT_PARENT_SESSION`.
 
 #### Deferred tidyings swept
 
@@ -2102,3 +2104,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1188]: https://github.com/gotgenes/pi-packages/issues/1188
 [#1194]: https://github.com/gotgenes/pi-packages/issues/1194
 [#1196]: https://github.com/gotgenes/pi-packages/issues/1196
+[#1197]: https://github.com/gotgenes/pi-packages/issues/1197
