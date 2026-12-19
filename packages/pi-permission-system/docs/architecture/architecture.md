@@ -1764,7 +1764,7 @@ Release: independent
 **Cause:** Pi's `parseFrontmatter` reads a file that opens with `---` and has no closing `---` as having no frontmatter, so `parseAgentFrontmatter` returns a valid, empty scope and the agent inherits the lower scopes' allows (ADR 0016 K3).
 
 - **Smell:** Category C (a fail-open read on a channel that can only tighten by being read).
-- **Target:** `src/config/agent-frontmatter.ts` (`parseAgentFrontmatter`, `frontmatterText`); `docs/configuration.md` (Frontmatter Format).
+- **Target:** `src/config/agent-frontmatter.ts` (`parseAgentFrontmatter`, `delimitFrontmatter`); `docs/configuration.md` (Frontmatter Format).
 - **Hard dependency:** [#1127].
 - **Design question the step must settle:** what counts as an opened block: Pi's own `startsWith("---")`, which also floors a body that opens with a Markdown thematic break, or a first line that is exactly `---`.
 - **Outcome:** an agent file whose frontmatter opens and never closes marks the agent scope invalid, floors the composed policy `allow` to `ask`, and is reported as `'<file>': Failed to read config: …`.
