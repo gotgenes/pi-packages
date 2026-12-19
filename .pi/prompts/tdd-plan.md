@@ -214,6 +214,7 @@ Before stopping, persist implementation observations for cross-session continuit
 
    Note deviations from the plan, unexpected edge cases, tests that were harder than expected, and any decisions made during implementation.
    Include the pre-completion reviewer's verdict (PASS / WARN / FAIL) and any WARN findings.
+   State whether the behavior change was tried once for real (a fresh Pi session or the real tool) and how; write `Live check: not run` when it was not, so `/ship` asks.
    If the session was cut short (not all TDD steps completed), note which steps remain.
    ```
 

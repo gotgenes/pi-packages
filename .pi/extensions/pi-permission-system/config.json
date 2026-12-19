@@ -7,6 +7,10 @@
         "action": "deny",
         "reason": "Stay at the repo root and write package paths out in full (`packages/<pkg>/src/…`) for grep, sed, and read. Do not bind the path to a shell variable (`P=packages/<pkg>`): that hides it from the permission gate. For scripts use `pnpm --filter @gotgenes/<pkg> run|exec …` or `pnpm -C packages/<pkg> …`. A package-directory cwd breaks fallow's root-relative zones and mixes up relative paths"
       },
+      "*=packages/*": {
+        "action": "deny",
+        "reason": "Do not bind a package path to a shell variable (`f=packages/…`): it hides the path from the permission gate. Write the path out in full in each command. A search pattern containing `=packages/` also matches; rephrase it"
+      },
       "rg -r*": {
         "action": "deny",
         "reason": "`-r` is `--replace`, not `--recursive`: it rewrites every match and drops the line numbers. `rg` recurses by default, so drop the `-r`. If you do mean a replacement, spell it `--replace` — this rule does not match that"

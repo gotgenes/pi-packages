@@ -81,8 +81,7 @@ An insertion point that reads correctly at the seam can reparent what follows it
 
 ### Tables and blockquotes
 
-- Use compact table style with no cell padding — markdownlint's MD060 enforces consistent column style and is not auto-fixable.
-  Example: `| Header | Header |` / `| --- | --- |` / `| cell | cell |` — spaces inside pipes, no padding variation.
+- Tables use the aligned style `.rumdl.toml` sets for MD060; after adding or widening a row, run `pnpm exec rumdl fmt <file>` to re-pad the columns rather than padding by hand.
 - Separate adjacent blockquotes with an HTML comment (`<!-- -->`) to satisfy markdownlint's MD028.
 
 ### Issue references
