@@ -13,15 +13,22 @@ import {
  * `permission` object is, with the same per-issue messages.
  *
  * The frontmatter is YAML, parsed as pi-subagents parses the same file, so a
- * frontmatter that is not valid YAML is a read failure. Its other keys (name,
- * description, model, …) are not read: only the block is handed to the
- * config schema, so the rest of the document stays free-form.
+ * frontmatter that is not valid YAML is a read failure, and so is one that
+ * opens with `---` and never closes: Pi would read it as no frontmatter, and
+ * its rules as none. Its other keys (name, description, model, …) are not
+ * read: only the block is handed to the config schema, so the rest of the
+ * document stays free-form.
  */
 export function parseAgentFrontmatter(
   markdown: string,
 ): UnifiedConfigLoadResult {
   const block = delimitFrontmatter(markdown);
-  if (block.kind !== "closed") return { config: {}, issues: [] };
+  if (block.kind === "unclosed") {
+    return unreadableConfig(
+      "the frontmatter opened with '---' has no closing '---'",
+    );
+  }
+  if (block.kind === "none") return { config: {}, issues: [] };
   let frontmatter: unknown;
   try {
     ({ frontmatter } = parseFrontmatter(markdown));

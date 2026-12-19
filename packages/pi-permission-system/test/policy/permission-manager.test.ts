@@ -1569,6 +1569,27 @@ permission:
             failClosedNotice("agent"),
           ]);
         });
+
+        it("floors and names the file when its frontmatter never closes", () => {
+          const { manager, agentFile } = managerWithAgent(
+            { bash: { "*": "allow" } },
+            "---\nname: coder\npermission:\n  bash: deny\n\nYou write code.\n",
+          );
+
+          const result = checkTool(
+            manager,
+            "bash",
+            { command: "git status" },
+            "coder",
+          );
+
+          expect(result.state).toBe("ask");
+          expect(result.ruleFloor).toBe("fail-closed");
+          expect(manager.getPolicyIssues("coder")).toEqual([
+            `'${agentFile}': Failed to read config: the frontmatter opened with '---' has no closing '---'`,
+            failClosedNotice("agent"),
+          ]);
+        });
       });
     });
 

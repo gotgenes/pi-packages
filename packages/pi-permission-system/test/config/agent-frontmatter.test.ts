@@ -124,6 +124,64 @@ describe("parseAgentFrontmatter", () => {
     });
   });
 
+  describe("an unclosed frontmatter", () => {
+    // Pi reads a file that opens with `---` and has no later line opening
+    // with `---` as having no frontmatter, so its rules would load as none.
+    const unclosed = {
+      config: {},
+      issues: [
+        "Failed to read config: the frontmatter opened with '---' has no closing '---'",
+      ],
+    };
+
+    it.each([
+      {
+        shape: "a permission block with no closing line",
+        markdown:
+          "---\nname: coder\npermission:\n  bash: deny\n\nYou write code.\n",
+      },
+      {
+        shape: "a body opening with a thematic break",
+        markdown: "---\n\nYou write code.\n",
+      },
+      {
+        shape: "a body opening with a longer thematic break",
+        markdown: "----\n\nYou write code.\n",
+      },
+      {
+        shape: "a first line that only starts with ---",
+        markdown: "--- title\nYou write code.\n",
+      },
+      { shape: "a file that is only the opening line", markdown: "---\n" },
+      {
+        shape: "a file with a byte order mark and CRLF line endings",
+        markdown: "\uFEFF---\r\nname: coder\r\npermission:\r\n  bash: deny\r\n",
+      },
+      {
+        shape: "a file with CR line endings",
+        markdown: "---\rpermission:\r  bash: deny\r",
+      },
+    ])("reports $shape as a read failure", ({ markdown }) => {
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual(unclosed);
+    });
+
+    it("reads a block closed by a line that starts with ---, as Pi does", () => {
+      const markdown = "---\npermission:\n  bash: deny\n----\nbody\n";
+
+      expect(parseAgentFrontmatter(markdown)).toStrictEqual({
+        config: { permission: { bash: "deny" } },
+        issues: [],
+      });
+    });
+
+    it("reads a closed empty block as no rules", () => {
+      expect(parseAgentFrontmatter("---\n---\nbody\n")).toStrictEqual({
+        config: {},
+        issues: [],
+      });
+    });
+  });
+
   describe("a definition with no permission block", () => {
     it("reads a file with no frontmatter as empty", () => {
       expect(parseAgentFrontmatter("# Coder\n\nWrites code.\n")).toStrictEqual({
