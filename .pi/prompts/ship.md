@@ -296,7 +296,7 @@ Print:
 - Worktree/branch teardown confirmation (worktree lane).
 - Anything that was skipped and why.
 - Whether this issue completed the **last** step of a roadmap phase — run the check, never report it unchecked.
-  With `A=packages/<pkg>/docs/architecture/architecture.md`, `grep -nE '^#{3,4} ✅ .*\[#$1\]' "$A"` finds this issue's landed step and `grep -nE '^#{3,4} .*\[#[0-9]+\]' "$A" | grep -v '✅'` lists the open ones.
+  `grep -nE '^#{3,4} ✅ .*\[#$1\]' packages/<pkg>/docs/architecture/architecture.md` finds this issue's landed step and `grep -nE '^#{3,4} .*\[#[0-9]+\]' packages/<pkg>/docs/architecture/architecture.md | grep -v '✅'` lists the open ones.
   A landed step with no open steps means flag it: the phase-close runs via `/finish-phase <PKG>` (after `/retro`), never as a filed issue.
 - The next step: `/retro $1` — the deliberate, interactive final retrospective, run here at the root on `main` (commits straight to `main`).
 
