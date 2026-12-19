@@ -26,5 +26,23 @@ Filed [#1196] for pi-subagents' reading of the same file.
 
 - `packages/pi-permission-system/test/policy/permission-manager.test.ts`: the fail-closed notice is still pasted inline in the `"policy issues"` block and the in-memory fail-closed tests.
 
+## Stage: Implementation — TDD (2026-12-19T18:39:04Z)
+
+### Session summary
+
+Implemented all five plan steps as five commits, plus one docs fix for a reviewer finding: the delimit-once `refactor:`, the `failClosedNotice` hoist, the `fix(pi-permission-system)!:` that fails closed on an unclosed agent frontmatter, user docs, and the roadmap `✅`/`Landed:` marks.
+The package suite went from 7337 to 7347 passing (+10: nine unit cases and one acceptance test), 2 expected fail unchanged.
+
+### Observations
+
+- No deviations from the plan's design or test list; the plan's `UNCLOSED_FRONTMATTER` constant was written inline, since the message has one use.
+- Every named killing mutation killed exactly the predicted tests: the branch (7 unit + the acceptance test), the opener (`----` and `--- title` only), the BOM strip (the BOM + CRLF case), the closer (`----`-closed), and the closer's offset (closed-empty).
+  The two closing-side pins stayed green during Red, as planned, and the mutations proved them.
+- The step-2 hoist was checked by mutating the notice's producer in `permission-manager.ts`, which killed both rewired tests.
+- Pre-completion reviewer: round 1 WARN, with two minor findings: the roadmap step's `Target:` line still named `frontmatterText` (fixed by the operator's choice in `docs(pi-permission-system): name delimitFrontmatter in the #1194 step's target`), and the deferred notice-string test cleanup had no issue (kept as a retro-only deferral by the operator's choice).
+  Round 2 (delta) PASS.
+  The reviewer's differential fuzz of `delimitFrontmatter` against Pi 1.6.1's compiled `extractFrontmatter` (about 2M random strings plus every short string) found 0 mismatches.
+- Live check: not run.
+
 [#1191]: https://github.com/gotgenes/pi-packages/issues/1191
 [#1196]: https://github.com/gotgenes/pi-packages/issues/1196
