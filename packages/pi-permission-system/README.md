@@ -166,6 +166,15 @@ Third-party packages are maintained by their authors; review one before granting
 
 ## Upgrading
 
+### The major after 53.x — an agent file whose frontmatter never closes fails closed
+
+An agent definition file that opens with `---` and has no later line starting with `---` used to load with no rules and no notice, because Pi reads such a file as having no frontmatter.
+It now makes that agent's scope invalid, which [fails closed](docs/configuration.md#merge-precedence): every `allow` it would inherit prompts, and the policy notice reads `'<agent file>': Failed to read config: the frontmatter opened with '---' has no closing '---'`.
+
+The test for an opened block is Pi's own: the file's first characters are `---`.
+So a definition with no frontmatter whose body opens with a Markdown thematic break (`---`, `----`) and has no later line starting with `---` fails closed too.
+Add the closing `---` line after the frontmatter, or remove the opening line from a body that meant no frontmatter.
+
 ### The major after 52.x — an agent's `permission:` block is validated strictly
 
 An agent definition's frontmatter is now read as YAML, with the parser pi-subagents reads the same file with, and its `permission:` block is validated as a config file's `permission` object is.

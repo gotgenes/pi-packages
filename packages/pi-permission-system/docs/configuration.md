@@ -84,7 +84,7 @@ Scalar fields (`debugLog`, `permissionReviewLog`, `doublePressToConfirm`, `proje
 
 **Invalid higher-precedence scope fails closed.**
 If a scope above the global config file (either local file, the project config, global agent frontmatter, or project agent frontmatter) is present but fails to load or validate, it no longer contributes an empty scope that silently inherits the lower scope's rules.
-For an agent definition file, that means a frontmatter that is not valid YAML or a malformed `permission:` block (see [Frontmatter Format](#frontmatter-format)).
+For an agent definition file, that means a frontmatter that is not valid YAML, one that opens with `---` and never closes, or a malformed `permission:` block (see [Frontmatter Format](#frontmatter-format)).
 Instead the effective policy is floored so nothing resolves more permissively than `ask`: every `allow` (including one inherited from a lower scope) is clamped to `ask`, while `deny` and `ask` are unchanged.
 So a global `bash: allow` cannot remain effective behind a project scope that was meant to deny bash but contains a typo — bash prompts until the invalid config is fixed.
 A validation warning plus a distinct fail-closed notice are emitted, and a fix + reload restores the intended policy.
@@ -1594,6 +1594,8 @@ A key may appear only once in a map, so merge a surface's string shorthand into 
 
 The `permission:` block is validated exactly as a config file's `permission` object is, with the same messages; the frontmatter's other keys (`name`, `description`, `tools`, …) are not read.
 A frontmatter that is not valid YAML, or a malformed `permission:` block (an unknown action, a misspelled directional surface, a `permission:` key with nothing beneath it), makes that agent's scope invalid, which [fails closed](#merge-precedence).
+So does a file that opens with `---` and has no later line starting with `---`: Pi reads it as having no frontmatter, which would load its rules as none.
+The test for an opened block is Pi's own, so a body with no frontmatter that opens with a Markdown thematic break (`---`, `----`) and has no later `---` line fails closed too; remove that opening line, or add the closing `---`.
 The policy notice names the agent file and each problem, by its absolute path, for example `'/home/me/.pi/agent/agents/coder.md': Invalid config value at 'permission.bash': Invalid input`.
 
 ---
