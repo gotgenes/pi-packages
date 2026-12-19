@@ -1176,6 +1176,13 @@ permission:
         input: { command: "echo hi" },
       };
 
+      function failClosedNotice(named: string): string {
+        return (
+          `Invalid ${named} configuration detected — failing closed: 'allow' rules ` +
+          "are clamped to 'ask' for this session until the configuration is corrected."
+        );
+      }
+
       it("floors a lower-scope allow to ask when a project scope is invalid", () => {
         const manager = createInMemoryManager([
           {
@@ -1440,13 +1447,6 @@ permission:
           return fileIssueStartingWith(file, "Failed to read config: EISDIR");
         }
 
-        function failClosedNotice(named: string): string {
-          return (
-            `Invalid ${named} configuration detected — failing closed: 'allow' rules ` +
-            "are clamped to 'ask' for this session until the configuration is corrected."
-          );
-        }
-
         it.each<{
           invalid: ScopeName[];
           named: string;
@@ -1545,8 +1545,7 @@ permission:
               agentFile,
               "Failed to read config: Map keys must be unique",
             ),
-            "Invalid agent configuration detected — failing closed: 'allow' rules " +
-              "are clamped to 'ask' for this session until the configuration is corrected.",
+            failClosedNotice("agent"),
           ]);
         });
 
@@ -1567,8 +1566,7 @@ permission:
           expect(result.ruleFloor).toBe("fail-closed");
           expect(manager.getPolicyIssues("coder")).toEqual([
             `'${agentFile}': Invalid config value at 'permission.bash': Invalid input`,
-            "Invalid agent configuration detected — failing closed: 'allow' rules " +
-              "are clamped to 'ask' for this session until the configuration is corrected.",
+            failClosedNotice("agent"),
           ]);
         });
       });
