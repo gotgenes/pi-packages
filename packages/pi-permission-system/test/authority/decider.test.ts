@@ -96,6 +96,8 @@ describe("asDecider", () => {
       { kind: "auto_approve", setter: "flag", scope: "own" },
       { kind: "auto_approve", setter: "command", scope: "forwarded" },
       { kind: "auto_approve", setter: "command", scope: "agent" },
+      { kind: "unrestricted", setter: "flag", scope: "spawned" },
+      { kind: "unrestricted", setter: "command", scope: "own" },
       { kind: "infrastructure_read" },
       {
         kind: "unavailable",
@@ -274,6 +276,18 @@ describe("asDecider", () => {
         { kind: "auto_approve", setter: "flag", scope: "everything" },
       ],
       ["a missing auto_approve setter", { kind: "auto_approve", scope: "own" }],
+      [
+        "an unknown unrestricted setter",
+        { kind: "unrestricted", setter: "config", scope: "own" },
+      ],
+      [
+        "an auto_approve scope on an unrestricted record",
+        { kind: "unrestricted", setter: "flag", scope: "forwarded" },
+      ],
+      [
+        "a missing unrestricted scope",
+        { kind: "unrestricted", setter: "flag" },
+      ],
       ["a missing unavailable reason", { kind: "unavailable" }],
       ["a non-string gate_error reason", { kind: "gate_error", reason: null }],
       ["a missing unanswered timeoutMs", { kind: "unanswered" }],

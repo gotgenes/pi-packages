@@ -100,8 +100,8 @@ export function renderRefusal(
       });
     // Three different reasons share this arm. `user` is the render's true
     // subject: a human refused, and the sentence says so. The ones below it
-    // never refuse at all — a session grant, an infrastructure read, and
-    // auto-approve only ever allow — so they are unreachable here and listed
+    // never refuse at all — a session grant, an infrastructure read,
+    // auto-approve, and unrestricted only ever allow — so they are unreachable here and listed
     // only to keep the switch exhaustive. A `forwarded` reaching this far named
     // no inner decider (an older responder), so the hop is all that is known,
     // and the user render is the fail-soft answer rather than the accurate one.
@@ -109,6 +109,7 @@ export function renderRefusal(
     case "session_approval":
     case "infrastructure_read":
     case "auto_approve":
+    case "unrestricted":
     case "forwarded":
       return renderUserDenial(payload, denialReason, budget);
   }

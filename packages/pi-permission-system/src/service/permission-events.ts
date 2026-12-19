@@ -140,6 +140,11 @@ export type PermissionDecisionResolution =
   | "user_approved_for_session"
   | "user_denied"
   | "auto_approved"
+  /**
+   * Unrestricted mode allowed a check that resolved `deny` or `ask`; no rule
+   * held and nobody was asked.
+   */
+  | "unrestricted"
   | "confirmation_unavailable"
   /**
    * A human was shown the prompt and nobody answered within the configured

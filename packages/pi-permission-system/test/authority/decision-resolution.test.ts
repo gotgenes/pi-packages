@@ -46,6 +46,15 @@ describe("resolutionFor", () => {
         ),
       ).toBe("auto_approved");
     });
+
+    it("names an unrestricted allow unrestricted", () => {
+      expect(
+        resolutionFor(
+          { kind: "unrestricted", setter: "command", scope: "own" },
+          ALLOWED,
+        ),
+      ).toBe("unrestricted");
+    });
   });
 
   describe("a human at a prompt", () => {
@@ -137,6 +146,15 @@ describe("resolutionFor", () => {
       ).toBe("policy_allow");
     });
 
+    it("names a forwarded unrestricted allow unrestricted", () => {
+      expect(
+        resolutionFor(
+          forwarded({ kind: "unrestricted", setter: "flag", scope: "spawned" }),
+          ALLOWED,
+        ),
+      ).toBe("unrestricted");
+    });
+
     it("names the parent's link denial authorizer_denied", () => {
       expect(
         resolutionFor(
@@ -195,6 +213,18 @@ describe("setterOf", () => {
     it("names the session command that turned auto-approve on", () => {
       expect(
         setterOf({ kind: "auto_approve", setter: "command", scope: "agent" }),
+      ).toBe("command");
+    });
+
+    it("names the launch flag that turned unrestricted on", () => {
+      expect(
+        setterOf({ kind: "unrestricted", setter: "flag", scope: "spawned" }),
+      ).toBe("flag");
+    });
+
+    it("names the session command that turned unrestricted on", () => {
+      expect(
+        setterOf({ kind: "unrestricted", setter: "command", scope: "own" }),
       ).toBe("command");
     });
 

@@ -45,6 +45,8 @@ export function resolutionFor(
       return "infrastructure_auto_allowed";
     case "auto_approve":
       return "auto_approved";
+    case "unrestricted":
+      return "unrestricted";
     case "authorizer":
       return outcome.approved ? "authorizer_allowed" : "authorizer_denied";
     case "unavailable":
@@ -70,7 +72,9 @@ export function resolutionFor(
  */
 export function setterOf(decidedBy: Decider): RuntimeModeSetter | null {
   const decider = effectiveDecider(decidedBy);
-  return decider.kind === "auto_approve" ? decider.setter : null;
+  return decider.kind === "auto_approve" || decider.kind === "unrestricted"
+    ? decider.setter
+    : null;
 }
 
 function userResolution(
