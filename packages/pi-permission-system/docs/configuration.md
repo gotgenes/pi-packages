@@ -558,6 +558,11 @@ The command takes a scope:
 | `/permission-system:unrestricted status`                   | say which scopes are on and what set each                 |
 
 A bare `/permission-system:unrestricted` reports the status and changes nothing.
+
+What the command turns on lasts until the next session start, which starts with it off: any command that starts a session, such as `/new`, `/resume`, `/fork`, `/clone`, `/import`, or `/reload`.
+The launch flag is read again at every session start, and Pi keeps a flag's value across each of them, so under `pi --unrestricted` an `off` lasts only until the next session start, which turns both scopes back on.
+To stay restricted after turning it off, relaunch without the flag.
+
 Turning it on warns that config denies no longer hold.
 The status bar shows `unrestricted` while any scope is on, beside `auto-approve` when both are.
 An in-process subagent follows its parent's `spawned` scope live, so turning it off in the parent restricts a running subagent at its next tool call.
