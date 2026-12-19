@@ -63,6 +63,8 @@ The pre-completion reviewer returned WARN with two documentation findings, both 
 - Reviewer residual, outside this package: a third-party extension that calls `sendUserMessage(…, { expandPromptTemplates: true })` from a model-driven tool could dispatch the command.
   Nothing in this repo does.
 - Live check: not run.
+- Both WARNs resolved (operator: fix both) in the commit "say how long unrestricted mode lasts, and that setterOf covers it".
+  Two delta reviews confirmed both against the source; they found `/fork`, `/clone`, and `/import` missing from the lifetime sentence, so it now names its commands as examples of any session start.
 
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
 [#1197]: https://github.com/gotgenes/pi-packages/issues/1197
