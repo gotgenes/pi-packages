@@ -1,6 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AskDialogRelease } from "#src/authority/ask-dialog-queue";
 import type { AutoApproveLifecycle } from "#src/authority/auto-approval";
+import type { UnrestrictedLifecycle } from "#src/authority/unrestricted-mode";
 import type { ConfigIssueReporting } from "#src/config/config-issue-reporter";
 import type { PolicyIssueReporting } from "#src/config/policy-issue-reporter";
 import type { DecisionSummaryWriter } from "#src/logging/decision-audit";
@@ -56,6 +57,8 @@ export const UNTRUSTED_PROJECT_MESSAGE =
  *   on a dialog nobody can answer any more is unblocked (#965)
  * - `autoApprove` — reads the `--auto-approve` launch flag as the session starts,
  *   before activation starts forwarding, and takes its indicator down at the end
+ * - `unrestricted` — reads the `--unrestricted` launch flag as the session
+ *   starts, and is ended at shutdown whether or not a runtime context remains
  */
 export class SessionLifecycleHandler {
   constructor(
@@ -67,6 +70,7 @@ export class SessionLifecycleHandler {
     private readonly configIssues: ConfigIssueReporting,
     private readonly dialogs: AskDialogRelease,
     private readonly autoApprove: AutoApproveLifecycle,
+    private readonly unrestricted: UnrestrictedLifecycle,
   ) {}
 
   handleSessionStart(
@@ -77,6 +81,7 @@ export class SessionLifecycleHandler {
     // Before the reset: activation starts forwarding, and a headless node
     // serves only while its auto-approve answers forwarded asks.
     this.autoApprove.applyLaunchFlag(ctx);
+    this.unrestricted.start(ctx);
     // Reset first among the session steps: it activates the session, binding the context that
     // `PermissionSession.notify` — and therefore `logger.warn` — delivers
     // through. A refresh before activation has no UI to report into, which is
@@ -148,6 +153,8 @@ export class SessionLifecycleHandler {
     if (ctx) {
       this.autoApprove.clearStatus(ctx);
     }
+    // Outside the guard: ending the mode must not depend on a context.
+    this.unrestricted.end(ctx);
     this.audit.writeSummary(this.logger);
     // Ahead of the session shutdown that stops forwarding: a drain awaiting a
     // forwarded ask can only write its response file once that ask is settled.

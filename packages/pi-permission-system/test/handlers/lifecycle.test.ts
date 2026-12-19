@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { AskDialogRelease } from "#src/authority/ask-dialog-queue";
 import type { AutoApproveLifecycle } from "#src/authority/auto-approval";
+import type { UnrestrictedLifecycle } from "#src/authority/unrestricted-mode";
 import {
   SESSION_ENDED_REASON,
   SessionLifecycleHandler,
@@ -35,6 +36,10 @@ function makeSetup() {
     applyLaunchFlag: vi.fn<AutoApproveLifecycle["applyLaunchFlag"]>(),
     clearStatus: vi.fn<AutoApproveLifecycle["clearStatus"]>(),
   };
+  const unrestricted = {
+    start: vi.fn<UnrestrictedLifecycle["start"]>(),
+    end: vi.fn<UnrestrictedLifecycle["end"]>(),
+  };
   const handler = new SessionLifecycleHandler(
     session,
     policyIssues,
@@ -44,6 +49,7 @@ function makeSetup() {
     configIssues,
     dialogs,
     autoApprove,
+    unrestricted,
   );
   return {
     handler,
@@ -57,6 +63,7 @@ function makeSetup() {
     configIssues,
     dialogs,
     autoApprove,
+    unrestricted,
   };
 }
 
@@ -216,6 +223,15 @@ describe("handleSessionStart", () => {
     expect(autoApprove.applyLaunchFlag).toHaveBeenCalledWith(ctx);
   });
 
+  it("starts unrestricted mode with the session's context", async () => {
+    const { handler, unrestricted } = makeSetup();
+    const ctx = makeCtx();
+
+    await handler.handleSessionStart({ reason: "startup" }, ctx);
+
+    expect(unrestricted.start).toHaveBeenCalledExactlyOnceWith(ctx);
+  });
+
   describe("config issues", () => {
     it("reports them, so one present before the session starts is shown", async () => {
       const { handler, configIssues } = makeSetup();
@@ -303,6 +319,20 @@ describe("handleSessionShutdown", () => {
     session.activate(ctx);
     await handler.handleSessionShutdown();
     expect(autoApprove.clearStatus).toHaveBeenCalledWith(ctx);
+  });
+
+  it("ends unrestricted mode with the runtime context when one is present", async () => {
+    const ctx = makeCtx();
+    const { handler, session, unrestricted } = makeSetup();
+    session.activate(ctx);
+    await handler.handleSessionShutdown();
+    expect(unrestricted.end).toHaveBeenCalledExactlyOnceWith(ctx);
+  });
+
+  it("still ends unrestricted mode when there is no runtime context", async () => {
+    const { handler, unrestricted } = makeSetup();
+    await handler.handleSessionShutdown();
+    expect(unrestricted.end).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   it("does not throw when runtime context is null", async () => {

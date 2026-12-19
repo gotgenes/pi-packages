@@ -187,9 +187,9 @@ export interface PermissionDecisionEvent {
   /** Matched pattern from the winning rule (when available). */
   matchedPattern: string | null;
   /**
-   * What turned on the runtime mode (auto-approve) that decided: its launch
-   * flag or its session command, read from the decider inside the session that
-   * decided. `null` when no runtime mode decided. The decider itself stays off
+   * What turned on the runtime mode that decided (auto-approve or
+   * unrestricted): its launch flag or its session command, read from the
+   * decider inside the session that decided. `null` when no runtime mode decided. The decider itself stays off
    * the bus (ADR 0011 §6); this is the one fact of it the event carries.
    */
   setter: RuntimeModeSetter | null;

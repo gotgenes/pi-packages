@@ -37,6 +37,7 @@ import {
 import { SubagentDetection } from "#src/authority/subagent-detection";
 import { subscribeSubagentLifecycle } from "#src/authority/subagent-lifecycle-events";
 import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
+import { registerUnrestrictedCommand } from "#src/authority/unrestricted-command";
 import { UnrestrictedMode } from "#src/authority/unrestricted-mode";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import { ConfigIssueReporter } from "#src/config/config-issue-reporter";
@@ -78,6 +79,9 @@ import { getPermissionsService, type PermissionsService } from "./service";
 
 /** The launch flag that turns auto-approve on: `pi --auto-approve`. */
 const AUTO_APPROVE_FLAG = "auto-approve";
+
+/** The launch flag that turns unrestricted mode on: `pi --unrestricted`. */
+const UNRESTRICTED_FLAG = "unrestricted";
 
 export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   const agentDir = getAgentDir();
@@ -173,9 +177,19 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     () => pi.getFlag(AUTO_APPROVE_FLAG) === true,
   );
 
-  // This node's unrestricted scopes, in memory only, like auto-approve's. No
-  // setter reaches it yet, so it stays off.
-  const unrestrictedMode = new UnrestrictedMode(() => false);
+  // `--unrestricted` allows every check that resolves to deny or ask, for this
+  // node and its in-process subagents (ADR 0016 §6). Read at session start, for
+  // the same reason as `--auto-approve`.
+  pi.registerFlag(UNRESTRICTED_FLAG, {
+    type: "boolean",
+    description:
+      "Allow every tool call, denies included, in this session and its in-process subagents; every call is still logged",
+  });
+
+  // This node's unrestricted scopes, in memory only, like auto-approve's.
+  const unrestrictedMode = new UnrestrictedMode(
+    () => pi.getFlag(UNRESTRICTED_FLAG) === true,
+  );
 
   // The filesystem half of the serving announcement. `servingRegistry` reaches
   // an in-process child through `globalThis`; a child in its own process shares
@@ -303,6 +317,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     approval: autoApproval,
     role: authorizerSelection,
   });
+  registerUnrestrictedCommand(pi, { mode: unrestrictedMode });
 
   // Explicitly annotated to break a type-inference cycle: the selection's
   // `getPermissionQuery` thunk closes over this service, and the service's
@@ -377,6 +392,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     configIssueReporter,
     askDialogQueue,
     autoApproval,
+    unrestrictedMode,
   );
   const turnPrep = new SessionTurnPrep(
     session,
