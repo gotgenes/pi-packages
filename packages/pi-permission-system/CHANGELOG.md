@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [54.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v54.0.0...pi-permission-system-v54.1.0) (2026-12-19)
+
+
+### Features
+
+* **pi-permission-system:** allow everything, denies included, with --unrestricted or /permission-system:unrestricted ([71ad463](https://github.com/gotgenes/pi-packages/commit/71ad463b6ede684a71769a5800972478b277a157)), closes [#1119](https://github.com/gotgenes/pi-packages/issues/1119)
+* **pi-permission-system:** in-process subagents inherit unrestricted mode from their parent ([e7f5d80](https://github.com/gotgenes/pi-packages/commit/e7f5d803f03dd4aca8c6225279cc5d387874dc6a)), closes [#1119](https://github.com/gotgenes/pi-packages/issues/1119)
+
+### Documentation
+
+* **pi-permission-system:** document unrestricted mode ([fc8163a](https://github.com/gotgenes/pi-packages/commit/fc8163a2f70df78f11002839427ce865c10d0423)), closes [#1119](https://github.com/gotgenes/pi-packages/issues/1119)
+* **pi-permission-system:** say how long unrestricted mode lasts, and that setterOf covers it ([83ec6cf](https://github.com/gotgenes/pi-packages/commit/83ec6cf764d7ffbb1d6fbe4445ab7120c87ef834)), closes [#1119](https://github.com/gotgenes/pi-packages/issues/1119)
+
 ## [54.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v53.0.0...pi-permission-system-v54.0.0) (2026-12-19)
 
 
