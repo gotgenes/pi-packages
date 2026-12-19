@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [54.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v53.0.0...pi-permission-system-v54.0.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** **breaking:** fail closed on an agent file whose frontmatter never closes ([d50d348](https://github.com/gotgenes/pi-packages/commit/d50d348190d4ccb5be092fd4bcbe1a1d3064d770))
+
+### Documentation
+
+* **pi-permission-system:** document that an unclosed agent frontmatter fails closed ([445b485](https://github.com/gotgenes/pi-packages/commit/445b48518acd0cfeae4fb3bcb4e323fed8564f7c))
+
 ## [53.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v52.1.0...pi-permission-system-v53.0.0) (2026-12-16)
 
 
