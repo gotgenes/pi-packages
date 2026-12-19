@@ -1,6 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { NodeIdentity } from "#src/authority/ancestor-nodes";
 import type { AdjudicationRole } from "#src/authority/authorizer-selection";
-import type { NodeIdentity } from "#src/authority/inherited-registrations";
 import {
   type PermissionsService,
   publishPermissionsService,

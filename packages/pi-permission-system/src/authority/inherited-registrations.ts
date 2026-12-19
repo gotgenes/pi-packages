@@ -30,6 +30,10 @@
  * In-process only, by construction: an out-of-process child shares no
  * `globalThis`, so it reaches no ancestor service, and an extractor is a
  * closure that cannot be serialized to one.
+ *
+ * The walk is transitive (`AncestorNodes`, `ancestor-nodes.ts`): an exclusion
+ * applies to every descendant equally, so in a nested spawn the grandchild's
+ * own parent is missing the same registration it is.
  */
 
 import type { PermissionsService } from "#src/service";
@@ -41,73 +45,7 @@ import type {
   ToolInputFormatter,
   ToolInputFormatterLookup,
 } from "#src/tool-input/tool-input-formatter-registry";
-
-/** This node's own session id, or `null` when the host exposes none. */
-export interface NodeIdentity {
-  currentSessionId(): string | null;
-}
-
-/**
- * The read shape {@link AncestorNodes} needs from the subagent registry (ISP):
- * which node spawned the one named by `sessionId`.
- */
-export interface ParentChainRegistry {
-  get(sessionId: string): { parentSessionId?: string } | undefined;
-}
-
-/** Resolves a node's published service by session id. */
-export type PermissionsServiceLocator = (
-  sessionId: string,
-) => PermissionsService | undefined;
-
-/**
- * This node's ancestors in the current process, nearest first.
- *
- * Binds the three collaborators the walk needs so each lookup below takes one
- * of these rather than repeating them.
- */
-export class AncestorNodes {
-  constructor(
-    private readonly node: NodeIdentity,
-    private readonly registry: ParentChainRegistry,
-    private readonly locate: PermissionsServiceLocator,
-  ) {}
-
-  /**
-   * The first non-`undefined` answer `pick` gives for an ancestor's service.
-   *
-   * The walk is transitive rather than one hop: an exclusion applies to every
-   * descendant equally, so in a nested spawn the grandchild's own parent is
-   * missing the same registration it is.
-   *
-   * A hop that published no service is stepped over rather than ending the
-   * walk — the registry still names that node's own parent — and each hop is
-   * resolved through the locator per call, never cached, so a torn-down node
-   * simply stops answering.
-   */
-  findFirst<T>(
-    pick: (service: PermissionsService) => T | undefined,
-  ): T | undefined {
-    let sessionId = this.node.currentSessionId();
-    // A malformed chain must not hang a tool call; a node is consulted once.
-    const visited = new Set<string>();
-
-    while (sessionId !== null && !visited.has(sessionId)) {
-      visited.add(sessionId);
-      const parentSessionId = this.registry.get(sessionId)?.parentSessionId;
-      if (parentSessionId === undefined) {
-        return undefined;
-      }
-      const service = this.locate(parentSessionId);
-      const answer = service ? pick(service) : undefined;
-      if (answer !== undefined) {
-        return answer;
-      }
-      sessionId = parentSessionId;
-    }
-    return undefined;
-  }
-}
+import type { AncestorNodes } from "./ancestor-nodes";
 
 /**
  * An extractor lookup that falls back to this node's ancestors.
@@ -120,7 +58,7 @@ export class InheritingToolAccessExtractorLookup
 {
   constructor(
     private readonly local: ToolAccessExtractorLookup,
-    private readonly ancestors: AncestorNodes,
+    private readonly ancestors: AncestorNodes<PermissionsService>,
   ) {}
 
   resolve(toolName: string): ResolvedToolAccessExtractor | undefined {
@@ -149,7 +87,7 @@ export class InheritingToolInputFormatterLookup
 {
   constructor(
     private readonly local: ToolInputFormatterLookup,
-    private readonly ancestors: AncestorNodes,
+    private readonly ancestors: AncestorNodes<PermissionsService>,
   ) {}
 
   get(toolName: string): ToolInputFormatter | undefined {

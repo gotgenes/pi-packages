@@ -3,6 +3,7 @@ import { getAgentDir, getPackageDir } from "@earendil-works/pi-coding-agent";
 import { PURE_READER_CORE } from "#src/access-intent/bash/command-effects";
 import { warmBashParser } from "#src/access-intent/bash/parser";
 import { WRAPPER_COMMAND_NAMES } from "#src/access-intent/bash/wrapper-analysis";
+import { AncestorNodes } from "#src/authority/ancestor-nodes";
 import { AskDialogQueue } from "#src/authority/ask-dialog-queue";
 import { AuthorizerChainAudit } from "#src/authority/authorizer-chain-audit";
 import {
@@ -20,7 +21,6 @@ import {
 } from "#src/authority/forwarding-liveness";
 import { ForwardingManager } from "#src/authority/forwarding-manager";
 import {
-  AncestorNodes,
   InheritingToolAccessExtractorLookup,
   InheritingToolInputFormatterLookup,
 } from "#src/authority/inherited-registrations";
@@ -403,7 +403,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // tool touches (ADR 0012 decision 1, the fact-shaping clause; #793).
   // Registration itself is untouched: the service's registrars still write to
   // the undecorated registries, so an entry lands in this node alone.
-  const ancestorNodes = new AncestorNodes(
+  const ancestorNodes = new AncestorNodes<PermissionsService>(
     serviceLifecycle,
     subagentRegistry,
     getPermissionsService,
