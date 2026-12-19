@@ -37,6 +37,7 @@ import {
 import { SubagentDetection } from "#src/authority/subagent-detection";
 import { subscribeSubagentLifecycle } from "#src/authority/subagent-lifecycle-events";
 import { getSubagentSessionRegistry } from "#src/authority/subagent-registry";
+import { UnrestrictedMode } from "#src/authority/unrestricted-mode";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import { ConfigIssueReporter } from "#src/config/config-issue-reporter";
 import { registerPermissionSystemCommand } from "#src/config/config-modal";
@@ -171,6 +172,10 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   const autoApproval = new AutoApproval(
     () => pi.getFlag(AUTO_APPROVE_FLAG) === true,
   );
+
+  // This node's unrestricted scopes, in memory only, like auto-approve's. No
+  // setter reaches it yet, so it stays off.
+  const unrestrictedMode = new UnrestrictedMode(() => false);
 
   // The filesystem half of the serving announcement. `servingRegistry` reaches
   // an in-process child through `globalThis`; a child in its own process shares
@@ -396,6 +401,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     sessionRules,
     authorizerSelection,
     reporter,
+    unrestrictedMode,
   );
   // This node's ancestors in the current process. The gates read their
   // fact-shaping registrations through the inheriting lookups below, so a

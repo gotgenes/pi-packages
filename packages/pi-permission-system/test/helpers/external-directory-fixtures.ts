@@ -20,6 +20,7 @@ import type { PermissionCheckResult, PermissionState } from "#src/types";
 import {
   DECIDED_BY_ABSENT_AUTHORITY,
   DECIDED_BY_HUMAN,
+  NO_UNRESTRICTED_GRANT,
 } from "./decision-fixtures";
 
 import {
@@ -242,6 +243,7 @@ export function makeDedupWiring(prompter?: AskEscalator) {
     sessionRules,
     resolvedPrompter,
     reporter,
+    NO_UNRESTRICTED_GRANT,
   );
   const handler = new PermissionGateHandler(
     session,

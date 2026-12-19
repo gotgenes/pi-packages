@@ -34,7 +34,7 @@ import type { PermissionDecisionEvent } from "#src/service/permission-events";
 import { PERMISSIONS_DECISION_CHANNEL } from "#src/service/permission-events";
 import { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
-import { DECIDED_BY_HUMAN } from "./decision-fixtures";
+import { DECIDED_BY_HUMAN, NO_UNRESTRICTED_GRANT } from "./decision-fixtures";
 import {
   makeConfigStore,
   makeRealResolver,
@@ -427,7 +427,13 @@ export function makeHandler(overrides?: {
       decidedBy: DECIDED_BY_HUMAN,
     }),
   };
-  const runner = new GateRunner(resolver, recorder, prompter, reporter);
+  const runner = new GateRunner(
+    resolver,
+    recorder,
+    prompter,
+    reporter,
+    NO_UNRESTRICTED_GRANT,
+  );
   const handler = new PermissionGateHandler(
     session,
     toolRegistry,

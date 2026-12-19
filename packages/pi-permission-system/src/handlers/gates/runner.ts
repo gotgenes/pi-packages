@@ -1,6 +1,10 @@
 import type { AskEscalator } from "#src/authority/authorizer-selection";
 import type { Decider } from "#src/authority/decider";
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
+import type {
+  UnrestrictedGrant,
+  UnrestrictedGrants,
+} from "#src/authority/unrestricted-mode";
 import type { DecisionReporter } from "#src/logging/decision-reporter";
 import { createPermissionRequestId } from "#src/permission-request-id";
 import {
@@ -48,7 +52,7 @@ interface ResolvedGate {
  * Executes permission gate checks for a single gate result (null, bypass, or
  * descriptor).
  *
- * Constructed once per handler with its four role collaborators and reused
+ * Constructed once per handler with its five role collaborators and reused
  * for every gate in a tool-call pipeline. The `run` method absorbs the null /
  * bypass / descriptor dispatch that previously lived as an anonymous closure
  * in `PermissionGateHandler.handleToolCall`.
@@ -59,6 +63,7 @@ export class GateRunner {
     private readonly recorder: SessionApprovalRecorder,
     private readonly prompter: AskEscalator,
     private readonly reporter: DecisionReporter,
+    private readonly unrestricted: UnrestrictedGrants,
   ) {}
 
   /**
@@ -145,11 +150,21 @@ export class GateRunner {
       return this.allowFromSessionGrant(gate);
     }
 
-    // 3. Apply the deny/ask/allow gate — always escalate on ask; the selected
+    // 3. Unrestricted mode: a check that resolved deny or ask is allowed when
+    // the mode covers this node, before any escalation. An allowed check is
+    // left to the rule or grant that allowed it, so the mode is recorded as
+    // the decider only where it changed the outcome.
+    const unrestricted =
+      check.state === "allow" ? null : this.unrestricted.grantFor();
+    if (unrestricted !== null) {
+      return this.allowUnrestricted(gate, unrestricted);
+    }
+
+    // 4. Apply the deny/ask/allow gate — always escalate on ask; the selected
     // Authorizer answers (the DenyingAuthorizer by denying with a marker).
     const gateResult = await this.applyGate(gate);
 
-    // 4. Emit decision event
+    // 5. Emit decision event
     this.emitDecision(
       requestId,
       buildDecisionEvent(
@@ -166,7 +181,7 @@ export class GateRunner {
       ),
     );
 
-    // 5. Record session approval — tell the store; it owns the per-pattern loop
+    // 6. Record session approval — tell the store; it owns the per-pattern loop
     this.recordSessionGrant(descriptor, gateResult);
 
     if (gateResult.action === "block") {
@@ -187,6 +202,39 @@ export class GateRunner {
       ...gate.logContext,
       resolution: "session_approved",
       sessionApprovalPattern: check.matchedPattern,
+      decidedBy,
+    });
+    this.emitDecision(
+      gate.requestId,
+      buildDecisionEvent(
+        descriptor.decision,
+        check,
+        gate.agentName,
+        decidedBy,
+        {
+          approved: true,
+          forSession: false,
+        },
+      ),
+    );
+    return { action: "allow" };
+  }
+
+  /**
+   * Allow a check unrestricted mode covers. The entry keeps what the check
+   * resolved to (`resolvedAction`) and the rule's origin, so the record shows
+   * what the mode overrode; no session grant is recorded, so turning the mode
+   * off asks again.
+   */
+  private allowUnrestricted(
+    gate: ResolvedGate,
+    decidedBy: UnrestrictedGrant,
+  ): GateOutcome {
+    const { descriptor, check } = gate;
+    this.reporter.writeReviewLog("permission_request.unrestricted", {
+      ...gate.logContext,
+      resolution: "unrestricted",
+      resolvedAction: check.state,
       decidedBy,
     });
     this.emitDecision(

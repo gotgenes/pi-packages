@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { PermissionPromptDecision } from "#src/authority/permission-dialog";
+import type { UnrestrictedGrant } from "#src/authority/unrestricted-mode";
 import type { GateBypass } from "#src/handlers/gates/descriptor";
 import { EXTENSION_TAG } from "#src/presentation/agent-renderer";
 import type { PermissionDecisionEvent } from "#src/service/permission-events";
 import { SessionApproval } from "#src/session/session-approval";
+import type { PermissionCheckResult } from "#src/types";
 import {
   DECIDED_BY_ABSENT_AUTHORITY,
   DECIDED_BY_AUTHORIZER,
@@ -1237,5 +1239,149 @@ describe("GateRunner — request identity", () => {
     const { runner, decisions } = makeRecordingRunner();
     await runner.run(makeDescriptor(), null);
     expect(decisions[0].requestId).toMatch(/^perm-/);
+  });
+});
+
+describe("GateRunner — unrestricted", () => {
+  const GRANT = {
+    kind: "unrestricted",
+    setter: "command",
+    scope: "own",
+  } as const;
+
+  function grantingRunner(
+    resolveResult: PermissionCheckResult,
+    overrides: Parameters<typeof makeGateRunner>[0] = {},
+  ) {
+    const grantFor = vi.fn((): UnrestrictedGrant | null => GRANT);
+    const built = makeGateRunner({
+      resolveResult,
+      unrestricted: { grantFor },
+      ...overrides,
+    });
+    return { ...built, grantFor };
+  }
+
+  describe("a check that resolved deny or ask", () => {
+    it("allows a rule deny, recording the deny it overrode and who decided", async () => {
+      const { runner, deps } = grantingRunner(
+        makeCheckResult({ state: "deny", matchedPattern: "*" }),
+      );
+
+      const result = await runner.run(makeDescriptor(), null);
+
+      expect(result).toEqual({ action: "allow" });
+      expect(deps.reporter.writeReviewLog).toHaveBeenCalledOnce();
+      expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
+        "permission_request.unrestricted",
+        {
+          source: "tool_call",
+          toolCallId: "tc-1",
+          toolName: "read",
+          surface: "read",
+          matchedPattern: "*",
+          agentName: null,
+          requestId: expect.stringMatching(/^perm-/),
+          origin: { layer: "default" },
+          resolution: "unrestricted",
+          resolvedAction: "deny",
+          decidedBy: GRANT,
+        },
+      );
+      expect(deps.reporter.emitDecision).toHaveBeenCalledWith({
+        requestId: expect.stringMatching(/^perm-/),
+        surface: "read",
+        value: "read",
+        result: "allow",
+        resolution: "unrestricted",
+        origin: { layer: "default" },
+        agentName: null,
+        matchedPattern: "*",
+        setter: "command",
+        ruleFloor: null,
+      });
+      expect(deps.escalate).not.toHaveBeenCalled();
+    });
+
+    it("allows a rule ask without escalating it", async () => {
+      const { runner, deps } = grantingRunner(
+        makeCheckResult({ state: "ask", matchedPattern: "*" }),
+      );
+
+      const result = await runner.run(makeDescriptor(), null);
+
+      expect(result).toEqual({ action: "allow" });
+      expect(deps.reporter.writeReviewLog).toHaveBeenCalledWith(
+        "permission_request.unrestricted",
+        expect.objectContaining({ resolvedAction: "ask", decidedBy: GRANT }),
+      );
+      expect(deps.escalate).not.toHaveBeenCalled();
+    });
+
+    it("records no session grant, so turning the mode off asks again", async () => {
+      const { runner, deps } = grantingRunner(
+        makeCheckResult({ state: "ask", matchedPattern: "*" }),
+        {
+          escalate: vi.fn().mockResolvedValue({
+            approved: true,
+            state: "approved_for_session",
+            decidedBy: DECIDED_BY_HUMAN,
+          }),
+        },
+      );
+
+      await runner.run(
+        makeDescriptor({
+          sessionApproval: SessionApproval.single("read", "*"),
+        }),
+        null,
+      );
+
+      expect(deps.recordSessionApproval).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a check that already allows keeps its own decider", () => {
+    it("a rule allow is decided by the rule, and the mode is not consulted", async () => {
+      const { runner, deps, grantFor } = grantingRunner(
+        makeCheckResult({ state: "allow", matchedPattern: "*" }),
+      );
+
+      await runner.run(makeDescriptor(), null);
+
+      expect(grantFor).not.toHaveBeenCalled();
+      expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
+        expect.objectContaining({ resolution: "policy_allow", setter: null }),
+      );
+    });
+
+    it("a session grant is decided by the grant, and the mode is not consulted", async () => {
+      const { runner, deps, grantFor } = grantingRunner(
+        makeCheckResult({ source: "session", matchedPattern: "*" }),
+      );
+
+      await runner.run(makeDescriptor(), null);
+
+      expect(grantFor).not.toHaveBeenCalled();
+      expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
+        expect.objectContaining({ resolution: "session_approved" }),
+      );
+    });
+  });
+
+  it("still blocks a deny when the mode does not cover this node", async () => {
+    const grantFor = vi.fn((): UnrestrictedGrant | null => null);
+    const { runner, deps } = makeGateRunner({
+      resolveResult: makeCheckResult({ state: "deny", matchedPattern: "*" }),
+      unrestricted: { grantFor },
+    });
+
+    const result = await runner.run(makeDescriptor(), null);
+
+    expect(grantFor).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ action: "block" });
+    expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ result: "deny", resolution: "policy_deny" }),
+    );
   });
 });

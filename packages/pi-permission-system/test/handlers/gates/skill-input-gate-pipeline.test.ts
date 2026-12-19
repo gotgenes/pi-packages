@@ -48,6 +48,33 @@ describe("SkillInputGatePipeline.evaluate", () => {
     );
   });
 
+  it("allows a denied skill unrestricted mode covers, without warning that it is not permitted", async () => {
+    const inputs = makeSkillInputInputs({
+      checkPermission: () => makeCheckResult({ state: "deny" }),
+    });
+    const notifier = makeNotifier();
+    const { runner } = makeGateRunner({
+      unrestricted: {
+        grantFor: () => ({
+          kind: "unrestricted",
+          setter: "flag",
+          scope: "own",
+        }),
+      },
+    });
+    const pipeline = new SkillInputGatePipeline(inputs);
+
+    const outcome = await pipeline.evaluate(
+      "librarian",
+      null,
+      notifier,
+      runner,
+    );
+
+    expect(outcome).toEqual({ action: "allow" });
+    expect(notifier.warn).not.toHaveBeenCalled();
+  });
+
   it("does not call notifier.warn when the skill is allowed", async () => {
     const inputs = makeSkillInputInputs({
       checkPermission: () => makeCheckResult({ state: "allow" }),

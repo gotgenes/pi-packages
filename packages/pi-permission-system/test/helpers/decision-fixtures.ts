@@ -1,4 +1,10 @@
 import type { Decider } from "#src/authority/decider";
+import type { UnrestrictedGrants } from "#src/authority/unrestricted-mode";
+
+/** Unrestricted mode off: the grant every gate runner gets unless a test names one. */
+export const NO_UNRESTRICTED_GRANT: UnrestrictedGrants = {
+  grantFor: () => null,
+};
 
 /**
  * The decider a test stands in for when the decision's *provenance* is not its

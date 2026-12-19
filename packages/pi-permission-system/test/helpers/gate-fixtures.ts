@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import type { AccessIntent } from "#src/access-intent/access-intent";
 import { type BashCommand, BashProgram } from "#src/access-intent/bash/program";
 import type { AskEscalator } from "#src/authority/authorizer-selection";
+import type { UnrestrictedGrants } from "#src/authority/unrestricted-mode";
 import {
   type DeclaredCommandEffects,
   NO_DECLARED_COMMAND_EFFECTS,
@@ -30,7 +31,7 @@ import type { Ruleset } from "#src/policy/rule";
 import type { SessionApprovalRecorder } from "#src/session/session-approval-recorder";
 import type { ToolPreviewFormatterOptions } from "#src/tool-input/tool-preview-formatter";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
-import { DECIDED_BY_HUMAN } from "./decision-fixtures";
+import { DECIDED_BY_HUMAN, NO_UNRESTRICTED_GRANT } from "./decision-fixtures";
 import { makeCheckResult } from "./handler-fixtures";
 import { createInMemoryGlobalManager } from "./manager-harness";
 import {
@@ -198,6 +199,7 @@ export function makeGateRunner(
     recordSessionApproval?: SessionApprovalRecorder["recordSessionApproval"];
     escalate?: AskEscalator["escalate"];
     reporter?: Partial<DecisionReporter>;
+    unrestricted?: UnrestrictedGrants;
   } = {},
 ) {
   const reporter = makeReporter(overrides.reporter);
@@ -218,11 +220,13 @@ export function makeGateRunner(
       state: "approved",
       decidedBy: DECIDED_BY_HUMAN,
     });
+  const unrestricted = overrides.unrestricted ?? NO_UNRESTRICTED_GRANT;
   const runner = new GateRunner(
     { resolve },
     { recordSessionApproval },
     { escalate },
     reporter,
+    unrestricted,
   );
   return {
     runner,

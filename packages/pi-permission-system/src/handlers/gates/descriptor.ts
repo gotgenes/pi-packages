@@ -145,6 +145,10 @@ export function preResolvedCheckOf(
  * a semantic one, and it is why the same treatment is *not* extended to `ask`
  * (#915): two asking gates ask two different questions.
  *
+ * That holds while unrestricted mode is off. When it covers the node, the
+ * runner allows this gate too and every other gate still runs, so running it
+ * first changes nothing either way.
+ *
  * A session-sourced `deny` counts too: {@link GateRunner.runDescriptor}'s
  * session fast path takes only a session `allow`, so any other session-sourced
  * check reaches the deny/ask/allow gate and a `deny` blocks there. `SessionRules`
