@@ -1317,6 +1317,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   Issue [#722] is at its 4th consecutive sweep, [#874] at its 3rd, and the rest at their 2nd; none has outside demand, and the next triage run owns whether each stays open.
 - [#1198] — filed by [#1121]'s planning; deferred to a later phase (operator decision).
   Protecting an in-process ancestor's project policy files from a child in another working directory needs that ancestor's working directory, a cross-node read ADR 0012 decision 1 does not admit, so it waits on that amendment.
+- [#1200] — filed by [#1121]'s implementation; deferred to a later phase (operator decision).
+  Projecting the paths of an inline-shell or `eval` payload reopens the bash projection, which this phase leaves closed and whose repair belongs to the phase that reopens it.
 - [#654], [#648], [#1105], PR [#1106] — out of scope for the roadmap: the annotation seam ADR 0011 §8 admitted and nobody has built.
   It needs an issue of its own before PR [#1106] can be answered on the merits.
 - [#1091], [#1081], [#1094], [#1117] with PR [#638], [#1113] with PR [#1114], [#736] with PR [#749], [#936], [#991], [#1074], [#856] — out of scope for a structural phase; each is a feature request or a reply the triage carries.
@@ -2154,3 +2156,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1196]: https://github.com/gotgenes/pi-packages/issues/1196
 [#1197]: https://github.com/gotgenes/pi-packages/issues/1197
 [#1198]: https://github.com/gotgenes/pi-packages/issues/1198
+[#1200]: https://github.com/gotgenes/pi-packages/issues/1200
