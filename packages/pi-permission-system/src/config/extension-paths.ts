@@ -1,7 +1,26 @@
 import { join } from "node:path";
 import { expandHomePath } from "#src/path/expand-home";
 import { discoverGlobalNodeModulesRoot } from "#src/path/node-modules-discovery";
-import { getGlobalLogsDir } from "./config-paths";
+import type { SelfProtection } from "#src/types";
+import {
+  getGlobalAgentsDir,
+  getGlobalConfigPath,
+  getGlobalLocalConfigPath,
+  getGlobalLogsDir,
+  getProjectAgentsDir,
+  getProjectConfigPath,
+  getProjectLocalConfigPath,
+} from "./config-paths";
+
+/**
+ * A location an agent's write to becomes a human-only ask (ADR 0016 §9): a
+ * directory, which protects itself and everything below it, or a single file.
+ */
+export interface ProtectedRoot {
+  /** Absolute. */
+  readonly path: string;
+  readonly kind: SelfProtection;
+}
 
 /**
  * Immutable path constants derived from `agentDir` (and, for the forwarding
@@ -30,6 +49,13 @@ export interface ExtensionPaths {
    * this package's own logs directory, whose entries hold tool input.
    */
   readonly piInfrastructureExcludedDirs: readonly string[];
+  /**
+   * The self-protected roots that do not depend on the working directory: the
+   * global `config.json` and `config.local.json`, the global agents directory,
+   * and the forwarding tree at its resolved location. A session adds
+   * {@link projectSelfProtectedRoots} for its own working directory.
+   */
+  readonly globalSelfProtectedRoots: readonly ProtectedRoot[];
 }
 
 /**
@@ -107,5 +133,27 @@ export function computeExtensionPaths(
     globalLogsDir,
     piInfrastructureDirs,
     piInfrastructureExcludedDirs: [globalLogsDir],
+    globalSelfProtectedRoots: [
+      { path: getGlobalConfigPath(agentDir), kind: "policy-file" },
+      { path: getGlobalLocalConfigPath(agentDir), kind: "policy-file" },
+      { path: getGlobalAgentsDir(agentDir), kind: "policy-file" },
+      { path: forwardingDir, kind: "forwarding-tree" },
+    ],
   };
+}
+
+/**
+ * The self-protected roots under a working directory: the project
+ * `config.json` and `config.local.json`, and the project agents directory.
+ * Protected whether or not the project is trusted, since an untrusted
+ * project's files are read the moment trust is granted.
+ */
+export function projectSelfProtectedRoots(
+  cwd: string,
+): readonly ProtectedRoot[] {
+  return [
+    { path: getProjectConfigPath(cwd), kind: "policy-file" },
+    { path: getProjectLocalConfigPath(cwd), kind: "policy-file" },
+    { path: getProjectAgentsDir(cwd), kind: "policy-file" },
+  ];
 }

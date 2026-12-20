@@ -11,7 +11,10 @@ vi.mock("#src/path/node-modules-discovery", () => ({
 }));
 
 import { getGlobalLogsDir } from "#src/config/config-paths";
-import { computeExtensionPaths } from "#src/config/extension-paths";
+import {
+  computeExtensionPaths,
+  projectSelfProtectedRoots,
+} from "#src/config/extension-paths";
 
 describe("computeExtensionPaths", () => {
   beforeEach(() => {
@@ -145,5 +148,52 @@ describe("computeExtensionPaths", () => {
     const b = computeExtensionPaths("/agent/b");
     expect(a.forwardingDir).toBe("/agent/a/sessions/permission-forwarding");
     expect(b.forwardingDir).toBe("/agent/b/sessions/permission-forwarding");
+  });
+
+  describe("global self-protected roots", () => {
+    it("lists both config files, the agents directory, and the forwarding tree, each with its kind", () => {
+      const paths = computeExtensionPaths("/test/agent");
+      expect(paths.globalSelfProtectedRoots).toEqual([
+        {
+          path: "/test/agent/extensions/pi-permission-system/config.json",
+          kind: "policy-file",
+        },
+        {
+          path: "/test/agent/extensions/pi-permission-system/config.local.json",
+          kind: "policy-file",
+        },
+        { path: "/test/agent/agents", kind: "policy-file" },
+        {
+          path: "/test/agent/sessions/permission-forwarding",
+          kind: "forwarding-tree",
+        },
+      ]);
+    });
+
+    it("protects the forwarding tree at a relocated session dir", () => {
+      const paths = computeExtensionPaths("/test/agent", {
+        sessionDir: "/data/pi",
+      });
+      expect(paths.globalSelfProtectedRoots).toContainEqual({
+        path: "/data/pi/permission-forwarding",
+        kind: "forwarding-tree",
+      });
+    });
+  });
+});
+
+describe("projectSelfProtectedRoots", () => {
+  it("lists the project's two config files and its agents directory", () => {
+    expect(projectSelfProtectedRoots("/projects/app")).toEqual([
+      {
+        path: "/projects/app/.pi/extensions/pi-permission-system/config.json",
+        kind: "policy-file",
+      },
+      {
+        path: "/projects/app/.pi/extensions/pi-permission-system/config.local.json",
+        kind: "policy-file",
+      },
+      { path: "/projects/app/.pi/agents", kind: "policy-file" },
+    ]);
   });
 });

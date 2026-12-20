@@ -64,6 +64,24 @@ export interface ScopeConfig {
 }
 
 /**
+ * What a self-protected ask protects; only a human may approve one (ADR 0016
+ * §9).
+ *
+ * `"policy-file"` — one of this extension's `config.json` or
+ * `config.local.json` files, or an agent definition directory.
+ * `"forwarding-tree"` — the permission-forwarding directory, whose response
+ * files approve a forwarded ask.
+ * `"relaxed-launch"` — a launch of `pi` with a flag that relaxes policy.
+ *
+ * A named reason rather than a boolean, so the review log states what was
+ * protected.
+ */
+export type SelfProtection =
+  | "policy-file"
+  | "forwarding-tree"
+  | "relaxed-launch";
+
+/**
  * Execution context of a bash command nested inside a substitution or subshell.
  * Absent for current-shell (top-level) commands.
  */

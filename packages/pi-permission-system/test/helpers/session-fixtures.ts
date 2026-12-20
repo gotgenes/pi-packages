@@ -42,6 +42,7 @@ export function makePaths(
     globalLogsDir: "/test/agent/logs",
     piInfrastructureDirs: ["/test/agent", "/test/agent/git"],
     piInfrastructureExcludedDirs: ["/test/agent/logs"],
+    globalSelfProtectedRoots: [],
     ...overrides,
   };
 }
