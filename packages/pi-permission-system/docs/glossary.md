@@ -236,7 +236,7 @@ Pi emits a `tool_call` event before the tool runs, where this package's [gates](
 ### Gate
 
 One stage a tool call must pass, each about one concern (a skill read, its paths, its external directories, the tool itself): a gate that applies runs one or more [checks](#check) against the [composed policy](#composed-policy), raises a [request](#request) when they leave something to decide or record, and acts on the result.
-A tool call passes through a fixed sequence of six gates (skill read, path, external directory, bash external directory, bash path, tool), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
+A tool call passes through a fixed sequence of seven gates (skill read, path, external directory, bash external directory, bash path, tool, [self-protection](#self-protection)), and the first block stops the call (an unconditionally denying gate is checked ahead of the rest); for a shell tool, the tool gate checks each command unit.
 A `/skill:` invocation typed by the user has its own input gate.
 
 ### Request
@@ -371,12 +371,20 @@ A link's verdict meaning "not mine to decide": the `ask` passes to the next link
 
 The bounded-delegation checkpoint this package applies to every link verdict, so a link can never exceed the operator's policy.
 A link's `allow` on the `path` or `external_directory` families becomes [`defer`](#defer), except on an `external_directory` ask carrying the nothing-on-disk [license](#license).
+A link's `allow` on a [self-protected](#self-protection) ask becomes `defer` whatever its surface or license.
 A `deny` rule never reaches the chain at all.
 
 ### License
 
 A fact a gate computes that lets a link's otherwise-capped `allow` through the [envelope](#envelope).
 The one license today is nothing-on-disk: every flagged path of a bash `external_directory` ask names nothing that exists.
+
+### Self-protection
+
+The floor that turns an agent's change to the policy this package enforces into an `ask` only a human may approve ([ADR 0016](decisions/0016-policy-channels.md) §9): a write to a [policy file](#policy-file) or an agent definition directory, a write to the [forwarding](#forwarding) directory, or a bash launch of `pi` with `--auto-approve` or `--unrestricted`.
+It is synthesized at the gate after the [check](#check), so a `deny` stands and anything else asks, a [session rule](#session-rule) included.
+The ask's access facts name the protection as `selfProtection`, which the [envelope](#envelope), [auto-approve](#auto-approve), and a serving node each read to refuse it; [unrestricted](#unrestricted) still allows it, and with no human reachable it is denied.
+Its prompt offers no session grant, so each protected write asks.
 
 ## Sessions and nodes
 

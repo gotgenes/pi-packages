@@ -20,6 +20,7 @@ Permission enforcement extension for the [Pi](https://pi.mariozechner.at/) codin
 - **Protects sensitive file patterns** — cross-cutting `path` rules deny `.env`, `~/.ssh/*`, etc. across all tools and bash at once, matching both the path as referenced and its resolved form (symlinks followed, and on macOS the on-disk spelling) so a deny cannot be evaded through a symlink alias or a case variant
 - **Guards external paths** — prompts before file tools or bash commands reach outside `cwd`
 - **Fails closed** — an internal gate error blocks the tool (with a `gate_error` review-log entry and a matching `permissions:decision` broadcast), and a bash command the parser could not resolve, in whole or in part — or an indirection wrapper that hides the gated command (`bash -c`/`eval`, `sudo`, `env`, `xargs`, `find -exec`, …) — prompts (`ask`) rather than passing silently, unless the wrapped command is a pure reader whose direction is provable whatever it is fed (`xargs grep -l foo`), and a `deny` on the wrapped command denies the wrapper too (`sudo rm x` under `rm *: deny`); where a partial parse failure's own region re-parses cleanly on its own, the commands and paths it holds are recovered and gated rather than merely prompted for
+- **Protects its own policy** — an agent's edit to this extension's config files, an agent definition, or the subagent forwarding directory, and its launch of `pi --auto-approve` or `--unrestricted`, asks a human whatever your rules say; no judge or auto-approve can answer it ([Self-protection](docs/configuration.md#self-protection))
 - **Steps aside, on the record, when you ask it to** — `pi --unrestricted` or `/permission-system:unrestricted on` allows every tool call, denies included, for the session and its in-process subagents, while every overridden check is still logged and attributed; meant for use inside a container or VM ([Unrestricted](docs/configuration.md#unrestricted))
 - **Forwards prompts from subagents** — `ask` policies work even in non-UI execution contexts, and a forwarded prompt queues behind whatever dialog is already open instead of replacing it
 - **Broadcasts UI prompt events** — `permissions:ui_prompt` fires only when the permission system is about to invoke the active user-facing permission UI (for a queued ask, when its turn comes rather than when it was raised), and every prompt it announces — including one forwarded up from a subagent — is answered by a `permissions:decision` on the same bus
@@ -166,6 +167,23 @@ Each one that registers an authorizer link decides nothing until you name it in 
 Third-party packages are maintained by their authors; review one before granting it a place in your chain.
 
 ## Upgrading
+
+### The major after 54.x — an agent's edit to the policy files asks a human
+
+An agent's write to this extension's `config.json` or `config.local.json` (global or project), to `~/.pi/agent/agents/` or `<cwd>/.pi/agents/`, or to the permission-forwarding directory now asks, and so does its bash launch of `pi` with `--auto-approve` or `--unrestricted`.
+No `allow` rule or session approval suppresses the ask, and it offers no "for this session" option, so each such write prompts.
+
+Only a human may approve it:
+
+- an `authorizerChain` link's `allow` becomes `defer`, and the review log records `authorizer_allow_refused`;
+- auto-approve does not answer it, and records `auto_approve_refused`;
+- a headless session with nobody to ask denies it;
+- unrestricted mode still allows it.
+
+A subagent's protected ask is forwarded with its protection, so the serving session's `allow` rules do not answer it either.
+A serving session on a version that predates this one does not know the protection and answers the forwarded ask from its own rules.
+In a repository whose agents edit `.pi/agents/` routinely, expect a prompt per edit.
+See [Self-protection](docs/configuration.md#self-protection).
 
 ### The major after 53.x — an agent file whose frontmatter never closes fails closed
 

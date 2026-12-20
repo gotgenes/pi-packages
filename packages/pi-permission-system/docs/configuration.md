@@ -482,11 +482,13 @@ These review-log records make the chain observable, all keyed by the ask's `requ
 | `authorizer_chain_delegated`         | the ask came from a relaying subagent node; the named links were deliberately not run here                                                             |
 | `authorizer_chain_unregistered_link` | a configured name had no registered link — a real misconfiguration; the ask still reaches the terminal, and the first skip of that name also warns you |
 | `authorizer_allow_licensed`          | a link's `allow` on an `external_directory` ask was honored because the ask carried the nothing-on-disk license; names the `link` and the `license`    |
+| `authorizer_allow_refused`           | a link's `allow` on a [self-protected](#self-protection) ask was turned into `defer`; names the `link` and the `selfProtection`                        |
 | `authorizer_link_vacant`             | a link was registered on a relaying node, which runs no chain — accepted and recorded, never consulted                                                 |
 | `authorizer_units_allowed`           | a link allowed part of a bash chain (`allow_units`); names the `link`, the `allowedUnits`, and the `remainingUnits` the ask continued with             |
 
 Extension authors: register a link from a `permissions:ready` handler via `getPermissionsService(sessionId).registerAuthorizer(name, authorize)`, taking `sessionId` from that event's payload; the callback receives the ask details and a narrow, session-scoped `PermissionQuery` (`checkPermission` / `getToolPermission`) so it can consult the deterministic engine at gate parity.
 The details' `accessIntent` carries the gate surface the rule fired on and, on a licensed bash `external_directory` ask, `delegationLicense: "nothing-on-disk"`; a link that allows only what the checkpoint will honor can read it before calling a model.
+On a [self-protected](#self-protection) ask it carries `selfProtection` (`"policy-file"`, `"forwarding-tree"`, or `"relaxed-launch"`), and the checkpoint defers any `allow` the link returns.
 The callback returns `{ kind: "allow" }`, `{ kind: "deny", reason? }`, `{ kind: "defer" }`, or, for a bash chain, `{ kind: "allow_units", units }`: it names the asking units it accepts by their `accessIntent.askingUnits[].command` text, and the ask continues to the next link and the prompt with only the rest, so the prompt and its session option name what is still undecided.
 Naming every asking unit allows the call; naming none defers.
 Registration returns a disposer, and only one link may hold a given name.
@@ -526,6 +528,8 @@ A session without a UI (`pi -p`, RPC) serves its subagents while auto-approve co
 
 The review log records an auto-approved ask as `permission_request.waiting` then `permission_request.approved`, with `decidedBy: { "kind": "auto_approve", "setter": "flag" | "command", "scope": "own" | "forwarded" | "agent" }`; the `permissions:decision` event reports `resolution: "auto_approved"`, the same `setter`, and the origin of the rule that asked.
 A served ask appears in the serving session's log as `forwarded_permission.prompted` then `forwarded_permission.approved` with the same `decidedBy`.
+
+Auto-approve never answers a [self-protected](#self-protection) ask: an agent's edit to this extension's policy files reaches a human, or with none reachable is denied, and the review log records `auto_approve_refused`.
 
 Auto-approve replaced `yoloMode`, which rewrote every `ask` to `allow` before the links ran, so no link ever saw an ask under it, and which the modal saved to the global file, where it reached every running session.
 A config that still sets `yoloMode` is warned that it is no longer read.
@@ -578,6 +582,41 @@ What it does not change:
 
 The review log records each overridden check as `permission_request.unrestricted`, with `resolvedAction` (`deny` or `ask`, what the check resolved to), the asking rule's `origin`, and `decidedBy: { "kind": "unrestricted", "setter": "flag" | "command", "scope": "own" | "spawned" }`; the `permissions:decision` event reports `result: "allow"`, `resolution: "unrestricted"`, and the same `setter`.
 A check that already allows is recorded by the rule or session approval that allowed it, so `unrestricted` marks exactly what ran only because of the mode.
+It allows a [self-protected](#self-protection) ask too, recorded with the ask's `selfProtection`.
+
+### Self-protection
+
+An agent's change to the policy this extension enforces asks a human, whatever your rules say.
+These become an `ask` only a human may approve:
+
+- a write to this extension's `config.json` or `config.local.json`, global or project;
+- a write to the global agent directory (`~/.pi/agent/agents/`) or the project one (`<cwd>/.pi/agents/`), or anything below either;
+- a write to the permission-forwarding directory, whose response files approve a subagent's forwarded ask;
+- a bash launch of `pi` with `--auto-approve` or `--unrestricted`, written any way Pi reads it (`--auto-approve=…`, quoted, after `npx`, `pnpm exec`, or `env`, inside `sh -c`), or with a computed argument such as `$FLAGS` that could expand to one.
+
+A write is a `write` or `edit` call, an extension or MCP tool whose path lands there, or a bash path token whose effect is not a proven read (`git add .pi/agents/x.md` asks; `cat .pi/agents/x.md` does not).
+The project files are protected whether or not the project is trusted.
+
+No `allow` suppresses the ask: not a catch-all rule, not a rule naming the file, and not a session approval, however wide.
+A `deny` that covers the target still denies.
+The prompt offers no "for this session" option and no saved rule, so every protected write asks: an approval of one edit never carries a later one past you.
+Its matched rule reads `<policy-file>`, `<forwarding-tree>`, or `<relaxed-pi-launch>`, and a "Self-protection" line says what is protected.
+
+Only a human may approve it:
+
+- an [authorizer link](#authorizer-chain--case-by-case-decision-links) may deny it, but its `allow` defers, whatever license the ask carries (`authorizer_allow_refused`);
+- [auto-approve](#auto-approve) does not answer it (`auto_approve_refused`);
+- a subagent's protected ask is forwarded with its protection, and the serving session's own `allow` rules and session approvals do not answer it either;
+- with no human reachable (`pi -p` without a serving session) it is denied;
+- [unrestricted](#unrestricted) mode allows it.
+
+Self-protection is best-effort, and three things are outside it:
+
+- a write from inside an interpreter (`python -c`, a heredoc fed to `node`), which the bash analysis does not read;
+- a bash token naming a directory above a protected one (`rm -rf .pi`), which would otherwise prompt on every `cd` into the repository;
+- a subagent running in another working directory, which protects its own project files, not its parent's ([#1198](https://github.com/gotgenes/pi-packages/issues/1198)).
+
+The review log names the protection as `selfProtection` on the ask's entries, and a serving session's `forwarded_permission.prompted` entry carries it too.
 
 ---
 
