@@ -53,6 +53,7 @@ import {
 import { ConfigStore } from "#src/config/config-store";
 import { resolveDialogKeys } from "#src/config/dialog-keys";
 import { computeExtensionPaths } from "#src/config/extension-paths";
+import { AUTO_APPROVE_FLAG, UNRESTRICTED_FLAG } from "#src/config/launch-flags";
 import { PolicyIssueReporter } from "#src/config/policy-issue-reporter";
 import { GateRunner } from "#src/handlers/gates/runner";
 import { SkillInputGatePipeline } from "#src/handlers/gates/skill-input-gate-pipeline";
@@ -80,12 +81,6 @@ import {
   SessionTurnPrep,
 } from "./handlers";
 import { getPermissionsService, type PermissionsService } from "./service";
-
-/** The launch flag that turns auto-approve on: `pi --auto-approve`. */
-const AUTO_APPROVE_FLAG = "auto-approve";
-
-/** The launch flag that turns unrestricted mode on: `pi --unrestricted`. */
-const UNRESTRICTED_FLAG = "unrestricted";
 
 export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   const agentDir = getAgentDir();
