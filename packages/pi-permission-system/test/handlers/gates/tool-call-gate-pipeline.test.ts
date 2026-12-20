@@ -113,7 +113,7 @@ describe("ToolCallGatePipeline", () => {
       );
 
       expect(result).toEqual({ action: "block", reason: "first gate blocked" });
-      // Pipeline looped to the first gate, got block, and stopped — not all 6 gates.
+      // Pipeline looped to the first gate, got block, and stopped — not all 7 gates.
       expect(runSpy).toHaveBeenCalledTimes(1);
     });
 

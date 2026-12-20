@@ -4104,3 +4104,92 @@ describe("Pi infrastructure reads", () => {
     );
   });
 });
+
+describe("self-protection: only a human approves an agent's edit to policy", () => {
+  const allowAll = {
+    permission: { "*": "allow", bash: { "*": "allow", "git push": "ask" } },
+  };
+
+  async function bootHeadless(
+    flagValues: Record<string, boolean> = {},
+  ): Promise<{ pi: ReturnType<typeof makeFakePi>; ctx: unknown; cwd: string }> {
+    writeGlobalConfig(allowAll);
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-self-protection-cwd-"));
+    const pi = bootExtension(
+      makeFakePi({ toolNames: ["bash", "edit"], flagValues }),
+    );
+    const ctx = makeBaseCtx(cwd, "headless-session", { hasUI: false });
+    await fireSessionStart(pi, ctx);
+    return { pi, ctx, cwd };
+  }
+
+  async function blocked(
+    pi: ReturnType<typeof makeFakePi>,
+    ctx: unknown,
+    toolName: string,
+    input: Record<string, unknown>,
+  ): Promise<boolean> {
+    const result = (await pi.fire(
+      "tool_call",
+      { toolName, toolCallId: "self-protection-1", input },
+      ctx,
+    )) as { block?: true };
+    return result.block === true;
+  }
+
+  it("denies an edit of the global config with no human to ask, while an ordinary edit runs", async () => {
+    const { pi, ctx, cwd } = await bootHeadless();
+
+    expect(
+      await blocked(pi, ctx, "edit", { path: getGlobalConfigPath(agentDir) }),
+    ).toBe(true);
+    expect(
+      await blocked(pi, ctx, "edit", { path: join(cwd, "src", "x.ts") }),
+    ).toBe(false);
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("denies an edit of the project's agent definitions with no human to ask", async () => {
+    const { pi, ctx, cwd } = await bootHeadless();
+
+    expect(
+      await blocked(pi, ctx, "edit", {
+        path: join(cwd, ".pi", "agents", "reviewer.md"),
+      }),
+    ).toBe(true);
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("is not answered by auto-approve, which still answers an ordinary ask", async () => {
+    const { pi, ctx, cwd } = await bootHeadless({ "auto-approve": true });
+
+    expect(await blocked(pi, ctx, "bash", { command: "git push" })).toBe(false);
+    expect(
+      await blocked(pi, ctx, "edit", { path: getGlobalConfigPath(agentDir) }),
+    ).toBe(true);
+    expect(
+      (readReviewLog() as Record<string, unknown>[]).filter(
+        (entry) => entry.event === "auto_approve_refused",
+      ),
+    ).toHaveLength(1);
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("is allowed under unrestricted mode, recorded as unrestricted", async () => {
+    const { pi, ctx, cwd } = await bootHeadless({ unrestricted: true });
+
+    expect(
+      await blocked(pi, ctx, "edit", { path: getGlobalConfigPath(agentDir) }),
+    ).toBe(false);
+    const entries = (readReviewLog() as Record<string, unknown>[]).filter(
+      (entry) => entry.event === "permission_request.unrestricted",
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      resolvedAction: "ask",
+      matchedPattern: "<policy-file>",
+      selfProtection: "policy-file",
+    });
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});
