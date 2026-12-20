@@ -381,10 +381,10 @@ The one license today is nothing-on-disk: every flagged path of a bash `external
 
 ### Self-protection
 
-The floor that turns an agent's change to the policy this package enforces into an `ask` only a human may approve ([ADR 0016](decisions/0016-policy-channels.md) §9): a write to a [policy file](#policy-file) or an agent definition directory, a write to the [forwarding](#forwarding) directory, or a bash launch of `pi` with `--auto-approve` or `--unrestricted`.
+The floor that turns an agent's change to the policy this package enforces into an `ask` only a human may approve ([ADR 0016](decisions/0016-policy-channels.md) §9): a write to a [policy file](#policy-file) or an agent definition directory, a write to the [forwarding](#forwarding) directory, or a bash launch of `pi` with `--auto-approve`, `--unrestricted`, or `--no-extensions`.
 It is synthesized at the gate after the [check](#check), so a `deny` stands and anything else asks, a [session rule](#session-rule) included.
 The ask's access facts name the protection as `selfProtection`, which the [envelope](#envelope), [auto-approve](#auto-approve), and a serving node each read to refuse it; [unrestricted](#unrestricted) still allows it, and with no human reachable it is denied.
-Its prompt offers no session grant, so each protected write asks.
+It carries no session approval, so a "for this session" answer approves only that call and each protected write asks.
 
 ## Sessions and nodes
 

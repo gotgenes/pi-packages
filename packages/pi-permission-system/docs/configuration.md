@@ -592,14 +592,16 @@ These become an `ask` only a human may approve:
 - a write to this extension's `config.json` or `config.local.json`, global or project;
 - a write to the global agent directory (`~/.pi/agent/agents/`) or the project one (`<cwd>/.pi/agents/`), or anything below either;
 - a write to the permission-forwarding directory, whose response files approve a subagent's forwarded ask;
-- a bash launch of `pi` with `--auto-approve` or `--unrestricted`, written any way Pi reads it (`--auto-approve=…`, quoted, after `npx`, `pnpm exec`, or `env`, inside `sh -c`), or with a computed argument such as `$FLAGS` that could expand to one.
+- a bash launch of `pi` with `--auto-approve` or `--unrestricted`, written any way Pi reads it (`--auto-approve=…`, quoted, after `npx`, `pnpm exec`, or `env`, inside `sh -c`), or with a computed argument such as `$FLAGS` that could expand to one;
+- a bash launch of `pi` with Pi's own `--no-extensions` (`-ne`), which skips every discovered and built-in extension, this one included, loading only those an explicit `-e` names;
+- either launch through `npx` or `pnpm dlx` naming Pi's package (`npx @earendil-works/pi-coding-agent --auto-approve`).
 
 A write is a `write` or `edit` call, an extension or MCP tool whose path lands there, or a bash path token whose effect is not a proven read (`git add .pi/agents/x.md` asks; `cat .pi/agents/x.md` does not).
-The project files are protected whether or not the project is trusted.
+The project files are protected whether or not the project is trusted, and a spelling that differs from a protected path only in case is protected too, since a case-insensitive volume opens it as the same file.
 
 No `allow` suppresses the ask: not a catch-all rule, not a rule naming the file, and not a session approval, however wide.
 A `deny` that covers the target still denies.
-The prompt offers no "for this session" option and no saved rule, so every protected write asks: an approval of one edit never carries a later one past you.
+The prompt offers no edited pattern and no saved rule, and answering "for this session" approves only that one call and records nothing, so every protected write asks: an approval of one edit never carries a later one past you.
 Its matched rule reads `<policy-file>`, `<forwarding-tree>`, or `<relaxed-pi-launch>`, and a "Self-protection" line says what is protected.
 
 Only a human may approve it:
@@ -610,9 +612,12 @@ Only a human may approve it:
 - with no human reachable (`pi -p` without a serving session) it is denied;
 - [unrestricted](#unrestricted) mode allows it.
 
-Self-protection is best-effort, and three things are outside it:
+Self-protection is best-effort, and these are outside it:
 
 - a write from inside an interpreter (`python -c`, a heredoc fed to `node`), which the bash analysis does not read;
+- a write inside an inline-shell or `eval` payload (`bash -c 'echo x > .pi/agents/a.md'`), which gets the ordinary wrapper-floor ask instead, one an authorizer link or auto-approve may answer ([#1200](https://github.com/gotgenes/pi-packages/issues/1200));
+- a path the bash analysis cannot pin down before the command runs: a token after a non-literal `cd` (`cd ~/.pi/agent/agents && echo x > a.md`), one spelled through a variable (`echo x > $D/a.md`), or one handed over through `xargs`;
+- a launch whose program name is computed (`$PI_BIN --auto-approve`), that runs Pi's entry script directly (`node …/cli.js --auto-approve`), that names Pi's package by a tarball or URL (`npx https://…/pi-coding-agent-1.6.1.tgz -ne`), or that names a Windows shim (`pi.cmd`, `pi.exe`);
 - a bash token naming a directory above a protected one (`rm -rf .pi`), which would otherwise prompt on every `cd` into the repository;
 - a subagent running in another working directory, which protects its own project files, not its parent's ([#1198](https://github.com/gotgenes/pi-packages/issues/1198)).
 
