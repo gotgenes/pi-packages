@@ -75,7 +75,8 @@ The changelog preview still has exactly one line, the `feat(pi-permission-system
   Measured over this repo's 140 session directories: 0 such commands, and all 7 `pi … -ne` commands were real `pi -ne -e <probe>` live-check launches, which now prompt (and are denied headless).
 - Round 2 WARN, accepted as gaps and documented: a tarball or URL package spec and the Windows shims `pi.cmd`/`pi.exe` are not detected.
 - Pre-completion reviewer: round 1 FAIL, round 2 WARN; every finding settled as above.
-- Live check: not run.
+- Live check (run at `/ship`, operator decision): installed Pi 1.10.0, `pi -p -ne -e packages/pi-permission-system/src/index.ts` under a scratch `PI_CODING_AGENT_DIR` whose config is `{"permission": {"*": "allow"}}`, in a scratch project.
+  With no UI, a `write` to `.pi/agents/probe1.md` was refused under `<policy-file>` while a control `write` succeeded; under `--auto-approve`, `.pi/agents/probe2.md` and the case-variant `.pi/Extensions/pi-permission-system/Config.local.json` were both refused with one `auto_approve_refused` each; under `--unrestricted` the protected write succeeded, logged `permission_request.unrestricted`; a bash `pi -ne --version` was refused under `<relaxed-pi-launch>` while a control `echo` ran.
 
 [#983]: https://github.com/gotgenes/pi-packages/pull/983
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
