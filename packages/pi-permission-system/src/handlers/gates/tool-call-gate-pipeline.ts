@@ -6,9 +6,11 @@ import {
 } from "#src/access-intent/tool-kind";
 import type { DeclaredCommandEffects } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
+import type { ProtectedRoot } from "#src/config/extension-paths";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
+import { ProtectedPaths } from "#src/path/protected-paths";
 import type {
   DenyCoverage,
   ScopedPermissionResolver,
@@ -28,6 +30,7 @@ import { describeExternalDirectoryGate } from "./external-directory";
 import { describePathGate } from "./path";
 import { PathSessionSuggester } from "./path-session-suggester";
 import type { GateRunner } from "./runner";
+import { describeSelfProtectionGate } from "./self-protection";
 import { describeSkillReadGate } from "./skill-read";
 import { describeToolGate, type ToolPathAccess } from "./tool";
 import type { GateOutcome, ToolCallContext } from "./types";
@@ -35,12 +38,11 @@ import type { GateOutcome, ToolCallContext } from "./types";
 /**
  * Narrow interface the pipeline needs from its session-side dependency.
  *
- * The three query methods needed to assemble gate inputs.
+ * The query methods needed to assemble gate inputs.
  * The resolver is injected separately as a constructor parameter.
  *
- * `PermissionSession` satisfies this structurally at the construction call
- * site; no `implements` clause is needed and would create a layer-inversion
- * import from the domain module into the handler layer.
+ * `PermissionSession` declares `implements ToolCallGateInputs`, so a method
+ * added here is a compile error until the session provides it.
  */
 export interface ToolCallGateInputs {
   /** Active skill prompt entries for the skill-read gate. */
@@ -62,6 +64,11 @@ export interface ToolCallGateInputs {
    * command's path operands route by their declared effect.
    */
   getCommandEffects(): DeclaredCommandEffects;
+  /**
+   * The locations an agent's write to is a human-only ask (ADR 0016 §9): the
+   * global roots plus this session's project roots.
+   */
+  getSelfProtectedRoots(): readonly ProtectedRoot[];
 }
 
 /** The pipeline's optional collaborators, each absent when nothing registered one. */
@@ -82,7 +89,7 @@ interface ToolCallGatePipelineOptions {
  * - bash-command extraction and single `BashProgram.parse` (#308)
  * - `ToolPreviewFormatter` construction from `getToolPreviewLimits()`
  * - infrastructure-read scope from `getInfrastructureReadScope()`
- * - all six gate producers in their prescribed order
+ * - all seven gate producers in their prescribed order
  * - the run loop, which runs an unconditionally denying gate ahead of the
  *   rest and returns the first block outcome, or allow
  */
@@ -124,6 +131,11 @@ export class ToolCallGatePipeline {
       normalizer,
       this.options.denyCoverage,
       tcc.agentName ?? undefined,
+    );
+
+    const protectedPaths = new ProtectedPaths(
+      normalizer,
+      this.inputs.getSelfProtectedRoots(),
     );
 
     const gateProducers: Array<() => GateResult | Promise<GateResult>> = [
@@ -169,6 +181,15 @@ export class ToolCallGatePipeline {
         toolDescriptor.preCheck = toolCheck;
         return toolDescriptor;
       },
+      () =>
+        describeSelfProtectionGate(
+          tcc,
+          bashProgram,
+          this.resolver,
+          normalizer,
+          protectedPaths,
+          { extractors: this.options.extractors },
+        ),
     ];
 
     // Produce every gate before running any of them, so an unconditional deny

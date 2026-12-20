@@ -4,7 +4,11 @@ import type { ForwardingController } from "#src/authority/forwarding-manager";
 import type { DeclaredCommandEffects } from "#src/config/command-effects-config";
 import type { SessionConfigStore } from "#src/config/config-store";
 import type { ReadonlyExtensionConfig } from "#src/config/extension-config";
-import type { ExtensionPaths } from "#src/config/extension-paths";
+import {
+  type ExtensionPaths,
+  type ProtectedRoot,
+  projectSelfProtectedRoots,
+} from "#src/config/extension-paths";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import {
   ToolSurfaceBaseline,
@@ -282,5 +286,22 @@ export class PermissionSession implements ToolCallGateInputs {
    */
   getPathNormalizer(): PathNormalizer {
     return this.pathNormalizer;
+  }
+
+  // ── Self-protection ────────────────────────────────────────────────────
+
+  /**
+   * The locations an agent's write to is a human-only ask (ADR 0016 §9): the
+   * global roots, plus the project roots under the activated cwd. Before
+   * activation there is no cwd, so only the global roots.
+   */
+  getSelfProtectedRoots(): readonly ProtectedRoot[] {
+    const cwd = this.context?.cwd;
+    return cwd
+      ? [
+          ...this.paths.globalSelfProtectedRoots,
+          ...projectSelfProtectedRoots(cwd),
+        ]
+      : this.paths.globalSelfProtectedRoots;
   }
 }

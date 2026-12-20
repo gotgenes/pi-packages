@@ -11,6 +11,7 @@ import {
   NO_DECLARED_COMMAND_EFFECTS,
 } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
+import type { ProtectedRoot } from "#src/config/extension-paths";
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import { resolveBashCommandCheck } from "#src/handlers/gates/bash-command";
 import type { GateDescriptor } from "#src/handlers/gates/descriptor";
@@ -332,6 +333,7 @@ export function makeGateInputs(
     getPathNormalizer?: () => PathNormalizer;
     getShellToolAliases?: () => ShellToolsConfig | undefined;
     getCommandEffects?: () => DeclaredCommandEffects;
+    getSelfProtectedRoots?: () => readonly ProtectedRoot[];
   } = {},
 ): ToolCallGateInputs {
   return {
@@ -365,6 +367,9 @@ export function makeGateInputs(
     getCommandEffects:
       overrides.getCommandEffects ??
       vi.fn<() => DeclaredCommandEffects>(() => NO_DECLARED_COMMAND_EFFECTS),
+    getSelfProtectedRoots:
+      overrides.getSelfProtectedRoots ??
+      vi.fn<() => readonly ProtectedRoot[]>(() => []),
   };
 }
 

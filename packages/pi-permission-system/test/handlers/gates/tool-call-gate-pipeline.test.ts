@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BashExternalPath } from "#src/access-intent/bash/bash-path-resolver";
+import type { AskEscalator } from "#src/authority/authorizer-selection";
 import {
   foldDeclaredCommandEffects,
   NO_DECLARED_COMMAND_EFFECTS,
@@ -9,7 +10,6 @@ import { isGateDescriptor } from "#src/handlers/gates/descriptor";
 import { ToolCallGatePipeline } from "#src/handlers/gates/tool-call-gate-pipeline";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
-
 import {
   makeDenyCoverage,
   makeGateInputs,
@@ -217,6 +217,58 @@ describe("ToolCallGatePipeline", () => {
       );
 
       expect(deps.escalate).toHaveBeenCalled();
+    });
+  });
+
+  describe("evaluate — self-protection", () => {
+    const agentsDir = "/test/cwd/.pi/agents";
+
+    it("asks a human about a write to a protected root the rules allow", async () => {
+      const { runner, deps } = makeGateRunner({
+        escalate: vi.fn<AskEscalator["escalate"]>().mockResolvedValue({
+          approved: false,
+          state: "denied",
+          decidedBy: { kind: "user", via: "dialog" },
+        }),
+      });
+      const pipeline = new ToolCallGatePipeline(
+        makeResolver(makeCheckResult()),
+        makeGateInputs({
+          getSelfProtectedRoots: () => [
+            { path: agentsDir, kind: "policy-file" },
+          ],
+        }),
+      );
+
+      const result = await pipeline.evaluate(
+        makeTcc({ toolName: "write", input: { path: `${agentsDir}/a.md` } }),
+        runner,
+      );
+
+      expect(result).toMatchObject({ action: "block" });
+      expect(deps.escalate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accessIntent: expect.objectContaining({
+            selfProtection: "policy-file",
+          }),
+        }),
+      );
+    });
+
+    it("allows the same write when nothing is protected", async () => {
+      const { runner, deps } = makeGateRunner();
+      const pipeline = new ToolCallGatePipeline(
+        makeResolver(makeCheckResult()),
+        makeGateInputs(),
+      );
+
+      const result = await pipeline.evaluate(
+        makeTcc({ toolName: "write", input: { path: `${agentsDir}/a.md` } }),
+        runner,
+      );
+
+      expect(result).toEqual({ action: "allow" });
+      expect(deps.escalate).not.toHaveBeenCalled();
     });
   });
 
