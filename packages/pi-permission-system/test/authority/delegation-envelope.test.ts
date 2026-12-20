@@ -274,3 +274,76 @@ describe("encloseInDelegationEnvelope", () => {
     expect(link).toHaveBeenCalledWith(details, query, log);
   });
 });
+
+describe("encloseInDelegationEnvelope caps a self-protected ask whatever the surface", () => {
+  const query = makeQuery();
+
+  it("downgrades an allow on a non-excluded surface and records the refusal", async () => {
+    const refusalLog = makeAuthorizerLog();
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "allow" }),
+    );
+    const details = makeDetails("bash", undefined, {
+      selfProtection: "relaxed-launch",
+    });
+
+    expect(await enclosed(details, query, refusalLog)).toEqual({
+      kind: "defer",
+    });
+    expect(refusalLog.review).toHaveBeenCalledWith("authorizer_allow_refused", {
+      requestId: details.requestId,
+      link: "judge",
+      selfProtection: "relaxed-launch",
+    });
+  });
+
+  it("downgrades a partial allow", async () => {
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "allow_units", units: ["pi --auto-approve"] }),
+    );
+    const details = makeDetails("bash", undefined, {
+      selfProtection: "relaxed-launch",
+    });
+
+    expect(await enclosed(details, query, makeAuthorizerLog())).toEqual({
+      kind: "defer",
+    });
+  });
+
+  it("downgrades an allow the nothing-on-disk license would otherwise honor", async () => {
+    const refusalLog = makeAuthorizerLog();
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "allow" }),
+    );
+    const details = makeDetails("external_directory", undefined, {
+      delegationLicense: "nothing-on-disk",
+      selfProtection: "forwarding-tree",
+    });
+
+    expect(await enclosed(details, query, refusalLog)).toEqual({
+      kind: "defer",
+    });
+    expect(refusalLog.review).not.toHaveBeenCalledWith(
+      "authorizer_allow_licensed",
+      expect.anything(),
+    );
+  });
+
+  it("lets a link's deny stand", async () => {
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "deny", reason: "no" }),
+    );
+    const details = makeDetails("bash", undefined, {
+      selfProtection: "relaxed-launch",
+    });
+
+    expect(await enclosed(details, query, makeAuthorizerLog())).toEqual({
+      kind: "deny",
+      reason: "no",
+    });
+  });
+});

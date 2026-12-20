@@ -825,6 +825,55 @@ describe("AuthorizerSelection", () => {
         });
       });
 
+      describe("refuses a self-protected ask", () => {
+        const PROTECTED = makeDetails({
+          accessIntent: {
+            surface: "path_write",
+            matchValues: ["/repo/.pi/agents/a.md"],
+            boundaryValue: "/repo/.pi/agents/a.md",
+            selfProtection: "policy-file",
+          },
+        });
+
+        it("leaving it to the human and recording why", async () => {
+          const prompter = makePrompterApi();
+          const logger = makeAuthorizerLog();
+          const selection = new AuthorizerSelection(
+            makeDeps({
+              prompter,
+              logger,
+              autoApproval: approvalWith({ kind: "own" }),
+            }),
+          );
+          selection.activate(makeCtx({ hasUI: true }));
+
+          await selection.escalate(PROTECTED);
+
+          expect(prompter.prompt).toHaveBeenCalledWith(
+            expect.any(LocalUserAuthorizer),
+            expect.anything(),
+          );
+          expect(logger.review).toHaveBeenCalledWith("auto_approve_refused", {
+            requestId: "req-1",
+            selfProtection: "policy-file",
+          });
+        });
+
+        it("denying it on a headless node rather than approving it", async () => {
+          const selection = new AuthorizerSelection(
+            makeDeps({
+              prompter: makeInvokingPrompter(),
+              autoApproval: approvalWith({ kind: "own" }),
+            }),
+          );
+          selection.activate(makeCtx({ hasUI: false }));
+
+          const decision = await selection.escalate(PROTECTED);
+
+          expect(decision.approved).toBe(false);
+        });
+      });
+
       it("applies a scope turned on after activation to the next ask", async () => {
         const approval = new AutoApproval();
         const selection = new AuthorizerSelection(

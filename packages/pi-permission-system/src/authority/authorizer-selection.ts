@@ -286,6 +286,10 @@ export class AuthorizerSelection
    * node, where auto-approve is set and scoped by requester (ADR 0016 §5). It
    * records the relay when its own auto-approve would have answered, so an
    * operator who turned it on here can see why it did not apply.
+   *
+   * A self-protected ask is never auto-approved (ADR 0016 §9): the selected
+   * terminal answers it, a human or, with none reachable, a denial, and the
+   * refusal is recorded beside the request.
    */
   private terminalFor(
     authority: SelectedAuthority,
@@ -293,6 +297,14 @@ export class AuthorizerSelection
   ): TerminalAuthorizer {
     const grant = this.deps.autoApproval.grantFor(details);
     if (grant === null) {
+      return authority.terminal;
+    }
+    const selfProtection = details.accessIntent?.selfProtection;
+    if (selfProtection !== undefined) {
+      this.deps.logger.review("auto_approve_refused", {
+        requestId: details.requestId,
+        selfProtection,
+      });
       return authority.terminal;
     }
     if (!authority.adjudicatesLocally) {

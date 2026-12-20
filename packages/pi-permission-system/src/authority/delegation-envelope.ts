@@ -24,6 +24,12 @@
  *
  * A finer secret-shaped-`path` exclusion (letting a link allow a non-secret
  * path) is deferred to the allow-capable slice that needs it (#620).
+ *
+ * A self-protected ask (ADR 0016 §9) is capped whatever its surface, and
+ * ahead of any license: only a human may approve an agent's change to policy,
+ * so no fact a gate computes, and no trust an operator lends a link, reaches
+ * it. Each allow refused this way writes an `authorizer_allow_refused` record
+ * naming the link and the protection.
  */
 
 import { surfaceFamilyOf } from "#src/access-intent/path-surfaces";
@@ -52,9 +58,17 @@ export function encloseInDelegationEnvelope(
 ): Authorizer["authorize"] {
   return async (details, query, log) => {
     const verdict = await authorize(details, query, log);
-    if (!isGrant(verdict) || !isExcludedSurface(details)) {
-      return verdict;
+    if (!isGrant(verdict)) return verdict;
+    const selfProtection = details.accessIntent?.selfProtection;
+    if (selfProtection !== undefined) {
+      log.review("authorizer_allow_refused", {
+        requestId: details.requestId,
+        link: name,
+        selfProtection,
+      });
+      return { kind: "defer" };
     }
+    if (!isExcludedSurface(details)) return verdict;
     const license = licenseFor(details);
     if (license === null) return { kind: "defer" };
     log.review("authorizer_allow_licensed", {
