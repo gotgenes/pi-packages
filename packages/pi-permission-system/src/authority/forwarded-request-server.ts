@@ -165,6 +165,9 @@ function toAccessFacts(intent: ForwardedAccessIntent): ForwardedAccessFacts {
     ...(intent.delegationLicense === undefined
       ? {}
       : { delegationLicense: intent.delegationLicense }),
+    ...(intent.selfProtection === undefined
+      ? {}
+      : { selfProtection: intent.selfProtection }),
   };
 }
 
@@ -493,11 +496,15 @@ export class ForwardedRequestServer implements InboxProcessor {
     // A floor that clamped this node's `allow` is why an ask that rule would
     // once have answered reached a human instead, so the entry says so; an ask
     // this node's own rule raised names none, whatever floor the child sent.
+    // A self-protected ask names what it protects, which is why no rule here
+    // answered it.
     const floor = check?.floor;
-    this.logger.review(
-      "forwarded_permission.prompted",
-      floor === undefined ? logDetails : { ...logDetails, floor },
-    );
+    const selfProtection = request.accessIntent?.selfProtection;
+    this.logger.review("forwarded_permission.prompted", {
+      ...logDetails,
+      ...(floor === undefined ? {} : { floor }),
+      ...(selfProtection === undefined ? {} : { selfProtection }),
+    });
     const details = buildForwardedAskDetails(request);
     const decision = await this.escalateAsk(details);
     // Announced before the grant-scope translation and before the response is

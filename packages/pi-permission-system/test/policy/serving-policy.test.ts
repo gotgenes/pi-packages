@@ -6,7 +6,11 @@ import { PermissionResolver } from "#src/policy/permission-resolver";
 import { ResolverServingPolicy } from "#src/policy/serving-policy";
 import { SessionApproval } from "#src/session/session-approval";
 import { SessionRules } from "#src/session/session-rules";
-import type { PermissionCheckResult, PermissionState } from "#src/types";
+import type {
+  PermissionCheckResult,
+  PermissionState,
+  ScopeConfig,
+} from "#src/types";
 import { makeForwardedAccessIntent } from "#test/helpers/forwarding-fixtures";
 import { decideBashChain } from "#test/helpers/gate-fixtures";
 import {
@@ -588,3 +592,72 @@ function servingPolicyOver(
     ),
   );
 }
+
+describe("a self-protected forwarded ask reaches a human", () => {
+  const configPath = "/repo/.pi/extensions/pi-permission-system/config.json";
+
+  function servingPolicyWith(
+    permission: ScopeConfig["permission"],
+    sessionRules = new SessionRules(),
+  ): ResolverServingPolicy {
+    return new ResolverServingPolicy(
+      new PermissionResolver(
+        createInMemoryGlobalManager({ permission }),
+        sessionRules,
+      ),
+    );
+  }
+
+  const protectedWrite = makeForwardedAccessIntent({
+    surface: "path_write",
+    matchValues: [configPath],
+    boundaryValue: configPath,
+    selfProtection: "policy-file",
+  });
+
+  test("floors the serving node's allow to an ask naming the protection", () => {
+    const result = servingPolicyWith({ "*": "allow" }).resolve(protectedWrite);
+    expect(result.state).toBe("ask");
+    expect(result.matchedPattern).toBe("<policy-file>");
+  });
+
+  test("answers the same write from the allow rule when it is not protected", () => {
+    const { selfProtection: _protection, ...unprotected } = protectedWrite;
+    const result = servingPolicyWith({ "*": "allow" }).resolve(unprotected);
+    expect(result.state).toBe("allow");
+  });
+
+  test("floors a serving session grant that covers the write", () => {
+    const sessionRules = new SessionRules();
+    sessionRules.recordSessionApproval(
+      SessionApproval.single("path_write", "/repo/*"),
+      "serving",
+    );
+    const result = servingPolicyWith({ "*": "ask" }, sessionRules).resolve(
+      protectedWrite,
+    );
+    expect(result.state).toBe("ask");
+    expect(result.matchedPattern).toBe("<policy-file>");
+  });
+
+  test("still denies what a serving deny covers", () => {
+    const result = servingPolicyWith({
+      "*": "allow",
+      path_write: { "/repo/.pi/*": "deny" },
+    }).resolve(protectedWrite);
+    expect(result.state).toBe("deny");
+    expect(result.matchedPattern).toBe("/repo/.pi/*");
+  });
+
+  test("floors a relaxed pi launch the serving node's bash rules allow", () => {
+    const result = servingPolicyWith({ "*": "allow" }).resolve(
+      makeForwardedAccessIntent({
+        surface: "bash",
+        matchValues: ["pi --auto-approve"],
+        selfProtection: "relaxed-launch",
+      }),
+    );
+    expect(result.state).toBe("ask");
+    expect(result.matchedPattern).toBe("<relaxed-pi-launch>");
+  });
+});

@@ -307,6 +307,45 @@ describe("readForwardedPermissionRequest", () => {
       expect(parsed?.accessIntent).toBeUndefined();
     });
 
+    describe("selfProtection", () => {
+      function protectedIntent(
+        selfProtection: unknown,
+      ): Record<string, unknown> {
+        return {
+          surface: "path_write",
+          matchValues: ["/repo/.pi/agents/a.md"],
+          boundaryValue: "/repo/.pi/agents/a.md",
+          selfProtection,
+          requesterCwd: "/repo",
+          principal: { sessionId: "child-session", agentName: "reviewer" },
+        };
+      }
+
+      it("round-trips what the child's gate protected", () => {
+        const parsed = writeAndRead({
+          ...baseRequest(),
+          accessIntent: protectedIntent("policy-file"),
+        });
+        expect(parsed?.accessIntent).toStrictEqual(
+          protectedIntent("policy-file"),
+        );
+      });
+
+      it.each([
+        ["an unknown protection", "bogus"],
+        ["a boolean", true],
+      ])(
+        "drops the whole intent for %s, since absence is the permissive reading",
+        (_, selfProtection) => {
+          const parsed = writeAndRead({
+            ...baseRequest(),
+            accessIntent: protectedIntent(selfProtection),
+          });
+          expect(parsed?.accessIntent).toBeUndefined();
+        },
+      );
+    });
+
     describe("askingUnits", () => {
       function bashIntent(askingUnits: unknown): Record<string, unknown> {
         return {

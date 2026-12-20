@@ -5,6 +5,7 @@ import type { AskingBashUnit, PermissionCheckResult } from "#src/types";
 import { firstExecutedCommandDeny } from "./executed-command-deny";
 import type { PermissionResolver } from "./permission-resolver";
 import { mostRestrictiveOf } from "./restrictiveness";
+import { floorToHumanOnlyAsk } from "./self-protection";
 
 /**
  * The serving node's recorded authority over a forwarded request: the
@@ -26,6 +27,10 @@ import { mostRestrictiveOf } from "./restrictiveness";
  * gate does (#1176). A request without units (an older child, or an ask raised
  * without a chain) is judged on its single value.
  *
+ * A self-protected request (ADR 0016 §9) is then floored as the child's own
+ * gate floored it: anything but a `deny`, a session grant included, becomes an
+ * ask, which this node's chain escalates to a human.
+ *
  * The `matchValues` are used as the child fixed them, never re-derived through
  * this session's `PathNormalizer`/cwd. The resolver's surface-family fold is
  * what keeps a parent's bare `path` deny answering a child's request, which is
@@ -35,6 +40,20 @@ export class ResolverServingPolicy implements ServingPolicy {
   constructor(private readonly resolver: Pick<PermissionResolver, "resolve">) {}
 
   resolve(intent: ForwardedAccessIntent): PermissionCheckResult {
+    const check = this.resolveChildFacts(intent);
+    return intent.selfProtection === undefined
+      ? check
+      : floorToHumanOnlyAsk(check, intent.selfProtection);
+  }
+
+  /**
+   * Judge the child-fixed facts as this node's own gate would: every asking
+   * unit with its own floor, or else the single value with the chain-level
+   * floor.
+   */
+  private resolveChildFacts(
+    intent: ForwardedAccessIntent,
+  ): PermissionCheckResult {
     const units = intent.askingUnits ?? [];
     const first = units.at(0);
     if (first === undefined) return this.resolveValue(intent);

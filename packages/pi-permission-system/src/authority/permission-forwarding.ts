@@ -5,7 +5,7 @@ import type {
   ApprovalGrant,
   SessionGrantWidth,
 } from "#src/session/approval-grant";
-import type { AskingBashUnit } from "#src/types";
+import type { AskingBashUnit, SelfProtection } from "#src/types";
 import type { Decider } from "./decider";
 import type { PermissionDecisionState } from "./permission-dialog";
 import type { SubagentSessionRegistry } from "./subagent-registry";
@@ -150,6 +150,15 @@ export interface ForwardedAccessFacts {
    * family only when it is present; absence means unlicensed.
    */
   delegationLicense?: "nothing-on-disk";
+  /**
+   * Set only by the self-protection gate, naming what the ask protects (ADR
+   * 0016 §9): only a human may approve it. The delegation envelope caps a
+   * link's `allow` on it, the auto-approve terminal refuses it, and a serving
+   * node floors its own `allow` and session grants with it. Child-fixed:
+   * only the requesting node knows its own policy files. Absence is the
+   * permissive reading.
+   */
+  selfProtection?: SelfProtection;
 }
 
 /**

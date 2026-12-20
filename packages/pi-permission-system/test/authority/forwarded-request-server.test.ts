@@ -211,6 +211,31 @@ describe("processInbox — the floor on the prompted entry", () => {
     });
   });
 
+  test("names what the child protected", async () => {
+    const entry = await promptedEntryFor(
+      {
+        id: "req-protected",
+        source: "tool_call",
+        surface: "bash",
+        value: "pi --auto-approve",
+        accessIntent: makeForwardedAccessIntent({
+          matchValues: ["pi --auto-approve"],
+          selfProtection: "relaxed-launch",
+        }),
+      },
+      makeCheckResult({
+        state: "ask",
+        source: "bash",
+        matchedPattern: "<relaxed-pi-launch>",
+      }),
+    );
+
+    expect(entry).toMatchObject({
+      requestId: "req-protected",
+      selfProtection: "relaxed-launch",
+    });
+  });
+
   test("names no floor when this node asked by its own rule", async () => {
     const entry = await promptedEntryFor(
       {
@@ -228,6 +253,7 @@ describe("processInbox — the floor on the prompted entry", () => {
 
     expect(entry).toMatchObject({ requestId: "req-own-rule" });
     expect(entry).not.toHaveProperty("floor");
+    expect(entry).not.toHaveProperty("selfProtection");
   });
 
   test("names no floor when the request carries no access intent", async () => {
@@ -816,6 +842,29 @@ describe("processInbox — child-fixed access facts on the escalated ask", () =>
       matchValues: ["/Sheet1/B1"],
       boundaryValue: "/Sheet1/B1",
       delegationLicense: "nothing-on-disk",
+    });
+  });
+
+  test("carries what the child's gate protected onto the escalated ask details", async () => {
+    const details = await escalateForwardedAsk({
+      id: "req-protected-facts",
+      source: "tool_call",
+      surface: "edit",
+      value: "/repo/.pi/agents/a.md",
+      accessIntent: makeForwardedAccessIntent({
+        surface: "path",
+        matchValues: ["/repo/.pi/agents/a.md"],
+        boundaryValue: "/repo/.pi/agents/a.md",
+        selfProtection: "policy-file",
+      }),
+    });
+
+    // The serving node's links and auto-approve read it here to refuse.
+    expect(details.accessIntent).toStrictEqual({
+      surface: "path",
+      matchValues: ["/repo/.pi/agents/a.md"],
+      boundaryValue: "/repo/.pi/agents/a.md",
+      selfProtection: "policy-file",
     });
   });
 

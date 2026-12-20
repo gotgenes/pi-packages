@@ -3,7 +3,7 @@ import { MAX_UNWRAP_DEPTH } from "#src/access-intent/bash/wrapper-analysis";
 import { isFilenameSafeRequestId } from "#src/permission-request-id";
 import { asPromptPayload } from "#src/presentation/prompt-payload";
 import type { PermissionUiPromptSource } from "#src/service/permission-events";
-import type { ExecutedBashCommand } from "#src/types";
+import type { ExecutedBashCommand, SelfProtection } from "#src/types";
 import type { ForwardedPermissionRequest } from "./permission-forwarding";
 
 /**
@@ -17,6 +17,13 @@ import type { ForwardedPermissionRequest } from "./permission-forwarding";
  * are stripped at every level, so a field added to the wire without being
  * added here never reaches the serving node.
  */
+
+/** Valid self-protection values. */
+const SELF_PROTECTIONS = [
+  "policy-file",
+  "forwarding-tree",
+  "relaxed-launch",
+] as const satisfies readonly SelfProtection[];
 
 /** Valid `permissions:ui_prompt` source values. */
 const UI_PROMPT_SOURCES = [
@@ -93,6 +100,9 @@ const forwardedAccessIntentSchema = z
     // Empty is malformed: a child stamps the list only when it holds a unit.
     askingUnits: z.array(askingUnitSchema).min(1).optional(),
     delegationLicense: z.literal("nothing-on-disk").optional().catch(undefined),
+    // No `.catch`: an unrecognized protection fails the whole intent, since
+    // "not protected" is the wider reading.
+    selfProtection: z.enum(SELF_PROTECTIONS).optional(),
     requesterCwd: z.string(),
     principal: z.object({ sessionId: z.string(), agentName: z.string() }),
   })
