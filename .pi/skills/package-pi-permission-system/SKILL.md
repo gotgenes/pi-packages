@@ -68,6 +68,8 @@ Run `pnpm --silent fallow guard <file>` before adding a cross-directory import: 
 - A change that relieves or narrows an ask (a license, an exemption, a link's partial allow) lists in its plan the inputs it must refuse before the pre-completion reviewer does: a surface it does not cover, an option the original ask never offered, a value already narrower.
 - Self-protection (ADR 0016 §9) makes an agent's write to a policy file, an agent directory, or the forwarding tree, and its relaxed `pi` launch, an ask only a human may approve: `floorToHumanOnlyAsk` (`src/policy/self-protection.ts`) is the one clamp, shared by the gate and the serving policy, and `ForwardedAccessFacts.selfProtection` is the marker.
   A new terminal, link wrapper, or prompt responder reads that marker and refuses to approve; only unrestricted mode overrides it.
+- A check that only tightens (a floor such as self-protection's roots) folds case on every platform: the canonical alias carries the on-disk spelling only for an entry that exists, so a not-yet-existing name keeps its typed case on a case-insensitive macOS volume.
+  A rule that can allow does not fold, since it would over-match where two spellings are distinct files (#1016).
 
 ### Single source of truth for tool policy
 
@@ -273,6 +275,8 @@ This resolver-internal boundary is a deliberate, formalized seam, not transition
   A test that targets a liveness path passes `makeLivenessJudge({ forwardingDir, registry?, isProcessAlive? })` instead — the real judge over real records, so a double cannot drift from the routing under test.
 - A `test/authority/` forwarding-liveness failure reporting an absurd duration (minutes for a sub-second test) is host load, not a regression — the poll loops are wall-clock.
   A different pair fails on each run and all pass in isolation; re-run the file alone before investigating.
+- A live check isolates the checkout from the published copy and the repo's own policy: run `pi -p --no-session -ne -e <checkout>/packages/pi-permission-system/src/index.ts` from a `mktemp -d` project, with `PI_CODING_AGENT_DIR` pointing at a scratch directory holding a copied `auth.json` (mode `0600`, deleted afterward), the policy under test in `extensions/pi-permission-system/config.json`, and `{}` as `settings.json`; add a control arm the policy alone decides.
+  That `pi -ne` launch is itself a self-protected ask, so each run prompts the operator.
 - To test Windows behavior on a POSIX CI, construct a `win32` `PathNormalizer` with `win32PathFlavor` (or pass `flavor: win32PathFlavor` to `makeRealSession` / the manager) — never `vi.mock("node:path")`.
 
 ## Debugging

@@ -78,8 +78,60 @@ The changelog preview still has exactly one line, the `feat(pi-permission-system
 - Live check (run at `/ship`, operator decision): installed Pi 1.10.0, `pi -p -ne -e packages/pi-permission-system/src/index.ts` under a scratch `PI_CODING_AGENT_DIR` whose config is `{"permission": {"*": "allow"}}`, in a scratch project.
   With no UI, a `write` to `.pi/agents/probe1.md` was refused under `<policy-file>` while a control `write` succeeded; under `--auto-approve`, `.pi/agents/probe2.md` and the case-variant `.pi/Extensions/pi-permission-system/Config.local.json` were both refused with one `auto_approve_refused` each; under `--unrestricted` the protected write succeeded, logged `permission_request.unrestricted`; a bash `pi -ne --version` was refused under `<relaxed-pi-launch>` while a control `echo` ran.
 
+## Stage: Final Retrospective (2026-12-20T23:16:24Z)
+
+### Session summary
+
+Two trunk sessions carried #1121: one planned it and landed all eleven TDD steps before the operator stopped it for context, and a second ran the pre-completion review (round 1 FAIL, round 2 WARN), folded the fixes into the unpushed commits, ran a four-arm live check, shipped `pi-permission-system-v55.0.0`, and closed the issue.
+Follow-up [#1200] (inline-shell payload writes) was filed and deferred to a later phase.
+
+### Observations
+
+#### What went well
+
+- The pre-completion reviewer's re-derivation mandate ("enumerate your own candidate inputs", with five named invariants) found a real bypass the plan and 74 new tests missed: a case-variant spelling of a not-yet-existing protected file on macOS.
+  The live check then reproduced the fix through real Pi (`Config.local.json` under `.pi/Extensions/` refused under `--auto-approve`).
+- Review fixes on unpushed work landed as `git commit --fixup` plus a scripted `rebase -i --autosquash`, with an `exec git commit --amend -F` line rewording the `feat!:` footer in the same pass; a backup tag and an empty `git diff <tag> HEAD` proved the tree unchanged.
+  The changelog kept its single `feat!:` line instead of gaining `fix:` lines for an unreleased feature.
+- The live check isolated the checkout from both the published copy and the repo's own policy: a scratch `PI_CODING_AGENT_DIR` holding a copied `auth.json`, a `{"permission": {"*": "allow"}}` config, and an empty `settings.json`, with `pi -p --no-session -ne -e <checkout>/src/index.ts` run from a scratch project, so only self-protection could turn a write into an ask.
+
+#### What caused friction
+
+- `fact` — the plan's `ProtectedPaths` tests pinned a case-differing spelling only under the win32 flavor; nothing written says that the canonical alias carries the on-disk spelling only for an entry that exists, so a not-yet-existing name keeps its typed case on a case-insensitive macOS volume ([#1016]'s documented residual).
+  Impact: a pre-completion FAIL, a test-and-fix commit folded back into step 3, and a second review round; operator-caught via the reviewer.
+- `judgment` — the plan's Background stated, citing `permission-dialog.ts:fallbackRoster`, that the session option is offered only with a recordable `sessionApproval`; that function offers it whenever the prompt approves.
+  Impact: four docs and the `BREAKING CHANGE:` footer promised an option the dialog did not withhold; one `docs:` commit and a reworded footer; caught by the reviewer.
+- `judgment` — the plan derived the relaxing-launch list from the flags this package registers, missing Pi's own `--no-extensions`, which drops the permission system entirely, and the `npx`/`pnpm dlx` package-spec spelling.
+  Impact: one folded-in detector change (seven tests, six mutations) after review; caught by the reviewer.
+- `rule-ignored` — a `git add` batch bound `P=packages/pi-permission-system`, against `AGENTS.md`'s "never bind one to a shell variable".
+  Impact: one denied call, re-run with full paths; the policy rule enforced it, self-identified.
+- `rule-ignored` — three `ask_user` calls (one in planning, two in review) carried only thinking blocks, against `clarification-gates`' "Emit that briefing in the same message as the `ask_user` call".
+  Impact: one wasted call each, recovered by asking in chat; the `ask_user` guard enforced it each time.
+- `slip` — a two-entry `Edit` on `protected-paths.ts` overlapped its own regions.
+  Impact: one rejected call, merged and re-run.
+
+#### What the operator steered
+
+- `steer:choice`: "We have used a lot of context window at this point.
+  I'm thinking we should consider a good stopping point to resume in a new session.", after the TDD session had landed all eleven steps; the pre-completion review moved to a new session.
+  Reach unstated.
+  No earlier retro records the same choice.
+
+Every gate answer took the recommended option or had none (the coverage-gap multi-select), so none is a `steer:choice`.
+
+### Diagnostic details
+
+- **Model-performance correlation** — both sessions ran `anthropic/claude-opus-5-5`; the two `pre-completion-reviewer` dispatches ran judgment-heavy security review (662 s and 301 s), an appropriate match.
+- **Feedback-loop gap analysis** — each review fix ran its own test file, a mutation battery, and the four root gates before the autosquash; the round-2 comment-only squash re-ran lint, check, and the two affected files rather than the full suite, stated in the report.
+
+### Changes made
+
+1. `.pi/skills/package-pi-permission-system/SKILL.md` (Implementation Priorities): a check that only tightens folds case on every platform, and a rule that can allow does not ([#1016]).
+2. `.pi/skills/package-pi-permission-system/SKILL.md` (Testing): the isolated live-check recipe (scratch `PI_CODING_AGENT_DIR`, `pi -p --no-session -ne -e <checkout>/…/src/index.ts`, a control arm), noting that the `pi -ne` launch itself now prompts.
+
 [#983]: https://github.com/gotgenes/pi-packages/pull/983
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
+[#1016]: https://github.com/gotgenes/pi-packages/issues/1016
 [#1156]: https://github.com/gotgenes/pi-packages/issues/1156
 [#1198]: https://github.com/gotgenes/pi-packages/issues/1198
 [#1200]: https://github.com/gotgenes/pi-packages/issues/1200
