@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [55.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v54.1.0...pi-permission-system-v55.0.0) (2026-12-20)
+
+
+### Features
+
+* **pi-permission-system:** **breaking:** only a human approves an agent's edit to the policy files or the forwarding tree ([bb9c6cb](https://github.com/gotgenes/pi-packages/commit/bb9c6cbe2b4955f40b124fd7de43712c9c1db9f9)), closes [#1121](https://github.com/gotgenes/pi-packages/issues/1121)
+
+### Documentation
+
+* **pi-permission-system:** document self-protection ([ff879af](https://github.com/gotgenes/pi-packages/commit/ff879af7d33584cade890d8af31d383a7b978d57)), closes [#1121](https://github.com/gotgenes/pi-packages/issues/1121)
+* **pi-permission-system:** say what a protected ask's session answer does and what self-protection misses ([8e481fa](https://github.com/gotgenes/pi-packages/commit/8e481facc87f27ad36399d72a953b8fb66086857))
+
 ## [54.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v54.0.0...pi-permission-system-v54.1.0) (2026-12-19)
 
 
