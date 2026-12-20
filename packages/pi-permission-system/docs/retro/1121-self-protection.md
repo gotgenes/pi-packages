@@ -29,6 +29,30 @@ The plan has eleven steps: five preparatory `refactor:` steps, two `refactor:` c
 - `src/handlers/gates/path.ts` and `external-directory.ts`: the `getToolInputPath` → `forToolPath` pair, repeated a third time by the new gate (assessor Optional, about two lines per site).
 - `src/handlers/gates/tool-call-gate-pipeline.ts`: build the tool's `AccessPath` once per call, as `BashProgram` is parsed once, rather than in each gate.
 
+## Stage: Implementation (TDD) (2026-12-20T21:33:00Z)
+
+### Session summary
+
+All eleven TDD steps landed as eleven commits, from `refactor(pi-permission-system): name the global agents directory once` to `docs(pi-permission-system): document self-protection`.
+The `pi-permission-system` suite went from 7433 to 7507 passing (+74, the 2 expected failures unchanged), and root `test`, `check`, `lint`, and `fallow dead-code` are green after the last step.
+The session stopped at the operator's request, before the pre-completion review.
+
+### Observations
+
+- Not done yet: the pre-completion reviewer has not been dispatched.
+  The next session loads the `pre-completion` skill, scopes the diff to the plan commit (`git diff --name-only d33972281^..HEAD`), settles any findings, and only then runs `/ship 1121`.
+- Deviations from the plan, each named in its commit body where it changed a commit:
+  - Step 4 left `RELAXING_LAUNCH_FLAGS` out of `config/launch-flags.ts` until step 5, the first reader, so no step exported an unread symbol.
+  - Step 7's wire tests sit in `test/authority/forwarding-io.test.ts` beside the `floor` and license round-trips, not in `forwarded-request-schema.test.ts`.
+  - Step 10 dropped the extra `runner.test.ts` case: the composition-root unrestricted test drives the same override through the real runner, and removing the override killed it.
+- Every planned killing mutation ran through `mutate` and killed its predicted tests.
+  `ProtectedPaths`' absolute-path guard first survived its mutation, because a relative token resolved against the Vitest process directory and matched nothing either way; rooting that test's protected root at `process.cwd()` made the guard load-bearing.
+  Step 7's ordering mutation (license checked before the protection) touched no single line, so it ran as a one-off script that restored the file in `finally`; it killed the licensed-and-protected case.
+- The gate found absolute bash tokens outside the cwd through `pathRuleCandidates()` alone, so `externalAccesses()` was not needed.
+- The changelog preview has exactly one line, the `feat(pi-permission-system)!:` subject; every other commit is `refactor:`, `test:`, or `docs:`.
+- Pre-completion reviewer: not yet run.
+- Live check: not run.
+
 [#983]: https://github.com/gotgenes/pi-packages/pull/983
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
 [#1156]: https://github.com/gotgenes/pi-packages/issues/1156
