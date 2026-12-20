@@ -8,6 +8,7 @@ import {
 import type { WordReader } from "./node-text";
 import { parseUnresolvedWithin } from "./parse-health";
 import type { BashReparser, TSNode } from "./parser";
+import { launchesRelaxedPi } from "./pi-launch";
 import { REDIRECT_NODE_TYPES, redirectMayWriteFile } from "./redirect-analysis";
 import {
   type CommandWord,
@@ -102,6 +103,13 @@ export interface BashCommand {
    * unreachable.
    */
   readonly salvaged?: true;
+  /**
+   * Set when this unit launches `pi` with a flag that relaxes policy
+   * (`--auto-approve`, `--unrestricted`), which makes an agent's launch a
+   * self-protected ask (ADR 0016 §9). Read only to tighten. An inline shell's
+   * payload units carry it on {@link executedCommandUnits}.
+   */
+  readonly relaxedPiLaunch?: true;
   /**
    * Other spellings of {@link text} the shell runs identically, matched with
    * it as aliases of one invocation. Absent when there are none.
@@ -593,6 +601,7 @@ interface UnitFacts {
   readonly executedUnitSpellings?: readonly string[];
   readonly floorExemption?: FloorExemption;
   readonly executedCommandUnits?: readonly BashCommand[];
+  readonly relaxedPiLaunch?: true;
   readonly spellings?: readonly string[];
 }
 
@@ -607,6 +616,7 @@ function makeUnit(
     executedUnitSpellings,
     floorExemption,
     executedCommandUnits,
+    relaxedPiLaunch,
     spellings,
   } = facts;
   const scoped: BashCommand = scope.context
@@ -631,7 +641,10 @@ function makeUnit(
   const salvaged: BashCommand = scope.salvaged
     ? { ...marked, salvaged: true }
     : marked;
-  return spellings === undefined ? salvaged : { ...salvaged, spellings };
+  const launching: BashCommand = relaxedPiLaunch
+    ? { ...salvaged, relaxedPiLaunch }
+    : salvaged;
+  return spellings === undefined ? launching : { ...launching, spellings };
 }
 
 /**
@@ -676,6 +689,7 @@ function makeCommandUnit(
       executed === null || known.executedCommandEnumerated
         ? undefined
         : executedCommandUnitsOf(executed, scope),
+    relaxedPiLaunch: launchesRelaxedPi(words) ? true : undefined,
   });
 }
 
