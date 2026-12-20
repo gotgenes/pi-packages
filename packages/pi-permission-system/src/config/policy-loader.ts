@@ -7,7 +7,11 @@ import { toRecord } from "#src/value-guards";
 import { parseAgentFrontmatter } from "./agent-frontmatter";
 import { ConfigFileReader, fileStamp } from "./config-file-reader";
 import { type ConfigFileSource, stripJsonComments } from "./config-loader";
-import { getGlobalConfigPath, getLocalConfigPathBeside } from "./config-paths";
+import {
+  getGlobalAgentsDir,
+  getGlobalConfigPath,
+  getLocalConfigPathBeside,
+} from "./config-paths";
 
 // ---------------------------------------------------------------------------
 // MCP server-name reading helpers
@@ -116,7 +120,7 @@ function defaultGlobalConfigPath(): string {
   return getGlobalConfigPath(getAgentDir());
 }
 function defaultAgentsDir(): string {
-  return join(getAgentDir(), "agents");
+  return getGlobalAgentsDir(getAgentDir());
 }
 function defaultGlobalMcpConfigPath(): string {
   return join(getAgentDir(), "mcp.json");

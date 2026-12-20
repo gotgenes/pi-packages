@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEBUG_LOG_FILENAME,
+  getGlobalAgentsDir,
   getGlobalConfigDir,
   getGlobalConfigPath,
   getGlobalLocalConfigPath,
@@ -42,6 +43,10 @@ describe("config-paths", () => {
       expect(getProjectConfigPath(cwd)).toBe(
         join(cwd, ".pi", "extensions", "pi-permission-system", "config.json"),
       );
+    });
+
+    it("getGlobalAgentsDir returns agents under agentDir", () => {
+      expect(getGlobalAgentsDir(agentDir)).toBe("/home/user/.pi/agent/agents");
     });
 
     it("getProjectAgentsDir returns .pi/agents under cwd", () => {

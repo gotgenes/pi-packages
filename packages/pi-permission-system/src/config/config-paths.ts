@@ -38,6 +38,15 @@ export function getLocalConfigPathBeside(configPath: string): string {
 }
 
 /**
+ * Directory holding global custom agent definition files: the directory the
+ * policy loader reads agent frontmatter from, and the one self-protection
+ * guards.
+ */
+export function getGlobalAgentsDir(agentDir: string): string {
+  return join(agentDir, "agents");
+}
+
+/**
  * Directory holding project-scoped custom agent definition files.
  *
  * `<cwd>/.pi/agents` is a Pi platform convention, also encoded by

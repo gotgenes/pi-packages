@@ -9,6 +9,7 @@ import { classifyToolKind } from "#src/access-intent/tool-kind";
 import { ConfigFileReader } from "#src/config/config-file-reader";
 import type { ConfigFileSource } from "#src/config/config-loader";
 import {
+  getGlobalAgentsDir,
   getGlobalConfigPath,
   getProjectAgentsDir,
   getProjectConfigPath,
@@ -486,7 +487,7 @@ function derivePolicyLoaderOptions(
   return {
     configFiles,
     globalConfigPath: getGlobalConfigPath(agentDir),
-    agentsDir: join(agentDir, "agents"),
+    agentsDir: getGlobalAgentsDir(agentDir),
     projectGlobalConfigPath: cwd ? getProjectConfigPath(cwd) : undefined,
     projectAgentsDir: cwd ? getProjectAgentsDir(cwd) : undefined,
     // Pi's built-in MCP reads these two files (`extensions/mcp/config.ts`).
