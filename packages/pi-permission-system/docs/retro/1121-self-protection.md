@@ -53,7 +53,32 @@ The session stopped at the operator's request, before the pre-completion review.
 - Pre-completion reviewer: not yet run.
 - Live check: not run.
 
+## Stage: Implementation — TDD, pre-completion review (2026-12-20T22:08:07Z)
+
+### Session summary
+
+Ran the pre-completion review the previous session left undone; it returned FAIL in round 1 and WARN in round 2, and every finding is now settled by the operator.
+The fixes were folded into the unpushed commits they correct (autosquash), plus two new `docs:` commits; the `pi-permission-system` suite went from 7507 to 7516 passing (+9).
+The changelog preview still has exactly one line, the `feat(pi-permission-system)!:` subject.
+
+### Observations
+
+- Round 1 FAIL, fixed: on a case-insensitive volume (macOS's default) a write to a not-yet-existing `Config.local.json` created the file Pi then loads as `config.local.json`, unprompted, because canonicalization keeps a missing name's typed case and the POSIX flavor compares case-sensitively.
+  `ProtectedPaths` now case-folds both sides on every platform (operator chose this over a darwin-only fold or accepting the gap); folded into `refactor(pi-permission-system): match a path against labelled protected roots`, and making the fold the identity kills exactly the two new tests.
+- Round 1 WARN, docs corrected: the dialog still shows "for this session" on a protected ask (`permission-dialog.ts` offers it whenever the prompt approves); with no `sessionApproval`, `permission-gate.ts` turns that answer into a plain allow and a serving node records nothing.
+  The operator kept the dialog and had the docs say the answer approves only that call; the plan's Background claim that the option is withheld was wrong.
+- Round 1 WARN, folded in: Pi's own `--no-extensions`/`-ne` (verified exact-match in Pi 1.6.1 `dist/cli/args.js`) and `npx`/`pnpm dlx` launches naming `@earendil-works/pi-coding-agent[@version]` are now relaxed launches; folded into `refactor(pi-permission-system): mark a bash unit that launches pi with a relaxing flag`, with six mutations each killing its predicted tests.
+  The `feat!:` body and `BREAKING CHANGE:` footer were reworded to name `--no-extensions` and the one-call session answer.
+- Round 1 WARN, filed: a write inside a `bash -c`/`sh -c`/`eval` payload reaches the self-protection gate as no protected target, so only the ordinary wrapper floor asks, and auto-approve or a link may answer it.
+  Filed as [#1200], dispositioned "deferred to a later phase" in the Phase 16 sweep list (operator decision), and listed with the other unresolved-path gaps in `configuration.md`.
+- Round 2 WARN, accepted (operator decision): `-ne` after any `pi`-basenamed word (`git -C ../pi grep -ne foo`) is a fail-closed false positive.
+  Measured over this repo's 140 session directories: 0 such commands, and all 7 `pi … -ne` commands were real `pi -ne -e <probe>` live-check launches, which now prompt (and are denied headless).
+- Round 2 WARN, accepted as gaps and documented: a tarball or URL package spec and the Windows shims `pi.cmd`/`pi.exe` are not detected.
+- Pre-completion reviewer: round 1 FAIL, round 2 WARN; every finding settled as above.
+- Live check: not run.
+
 [#983]: https://github.com/gotgenes/pi-packages/pull/983
 [#1120]: https://github.com/gotgenes/pi-packages/issues/1120
 [#1156]: https://github.com/gotgenes/pi-packages/issues/1156
 [#1198]: https://github.com/gotgenes/pi-packages/issues/1198
+[#1200]: https://github.com/gotgenes/pi-packages/issues/1200
