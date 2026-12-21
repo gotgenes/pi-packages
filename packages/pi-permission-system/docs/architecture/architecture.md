@@ -1385,6 +1385,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   `/permission-system:unrestricted` adopting the whole-argument completions and bare-run usage that [#1103] lands for auto-approve is command ergonomics, unrelated to the channel cause.
 - [#1204] — filed by [#1103]'s implementation; becomes a new step after [#1201] (operator decision).
   A later, broader session grant overrides an earlier session `deny` with no warning, since the deny-aware suggestion and the view's marker read only config denies; it is the session-deny half of ADR 0016 §7 and §8, and reuses the deny marking [#1201] settles.
+- [#1205] — filed by [#1103]'s implementation; becomes a new step after [#1103], ahead of [#1201], and joins [#1103] in a release batch (operator decision).
+  The rules view's overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007, and the steps after it all extend the view, so they build on the docked pane rather than the box.
 
 #### Deferred tidyings swept
 
@@ -1890,7 +1892,21 @@ Release: independent
 - **Commit type:** `feat!:` — the command is renamed with no alias.
 - **Impact 3 / Risk 3 / Priority 9.**
 
-Release: independent
+Release: batch "rules-view"
+
+#### [#1205] The rules view docks like `/subagents:sessions`
+
+**Cause:** the rules view mounts as a centered overlay, and in regular mode pi-tui composites an overlay into the buffer that backs scrollback, so a row that scrolls off in one frame while the view is open is committed with the view's box in it (pi-subagents ADR 0007).
+
+- **Smell:** Category D (a mount choice a sibling package already measured and retired).
+- **Target:** `src/session/rules-command.ts` (the mount, the chrome, the height, the key hints), a copied or extracted `labeledRule`.
+- **Hard dependency:** [#1103].
+- **Outcome:** in regular mode the view replaces the editor while open (`overlay: false`) and in fullscreen mode floats at the bottom, chosen by a mode probe; labeled rules replace the box; the row list sizes to its content up to a cap, with its position in the bottom rule; the key hints name the operator's bindings.
+  The search line, the filter, and the edit flow are unchanged; [#874] is the same mechanism in the settings modal.
+- **Commit type:** `feat:`.
+- **Impact 2 / Risk 2 / Priority 8.**
+
+Release: batch "rules-view"
 
 #### [#1201] A config deny can be suspended for the session
 
@@ -1918,7 +1934,7 @@ Release: independent
 - **Design question the step must settle:** whether a session `deny` should instead be final over later session grants.
 - **Outcome:** a session suggestion that would cover a session `deny` names it and defaults to the exact value, and the rules view marks a session `deny` a later session rule overrides.
 - **Commit type:** `feat:`.
-- **Impact 2 / Risk 2 / Priority 4.**
+- **Impact 2 / Risk 2 / Priority 8.**
 
 Release: independent
 
@@ -1932,7 +1948,7 @@ Release: independent
 - **Constraint:** read-only; the child's session layer is never read or edited (ADR 0012 decision 1).
 - **Outcome:** the rules view lists each subagent-only grant this node issued, with the requesting agent and session.
 - **Commit type:** `feat:`.
-- **Impact 2 / Risk 2 / Priority 6.**
+- **Impact 2 / Risk 2 / Priority 8.**
 
 Release: independent
 
@@ -1990,6 +2006,7 @@ flowchart TD
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
     S1103["✅ #1103<br/>Rules view and namespace"]
+    S1205["#1205<br/>Rules view docks"]
     S1201["#1201<br/>Suspend a config deny"]
     S1204["#1204<br/>Session grant names a session deny"]
     S1202["#1202<br/>Issued-grants list"]
@@ -2005,6 +2022,7 @@ flowchart TD
     S1118 --> S1121
     S1122 --> S1121
     S1120 --> S1103
+    S1103 --> S1205
     S1103 --> S1201
     S1103 --> S1202
     S1103 --> S1204
@@ -2036,7 +2054,7 @@ flowchart TD
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
-- **Track D — the session layer:** [#1120] → [#1103] → [#1201] → [#1204] → [#1202], [#1172], [#1174].
+- **Track D — the session layer:** [#1120] → [#1103] → [#1205] → [#1201] → [#1204] → [#1202], [#1172], [#1174].
   Owns `src/session/session-rules.ts` and `src/presentation/pattern-suggest.ts`; [#1120] edits `PermissionManager.check`, which [#1108] and [#1119] also touch.
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
@@ -2046,10 +2064,11 @@ flowchart TD
 
 ### Release batches
 
-There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
+One batch: [#1103] waits for [#1205] so the rules view ships docked (operator decision); every other step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
+- **Batch "rules-view":** [#1103] (`feat!:`), [#1205] (`feat:`) (ship together; tail = [#1205]).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2230,3 +2249,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1202]: https://github.com/gotgenes/pi-packages/issues/1202
 [#1203]: https://github.com/gotgenes/pi-packages/issues/1203
 [#1204]: https://github.com/gotgenes/pi-packages/issues/1204
+[#1205]: https://github.com/gotgenes/pi-packages/issues/1205
