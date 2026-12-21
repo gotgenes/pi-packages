@@ -1593,58 +1593,6 @@ permission:
       });
     });
 
-    describe("composed config rules", () => {
-      it("returns only config-layer rules", () => {
-        const manager = createInMemoryGlobalManager({
-          permission: { "*": "ask", bash: { "git *": "allow" } },
-        });
-        const rules = manager.getComposedConfigRules();
-        // The default rule the universal "*" set is not a config rule.
-        expect(rules.map((r) => [r.surface, r.pattern])).toEqual([
-          ["bash", "git *"],
-        ]);
-      });
-
-      it("lists a pattern two scopes define once, at the later scope's position", () => {
-        const manager = createInMemoryManager([
-          {
-            name: "global",
-            config: {
-              permission: { bash: { "git *": "ask", "ls *": "allow" } },
-            },
-            floorsWhenInvalid: false,
-          },
-          {
-            name: "project",
-            config: { permission: { bash: { "git *": "allow" } } },
-            floorsWhenInvalid: true,
-          },
-        ]);
-        expect(manager.getComposedConfigRules()).toEqual([
-          {
-            surface: "bash",
-            pattern: "ls *",
-            action: "allow",
-            origin: {
-              layer: "config",
-              scope: "global",
-              file: "/in-memory/global.json",
-            },
-          },
-          {
-            surface: "bash",
-            pattern: "git *",
-            action: "allow",
-            origin: {
-              layer: "config",
-              scope: "project",
-              file: "/in-memory/project.json",
-            },
-          },
-        ]);
-      });
-    });
-
     describe("policy issues", () => {
       it("is empty for a clean config", () => {
         const config: ScopeConfig = {

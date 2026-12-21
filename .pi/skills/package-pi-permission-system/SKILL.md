@@ -10,7 +10,7 @@ description: |
 Pi extension that enforces deterministic permission gates over tool, bash, MCP, skill, and special operations so the agent cannot silently exceed the policy a user has configured.
 
 This package is a full fork of [`MasuRii/pi-permission-system`](https://github.com/MasuRii/pi-permission-system).
-The `/permission-system` slash command name is the only upstream identity preserved.
+No upstream identity is preserved: the package's commands share the `/permission-system:` namespace (`settings`, `rules`, `auto-approve`, `unrestricted`).
 
 `packages/pi-permission-system/docs/glossary.md` defines the package's vocabulary (surface, gate, chain, link, envelope, node, prompt versus turn, …); use its terms as defined there, and link an entry by its heading anchor rather than redefining it.
 `packages/pi-permission-system/docs/domain-model.md` walks through how those terms compose, from a rule to a decision, with a worked example; read it before naming a new concept.
@@ -44,7 +44,7 @@ Run `pnpm --silent fallow guard <file>` before adding a cross-directory import: 
 - Never return `systemPrompt` from `before_agent_start`: Pi sends a returned prompt as the whole prompt, dropping every section a later handler adds (`builtin:mcp`'s `<mcp_servers>`).
   State prompt changes by mutating `event.systemPromptOptions` — `sections`, `skills` — as ADR 0015 records.
 - Keep block/ask/allow decisions reviewable: write to the permission review log by default.
-- Preserve the `/permission-system` slash command name — renaming it is a breaking change.
+- Keep every command under the `/permission-system:` namespace — renaming one is a breaking change.
 - In the flat permission format, `permission["*"]` is the universal fallback; pattern ordering is last-match-wins.
   Every surface resolves through the one multi-value evaluator, `evaluateAnyValue` — rule position decides, and candidate order decides only which name the decision is reported under in `PermissionCheckResult.target`.
   Do not reintroduce a per-surface evaluator: `mcp` targets and a bash command unit's `spellings` are the multi-candidate cases, and a first-candidate-wins scan there let a catch-all mask a later rule.

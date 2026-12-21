@@ -4,7 +4,6 @@ import {
   getSettingsListTheme,
 } from "@earendil-works/pi-coding-agent";
 import { type SettingItem, SettingsList } from "@earendil-works/pi-tui";
-import type { ConfigRule } from "#src/policy/rule";
 import type { CommandConfigStore } from "./config-store";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -33,8 +32,6 @@ interface PermissionSystemConfigController {
   configPath: string;
   /** The global machine-local file the modal's settings are saved to. */
   localConfigPath: string;
-  /** Returns the composed config-layer ruleset for the active agent scope. */
-  getActiveAgentConfigRules(): readonly ConfigRule[];
   /** This session's auto-approve, shown and toggled beside the knobs. */
   autoApprove: SessionAutoApproveToggle;
 }
@@ -92,8 +89,10 @@ const COMMAND_ARGUMENTS = [
     description: "Display command usage",
   },
 ] as const;
-const USAGE_TEXT =
-  "Usage: /permission-system [show|path|reset|help] (or run /permission-system with no args to open settings modal)";
+/** The command's name, inside the package's `/permission-system:` namespace. */
+const SETTINGS_COMMAND = "permission-system:settings";
+const SYNTAX = "[show|path|reset|help]";
+const USAGE_TEXT = `Usage: /${SETTINGS_COMMAND} ${SYNTAX} (or run /${SETTINGS_COMMAND} with no arguments to open the settings modal)`;
 
 function defaultKnobValues(): RuntimeKnobValues {
   return runtimeKnobValues(DEFAULT_EXTENSION_CONFIG);
@@ -103,29 +102,14 @@ function toOnOff(value: boolean): string {
   return value ? "on" : "off";
 }
 
-function formatRulesSummary(rules: readonly ConfigRule[]): string {
-  if (rules.length === 0) return "";
-  const formatted = rules
-    .map((r) => {
-      const key =
-        r.pattern === "*" ? r.surface : `${r.surface}["${r.pattern}"]`;
-      const floored = r.floor === undefined ? "" : `, ${r.floor}`;
-      return `${key}=${r.action} (${r.origin.scope}${floored})`;
-    })
-    .join(", ");
-  return `\n  rules: ${formatted}`;
-}
-
 function summarizeConfig(
   knobs: RuntimeKnobValues,
   autoApprove: SessionAutoApproveToggle,
-  rules?: readonly ConfigRule[],
 ): string {
   const knobSummary = RUNTIME_KNOB_KEYS.map(
     (id) => `${id}=${toOnOff(knobs[id])}`,
   ).join(", ");
-  const rulesSuffix = rules ? formatRulesSummary(rules) : "";
-  return `${knobSummary}, autoApprove=${autoApprove.describe()}${rulesSuffix}`;
+  return `${knobSummary}, autoApprove=${autoApprove.describe()}`;
 }
 
 function buildSettingItems(
@@ -241,9 +225,8 @@ function handleArgs(
   }
 
   if (normalized === "show") {
-    const rules = controller.getActiveAgentConfigRules();
     ctx.ui.notify(
-      `permission-system: ${summarizeConfig(controller.config.current(), controller.autoApprove, rules)}`,
+      `permission-system: ${summarizeConfig(controller.config.current(), controller.autoApprove)}`,
       "info",
     );
     return true;
@@ -273,13 +256,13 @@ function handleArgs(
   return true;
 }
 
+/** Register `/permission-system:settings`. */
 export function registerPermissionSystemCommand(
-  pi: ExtensionAPI,
+  pi: Pick<ExtensionAPI, "registerCommand">,
   controller: PermissionSystemConfigController,
 ): void {
-  pi.registerCommand("permission-system", {
-    description:
-      "Configure pi-permission-system logging, the permission dialog, and this session's auto-approve",
+  pi.registerCommand(SETTINGS_COMMAND, {
+    description: `${SYNTAX} — configure logging, the permission dialog, and this session's auto-approve`,
     getArgumentCompletions,
     handler: async (args, ctx) => {
       if (handleArgs(args, ctx, controller)) {
@@ -288,7 +271,7 @@ export function registerPermissionSystemCommand(
 
       if (!ctx.hasUI) {
         ctx.ui.notify(
-          "/permission-system requires interactive TUI mode.",
+          `/${SETTINGS_COMMAND} requires interactive TUI mode.`,
           "warning",
         );
         return;

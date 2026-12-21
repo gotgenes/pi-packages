@@ -53,7 +53,7 @@ export const DEFAULT_EXTENSION_CONFIG: PermissionSystemExtensionConfig = {
   projectSaveSummary: true,
 };
 
-/** The boolean runtime knobs the `/permission-system` modal edits, in display order. */
+/** The boolean runtime knobs the `/permission-system:settings` modal edits, in display order. */
 export const RUNTIME_KNOB_KEYS = [
   "permissionReviewLog",
   "debugLog",

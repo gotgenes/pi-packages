@@ -198,8 +198,8 @@ export class PermissionSession implements ToolCallGateInputs {
     return this.knownAgentName;
   }
 
-  // Read by the `index.ts` config-modal adapter closure:
-  // `permissionManager.getComposedConfigRules(session.lastKnownActiveAgentName ?? undefined)`.
+  // Read by the `index.ts` rules-view adapter closure:
+  // `resolver.rulesInEffect(session.lastKnownActiveAgentName ?? undefined)`.
   get lastKnownActiveAgentName(): string | null {
     return this.knownAgentName;
   }

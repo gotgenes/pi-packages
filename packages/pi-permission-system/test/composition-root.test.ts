@@ -2386,6 +2386,19 @@ describe("a session rule names how it was granted", () => {
   });
 });
 
+describe("the package's commands", () => {
+  it("registers every command in the /permission-system: namespace, with no bare /permission-system", () => {
+    const pi = bootExtension();
+
+    expect([...pi.commands.keys()].toSorted()).toEqual([
+      "permission-system:auto-approve",
+      "permission-system:rules",
+      "permission-system:settings",
+      "permission-system:unrestricted",
+    ]);
+  });
+});
+
 describe("the rules view, /permission-system:rules", () => {
   const RULES_COMMAND = "permission-system:rules";
 

@@ -23,13 +23,11 @@ import {
 import { type PathFlavor, posixPathFlavor } from "#src/path/path-flavor";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 import {
-  type ConfigRule,
   denyPatternsCoveredBy,
   evaluate,
   evaluateAnyValue,
   evaluateWithSessionLayer,
   floorAllowsToAsk,
-  isConfigRule,
   isSurfaceFullyDenied,
   type Rule,
   type RuleMatch,
@@ -259,17 +257,6 @@ export class PermissionManager implements ScopedPermissionManager {
     };
     this.resolvedPermissionsCache.set(cacheKey, { stamp, value });
     return value;
-  }
-
-  /**
-   * Return the composed config-layer rules for the given agent scope.
-   * Used by the `/permission-system show` command to display effective rules
-   * with their origin annotations.
-   * Session rules are not included — they are runtime-only.
-   */
-  getComposedConfigRules(agentName?: string): ConfigRule[] {
-    const { composedRules } = this.resolvePermissions(agentName);
-    return composedRules.filter(isConfigRule);
   }
 
   /**

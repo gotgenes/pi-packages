@@ -67,16 +67,6 @@ export interface Rule {
   floor?: RuleFloor;
 }
 
-/** A rule a policy file contributed: one in the config layer. */
-export type ConfigRule = Rule & {
-  origin: Extract<RuleOrigin, { layer: "config" }>;
-};
-
-/** Whether `rule` is in the config layer. */
-export function isConfigRule(rule: Rule): rule is ConfigRule {
-  return rule.origin.layer === "config";
-}
-
 /** An ordered list of rules. Later rules take priority (last-match-wins). */
 export type Ruleset = Rule[];
 

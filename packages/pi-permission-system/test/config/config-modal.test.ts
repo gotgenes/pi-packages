@@ -9,7 +9,6 @@ import {
   type PermissionSystemExtensionConfig,
   type RuntimeKnobValues,
 } from "#src/config/extension-config";
-import type { ConfigRule } from "#src/policy/rule";
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
   getSettingsListTheme: () => ({}),
@@ -132,7 +131,6 @@ function makeAutoApprove(initial = false) {
 /** Register the command against a recorder and return what was registered. */
 function captureCommand(options: {
   store: CommandConfigStore;
-  rules?: readonly ConfigRule[];
   configPath?: string;
   localConfigPath?: string;
   autoApprove?: SessionAutoApproveToggle;
@@ -143,12 +141,11 @@ function captureCommand(options: {
       registerCommand(name: string, definition: CommandDefinition) {
         registered.push({ name, definition });
       },
-    } as never,
+    },
     {
       config: options.store,
       configPath: options.configPath ?? "/fake/config.json",
       localConfigPath: options.localConfigPath ?? "/fake/config.local.json",
-      getActiveAgentConfigRules: () => options.rules ?? [],
       autoApprove: options.autoApprove ?? makeAutoApprove(),
     },
   );
@@ -156,12 +153,17 @@ function captureCommand(options: {
   return registered[0];
 }
 
-describe("/permission-system command", () => {
-  it("registers under the permission-system name", () => {
+const USAGE =
+  "Usage: /permission-system:settings [show|path|reset|help] (or run /permission-system:settings with no arguments to open the settings modal)";
+
+describe("/permission-system:settings command", () => {
+  it("registers in the package's namespace, its description leading with the syntax", () => {
     const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
     const { name, definition } = captureCommand({ store });
-    expect(name).toBe("permission-system");
-    expect(definition.description).toContain("Configure pi-permission-system");
+    expect(name).toBe("permission-system:settings");
+    expect(definition.description).toBe(
+      "[show|path|reset|help] — configure logging, the permission dialog, and this session's auto-approve",
+    );
   });
 
   describe("argument completions", () => {
@@ -207,50 +209,6 @@ describe("/permission-system command", () => {
         level: "info",
       });
     });
-
-    it("lists each config rule with its scope, and a floored rule as floored", async () => {
-      const rules: ConfigRule[] = [
-        {
-          surface: "read",
-          pattern: "*",
-          action: "allow",
-          origin: { layer: "config", scope: "global", file: "/g.json" },
-        },
-        {
-          surface: "bash",
-          pattern: "rm *",
-          action: "ask",
-          origin: { layer: "config", scope: "project", file: "/p.json" },
-          floor: "fail-closed",
-        },
-      ];
-      const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
-      const { definition } = captureCommand({ store, rules });
-      const { ctx, notifications } = createCommandContext(true);
-
-      await definition.handler("show", ctx);
-
-      const msg = lastNotification(notifications).message;
-      // The knob summary ahead of it is pinned by its own tests.
-      expect(msg).toContain(
-        '\n  rules: read=allow (global), bash["rm *"]=ask (project, fail-closed)',
-      );
-    });
-
-    it("omits the rule summary when no config rule applies", async () => {
-      const { store } = makeConfigStore({
-        ...DEFAULT_EXTENSION_CONFIG,
-        debugLog: true,
-      });
-      const { definition } = captureCommand({ store });
-      const { ctx, notifications } = createCommandContext(true);
-
-      await definition.handler("show", ctx);
-
-      const msg = lastNotification(notifications).message;
-      expect(msg).toContain("debugLog=on");
-      expect(msg).not.toContain("(global)");
-    });
   });
 
   describe("path", () => {
@@ -281,10 +239,10 @@ describe("/permission-system command", () => {
 
       await definition.handler("help", ctx);
 
-      expect(lastNotification(notifications).level).toBe("info");
-      expect(lastNotification(notifications).message).toContain(
-        "Usage: /permission-system",
-      );
+      expect(lastNotification(notifications)).toEqual({
+        message: USAGE,
+        level: "info",
+      });
     });
   });
 
@@ -332,10 +290,10 @@ describe("/permission-system command", () => {
 
       await definition.handler("unknown", ctx);
 
-      expect(lastNotification(notifications).level).toBe("warning");
-      expect(lastNotification(notifications).message).toContain(
-        "Usage: /permission-system",
-      );
+      expect(lastNotification(notifications)).toEqual({
+        message: USAGE,
+        level: "warning",
+      });
     });
   });
 
@@ -349,7 +307,7 @@ describe("/permission-system command", () => {
       await definition.handler("", ctx);
 
       expect(lastNotification(notifications)).toEqual({
-        message: "/permission-system requires interactive TUI mode.",
+        message: "/permission-system:settings requires interactive TUI mode.",
         level: "warning",
       });
       expect(getCustomCalls()).toBe(0);

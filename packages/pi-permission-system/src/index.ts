@@ -302,10 +302,6 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     config: configStore,
     configPath: getGlobalConfigPath(agentDir),
     localConfigPath: getGlobalLocalConfigPath(agentDir),
-    getActiveAgentConfigRules: () =>
-      permissionManager.getComposedConfigRules(
-        session.lastKnownActiveAgentName ?? undefined,
-      ),
     autoApprove: autoApproval,
   });
   registerAutoApproveCommand(pi, {
