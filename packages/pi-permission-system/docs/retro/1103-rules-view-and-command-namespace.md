@@ -79,3 +79,35 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
   Issue #1205 is closed as folded in; the #1103 plan gained TDD steps 12–17 ("The docked mount"), and the roadmap step lost its `✅` until they land.
   Next: `/tdd-plan 1103` in a new session, starting at step 12; steps 1–11 are done and must not be re-run.
 - `scripts/roadmap-check.mjs` caught a wrong published Priority on #1204 (written here) and #1202 (written at planning); run it before committing any roadmap edit, which this session did not do for #1204's first disposition commit.
+
+## Stage: Implementation — TDD, the docked mount (2026-12-21T04:08:58Z)
+
+### Session summary
+
+Steps 12–17 landed as six commits, five `refactor:` and one `docs:`: a copy of pi-subagents' `labeledRule`, the labeled-rule chrome, a content-sized row list capped at 70% of the terminal, key hints read from `getKeys`, and the mode probe with the docked mount, then the architecture and skill docs.
+The pi-permission-system suite now passes 7634 tests (plus 2 expected-fail); `labeled-rule.test.ts` is new with 12 tests, and `rules-command.test.ts` went from 25 to 37.
+Every planned killing mutation was run with `mutate` and killed its predicted tests, plus extra ones for the page-height floor, the fullscreen mount options, and the padding pin.
+
+### Observations
+
+- Deviation: `RulesCommandContext.ui.custom` is two overload signatures, the view with required mount options and the probe with none, rather than one widened signature.
+  The SDK's generic `custom<T>` satisfies both, and so does a plain generic test fake (`vi.fn` would erase the generic), so no cast was needed.
+  The fakes in `rules-command.test.ts` and `composition-root.test.ts` tell the probe apart as the one mount without options.
+- Deviation: the view's tui is a narrow `Pick<TUI, "requestRender"> & { terminal: Pick<…, "rows"> }` rather than `Pick<TUI, "requestRender" | "terminal">`, so a test fake needs only `rows`.
+- Deviation: the hints read `Up/Down move · PageUp/PageDown page · Enter details · Escape close` in pi-subagents' `displayKey` style (the same as Pi's `keyDisplayText`), not the plan's placeholder `↑/↓ move · …`; a narrow rule drops the paging segment first.
+- The position label (`rows a–b of N`) landed in step 13 with the bottom rule; step 14 pins its paged value.
+  The separator between the search line and the rows was kept and counts in `CHROME_LINES = 4`.
+- The page height has a floor of 3, applied to the cap; a shorter list shows only its own rows.
+  The "short list is not padded" test was green at Red (the old slice never padded), so it was verified by a padding mutation.
+- My hand-computed fills in two literal assertions were off by one; the Red runs caught them before Green.
+  The plan's truncation example also needed a label without a space at the cut, since `truncateToWidth` keeps a trailing space before the ellipsis.
+- Biome's `noControlCharactersInRegex` rejected the ported test's `/\x1b\[…/` literal (pi-subagents turns the rule off in its own `biome.json`); the port builds the regex with `String.fromCharCode(27)`.
+- `fallow dead-code` did not flag `labeled-rule.ts` in the step-12 commit, before its production consumer existed.
+- Pre-completion reviewer: WARN, no blocking findings.
+  It traced Pi 1.6.1's `showExtensionCustom` and confirmed the probe mounts nothing and restores the editor text.
+- Reviewer warnings, open for the operator:
+  - a terminal shrink while the view is open can leave the highlighted row below the shown slice, since `firstShown` is re-fitted only on a key or a query edit;
+  - the `String.fromCharCode(27)` regex sidesteps the lint rule; `node:util`'s `stripVTControlCharacters` needs no regex.
+- The reviewer noted that #874 (the settings modal's scrollback issue) is still open, and that the mode probe now exists in this package for reuse there.
+- Live check: not run.
+  `/ship` should open `/permission-system:rules` in a real session in regular mode and in fullscreen mode (plan step 17).
