@@ -1,9 +1,7 @@
+import { stripVTControlCharacters } from "node:util";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import { labeledRule } from "#src/session/labeled-rule";
-
-const SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-const stripAnsi = (text: string): string => text.replace(SGR, "");
 
 /** Leaves the rule unstyled, so outputs compare as plain strings. */
 const plain = (rule: string): string => rule;
@@ -67,9 +65,9 @@ describe("labeledRule", () => {
   describe("truncation", () => {
     it("truncates the last left candidate with an ellipsis when none fits", () => {
       // pi-tui's truncateToWidth brackets the ellipsis in SGR resets; compare the visible text.
-      expect(stripAnsi(labeledRule(12, plain, ["Evaluation order"]))).toBe(
-        "── Evalua… ─",
-      );
+      expect(
+        stripVTControlCharacters(labeledRule(12, plain, ["Evaluation order"])),
+      ).toBe("── Evalua… ─");
     });
   });
 
