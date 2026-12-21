@@ -9,6 +9,8 @@ import {
   RulesViewComponent,
   registerRulesCommand,
 } from "#src/session/rules-command";
+import { ruleDetailText } from "#src/session/rules-view";
+import { SessionRules } from "#src/session/session-rules";
 
 const UP = "\u001b[A";
 const DOWN = "\u001b[B";
@@ -205,8 +207,11 @@ describe("RulesViewComponent", () => {
   });
 });
 
-/** A UI ctx whose `custom` mounts the view and answers with each scripted key run in turn. */
-function makeUiCtx(keyRuns: readonly string[][]) {
+/**
+ * A UI ctx whose `custom` mounts the view and answers with each scripted key
+ * run in turn, and whose `select` answers `selectAnswer`.
+ */
+function makeUiCtx(keyRuns: readonly string[][], selectAnswer?: string) {
   const notify = vi.fn<(message: string, level?: string) => void>();
   const renders: string[][] = [];
   let run = 0;
@@ -231,12 +236,26 @@ function makeUiCtx(keyRuns: readonly string[][]) {
         run += 1;
       }),
   );
-  const ctx = { hasUI: true, ui: { notify, custom, select: vi.fn() } };
-  return { ctx, notify, custom, renders };
+  const select = vi.fn(
+    (_title: string, _options: string[]): Promise<string | undefined> =>
+      Promise.resolve(selectAnswer),
+  );
+  const ctx = { hasUI: true, ui: { notify, custom, select } };
+  return { ctx, notify, custom, select, renders };
+}
+
+/** A controller over `rows`, with a session layer and a review log to tell. */
+function makeController(listRules: () => readonly RuleInEffect[] = () => ROWS) {
+  const sessionLayer = new SessionRules();
+  sessionLayer.approve("bash", "npm *", "prompt");
+  const log = {
+    review: vi.fn<(event: string, details: Record<string, unknown>) => void>(),
+  };
+  return { listRules, sessionLayer, log };
 }
 
 describe("handleRulesCommand", () => {
-  const controller = { listRules: () => ROWS };
+  const controller = makeController();
 
   describe("without a UI", () => {
     it("notifies the rows the arguments match", async () => {
@@ -317,9 +336,128 @@ describe("handleRulesCommand", () => {
       const listRules = vi.fn(() => ROWS);
       const { ctx } = makeUiCtx([[ENTER], [ESCAPE]]);
 
-      await handleRulesCommand("", ctx, { listRules });
+      await handleRulesCommand("", ctx, makeController(listRules));
 
       expect(listRules).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("editing a session rule", () => {
+    const PROMPT_ORIGIN = { layer: "session", grantedBy: "prompt" } as const;
+    const COMMAND_ORIGIN = { layer: "session", grantedBy: "command" } as const;
+
+    it("offers removal and the two actions a session allow does not hold", async () => {
+      const { ctx, select } = makeUiCtx([[ENTER], [ESCAPE]]);
+
+      await handleRulesCommand("npm", ctx, makeController());
+
+      expect(select).toHaveBeenCalledWith(ruleDetailText(NPM_SESSION_ROW), [
+        "Remove",
+        "Ask",
+        "Deny",
+      ]);
+    });
+
+    it("offers removal and the two actions a session deny does not hold", async () => {
+      const npmDeny: RuleInEffect = {
+        position: 2,
+        rule: { ...NPM_SESSION_ROW.rule, action: "deny" },
+        shadowingDenies: [],
+      };
+      const { ctx, select } = makeUiCtx([[DOWN, ENTER], [ESCAPE]]);
+
+      await handleRulesCommand(
+        "",
+        ctx,
+        makeController(() => [DEFAULT_ROW, npmDeny]),
+      );
+
+      expect(select).toHaveBeenCalledWith(ruleDetailText(npmDeny), [
+        "Remove",
+        "Allow",
+        "Ask",
+      ]);
+    });
+
+    it("changes the rule's action and review-logs its before and after", async () => {
+      const controller = makeController();
+      const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], "Deny");
+
+      await handleRulesCommand("npm", ctx, controller);
+
+      expect(controller.sessionLayer.getRuleset()).toEqual([
+        {
+          surface: "bash",
+          pattern: "npm *",
+          action: "deny",
+          origin: COMMAND_ORIGIN,
+        },
+      ]);
+      expect(controller.log.review.mock.calls).toEqual([
+        [
+          "session_rule.changed",
+          {
+            surface: "bash",
+            pattern: "npm *",
+            before: { action: "allow", origin: PROMPT_ORIGIN },
+            after: { action: "deny", origin: COMMAND_ORIGIN },
+          },
+        ],
+      ]);
+      expect(notify).toHaveBeenCalledWith(
+        'Session rule bash "npm *" is now deny.',
+        "info",
+      );
+    });
+
+    it("removes the rule and review-logs what it was", async () => {
+      const controller = makeController();
+      const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], "Remove");
+
+      await handleRulesCommand("npm", ctx, controller);
+
+      expect(controller.sessionLayer.getRuleset()).toEqual([]);
+      expect(controller.log.review.mock.calls).toEqual([
+        [
+          "session_rule.removed",
+          {
+            surface: "bash",
+            pattern: "npm *",
+            before: { action: "allow", origin: PROMPT_ORIGIN },
+          },
+        ],
+      ]);
+      expect(notify).toHaveBeenCalledWith(
+        'Session rule bash "npm *" removed.',
+        "info",
+      );
+    });
+
+    it("changes and logs nothing when the choice is dismissed", async () => {
+      const controller = makeController();
+      const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], undefined);
+
+      await handleRulesCommand("npm", ctx, controller);
+
+      expect(controller.sessionLayer.getRuleset()).toEqual([
+        {
+          surface: "bash",
+          pattern: "npm *",
+          action: "allow",
+          origin: PROMPT_ORIGIN,
+        },
+      ]);
+      expect(controller.log.review).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("reopens the view with the same query after an edit", async () => {
+      const { ctx, custom, renders } = makeUiCtx([[ENTER], [ESCAPE]], "Ask");
+
+      await handleRulesCommand("npm", ctx, makeController());
+
+      expect(custom).toHaveBeenCalledTimes(2);
+      expect(framedContent(renders[1])[1].startsWith("search: npm")).toBe(true);
     });
   });
 });
@@ -328,7 +466,7 @@ describe("registerRulesCommand", () => {
   it("registers the command in the package's namespace, its description leading with the syntax", () => {
     const registerCommand = vi.fn<ExtensionAPI["registerCommand"]>();
 
-    registerRulesCommand({ registerCommand }, { listRules: () => ROWS });
+    registerRulesCommand({ registerCommand }, makeController());
 
     expect(RULES_COMMAND).toBe("permission-system:rules");
     expect(registerCommand).toHaveBeenCalledWith(

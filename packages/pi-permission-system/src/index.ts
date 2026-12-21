@@ -315,6 +315,8 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   registerRulesCommand(pi, {
     listRules: () =>
       resolver.rulesInEffect(session.lastKnownActiveAgentName ?? undefined),
+    sessionLayer: sessionRules,
+    log: logger,
   });
 
   // Explicitly annotated to break a type-inference cycle: the selection's

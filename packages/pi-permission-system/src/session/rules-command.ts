@@ -10,8 +10,10 @@ import {
   type TUI,
   truncateToWidth,
 } from "@earendil-works/pi-tui";
+import type { Rule } from "#src/policy/rule";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import { filterRulesInEffect, ruleDetailText, ruleRowText } from "./rules-view";
+import type { SessionRules } from "./session-rules";
 
 /** The command's name, inside the package's `/permission-system:` namespace. */
 export const RULES_COMMAND = "permission-system:rules";
@@ -155,10 +157,25 @@ export class RulesViewComponent implements Component {
   }
 }
 
-/** What the command reads: the rules in effect for the active agent. */
+/**
+ * What the command drives: the rules in effect for the active agent, the
+ * session layer it edits, and the review log each edit is written to.
+ */
 export interface RulesCommandController {
   listRules(): readonly RuleInEffect[];
+  sessionLayer: Pick<SessionRules, "remove" | "setAction">;
+  log: { review(event: string, details: Record<string, unknown>): void };
 }
+
+const REMOVE = "Remove";
+
+/** The action choices, in the order the view offers them. */
+const ACTION_CHOICES: ReadonlyArray<{ label: string; action: Rule["action"] }> =
+  [
+    { label: "Allow", action: "allow" },
+    { label: "Ask", action: "ask" },
+    { label: "Deny", action: "deny" },
+  ];
 
 /** Builds the view as `ctx.ui.custom` mounts it. */
 type RulesViewFactory = (
@@ -175,7 +192,7 @@ type RulesViewFactory = (
  */
 export interface RulesCommandContext {
   hasUI: boolean;
-  ui: Pick<ExtensionCommandContext["ui"], "notify"> & {
+  ui: Pick<ExtensionCommandContext["ui"], "notify" | "select"> & {
     custom(
       factory: RulesViewFactory,
       options: { overlay: boolean; overlayOptions: OverlayOptions },
@@ -185,9 +202,10 @@ export interface RulesCommandContext {
 
 /**
  * Show the rules in effect. With a UI, open the view prefilled with the
- * arguments as its query; a chosen row shows its detail and the view reopens
+ * arguments as its query; a chosen config row shows its detail, a chosen
+ * session rule can be removed or given another action, and the view reopens
  * with the same query until it is closed. Without one, notify the rows the
- * arguments match.
+ * arguments match and edit nothing.
  */
 export async function handleRulesCommand(
   args: string,
@@ -201,9 +219,60 @@ export async function handleRulesCommand(
   }
   let choice = await showRulesView(ctx, controller.listRules(), query);
   while (choice !== undefined) {
-    ctx.ui.notify(ruleDetailText(choice.row), "info");
+    if (choice.row.rule.origin.layer === "session") {
+      await editSessionRule(ctx, controller, choice.row);
+    } else {
+      ctx.ui.notify(ruleDetailText(choice.row), "info");
+    }
     choice = await showRulesView(ctx, controller.listRules(), choice.query);
   }
+}
+
+/**
+ * Offer removal and the two actions the rule does not hold, apply the one
+ * chosen to the session layer, and review-log it with its before and after.
+ */
+async function editSessionRule(
+  ctx: RulesCommandContext,
+  { sessionLayer, log }: RulesCommandController,
+  row: RuleInEffect,
+): Promise<void> {
+  const { surface, pattern, action } = row.rule;
+  const actions = ACTION_CHOICES.filter((choice) => choice.action !== action);
+  const answer = await ctx.ui.select(ruleDetailText(row), [
+    REMOVE,
+    ...actions.map(({ label }) => label),
+  ]);
+  const named = `Session rule ${surface} "${pattern}"`;
+  if (answer === REMOVE) {
+    const before = sessionLayer.remove(surface, pattern);
+    if (before === undefined) return;
+    log.review("session_rule.removed", {
+      surface,
+      pattern,
+      before: actionAndOrigin(before),
+    });
+    ctx.ui.notify(`${named} removed.`, "info");
+    return;
+  }
+  const chosen = actions.find(({ label }) => label === answer);
+  if (chosen === undefined) return;
+  const change = sessionLayer.setAction(surface, pattern, chosen.action);
+  if (change === undefined) return;
+  log.review("session_rule.changed", {
+    surface,
+    pattern,
+    before: actionAndOrigin(change.before),
+    after: actionAndOrigin(change.after),
+  });
+  ctx.ui.notify(`${named} is now ${chosen.action}.`, "info");
+}
+
+function actionAndOrigin({
+  action,
+  origin,
+}: Rule): Pick<Rule, "action" | "origin"> {
+  return { action, origin };
 }
 
 function listingText(rows: readonly RuleInEffect[], query: string): string {

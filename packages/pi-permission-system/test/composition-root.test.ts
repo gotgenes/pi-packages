@@ -166,6 +166,7 @@ function makeBaseCtx(
     notify?: CtxNotify;
     isProjectTrusted?: boolean;
     sessionName?: string;
+    custom?: unknown;
   } = {},
 ): unknown {
   const trusted = options.isProjectTrusted ?? true;
@@ -185,6 +186,7 @@ function makeBaseCtx(
       select:
         options.select ?? (async (): Promise<string | undefined> => undefined),
       input: async (): Promise<string | undefined> => undefined,
+      ...(options.custom === undefined ? {} : { custom: options.custom }),
     },
   };
 }
@@ -2413,6 +2415,82 @@ describe("the rules view, /permission-system:rules", () => {
       ].join("\n"),
       "info",
     );
+
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("a session grant changed to deny in the view blocks the next call, and the change is review-logged", async () => {
+    writeGlobalConfig({ permission: { "*": "allow", demo: "ask" } });
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-rules-edit-cwd-"));
+    const pi = bootExtension(makeFakePi({ toolNames: ["demo"] }));
+    const selectionKeys: Record<string, string> = {
+      "tui.select.confirm": "\r",
+      "tui.select.cancel": "\u001b",
+    };
+    const keyRuns = [["\r"], ["\u001b"]];
+    const custom = (
+      factory: (
+        tui: { requestRender(): void },
+        theme: { fg(color: string, text: string): string },
+        keybindings: { matches(data: string, action: string): boolean },
+        done: (choice: unknown) => void,
+      ) => { handleInput(data: string): void },
+    ): Promise<unknown> =>
+      new Promise((resolve) => {
+        const view = factory(
+          { requestRender: (): void => {} },
+          { fg: (_color, text) => text },
+          { matches: (data, action) => selectionKeys[action] === data },
+          resolve,
+        );
+        for (const key of keyRuns.shift() ?? ["\u001b"]) view.handleInput(key);
+      });
+    // The gate's prompt picks "for this session" (options[1]); the view's
+    // action select picks "Deny".
+    const ctx = makeBaseCtx(cwd, "rules-edit-session", {
+      select: async (
+        _title: string,
+        options: string[],
+      ): Promise<string | undefined> =>
+        options.includes("Deny") ? "Deny" : options[1],
+      custom,
+    });
+    await fireSessionStart(pi, ctx);
+    const fireDemo = async (toolCallId: string): Promise<boolean> =>
+      (
+        (await pi.fire(
+          "tool_call",
+          { toolName: "demo", toolCallId, input: { foo: "bar" } },
+          ctx,
+        )) as { block?: true }
+      ).block === true;
+    expect(await fireDemo("demo-grant")).toBe(false);
+
+    await runCommand(pi, ctx, RULES_COMMAND, "session demo");
+
+    expect(await fireDemo("demo-after-edit")).toBe(true);
+    const changed = (readReviewLog() as Record<string, unknown>[])
+      .filter((entry) => entry.event === "session_rule.changed")
+      .map(({ surface, pattern, before, after }) => ({
+        surface,
+        pattern,
+        before,
+        after,
+      }));
+    expect(changed).toEqual([
+      {
+        surface: "demo",
+        pattern: "*",
+        before: {
+          action: "allow",
+          origin: { layer: "session", grantedBy: "prompt" },
+        },
+        after: {
+          action: "deny",
+          origin: { layer: "session", grantedBy: "command" },
+        },
+      },
+    ]);
 
     rmSync(cwd, { recursive: true, force: true });
   });
