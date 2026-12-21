@@ -12,6 +12,7 @@ import {
 } from "@earendil-works/pi-tui";
 import type { Rule } from "#src/policy/rule";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
+import { labeledRule } from "./labeled-rule";
 import { filterRulesInEffect, ruleDetailText, ruleRowText } from "./rules-view";
 import type { SessionRules } from "./session-rules";
 
@@ -69,45 +70,57 @@ export class RulesViewComponent implements Component {
   }
 
   /**
-   * The view inside a rounded border, every line filled to `width`: an
-   * overlay draws only the cells it is given, so a short line would let the
-   * transcript beneath show through beside it.
+   * The view between two labeled rules in the style of Pi's editor border:
+   * the top names the view and how many rows match, the bottom carries the
+   * position and the key hints. Every line spans exactly `width`, so a
+   * fullscreen overlay hides what is beneath it.
    */
   render(width: number): string[] {
-    const inner = Math.max(width - 4, 1);
-    const edge = "─".repeat(Math.max(width - 2, 0));
-    const framed = this.renderContent(inner).map(
-      (line) =>
-        `${this.theme.fg("border", "│")} ${truncateToWidth(line, inner, "…", true)} ${this.theme.fg("border", "│")}`,
-    );
-    return [
-      this.theme.fg("border", `╭${edge}╮`),
-      ...framed,
-      this.theme.fg("border", `╰${edge}╯`),
-    ];
-  }
-
-  private renderContent(width: number): string[] {
-    const title = `Rules in effect · ${this.visible.length} of ${this.rows.length} · evaluation order`;
+    const paint = (rule: string): string => this.theme.fg("border", rule);
     const shown = this.visible.slice(
       this.firstShown,
       this.firstShown + VISIBLE_ROWS,
     );
-    const rowLines =
-      shown.length === 0
-        ? [this.theme.fg("dim", "  No rule matches")]
-        : shown.map((row, index) =>
-            this.firstShown + index === this.highlighted
-              ? this.theme.fg("accent", `› ${ruleRowText(row)}`)
-              : `  ${ruleRowText(row)}`,
-          );
-    return [
-      this.theme.fg("accent", title),
+    const body = [
       ...this.search.render(width),
-      this.theme.fg("border", "─".repeat(width)),
-      ...rowLines,
-      this.theme.fg("muted", "↑/↓ move · enter details · esc close"),
+      paint("─".repeat(width)),
+      ...this.rowLines(shown),
+    ].map((line) => truncateToWidth(line, width, "…", true));
+    return [
+      labeledRule(width, paint, this.titleLabels()),
+      ...body,
+      labeledRule(
+        width,
+        paint,
+        [this.theme.fg("muted", this.positionLabel(shown.length))],
+        [this.theme.fg("muted", "↑/↓ move · enter details · esc close")],
+      ),
     ];
+  }
+
+  /** The title, most to least informative, for the rule to fit. */
+  private titleLabels(): string[] {
+    const count = `${this.visible.length} of ${this.rows.length}`;
+    return [
+      `Rules in effect · ${count} · evaluation order`,
+      `Rules in effect · ${count}`,
+      count,
+    ].map((label) => this.theme.fg("accent", label));
+  }
+
+  private positionLabel(shownCount: number): string {
+    if (shownCount === 0) return "no rows";
+    const first = this.firstShown + 1;
+    return `rows ${first}–${first + shownCount - 1} of ${this.visible.length}`;
+  }
+
+  private rowLines(shown: readonly RuleInEffect[]): string[] {
+    if (shown.length === 0) return [this.theme.fg("dim", "  No rule matches")];
+    return shown.map((row, index) =>
+      this.firstShown + index === this.highlighted
+        ? this.theme.fg("accent", `› ${ruleRowText(row)}`)
+        : `  ${ruleRowText(row)}`,
+    );
   }
 
   handleInput(data: string): void {

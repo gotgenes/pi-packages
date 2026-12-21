@@ -96,9 +96,9 @@ function mountView(initialQuery = "") {
   return { view, done, requestRender };
 }
 
-/** The lines inside the view's border, each without its frame and padding. */
+/** The lines between the view's two rules, each without its padding. */
 function framedContent(lines: readonly string[]): string[] {
-  return lines.slice(1, -1).map((line) => line.slice(2, -2).trimEnd());
+  return lines.slice(1, -1).map((line) => line.trimEnd());
 }
 
 /** The rendered rule rows: every framed line that leads with a highlight gutter. */
@@ -109,25 +109,46 @@ function renderedRows(view: RulesViewComponent): string[] {
 }
 
 describe("RulesViewComponent", () => {
-  it("frames itself in a border and fills every line to the width, so nothing beneath shows through", () => {
-    const { view } = mountView();
+  describe("chrome", () => {
+    it("opens with a rule naming the view and how many rows match", () => {
+      const { view } = mountView();
 
-    const lines = view.render(60);
+      expect(view.render(60)[0]).toBe(
+        `── Rules in effect · 4 of 4 · evaluation order ${"─".repeat(13)}`,
+      );
+    });
 
-    expect(lines.map((line) => visibleWidth(line))).toEqual(
-      lines.map(() => 60),
-    );
-    expect(lines[0]).toBe(`╭${"─".repeat(58)}╮`);
-    expect(lines.at(-1)).toBe(`╰${"─".repeat(58)}╯`);
-    for (const line of lines.slice(1, -1)) {
-      expect([line.slice(0, 2), line.slice(-2)]).toEqual(["│ ", " │"]);
-    }
-  });
+    it("closes with a rule carrying the position and the key hints", () => {
+      const { view } = mountView();
 
-  it("separates the search line from the rows", () => {
-    const { view } = mountView();
+      expect(view.render(60).at(-1)).toBe(
+        "── rows 1–4 of 4 ─── ↑/↓ move · enter details · esc close ──",
+      );
+    });
 
-    expect(framedContent(view.render(60))[2]).toBe("─".repeat(56));
+    it("draws no box around itself", () => {
+      const { view } = mountView();
+
+      expect(view.render(60).filter((line) => /[│╭╮╰╯]/.test(line))).toEqual(
+        [],
+      );
+    });
+
+    it("fills every line to the width, so nothing beneath shows through", () => {
+      const { view } = mountView();
+
+      const lines = view.render(60);
+
+      expect(lines.map((line) => visibleWidth(line))).toEqual(
+        lines.map(() => 60),
+      );
+    });
+
+    it("separates the search line from the rows", () => {
+      const { view } = mountView();
+
+      expect(framedContent(view.render(60))[1]).toBe("─".repeat(60));
+    });
   });
 
   it("renders every rule in evaluation order, the first highlighted", () => {
@@ -154,7 +175,7 @@ describe("RulesViewComponent", () => {
     const { view } = mountView("npm");
 
     // The search line carries the input's cursor marker after the text.
-    expect(framedContent(view.render(120))[1].startsWith("search: npm")).toBe(
+    expect(framedContent(view.render(120))[0].startsWith("search: npm")).toBe(
       true,
     );
     expect(renderedRows(view)).toEqual([
@@ -457,7 +478,7 @@ describe("handleRulesCommand", () => {
       await handleRulesCommand("npm", ctx, makeController());
 
       expect(custom).toHaveBeenCalledTimes(2);
-      expect(framedContent(renders[1])[1].startsWith("search: npm")).toBe(true);
+      expect(framedContent(renders[1])[0].startsWith("search: npm")).toBe(true);
     });
   });
 });
