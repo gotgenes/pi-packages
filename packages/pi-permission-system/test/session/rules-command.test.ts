@@ -119,15 +119,16 @@ function mountView(
 ) {
   const done = vi.fn<(choice: RulesViewChoice | undefined) => void>();
   const requestRender = vi.fn();
+  const terminal = { rows: terminalRows };
   const view = new RulesViewComponent(
     rows,
     initialQuery,
     keybindings,
     PLAIN_THEME,
-    { requestRender, terminal: { rows: terminalRows } },
+    { requestRender, terminal },
     done,
   );
-  return { view, done, requestRender };
+  return { view, done, requestRender, terminal };
 }
 
 /** `count` session allows, positions 1..count, each its own pattern. */
@@ -272,6 +273,31 @@ describe("RulesViewComponent", () => {
       const { view } = mountView("", manyRows(45), 6);
 
       expect(renderedRows(view)).toHaveLength(3);
+    });
+
+    it("keeps the highlighted row in view when the terminal shrinks", () => {
+      const { view, terminal } = mountView("", manyRows(45), 30);
+      for (let step = 0; step < 16; step += 1) view.handleInput(DOWN);
+
+      terminal.rows = 20;
+
+      // floor(20 × 0.7) = 14 lines, less the chrome: rows 8–17, the highlight last.
+      expect(renderedRows(view).at(-1)).toBe(
+        "› 17  allow  bash  tool17 *  global",
+      );
+    });
+
+    it("fills the page again when the terminal grows back", () => {
+      const { view, terminal } = mountView("", manyRows(20), 30);
+      for (let step = 0; step < 16; step += 1) view.handleInput(DOWN);
+      terminal.rows = 20;
+      view.render(120);
+
+      terminal.rows = 30;
+
+      // A page of 17 again: rows 4–20, not rows 8–20 and four empty slots.
+      expect(renderedRows(view)).toHaveLength(17);
+      expect(renderedRows(view)[0]).toBe("  4  allow  bash  tool4 *  global");
     });
 
     it("pages down by the row list's height", () => {

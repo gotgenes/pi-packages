@@ -97,9 +97,12 @@ export class RulesViewComponent implements Component {
    */
   render(width: number): string[] {
     const paint = (rule: string): string => this.theme.fg("border", rule);
+    const pageRows = this.pageRows();
+    // The page follows the terminal's height, which can shrink between keys.
+    this.keepHighlightShown(pageRows);
     const shown = this.visible.slice(
       this.firstShown,
-      this.firstShown + this.pageRows(),
+      this.firstShown + pageRows,
     );
     const body = [
       ...this.search.render(width),
@@ -228,13 +231,23 @@ export class RulesViewComponent implements Component {
 
   private moveHighlight(step: number): void {
     const last = Math.max(this.visible.length - 1, 0);
-    const pageRows = this.pageRows();
     this.highlighted = Math.min(Math.max(this.highlighted + step, 0), last);
+    this.keepHighlightShown(this.pageRows());
+  }
+
+  /**
+   * Move the first shown row the least that brings the highlight into the
+   * page, and no further down than the last full page, so a page that grows
+   * back fills with the rows above rather than empty slots.
+   */
+  private keepHighlightShown(pageRows: number): void {
     if (this.highlighted < this.firstShown) {
       this.firstShown = this.highlighted;
     } else if (this.highlighted >= this.firstShown + pageRows) {
       this.firstShown = this.highlighted - pageRows + 1;
     }
+    const lastFullPage = Math.max(this.visible.length - pageRows, 0);
+    this.firstShown = Math.min(this.firstShown, lastFullPage);
   }
 }
 
