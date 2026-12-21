@@ -1385,8 +1385,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   `/permission-system:unrestricted` adopting the whole-argument completions and bare-run usage that [#1103] lands for auto-approve is command ergonomics, unrelated to the channel cause.
 - [#1204] — filed by [#1103]'s implementation; becomes a new step after [#1201] (operator decision).
   A later, broader session grant overrides an earlier session `deny` with no warning, since the deny-aware suggestion and the view's marker read only config denies; it is the session-deny half of ADR 0016 §7 and §8, and reuses the deny marking [#1201] settles.
-- [#1205] — filed by [#1103]'s implementation; becomes a new step after [#1103], ahead of [#1201], and joins [#1103] in a release batch (operator decision).
-  The rules view's overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007, and the steps after it all extend the view, so they build on the docked pane rather than the box.
+- [#1205] — filed by [#1103]'s implementation; folds into [#1103] (operator decision).
+  The rules view's overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007; [#1103] has not shipped, so the view is redone docked under [#1103] rather than released floating and corrected after.
 
 #### Deferred tidyings swept
 
@@ -1873,40 +1873,28 @@ Release: independent
 
 Release: independent
 
-#### ✅ [#1103] A rules view, session-layer editing, and a command namespace
+#### [#1103] A rules view, session-layer editing, and a command namespace (with [#1205])
 
 **Cause:** the session layer is write-only: it can gain an `allow` and be cleared at shutdown, and nothing shows it, removes from it, or lets it hold an `ask` or a `deny` (ADR 0016 §8).
 
 - **Smell:** Category C (an anemic store: `SessionRules` has `approve` and `clear` and no way to read or change one rule).
-- **Target:** `src/session/session-rules.ts`, `src/config/config-modal.ts` (the command registrations), a rules-view module whose home the plan names, `src/policy/permission-manager.ts` (`getComposedConfigRules`); the package skill's command-name rule.
+- **Target:** `src/session/session-rules.ts`, `src/config/config-modal.ts` (the command registrations), a rules-view module whose home the plan names, `src/policy/permission-manager.ts` (`getComposedConfigRules`); the package skill's command-name rule; for [#1205], the view's mount, chrome, height, and key hints in `src/session/rules-command.ts`, and a copy of pi-subagents' `labeledRule`.
 - **Hard dependency:** [#1120].
   The view's one config action, suspending a specific deny, is defined against the rule that a config deny outranks the session layer.
 - **Soft dependency:** [#1124].
   The view shows each rule's channel.
 - **Outcome:** `/permission-system:rules` lists every rule in effect in evaluation order, filterable; a session rule can be removed or changed to any action, in memory; every edit is review-logged with its before and after; bare `/permission-system` is no longer registered.
+  From [#1205], the view docks like `/subagents:sessions`: in regular mode it replaces the editor while open (`overlay: false`), so no chrome is composited into scrollback (pi-subagents ADR 0007), and in fullscreen mode it floats at the bottom, chosen by a mode probe; labeled rules replace the box, the row list sizes to its content up to a cap with its position in the bottom rule, and the key hints name the operator's bindings.
   Suspending a config deny is [#1201], and the serving node's issued-grants list is [#1202].
   Landed: `SessionRules` keys a rule by surface and pattern and gains `remove` and `setAction`, an edited rule moving last with `grantedBy: "command"`; `listRulesInEffect` (`policy/rules-in-effect.ts`) lists the composed rules and then the session rules, marking a session `allow` or `ask` a composed deny outranks.
   The view lives in `session/` (`rules-view.ts` pure, `rules-command.ts` the component and command) and filters with pi-tui's `fuzzyFilter` re-sorted by position; the settings command is `/permission-system:settings`, whose `show` no longer lists rules.
   One `isSessionGrant` predicate (`types.ts`) now decides whether a session-sourced check rides a grant, which closed a bash path gate fail-open a session `deny` or `ask` would have reached; `/permission-system:auto-approve` gained whole-argument completions and a bare-run usage ([#1192]).
   Recomputed: the namespaced-command row is redefined as bare `/permission-system` registrations in `config-modal.ts`, 1 → 0, since the settings command registers through a constant and the rules command in its own module.
+  Remaining: the docked mount folded in from [#1205]; the view still floats as a centered, boxed overlay.
 - **Commit type:** `feat!:` — the command is renamed with no alias.
 - **Impact 3 / Risk 3 / Priority 9.**
 
-Release: batch "rules-view"
-
-#### [#1205] The rules view docks like `/subagents:sessions`
-
-**Cause:** the rules view mounts as a centered overlay, and in regular mode pi-tui composites an overlay into the buffer that backs scrollback, so a row that scrolls off in one frame while the view is open is committed with the view's box in it (pi-subagents ADR 0007).
-
-- **Smell:** Category D (a mount choice a sibling package already measured and retired).
-- **Target:** `src/session/rules-command.ts` (the mount, the chrome, the height, the key hints), a copied or extracted `labeledRule`.
-- **Hard dependency:** [#1103].
-- **Outcome:** in regular mode the view replaces the editor while open (`overlay: false`) and in fullscreen mode floats at the bottom, chosen by a mode probe; labeled rules replace the box; the row list sizes to its content up to a cap, with its position in the bottom rule; the key hints name the operator's bindings.
-  The search line, the filter, and the edit flow are unchanged; [#874] is the same mechanism in the settings modal.
-- **Commit type:** `feat:`.
-- **Impact 2 / Risk 2 / Priority 8.**
-
-Release: batch "rules-view"
+Release: independent
 
 #### [#1201] A config deny can be suspended for the session
 
@@ -2005,8 +1993,7 @@ flowchart TD
     S1194["✅ #1194<br/>Unclosed frontmatter fails closed"]
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
-    S1103["✅ #1103<br/>Rules view and namespace"]
-    S1205["#1205<br/>Rules view docks"]
+    S1103["#1103<br/>Rules view and namespace"]
     S1201["#1201<br/>Suspend a config deny"]
     S1204["#1204<br/>Session grant names a session deny"]
     S1202["#1202<br/>Issued-grants list"]
@@ -2022,7 +2009,6 @@ flowchart TD
     S1118 --> S1121
     S1122 --> S1121
     S1120 --> S1103
-    S1103 --> S1205
     S1103 --> S1201
     S1103 --> S1202
     S1103 --> S1204
@@ -2054,7 +2040,7 @@ flowchart TD
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
-- **Track D — the session layer:** [#1120] → [#1103] → [#1205] → [#1201] → [#1204] → [#1202], [#1172], [#1174].
+- **Track D — the session layer:** [#1120] → [#1103] → [#1201] → [#1204] → [#1202], [#1172], [#1174].
   Owns `src/session/session-rules.ts` and `src/presentation/pattern-suggest.ts`; [#1120] edits `PermissionManager.check`, which [#1108] and [#1119] also touch.
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
@@ -2064,11 +2050,10 @@ flowchart TD
 
 ### Release batches
 
-One batch: [#1103] waits for [#1205] so the rules view ships docked (operator decision); every other step releases on its own, and the README commits each breaking change to its own release.
+There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- **Batch "rules-view":** [#1103] (`feat!:`), [#1205] (`feat:`) (ship together; tail = [#1205]).
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
