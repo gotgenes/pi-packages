@@ -232,6 +232,16 @@ export interface ExecutedBashCommand {
   executedCommands?: readonly ExecutedBashCommand[];
 }
 
+/**
+ * True when the session layer granted the check: it decided it, and it
+ * allowed. A session rule may hold `ask` or `deny` too, edited in the rules
+ * view, so a session-sourced check is a grant only when it allows; every site
+ * that lets a grant skip a floor or a prompt asks this, not `source` alone.
+ */
+export function isSessionGrant(check: PermissionCheckResult): boolean {
+  return check.source === "session" && check.state === "allow";
+}
+
 export function isPermissionState(value: unknown): value is PermissionState {
   return value === "allow" || value === "deny" || value === "ask";
 }

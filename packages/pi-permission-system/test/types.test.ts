@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 
-import { isDenyWithReason, isPermissionState } from "#src/types";
+import {
+  isDenyWithReason,
+  isPermissionState,
+  isSessionGrant,
+} from "#src/types";
 
 describe("isPermissionState", () => {
   test("returns true for 'allow'", () => {
@@ -27,6 +31,46 @@ describe("isPermissionState", () => {
     expect(isPermissionState(undefined)).toBe(false);
     expect(isPermissionState(1)).toBe(false);
     expect(isPermissionState({})).toBe(false);
+  });
+});
+
+describe("isSessionGrant", () => {
+  const sessionOrigin = { layer: "session", grantedBy: "prompt" } as const;
+
+  test("is true for a session-sourced allow", () => {
+    expect(
+      isSessionGrant({
+        toolName: "bash",
+        state: "allow",
+        source: "session",
+        origin: sessionOrigin,
+      }),
+    ).toBe(true);
+  });
+
+  test.each(["deny", "ask"] as const)(
+    "is false for a session-sourced %s",
+    (state) => {
+      expect(
+        isSessionGrant({
+          toolName: "bash",
+          state,
+          source: "session",
+          origin: sessionOrigin,
+        }),
+      ).toBe(false);
+    },
+  );
+
+  test("is false for an allow a config rule decided", () => {
+    expect(
+      isSessionGrant({
+        toolName: "bash",
+        state: "allow",
+        source: "bash",
+        origin: { layer: "config", scope: "global", file: "config.json" },
+      }),
+    ).toBe(false);
   });
 });
 

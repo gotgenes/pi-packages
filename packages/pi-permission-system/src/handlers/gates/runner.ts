@@ -19,7 +19,7 @@ import {
 import { renderReviewLogFacts } from "#src/presentation/review-log-renderer";
 import { SessionApproval } from "#src/session/session-approval";
 import type { SessionApprovalRecorder } from "#src/session/session-approval-recorder";
-import type { PermissionCheckResult } from "#src/types";
+import { isSessionGrant, type PermissionCheckResult } from "#src/types";
 import type {
   DecisionEventFacts,
   GateDescriptor,
@@ -143,10 +143,10 @@ export class GateRunner {
     // context holds what every resolution of this gate shares, and who decided
     // is by definition not shared (#726).
 
-    // 2. Session-hit fast path: a session grant is an allow. `SessionRules`
-    // records nothing else, so a session-sourced ask or deny means something
-    // clamped a grant, and it takes the gate below instead of riding the grant.
-    if (check.source === "session" && check.state === "allow") {
+    // 2. Session-hit fast path: only a session grant (a session-sourced
+    // allow) rides it. A session rule edited to ask or deny, or a grant
+    // something clamped, takes the gate below like any other check.
+    if (isSessionGrant(check)) {
       return this.allowFromSessionGrant(gate);
     }
 

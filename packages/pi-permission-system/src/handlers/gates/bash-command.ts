@@ -5,10 +5,11 @@ import type {
 import { firstExecutedCommandDeny } from "#src/policy/executed-command-deny";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { pickMostRestrictive } from "#src/policy/restrictiveness";
-import type {
-  ExecutedBashCommand,
-  FloorExemption,
-  PermissionCheckResult,
+import {
+  type ExecutedBashCommand,
+  type FloorExemption,
+  isSessionGrant,
+  type PermissionCheckResult,
 } from "#src/types";
 
 /**
@@ -352,14 +353,6 @@ function allowFloorOf(cmd: BashCommand): string | undefined {
   const wrapper = wrapperAllowOf(cmd);
   if (wrapper?.kind === "floored") return wrapper.sentinel;
   return cmd.parseUnresolved ? UNPARSED_SUBTREE_SENTINEL : undefined;
-}
-
-/**
- * True when the session layer decided the check. `SessionRules` records only
- * `allow`s, so this is a grant the user gave for the command it matched.
- */
-function isSessionGrant(check: PermissionCheckResult): boolean {
-  return check.source === "session";
 }
 
 /**

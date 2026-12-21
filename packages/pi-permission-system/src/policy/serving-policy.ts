@@ -1,7 +1,11 @@
 import { buildResolvedIntentFromMatchValues } from "#src/access-intent/input-normalizer";
 import type { ServingPolicy } from "#src/authority/forwarded-request-server";
 import type { ForwardedAccessIntent } from "#src/authority/permission-forwarding";
-import type { AskingBashUnit, PermissionCheckResult } from "#src/types";
+import {
+  type AskingBashUnit,
+  isSessionGrant,
+  type PermissionCheckResult,
+} from "#src/types";
 import { firstExecutedCommandDeny } from "./executed-command-deny";
 import type { PermissionResolver } from "./permission-resolver";
 import { mostRestrictiveOf } from "./restrictiveness";
@@ -132,11 +136,7 @@ function honorChildFloor(
   check: PermissionCheckResult,
   floor: string | undefined,
 ): PermissionCheckResult {
-  if (
-    floor === undefined ||
-    check.state !== "allow" ||
-    check.source === "session"
-  ) {
+  if (floor === undefined || check.state !== "allow" || isSessionGrant(check)) {
     return check;
   }
   return { ...check, state: "ask", matchedPattern: floor, floor };

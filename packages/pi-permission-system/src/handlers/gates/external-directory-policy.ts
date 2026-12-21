@@ -7,7 +7,7 @@ import type { TokenEffect } from "#src/access-intent/effect";
 import { capabilitySurfaceForEffect } from "#src/access-intent/path-surfaces";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { pickMostRestrictive } from "#src/policy/restrictiveness";
-import type { PermissionCheckResult } from "#src/types";
+import { isSessionGrant, type PermissionCheckResult } from "#src/types";
 
 /** An external path whose resolved `external_directory` state is not "allow". */
 export interface UncoveredExternalPath {
@@ -103,7 +103,7 @@ export function selectUncoveredExternalPaths(
         check,
         ...(unlocated ? { unlocated } : {}),
       });
-    } else if (check.source === "session") {
+    } else if (isSessionGrant(check)) {
       sessionCovered.push(path);
     }
   }

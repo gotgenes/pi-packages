@@ -151,8 +151,8 @@ export function preResolvedCheckOf(
  *
  * A session-sourced `deny` counts too: {@link GateRunner.runDescriptor}'s
  * session fast path takes only a session `allow`, so any other session-sourced
- * check reaches the deny/ask/allow gate and a `deny` blocks there. `SessionRules`
- * records only allows, so that combination is unreachable today.
+ * check reaches the deny/ask/allow gate and a `deny` blocks there. A session
+ * rule edited to `deny` in the rules view produces one.
  */
 export function isUnconditionalDeny(gate: GateResult): boolean {
   if (!isGateDescriptor(gate)) {
