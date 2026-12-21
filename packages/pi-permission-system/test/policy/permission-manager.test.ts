@@ -1720,6 +1720,134 @@ permission:
     });
   });
 
+  describe("rules in effect", () => {
+    it("lists the default, the baseline, the config rules, and the session rules, in order", () => {
+      const manager = createInMemoryGlobalManager({
+        permission: { "*": "ask", mcp: { "github:*": "allow" } },
+      });
+      const npmSession = sessionRule("bash", "npm *");
+
+      expect(
+        manager
+          .rulesInEffect([npmSession])
+          .map(({ position, rule }) => [
+            position,
+            rule.surface,
+            rule.pattern,
+            rule.action,
+            rule.origin.layer,
+          ]),
+      ).toEqual([
+        [1, "*", "*", "ask", "default"],
+        [2, "mcp", "mcp_status", "allow", "baseline"],
+        [3, "mcp", "mcp_list", "allow", "baseline"],
+        [4, "mcp", "mcp_search", "allow", "baseline"],
+        [5, "mcp", "mcp_describe", "allow", "baseline"],
+        [6, "mcp", "mcp_connect", "allow", "baseline"],
+        [7, "mcp", "github:*", "allow", "config"],
+        [8, "bash", "npm *", "allow", "session"],
+      ]);
+    });
+
+    it("lists a pattern two scopes define once, at the later scope's position", () => {
+      const manager = createInMemoryManager([
+        {
+          name: "global",
+          config: {
+            permission: { bash: { "git *": "ask", "ls *": "allow" } },
+          },
+          floorsWhenInvalid: false,
+        },
+        {
+          name: "project",
+          config: { permission: { bash: { "git *": "allow" } } },
+          floorsWhenInvalid: true,
+        },
+      ]);
+
+      expect(manager.rulesInEffect([]).map(({ rule }) => rule)).toEqual([
+        {
+          surface: "*",
+          pattern: "*",
+          action: "ask",
+          origin: { layer: "default" },
+        },
+        {
+          surface: "bash",
+          pattern: "ls *",
+          action: "allow",
+          origin: {
+            layer: "config",
+            scope: "global",
+            file: "/in-memory/global.json",
+          },
+        },
+        {
+          surface: "bash",
+          pattern: "git *",
+          action: "allow",
+          origin: {
+            layer: "config",
+            scope: "project",
+            file: "/in-memory/project.json",
+          },
+        },
+      ]);
+    });
+
+    it("lists the floored rules when a non-global scope is invalid", () => {
+      const manager = createInMemoryManager([
+        {
+          name: "global",
+          config: { permission: { bash: { "git *": "allow" } } },
+          floorsWhenInvalid: false,
+        },
+        {
+          name: "project",
+          config: { invalid: true },
+          floorsWhenInvalid: true,
+        },
+      ]);
+
+      expect(manager.rulesInEffect([])[1].rule).toEqual({
+        surface: "bash",
+        pattern: "git *",
+        action: "ask",
+        floor: "fail-closed",
+        origin: {
+          layer: "config",
+          scope: "global",
+          file: "/in-memory/global.json",
+        },
+      });
+    });
+
+    it("resolves the named agent's policy", () => {
+      const manager = createInMemoryManager([
+        {
+          name: "agent",
+          agentName: "reviewer",
+          config: { permission: { bash: { "git *": "deny" } } },
+          floorsWhenInvalid: true,
+        },
+      ]);
+
+      expect(
+        manager
+          .rulesInEffect([], "reviewer")
+          .map(({ rule }) => [rule.pattern, rule.action]),
+      ).toEqual([
+        ["*", "ask"],
+        ["git *", "deny"],
+      ]);
+      expect(
+        manager
+          .rulesInEffect([])
+          .map(({ rule }) => [rule.pattern, rule.action]),
+      ).toEqual([["*", "ask"]]);
+    });
+  });
+
   describe("session rules", () => {
     describe("over the default", () => {
       it("session rule wins over the universal default (external_directory)", () => {

@@ -36,6 +36,7 @@ import {
   type Ruleset,
   type ScopeName,
 } from "./rule";
+import { listRulesInEffect, type RuleInEffect } from "./rules-in-effect";
 import { composeScopes } from "./scope-composition";
 import {
   composeRuleset,
@@ -103,6 +104,7 @@ export interface ScopedPermissionManager {
     agentName?: string,
   ): string[];
   getPolicyIssues(agentName?: string): string[];
+  rulesInEffect(sessionRules: Ruleset, agentName?: string): RuleInEffect[];
 }
 
 export interface PermissionManagerOptions {
@@ -268,6 +270,16 @@ export class PermissionManager implements ScopedPermissionManager {
   getComposedConfigRules(agentName?: string): ConfigRule[] {
     const { composedRules } = this.resolvePermissions(agentName);
     return composedRules.filter(isConfigRule);
+  }
+
+  /**
+   * Every rule in effect for `agentName` with `sessionRules`, in evaluation
+   * order: the composed rules (the fail-closed floor applied), then the
+   * session rules (see {@link listRulesInEffect}).
+   */
+  rulesInEffect(sessionRules: Ruleset, agentName?: string): RuleInEffect[] {
+    const { composedRules } = this.resolvePermissions(agentName);
+    return listRulesInEffect(composedRules, sessionRules, this.flavor);
   }
 
   /**

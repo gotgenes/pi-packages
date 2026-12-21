@@ -27,6 +27,7 @@ import { type PathFlavor, pathFlavorForPlatform } from "#src/path/path-flavor";
 import type { ScopedPermissionManager } from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import type { Ruleset } from "#src/policy/rule";
+import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import { PermissionSession } from "#src/session/permission-session";
 import { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
@@ -124,6 +125,9 @@ export function makeFakePermissionManager() {
       ): string[] => [],
     ),
     getPolicyIssues: vi.fn((): string[] => []),
+    rulesInEffect: vi.fn(
+      (_sessionRules: Ruleset, _agentName?: string): RuleInEffect[] => [],
+    ),
   };
 }
 
