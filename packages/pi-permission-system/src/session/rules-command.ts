@@ -299,6 +299,7 @@ export interface RulesCommandController {
 }
 
 const REMOVE = "Remove";
+const BACK = "Back";
 
 /** The action choices, in the order the view offers them. */
 const ACTION_CHOICES: ReadonlyArray<{ label: string; action: Rule["action"] }> =
@@ -388,7 +389,9 @@ export async function handleRulesCommand(
     if (choice.row.rule.origin.layer === "session") {
       await editSessionRule(ctx, controller, choice.row);
     } else {
-      ctx.ui.notify(ruleDetailText(choice.row), "info");
+      // A dialog rather than `notify`, which would land in the chat above the
+      // view and be gone from sight as the view reopens.
+      await ctx.ui.select(ruleDetailText(choice.row), [BACK]);
     }
     choice = await showRulesView(ctx, mount, controller.listRules(), choice);
   }

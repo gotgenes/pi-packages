@@ -626,23 +626,24 @@ describe("handleRulesCommand", () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
-    it("notifies a config row's detail and reopens the view with the same query", async () => {
-      const { ctx, notify, mounts, renders } = makeUiCtx([
+    it("shows a config row's detail in a dialog that waits to be dismissed, then reopens the view with the same query", async () => {
+      const { ctx, notify, select, mounts, renders } = makeUiCtx([
         [DOWN, ENTER],
         [ESCAPE],
       ]);
 
       await handleRulesCommand("bash", ctx, controller);
 
-      expect(notify).toHaveBeenCalledWith(
+      expect(select).toHaveBeenCalledWith(
         [
           "3  deny  bash  rm *",
           "Origin: global (/agent/extensions/pi-permission-system/config.json)",
           "Reason: Use trash",
           "A config rule is edited in its file; this view edits session rules only.",
         ].join("\n"),
-        "info",
+        ["Back"],
       );
+      expect(notify).not.toHaveBeenCalled();
       expect(mounts).toHaveLength(2);
       expect(
         framedContent(renders[1]).filter((line) => line.startsWith("  ")),
