@@ -1,0 +1,256 @@
+import type {
+  ExtensionAPI,
+  ExtensionCommandContext,
+} from "@earendil-works/pi-coding-agent";
+import {
+  type Component,
+  Input,
+  type KeybindingsManager,
+  type OverlayOptions,
+  type TUI,
+  truncateToWidth,
+} from "@earendil-works/pi-tui";
+import type { RuleInEffect } from "#src/policy/rules-in-effect";
+import { filterRulesInEffect, ruleDetailText, ruleRowText } from "./rules-view";
+
+/** The command's name, inside the package's `/permission-system:` namespace. */
+export const RULES_COMMAND = "permission-system:rules";
+
+/** How many rule rows the view shows at once. */
+const VISIBLE_ROWS = 12;
+
+/** What the view resolves when a row is chosen: the row, and the query that found it. */
+export interface RulesViewChoice {
+  row: RuleInEffect;
+  query: string;
+}
+
+/** The keybindings the view consults; only `matches` is read. */
+type RulesViewKeybindings = Pick<KeybindingsManager, "matches">;
+
+interface RulesViewTheme {
+  fg(color: "accent" | "muted" | "dim" | "border", text: string): string;
+}
+
+/**
+ * The rules view: a search line over the rules in effect, narrowed as the
+ * query is typed and kept in evaluation order. The selection keys move the
+ * highlight, confirm resolves the highlighted row, cancel resolves
+ * `undefined`, and every other key edits the query.
+ */
+export class RulesViewComponent implements Component {
+  private readonly search = new Input({ prompt: "search: " });
+  private visible: RuleInEffect[];
+  private highlighted = 0;
+  private firstShown = 0;
+
+  constructor(
+    private readonly rows: readonly RuleInEffect[],
+    initialQuery: string,
+    private readonly keybindings: RulesViewKeybindings,
+    private readonly theme: RulesViewTheme,
+    private readonly requestRender: () => void,
+    private readonly done: (choice: RulesViewChoice | undefined) => void,
+  ) {
+    this.search.focused = true;
+    // Delivered as a paste, which leaves the cursor after the text; `setValue`
+    // would leave it at the start, and typing would land before the query.
+    this.search.handleInput(`\u001b[200~${initialQuery}\u001b[201~`);
+    this.visible = filterRulesInEffect(rows, initialQuery);
+  }
+
+  // pi-tui's `Component` contract; the TUI calls it, which fallow cannot trace
+  // through an interface from another package.
+  // fallow-ignore-next-line unused-class-member
+  invalidate(): void {
+    this.search.invalidate();
+  }
+
+  /**
+   * The view inside a rounded border, every line filled to `width`: an
+   * overlay draws only the cells it is given, so a short line would let the
+   * transcript beneath show through beside it.
+   */
+  render(width: number): string[] {
+    const inner = Math.max(width - 4, 1);
+    const edge = "─".repeat(Math.max(width - 2, 0));
+    const framed = this.renderContent(inner).map(
+      (line) =>
+        `${this.theme.fg("border", "│")} ${truncateToWidth(line, inner, "…", true)} ${this.theme.fg("border", "│")}`,
+    );
+    return [
+      this.theme.fg("border", `╭${edge}╮`),
+      ...framed,
+      this.theme.fg("border", `╰${edge}╯`),
+    ];
+  }
+
+  private renderContent(width: number): string[] {
+    const title = `Rules in effect · ${this.visible.length} of ${this.rows.length} · evaluation order`;
+    const shown = this.visible.slice(
+      this.firstShown,
+      this.firstShown + VISIBLE_ROWS,
+    );
+    const rowLines =
+      shown.length === 0
+        ? [this.theme.fg("dim", "  No rule matches")]
+        : shown.map((row, index) =>
+            this.firstShown + index === this.highlighted
+              ? this.theme.fg("accent", `› ${ruleRowText(row)}`)
+              : `  ${ruleRowText(row)}`,
+          );
+    return [
+      this.theme.fg("accent", title),
+      ...this.search.render(width),
+      this.theme.fg("border", "─".repeat(width)),
+      ...rowLines,
+      this.theme.fg("muted", "↑/↓ move · enter details · esc close"),
+    ];
+  }
+
+  handleInput(data: string): void {
+    if (this.keybindings.matches(data, "tui.select.cancel")) {
+      this.done(undefined);
+      return;
+    }
+    if (this.keybindings.matches(data, "tui.select.confirm")) {
+      const row = this.visible.at(this.highlighted);
+      if (row !== undefined) {
+        this.done({ row, query: this.search.getValue() });
+      }
+      return;
+    }
+    const step = this.highlightStep(data);
+    if (step !== undefined) {
+      this.moveHighlight(step);
+    } else {
+      this.search.handleInput(data);
+      this.visible = filterRulesInEffect(this.rows, this.search.getValue());
+      this.highlighted = 0;
+      this.firstShown = 0;
+    }
+    this.requestRender();
+  }
+
+  private highlightStep(data: string): number | undefined {
+    if (this.keybindings.matches(data, "tui.select.up")) return -1;
+    if (this.keybindings.matches(data, "tui.select.down")) return 1;
+    if (this.keybindings.matches(data, "tui.select.pageUp")) {
+      return -VISIBLE_ROWS;
+    }
+    if (this.keybindings.matches(data, "tui.select.pageDown")) {
+      return VISIBLE_ROWS;
+    }
+    return undefined;
+  }
+
+  private moveHighlight(step: number): void {
+    const last = Math.max(this.visible.length - 1, 0);
+    this.highlighted = Math.min(Math.max(this.highlighted + step, 0), last);
+    if (this.highlighted < this.firstShown) {
+      this.firstShown = this.highlighted;
+    } else if (this.highlighted >= this.firstShown + VISIBLE_ROWS) {
+      this.firstShown = this.highlighted - VISIBLE_ROWS + 1;
+    }
+  }
+}
+
+/** What the command reads: the rules in effect for the active agent. */
+export interface RulesCommandController {
+  listRules(): readonly RuleInEffect[];
+}
+
+/** Builds the view as `ctx.ui.custom` mounts it. */
+type RulesViewFactory = (
+  tui: Pick<TUI, "requestRender">,
+  theme: RulesViewTheme,
+  keybindings: RulesViewKeybindings,
+  done: (choice: RulesViewChoice | undefined) => void,
+) => RulesViewComponent;
+
+/**
+ * The part of a command context the command uses. `custom` is the SDK's
+ * generic mount narrowed to the one view it mounts, so the SDK's context
+ * satisfies it and a test double can too.
+ */
+export interface RulesCommandContext {
+  hasUI: boolean;
+  ui: Pick<ExtensionCommandContext["ui"], "notify"> & {
+    custom(
+      factory: RulesViewFactory,
+      options: { overlay: boolean; overlayOptions: OverlayOptions },
+    ): Promise<RulesViewChoice | undefined>;
+  };
+}
+
+/**
+ * Show the rules in effect. With a UI, open the view prefilled with the
+ * arguments as its query; a chosen row shows its detail and the view reopens
+ * with the same query until it is closed. Without one, notify the rows the
+ * arguments match.
+ */
+export async function handleRulesCommand(
+  args: string,
+  ctx: RulesCommandContext,
+  controller: RulesCommandController,
+): Promise<void> {
+  const query = args.trim();
+  if (!ctx.hasUI) {
+    ctx.ui.notify(listingText(controller.listRules(), query), "info");
+    return;
+  }
+  let choice = await showRulesView(ctx, controller.listRules(), query);
+  while (choice !== undefined) {
+    ctx.ui.notify(ruleDetailText(choice.row), "info");
+    choice = await showRulesView(ctx, controller.listRules(), choice.query);
+  }
+}
+
+function listingText(rows: readonly RuleInEffect[], query: string): string {
+  const matching = filterRulesInEffect(rows, query);
+  return [
+    `Rules in effect, in evaluation order (${matching.length} of ${rows.length}):`,
+    ...matching.map(ruleRowText),
+  ].join("\n");
+}
+
+function showRulesView(
+  ctx: RulesCommandContext,
+  rows: readonly RuleInEffect[],
+  query: string,
+): Promise<RulesViewChoice | undefined> {
+  return ctx.ui.custom(
+    (tui, theme, keybindings, done) =>
+      new RulesViewComponent(
+        rows,
+        query,
+        keybindings,
+        theme,
+        () => {
+          tui.requestRender();
+        },
+        done,
+      ),
+    {
+      overlay: true,
+      overlayOptions: {
+        anchor: "center",
+        width: "90%",
+        maxHeight: "85%",
+        margin: 1,
+      },
+    },
+  );
+}
+
+/** Register `/permission-system:rules`. */
+export function registerRulesCommand(
+  pi: Pick<ExtensionAPI, "registerCommand">,
+  controller: RulesCommandController,
+): void {
+  pi.registerCommand(RULES_COMMAND, {
+    description:
+      "[search] — every rule in effect for this session, in evaluation order, filtered as you type",
+    handler: (args, ctx) => handleRulesCommand(args, ctx, controller),
+  });
+}

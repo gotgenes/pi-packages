@@ -70,6 +70,7 @@ import { resolveRenderBudget } from "#src/presentation/dialog-renderer";
 import { LocalPermissionsService } from "#src/service/permissions-service";
 import { PermissionServiceLifecycle } from "#src/service/service-lifecycle";
 import { PermissionSession } from "#src/session/permission-session";
+import { registerRulesCommand } from "#src/session/rules-command";
 import { SessionRules } from "#src/session/session-rules";
 import { registerBuiltinToolInputFormatters } from "#src/tool-input/builtin-tool-input-formatters";
 import { ToolAccessExtractorRegistry } from "#src/tool-input/tool-access-extractor-registry";
@@ -310,6 +311,10 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   registerAutoApproveCommand(pi, {
     approval: autoApproval,
     role: authorizerSelection,
+  });
+  registerRulesCommand(pi, {
+    listRules: () =>
+      resolver.rulesInEffect(session.lastKnownActiveAgentName ?? undefined),
   });
 
   // Explicitly annotated to break a type-inference cycle: the selection's

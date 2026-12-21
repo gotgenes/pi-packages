@@ -377,6 +377,41 @@ describe("PermissionResolver", () => {
     });
   });
 
+  describe("rulesInEffect", () => {
+    it("lists the rules for the agent with its own session ruleset", () => {
+      const pm = makePermissionManager();
+      const listed = [
+        {
+          position: 1,
+          rule: {
+            surface: "*",
+            pattern: "*",
+            action: "ask" as const,
+            origin: { layer: "default" as const },
+          },
+          shadowingDenies: [],
+        },
+      ];
+      vi.mocked(pm.rulesInEffect).mockReturnValue(listed);
+      const sessionRules = new SessionRules();
+      sessionRules.approve("bash", "git *", "prompt");
+      const { resolver } = makeResolver(pm, sessionRules);
+
+      expect(resolver.rulesInEffect("ops")).toBe(listed);
+      expect(pm.rulesInEffect).toHaveBeenCalledWith(
+        [
+          {
+            surface: "bash",
+            pattern: "git *",
+            action: "allow",
+            origin: { layer: "session", grantedBy: "prompt" },
+          },
+        ],
+        "ops",
+      );
+    });
+  });
+
   describe("denyPatternsCoveredBy", () => {
     it("delegates to permissionManager.denyPatternsCoveredBy", () => {
       const pm = makePermissionManager();

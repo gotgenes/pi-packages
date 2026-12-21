@@ -4,6 +4,7 @@ import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import {
   filterRulesInEffect,
   originLabel,
+  ruleDetailText,
   ruleRowText,
 } from "#src/session/rules-view";
 
@@ -88,6 +89,118 @@ describe("ruleRowText", () => {
       }),
     ).toBe(
       '9  allow  bash  systemctl restart *  session (prompt)  · shadowed by deny "systemctl restart trader", "systemctl restart broker"',
+    );
+  });
+});
+
+describe("ruleDetailText", () => {
+  it("names a config rule's file and reason, and that it is edited there", () => {
+    expect(
+      ruleDetailText({
+        position: 3,
+        rule: {
+          surface: "bash",
+          pattern: "rm *",
+          action: "deny",
+          reason: "Use trash",
+          origin: { layer: "config", scope: "project", file: "/p.json" },
+        },
+        shadowingDenies: [],
+      }),
+    ).toBe(
+      [
+        "3  deny  bash  rm *",
+        "Origin: project (/p.json)",
+        "Reason: Use trash",
+        "A config rule is edited in its file; this view edits session rules only.",
+      ].join("\n"),
+    );
+  });
+
+  it("names the scope and file that set the universal default", () => {
+    expect(
+      ruleDetailText({
+        position: 1,
+        rule: {
+          surface: "*",
+          pattern: "*",
+          action: "allow",
+          origin: { layer: "default", scope: "global", file: "/g.json" },
+        },
+        shadowingDenies: [],
+      }),
+    ).toBe(
+      [
+        "1  allow  *  *",
+        "Origin: default, set in global (/g.json)",
+        "A config rule is edited in its file; this view edits session rules only.",
+      ].join("\n"),
+    );
+  });
+
+  it.each([
+    [{ layer: "default" }, "default"],
+    [{ layer: "baseline" }, "baseline"],
+  ] as const)(
+    "says a rule no file wrote (%j) is not edited here",
+    (origin, label) => {
+      expect(
+        ruleDetailText({
+          position: 1,
+          rule: { surface: "*", pattern: "*", action: "ask", origin },
+          shadowingDenies: [],
+        }),
+      ).toBe(
+        [
+          "1  ask  *  *",
+          `Origin: ${label}`,
+          "No policy file wrote this rule; this view edits session rules only.",
+        ].join("\n"),
+      );
+    },
+  );
+
+  it("explains a fail-closed floor", () => {
+    expect(
+      ruleDetailText({
+        position: 2,
+        rule: {
+          surface: "bash",
+          pattern: "git *",
+          action: "ask",
+          origin: { layer: "config", scope: "global", file: "/g.json" },
+          floor: "fail-closed",
+        },
+        shadowingDenies: [],
+      }),
+    ).toBe(
+      [
+        "2  ask  bash  git *",
+        "Origin: global (/g.json)",
+        "Fail-closed: an invalid configuration scope turned this allow into ask.",
+        "A config rule is edited in its file; this view edits session rules only.",
+      ].join("\n"),
+    );
+  });
+
+  it("names how a session rule was granted and each deny that shadows it", () => {
+    expect(
+      ruleDetailText({
+        position: 9,
+        rule: {
+          surface: "bash",
+          pattern: "systemctl restart *",
+          action: "allow",
+          origin: { layer: "session", grantedBy: "serving" },
+        },
+        shadowingDenies: ["systemctl restart trader"],
+      }),
+    ).toBe(
+      [
+        "9  allow  bash  systemctl restart *",
+        "Origin: session (serving), cleared when the session ends",
+        'Shadowed by deny "systemctl restart trader": a config deny stays final over a session rule.',
+      ].join("\n"),
     );
   });
 });

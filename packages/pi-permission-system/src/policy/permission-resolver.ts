@@ -11,6 +11,7 @@ import type { PermissionCheckResult, PermissionState } from "#src/types";
 import type { ScopedPermissionManager } from "./permission-manager";
 import { mostRestrictiveOf } from "./restrictiveness";
 import type { Rule } from "./rule";
+import type { RuleInEffect } from "./rules-in-effect";
 
 /**
  * Answers an {@link AccessIntent} a gate emits, applying the current session
@@ -190,5 +191,17 @@ export class PermissionResolver
 
   getPolicyIssues(agentName?: string): string[] {
     return this.permissionManager.getPolicyIssues(agentName);
+  }
+
+  /**
+   * Every rule in effect for `agentName`, the session layer included, in
+   * evaluation order; the session ruleset is this resolver's own, as in
+   * {@link resolve}.
+   */
+  rulesInEffect(agentName?: string): RuleInEffect[] {
+    return this.permissionManager.rulesInEffect(
+      this.sessionRules.getRuleset(),
+      agentName,
+    );
   }
 }
