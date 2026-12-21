@@ -5,7 +5,9 @@ import type {
 import {
   type Component,
   Input,
+  type Keybinding,
   type KeybindingsManager,
+  type KeyId,
   type OverlayOptions,
   type TUI,
   truncateToWidth,
@@ -37,8 +39,11 @@ type RulesViewTui = Pick<TUI, "requestRender"> & {
   terminal: Pick<TUI["terminal"], "rows">;
 };
 
-/** The keybindings the view consults; only `matches` is read. */
-type RulesViewKeybindings = Pick<KeybindingsManager, "matches">;
+/**
+ * The keybindings the view consults: `matches` to read a key, `getKeys` to
+ * name the operator's bindings in the hints.
+ */
+type RulesViewKeybindings = Pick<KeybindingsManager, "matches" | "getKeys">;
 
 interface RulesViewTheme {
   fg(color: "accent" | "muted" | "dim" | "border", text: string): string;
@@ -102,9 +107,46 @@ export class RulesViewComponent implements Component {
         width,
         paint,
         [this.theme.fg("muted", this.positionLabel(shown.length))],
-        [this.theme.fg("muted", "↑/↓ move · enter details · esc close")],
+        this.hintLabels().map((hints) => this.theme.fg("muted", hints)),
       ),
     ];
+  }
+
+  /**
+   * The key hints, naming the keys the operator bound: the first key of each
+   * selection action, and no segment for an action left wholly unbound. The
+   * paging hint is the first a narrow rule drops.
+   */
+  private hintLabels(): string[] {
+    const segment = (keys: string, does: string): string =>
+      keys === "" ? "" : `${keys} ${does}`;
+    const move = segment(
+      this.firstKeys("tui.select.up", "tui.select.down"),
+      "move",
+    );
+    const page = segment(
+      this.firstKeys("tui.select.pageUp", "tui.select.pageDown"),
+      "page",
+    );
+    const details = segment(this.firstKeys("tui.select.confirm"), "details");
+    const close = segment(this.firstKeys("tui.select.cancel"), "close");
+    return [
+      [move, page, details, close],
+      [move, details, close],
+    ]
+      .map((segments) => segments.filter((text) => text !== "").join(" · "))
+      .filter((hints) => hints !== "");
+  }
+
+  /**
+   * The first key of each binding, joined: `PageUp/PageDown` for a pair, the
+   * bound side alone when the other is unbound, and empty when none is bound.
+   */
+  private firstKeys(...keybindings: Keybinding[]): string {
+    return keybindings
+      .flatMap((keybinding) => this.keybindings.getKeys(keybinding).slice(0, 1))
+      .map(displayKey)
+      .join("/");
   }
 
   /** The title, most to least informative, for the rule to fit. */
@@ -188,6 +230,14 @@ export class RulesViewComponent implements Component {
       this.firstShown = this.highlighted - pageRows + 1;
     }
   }
+}
+
+/** A key id in Pi's display style: `ctrl+c` → `Ctrl+C`, `pageUp` → `PageUp`. */
+function displayKey(key: KeyId): string {
+  return key
+    .split("+")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("+");
 }
 
 /**

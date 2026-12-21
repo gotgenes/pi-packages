@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { visibleWidth } from "@earendil-works/pi-tui";
+import { type KeyId, visibleWidth } from "@earendil-works/pi-tui";
 import { describe, expect, it, vi } from "vitest";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import {
@@ -17,20 +17,40 @@ const DOWN = "\u001b[B";
 const ENTER = "\r";
 const ESCAPE = "\u001b";
 
-/** The default bindings of the selection actions the view reads. */
-const KEYBINDINGS = {
-  matches(data: string, action: string): boolean {
-    const keys: Record<string, string> = {
-      "tui.select.up": UP,
-      "tui.select.down": DOWN,
-      "tui.select.pageUp": "\u001b[5~",
-      "tui.select.pageDown": "\u001b[6~",
-      "tui.select.confirm": ENTER,
-      "tui.select.cancel": ESCAPE,
-    };
-    return keys[action] === data;
-  },
+/** The default key ids of the selection actions the view reads, as pi-tui binds them. */
+const DEFAULT_KEY_IDS: Record<string, KeyId[]> = {
+  "tui.select.up": ["up"],
+  "tui.select.down": ["down"],
+  "tui.select.pageUp": ["pageUp"],
+  "tui.select.pageDown": ["pageDown"],
+  "tui.select.confirm": ["enter"],
+  "tui.select.cancel": ["escape", "ctrl+c"],
 };
+
+/**
+ * Keybindings whose `matches` reads the default bindings' input sequences and
+ * whose `getKeys` reports `keyIds`, the defaults unless a test remaps one.
+ */
+function makeKeybindings(keyIds: Record<string, KeyId[]> = DEFAULT_KEY_IDS) {
+  const sequences: Record<string, string> = {
+    "tui.select.up": UP,
+    "tui.select.down": DOWN,
+    "tui.select.pageUp": "\u001b[5~",
+    "tui.select.pageDown": "\u001b[6~",
+    "tui.select.confirm": ENTER,
+    "tui.select.cancel": ESCAPE,
+  };
+  return {
+    matches(data: string, action: string): boolean {
+      return sequences[action] === data;
+    },
+    getKeys(action: string): KeyId[] {
+      return keyIds[action] ?? [];
+    },
+  };
+}
+
+const KEYBINDINGS = makeKeybindings();
 
 const PLAIN_THEME = {
   fg(_color: string, text: string): string {
@@ -89,13 +109,14 @@ function mountView(
   initialQuery = "",
   rows: readonly RuleInEffect[] = ROWS,
   terminalRows = TALL_TERMINAL_ROWS,
+  keybindings = KEYBINDINGS,
 ) {
   const done = vi.fn<(choice: RulesViewChoice | undefined) => void>();
   const requestRender = vi.fn();
   const view = new RulesViewComponent(
     rows,
     initialQuery,
-    KEYBINDINGS,
+    keybindings,
     PLAIN_THEME,
     { requestRender, terminal: { rows: terminalRows } },
     done,
@@ -142,8 +163,42 @@ describe("RulesViewComponent", () => {
     it("closes with a rule carrying the position and the key hints", () => {
       const { view } = mountView();
 
-      expect(view.render(60).at(-1)).toBe(
-        "── rows 1–4 of 4 ─── ↑/↓ move · enter details · esc close ──",
+      expect(view.render(100).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(13)} Up/Down move · PageUp/PageDown page · Enter details · Escape close ──`,
+      );
+    });
+
+    it("drops the paging hint before the hints leave the rule", () => {
+      const { view } = mountView();
+
+      expect(view.render(70).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(6)} Up/Down move · Enter details · Escape close ──`,
+      );
+    });
+
+    it("names a remapped key as it is bound", () => {
+      const { view } = mountView(
+        "",
+        ROWS,
+        TALL_TERMINAL_ROWS,
+        makeKeybindings({ ...DEFAULT_KEY_IDS, "tui.select.confirm": ["tab"] }),
+      );
+
+      expect(view.render(100).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(15)} Up/Down move · PageUp/PageDown page · Tab details · Escape close ──`,
+      );
+    });
+
+    it("drops the hint of an action left unbound", () => {
+      const { view } = mountView(
+        "",
+        ROWS,
+        TALL_TERMINAL_ROWS,
+        makeKeybindings({ ...DEFAULT_KEY_IDS, "tui.select.cancel": [] }),
+      );
+
+      expect(view.render(100).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(28)} Up/Down move · PageUp/PageDown page · Enter details ──`,
       );
     });
 
