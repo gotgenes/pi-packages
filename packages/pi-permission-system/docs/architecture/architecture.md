@@ -1374,6 +1374,12 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   Pi's `parseFrontmatter` reads an agent file whose frontmatter opens with `---` and never closes as having no frontmatter, so it loads no rules and reports nothing; it is the one malformed shape [#1127]'s strictness does not reach, and [#1127] is complete.
 - [#1197] — filed by [#1119]'s planning; deferred to a later phase (operator decision).
   ADR 0016 §6's provisional out-of-process clause for unrestricted, which no implementation would call yet: `@gotgenes/pi-subagents` spawns in-process, and neither known subprocess implementation sets `PI_SUBAGENT_PARENT_SESSION`.
+- [#1201] — filed by [#1103]'s planning; becomes a new step after [#1103] (operator decision).
+  Suspending a config deny for the session is ADR 0016 §7 and §8's one config action in the rules view, split out of [#1103] because what identifies the same deny across a reload and where the suspension acts are design questions of their own.
+- [#1202] — filed by [#1103]'s planning; becomes a new step after [#1201] (operator decision).
+  The serving node's read-only list of the subagent-only grants it issued is ADR 0016 §8's last clause, split out of [#1103] because it needs a new record on the serving side that the view does not.
+- [#1203] — filed by [#1103]'s planning; out of scope for the roadmap (operator decision).
+  `/permission-system:unrestricted` adopting the whole-argument completions and bare-run usage that [#1103] lands for auto-approve is command ergonomics, unrelated to the channel cause.
 
 #### Deferred tidyings swept
 
@@ -1870,9 +1876,38 @@ Release: independent
   The view's one config action, suspending a specific deny, is defined against the rule that a config deny outranks the session layer.
 - **Soft dependency:** [#1124].
   The view shows each rule's channel.
-- **Outcome:** `/permission-system:rules` lists every rule in effect in evaluation order, filterable; a session rule can be removed or changed to any action, in memory; a config deny can be suspended for the session; every edit is review-logged with its before and after; bare `/permission-system` is no longer registered.
+- **Outcome:** `/permission-system:rules` lists every rule in effect in evaluation order, filterable; a session rule can be removed or changed to any action, in memory; every edit is review-logged with its before and after; bare `/permission-system` is no longer registered.
+  Suspending a config deny is [#1201], and the serving node's issued-grants list is [#1202].
 - **Commit type:** `feat!:` — the command is renamed with no alias.
 - **Impact 3 / Risk 3 / Priority 9.**
+
+Release: independent
+
+#### [#1201] A config deny can be suspended for the session
+
+**Cause:** a config `deny` outranks the session layer, so the only way to lift one mid-session is to edit a policy file (ADR 0016 §7).
+
+- **Smell:** Category C (the rules view shows config rules and has no action on them).
+- **Target:** `src/policy/rule.ts` (`evaluateWithSessionLayer`), the rules view under `src/session/`, the review log.
+- **Hard dependency:** [#1103].
+- **Constraint:** a suspension names one deny, is held in memory, is never a session rule, and does not pre-empt a deny added mid-session.
+- **Outcome:** a config deny row in `/permission-system:rules` can be suspended and restored for this session, each logged with its before and after.
+- **Commit type:** `feat:`.
+- **Impact 2 / Risk 3 / Priority 6.**
+
+Release: independent
+
+#### [#1202] The serving session lists the grants it issued to subagents
+
+**Cause:** a subagent-only grant (ADR 0006's default) is recorded in the child, so the serving node that approved it keeps no record of it outside the review log (ADR 0016 §8).
+
+- **Smell:** Category C (a grant the serving node made is visible only in the node it went to).
+- **Target:** `src/authority/forwarded-request-server.ts` (`applyGrantScope`), the rules view under `src/session/`.
+- **Hard dependency:** [#1103].
+- **Constraint:** read-only; the child's session layer is never read or edited (ADR 0012 decision 1).
+- **Outcome:** the rules view lists each subagent-only grant this node issued, with the requesting agent and session.
+- **Commit type:** `feat:`.
+- **Impact 2 / Risk 2 / Priority 6.**
 
 Release: independent
 
@@ -1930,6 +1965,8 @@ flowchart TD
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
     S1103["#1103<br/>Rules view and namespace"]
+    S1201["#1201<br/>Suspend a config deny"]
+    S1202["#1202<br/>Issued-grants list"]
     S1110["#1110<br/>Pattern placeholders"]
     S780["#780<br/>Two boundary records"]
 
@@ -1942,6 +1979,8 @@ flowchart TD
     S1118 --> S1121
     S1122 --> S1121
     S1120 --> S1103
+    S1103 --> S1201
+    S1103 --> S1202
     S1120 --> S1172
     S1120 --> S1174
     S1164 --> S1176
@@ -1969,7 +2008,7 @@ flowchart TD
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
-- **Track D — the session layer:** [#1120] → [#1103], [#1172], [#1174].
+- **Track D — the session layer:** [#1120] → [#1103] → [#1201] → [#1202], [#1172], [#1174].
   Owns `src/session/session-rules.ts` and `src/presentation/pattern-suggest.ts`; [#1120] edits `PermissionManager.check`, which [#1108] and [#1119] also touch.
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
@@ -1982,7 +2021,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2158,3 +2197,6 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1197]: https://github.com/gotgenes/pi-packages/issues/1197
 [#1198]: https://github.com/gotgenes/pi-packages/issues/1198
 [#1200]: https://github.com/gotgenes/pi-packages/issues/1200
+[#1201]: https://github.com/gotgenes/pi-packages/issues/1201
+[#1202]: https://github.com/gotgenes/pi-packages/issues/1202
+[#1203]: https://github.com/gotgenes/pi-packages/issues/1203
