@@ -75,6 +75,7 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
   The operator ran the view in a real session and the screenshot drove the frame fix; the framed version has not been tried live, so `/ship` should open it once.
 - After the frame fix the operator compared the view with `/subagents:sessions` and adopted that pattern: docked in place of the editor in regular mode, a bottom overlay in fullscreen, labeled rules instead of a box, a content-sized height, and key hints from the operator's bindings.
   The overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007, which the plan's risk table had accepted; pi-tui 1.6.1 and Pi's `main` still composite overlays before storing the frame.
-  Filed as #1205, a new Phase 16 step after #1103; #1103 is held unshipped so the two release together in the "rules-view" batch (operator decisions).
-  Next: `/plan-issue 1205` in a new session, then `/ship` for both once #1205 lands.
+  Filed as #1205, briefly recorded as a new step in a release batch with #1103, then folded into #1103 at the operator's direction: #1103 had not shipped, so the view is redone under #1103 rather than released floating and corrected after.
+  Issue #1205 is closed as folded in; the #1103 plan gained TDD steps 12–17 ("The docked mount"), and the roadmap step lost its `✅` until they land.
+  Next: `/tdd-plan 1103` in a new session, starting at step 12; steps 1–11 are done and must not be re-run.
 - `scripts/roadmap-check.mjs` caught a wrong published Priority on #1204 (written here) and #1202 (written at planning); run it before committing any roadmap edit, which this session did not do for #1204's first disposition commit.
