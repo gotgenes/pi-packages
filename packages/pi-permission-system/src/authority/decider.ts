@@ -402,6 +402,7 @@ const SESSION_GRANTED_BY = {
   prompt: true,
   forwarded: true,
   serving: true,
+  command: true,
 } as const satisfies Record<SessionGrantedBy, true>;
 
 const RUNTIME_MODE_SETTERS = [

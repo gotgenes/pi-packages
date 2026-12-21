@@ -635,6 +635,50 @@ describe("evaluateWithSessionLayer", () => {
     ).toEqual({ rule: gitSession, value: "git status" });
   });
 
+  describe("a session rule that does not allow", () => {
+    const bashAllow = rule("bash", "*", "allow");
+    const COMMAND = { layer: "session", grantedBy: "command" } as const;
+
+    test("a session deny overrides a composed allow", () => {
+      const npmDeny = rule("bash", "npm *", "deny", COMMAND);
+      expect(
+        evaluateWithSessionLayer(
+          "bash",
+          ["npm publish"],
+          [bashAllow],
+          [npmDeny],
+          posixPathFlavor,
+        ),
+      ).toEqual({ rule: npmDeny, value: "npm publish" });
+    });
+
+    test("a session ask overrides a composed allow", () => {
+      const npmAsk = rule("bash", "npm *", "ask", COMMAND);
+      expect(
+        evaluateWithSessionLayer(
+          "bash",
+          ["npm publish"],
+          [bashAllow],
+          [npmAsk],
+          posixPathFlavor,
+        ),
+      ).toEqual({ rule: npmAsk, value: "npm publish" });
+    });
+
+    test("a composed deny stays final over a session ask", () => {
+      const restartAsk = rule("bash", "systemctl restart *", "ask", COMMAND);
+      expect(
+        evaluateWithSessionLayer(
+          "bash",
+          ["systemctl restart trader"],
+          [bashAsk, traderDeny],
+          [restartAsk],
+          posixPathFlavor,
+        ),
+      ).toEqual({ rule: traderDeny, value: "systemctl restart trader" });
+    });
+  });
+
   test("an empty session layer answers what the composed rules answer", () => {
     const values = ["systemctl restart nginx"];
     const composed = [bashAsk, traderDeny];

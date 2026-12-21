@@ -12,10 +12,11 @@ export interface ScopedPolicyFile {
 
 /**
  * How a session rule was granted: by the human at this node's own prompt, by
- * an answer another session sent back for an ask this node forwarded, or by
- * the human at this node's prompt while serving a subagent's forwarded ask.
+ * an answer another session sent back for an ask this node forwarded, by the
+ * human at this node's prompt while serving a subagent's forwarded ask, or by
+ * the human editing the rule in the rules view.
  */
-export type SessionGrantedBy = "prompt" | "forwarded" | "serving";
+export type SessionGrantedBy = "prompt" | "forwarded" | "serving" | "command";
 
 /**
  * The policy source a rule came from, at the finest grain known: its layer

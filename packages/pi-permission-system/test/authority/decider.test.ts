@@ -88,6 +88,12 @@ describe("asDecider", () => {
         origin: { layer: "session", grantedBy: "serving" },
       },
       {
+        kind: "rule",
+        surface: "bash",
+        pattern: "npm test*",
+        origin: { layer: "session", grantedBy: "command" },
+      },
+      {
         kind: "session_approval",
         surface: "external_directory",
         pattern: "/tmp/*",
