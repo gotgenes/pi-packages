@@ -235,6 +235,34 @@ if (change) {
 A removal logs `session_rule.removed` with `before` only.
 The records go through `logger.review`, so `writeLine`'s width cap and key-name redaction apply, and the `permissionReviewLog` knob gates them like every review record.
 
+### The docked mount (folded in from [#1205])
+
+After steps 1–11 landed, the operator compared the view with `/subagents:sessions` and adopted that pattern, filed as [#1205] and folded into this issue because #1103 had not shipped.
+The view as steps 8–9 built it is a centered overlay (`anchor: "center"`, `width: "90%"`) with a rounded box, a fixed 12 rows, and hard-coded hints.
+In regular mode pi-tui composites an overlay into the buffer that backs scrollback before it stores the frame (`compositeOverlays`, then `previousLines = newLines`, in the pinned 1.6.1 `dist/tui-main-screen.js` and on Pi's `main`), so a row that scrolls off in one frame while the view is open is committed with the box in it; pi-subagents measured the mechanism in its ADR 0007.
+The template is `packages/pi-subagents/src/ui/session-navigator.ts`:
+
+- **Mount.**
+  `{ overlay: false }` in regular mode: Pi swaps the view in for the editor and restores the editor and its text on close, and nothing is composited.
+  In fullscreen mode, an overlay anchored `bottom-center` at `width: "100%"`, `maxHeight: "70%"`, `margin: { bottom: 2 }`, because Pi's fullscreen viewport claims the paging keys before a docked component (pi-subagents ADR 0012).
+  The mode comes from a probe: a `ui.custom` factory that calls `done(tui.mode)` and returns an empty component, so Pi never mounts it; a UI that runs no factory resolves `undefined`, read as regular.
+  The probe runs once per command invocation, not per reopen.
+- **Chrome.**
+  Two labeled rules in the style of Pi's editor border, painted with the theme's `border` color: the top carries `Rules in effect · N of M`, the bottom the position (`rows a–b of N`) on the left and the key hints on the right, each label dropping to a shorter fallback before it truncates.
+  No box and no side borders: docked, the view already sits between the conversation and Pi's footer.
+  Every line still spans exactly the width, so the fullscreen overlay hides what is beneath it.
+- **`labeledRule`.**
+  A copy of `packages/pi-subagents/src/ui/labeled-rule.ts` (about 50 lines) at `src/session/labeled-rule.ts`, beside its one consumer.
+  `presentation/` already imports `session/` (`pattern-suggest.ts`, `rule-save-summary.ts`), so putting it in `presentation/` would need a zone edge back the other way (`pnpm --silent fallow guard`, run while folding in).
+  A shared package is the rule-of-three answer and is not taken here.
+- **Height.**
+  The row list sizes to its content, capped at 70% of `tui.terminal.rows` less the chrome lines, with a floor of 3; paging moves by that height, replacing the fixed `VISIBLE_ROWS`.
+- **Key hints.**
+  The first bound key of each selection action, read through `keybindings.getKeys(…)` and shown in Pi's display style (`pageUp` → `PageUp`), so a remap is named as bound; a wholly unbound action drops its segment.
+
+The search line, the fuzzy filter, evaluation order, and the edit flow are unchanged.
+The steps are `refactor:`: no released version had the floating view, so nothing a user can observe changes against the last release, and the step-8 `feat:` line already names the command.
+
 ### Edge cases stated as behavior
 
 | Edge case                                                           | Test (step)                    |
@@ -249,6 +277,11 @@ The records go through `logger.review`, so `writeLine`'s width cap and key-name 
 | No UI: the filtered listing is notified and nothing is edited       | `rules-command.test.ts` (8)    |
 | The action select omits the action the rule already holds           | `rules-command.test.ts` (9)    |
 | A cancelled action select changes and logs nothing                  | `rules-command.test.ts` (9)    |
+| A label that does not fit drops to its fallback before it truncates | `labeled-rule.test.ts` (12)    |
+| A short list is not padded out to the cap                           | `rules-command.test.ts` (14)   |
+| A remapped key is named as bound; an unbound action drops its hint  | `rules-command.test.ts` (15)   |
+| A UI that runs no factory mounts docked                             | `rules-command.test.ts` (16)   |
+| Reopening after an edit does not probe the mode again               | `rules-command.test.ts` (16)   |
 
 ## Module-Level Changes
 
@@ -267,7 +300,8 @@ The records go through `logger.review`, so `writeLine`'s width cap and key-name 
 - `src/policy/permission-manager.ts` — `rulesInEffect` on the class and `ScopedPermissionManager` (step 6); `getComposedConfigRules` deleted, `check`'s comments untouched, line-264 comment gone with it (step 10).
 - `src/policy/permission-resolver.ts` — `rulesInEffect(agentName?)` (step 6).
 - `src/session/rules-view.ts` — new (step 7).
-- `src/session/rules-command.ts` — new (steps 8, 9).
+- `src/session/rules-command.ts` — new (steps 8, 9); labeled-rule chrome (step 13), content-sized height (step 14), key hints from the bindings (step 15), the mode probe and docked mount (step 16).
+- `src/session/labeled-rule.ts` — new, copied from pi-subagents (step 12).
 - `src/index.ts` — `registerRulesCommand` wiring (step 8); the settings registration loses `getActiveAgentConfigRules` (step 10).
 - `src/config/config-modal.ts` — `SETTINGS_COMMAND = "permission-system:settings"`, usage and no-UI text, `show` without rules (`formatRulesSummary`, the `ConfigRule` import, and `getActiveAgentConfigRules` deleted), `pi` narrowed to `Pick<ExtensionAPI, "registerCommand">`, syntax-first description (step 10).
 - `src/policy/rule.ts` — `isConfigRule` deleted with its only consumer; the `ConfigRule` type stays (`rule-saver.ts` uses it) (step 10).
@@ -290,7 +324,8 @@ Predicted unchanged, each a falsifiable claim:
 - `test/policy/rule.test.ts`, `test/authority/decider.test.ts` (step 5).
 - `test/policy/rules-in-effect.test.ts` (new), `test/policy/permission-manager.test.ts`, `test/policy/permission-resolver.test.ts`, `test/helpers/session-fixtures.ts` (the fake manager's `rulesInEffect` stub) (step 6).
 - `test/session/rules-view.test.ts` (new) (step 7).
-- `test/session/rules-command.test.ts` (new), `test/composition-root.test.ts` (step 8, 9).
+- `test/session/rules-command.test.ts` (new), `test/composition-root.test.ts` (step 8, 9); the frame tests rewritten for labeled rules (13), height (14), hints and a `getKeys` on the keybindings stub (15), mount options and the probe (16); the composition-root `custom` fake answers the probe (16).
+- `test/session/labeled-rule.test.ts` (new, ported from pi-subagents' 8 tests) (step 12).
 - `test/config/config-modal.test.ts` (name, usage, no-UI text, rules-suffix tests removed, the `rules` option of `captureCommand` dropped, the `as never` cast at line 146 gone), `test/policy/permission-manager.test.ts` (`composed config rules` describe deleted; its "lists a pattern two scopes define once" case was carried to `rulesInEffect` in step 6), `test/composition-root.test.ts` (step 10).
 
 ### Docs (step 11)
@@ -400,7 +435,39 @@ Predicted unchanged, each a falsifiable claim:
     - Verify: `pnpm exec rumdl check` on each touched file; `rg -n '/permission-system[^:-]' packages/pi-permission-system --glob '!**/plans/**' --glob '!**/retro/**' --glob '!**/history/**' --glob '!**/v3-architecture.md' --glob '!CHANGELOG.md'` prints only ADR 0016 line 119 and any `extensions/pi-permission-system` path.
     - Commit: `docs(pi-permission-system): document the rules view, session-layer editing, and the command namespace (#1103)`.
 
-Re-read each new or moved module against the `code-design` skill before its commit; steps 6 through 9 create four modules.
+12. **refactor: a labeled rule spans the width with its labels embedded.**
+    - Surface: `test/session/labeled-rule.test.ts`, ported from `packages/pi-subagents/test/ui/labeled-rule.test.ts`: the result spans exactly `width`; the right label drops before the left falls back; the last left candidate truncates with `…`; `paint` colors only the rule's characters.
+    - `src/session/labeled-rule.ts`: the copy, its header naming where it came from.
+    - Killing mutations: drop the `undefined` right-label fallback from the inner loop (the drop-the-right-label case goes red); fill with one fewer dash (the exact-width cases go red).
+    - Commit: `refactor(pi-permission-system): a labeled rule spans the width with its labels embedded (#1103)`.
+13. **refactor: the rules view's chrome is two labeled rules instead of a box.**
+    - Surface: `test/session/rules-command.test.ts`: the first line is a rule carrying `Rules in effect · 4 of 4`; the last carries the position and hints; no line holds `│`, `╭`, or `╰`; every line spans exactly the width; `framedContent` becomes "the lines between the two rules".
+    - `RulesViewComponent.render` draws `labeledRule` top and bottom with `theme.fg("border", …)` and pads each line between them to the width.
+    - Killing mutations: drop the padding (the exact-width case goes red); drop the top rule (the title case goes red).
+    - Commit: `refactor(pi-permission-system): the rules view's chrome is two labeled rules instead of a box (#1103)`.
+14. **refactor: the rules view's row list sizes to its content up to a share of the terminal.**
+    - Surface: `test/session/rules-command.test.ts`, with a fake `terminal.rows`: a 4-row list renders 4 rows, not 12; a 45-row list on a 30-row terminal renders the cap; page-down moves by the cap; the bottom rule names `rows a–b of N`.
+    - The component takes `Pick<TUI, "requestRender" | "terminal">` in place of the `requestRender` callback; `VISIBLE_ROWS` goes.
+    - Killing mutations: ignore the cap (the 30-row case goes red); page by 1 (the page-down case goes red).
+    - Commit: `refactor(pi-permission-system): the rules view's row list sizes to its content up to a share of the terminal (#1103)`.
+15. **refactor: the rules view's key hints name the operator's bindings.**
+    - Surface: `test/session/rules-command.test.ts`: the keybindings stub gains `getKeys`; default bindings show `↑/↓ move · Enter details · Escape close` (copy the exact text from the implementation once written); a remapped confirm key is named; an unbound action drops its segment.
+    - `RulesViewKeybindings` becomes `Pick<KeybindingsManager, "matches" | "getKeys">`; a `displayKey` copy beside it.
+    - Killing mutations: hard-code the default hints (the remap case goes red); keep an unbound segment (the unbound case goes red).
+    - Commit: `refactor(pi-permission-system): the rules view's key hints name the operator's bindings (#1103)`.
+16. **refactor: the rules view docks in place of the editor, and floats at the bottom only in fullscreen.**
+    - Surface: `test/session/rules-command.test.ts`: the `custom` fake records options and answers a probe with a configurable `tui.mode`; regular mode mounts `{ overlay: false }`; fullscreen mounts the bottom overlay; a fake that runs no factory mounts docked; an edit and reopen probes once in all.
+      `test/composition-root.test.ts`: its `custom` fake answers the probe (a factory that calls `done` before returning, whose returned component has no `handleInput`) without consuming a key run.
+    - `RulesCommandContext.custom` widens to carry the probe's result type and optional mount options; keep the double cast-free, as step 8 did, by narrowing to the two shapes the command mounts rather than taking the SDK's generic.
+    - Killing mutations: always mount `{ overlay: true, … }` (the regular-mode case goes red); probe on every reopen (the probe-count case goes red).
+    - Commit: `refactor(pi-permission-system): the rules view docks in place of the editor, and floats at the bottom only in fullscreen (#1103)`.
+17. **docs: the docked rules view.**
+    - `docs/architecture/architecture.md`: the `rules-command.ts` and new `labeled-rule.ts` module-tree entries; the #1103 step's `Remaining:` line becomes part of `Landed:`; `✅` back on the `#### [#1103]` heading and its Mermaid node (`grep -cE '✅.*#1103\b'` reports 2).
+    - `.pi/skills/package-pi-permission-system/SKILL.md`: an upstream-assumptions row for overlay compositing into scrollback in regular mode and `tui.mode`.
+    - Live check before `/ship`: open `/permission-system:rules` in a real session in regular mode and in fullscreen mode.
+    - Commit: `docs(pi-permission-system): document the docked rules view (#1103)`.
+
+Re-read each new or moved module against the `code-design` skill before its commit; steps 6 through 9 create four modules, and step 12 a fifth.
 
 ## Risks and Mitigations
 
@@ -408,7 +475,7 @@ Re-read each new or moved module against the `code-design` skill before its comm
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A session `deny`/`ask` fails open somewhere besides `bash-path.ts`                         | The assessor re-read every `source === "session"` read; step 2 routes them all through one predicate, and step 9's composition-root test drives a real edited `deny` through the gate. |
 | `fallow dead-code` flags a member no production code calls until a later step (steps 5–7)  | Tests call each new member on the concrete class; if a gate still flags one, fold that step into the step that wires it and record the deviation.                                      |
-| The overlay mount bakes chrome into scrollback, as pi-subagents' ADR 0007 found for a pane | The view is a short-lived dialog like the settings modal, which already mounts as an overlay; try it once in a real session before shipping (the `testing` skill's live check).        |
+| The overlay mount bakes chrome into scrollback, as pi-subagents' ADR 0007 found for a pane | Steps 12–16 dock the view in regular mode; only fullscreen mode, which has no scrollback behind it, keeps an overlay. Try both modes once in a real session before shipping.           |
 | `fuzzyFilter` changes its token rules upstream                                             | The upstream-assumptions row names it; step 7's order test calls `fuzzyFilter` directly, so a contract change surfaces there.                                                          |
 | An older requesting node drops a `grantedBy: "command"` decider                            | The decision is still honored; the README upgrade note says so, matching [#1124]'s accepted skew.                                                                                      |
 | A user scripted `/permission-system show` or `reset`                                       | The `BREAKING CHANGE:` footer and the README upgrade entry name the new command; ADR 0016 accepts hard renames under the namespace, as pi-subagents did.                               |
@@ -427,3 +494,4 @@ Re-read each new or moved module against the `code-design` skill before its comm
 [#1201]: https://github.com/gotgenes/pi-packages/issues/1201
 [#1202]: https://github.com/gotgenes/pi-packages/issues/1202
 [#1203]: https://github.com/gotgenes/pi-packages/issues/1203
+[#1205]: https://github.com/gotgenes/pi-packages/issues/1205
