@@ -1,5 +1,5 @@
 import { surfaceFamilyMembers } from "#src/access-intent/path-surfaces";
-import type { Ruleset, SessionGrantedBy } from "#src/policy/rule";
+import type { Rule, Ruleset, SessionGrantedBy } from "#src/policy/rule";
 import type { SessionApproval } from "./session-approval";
 import type { SessionApprovalRecorder } from "./session-approval-recorder";
 
@@ -8,6 +8,10 @@ import type { SessionApprovalRecorder } from "./session-approval-recorder";
  *
  * Each approval is stored as a `Rule` with `action: "allow"`, making the
  * ruleset directly usable with `evaluate()` — no custom matching engine needed.
+ *
+ * A rule is keyed by its surface and pattern: placing one removes any rule
+ * with the same key and appends it, so a re-grant moves the rule last and the
+ * latest decision wins among session rules.
  *
  * Cleared on session_shutdown — never persisted to disk.
  */
@@ -25,7 +29,7 @@ export class SessionRules implements SessionApprovalRecorder {
    */
   approve(surface: string, pattern: string, grantedBy: SessionGrantedBy): void {
     for (const target of surfaceFamilyMembers(surface) ?? [surface]) {
-      this.rules.push({
+      this.place({
         surface: target,
         pattern,
         action: "allow",
@@ -59,5 +63,14 @@ export class SessionRules implements SessionApprovalRecorder {
   /** Remove all session approvals. */
   clear(): void {
     this.rules = [];
+  }
+
+  /** Append `rule`, replacing any rule with the same surface and pattern. */
+  private place(rule: Rule): void {
+    this.rules = this.rules.filter(
+      (existing) =>
+        existing.surface !== rule.surface || existing.pattern !== rule.pattern,
+    );
+    this.rules.push(rule);
   }
 }
