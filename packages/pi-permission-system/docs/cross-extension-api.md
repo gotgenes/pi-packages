@@ -522,11 +522,12 @@ type RuleOrigin =
   | { layer: "default"; scope: ScopeName; file: string } // the universal default a policy file's "*" set
   | { layer: "baseline" } // a synthesized MCP metadata allow
   | { layer: "config"; scope: ScopeName; file: string } // a rule a policy file wrote
-  | { layer: "session"; grantedBy: "prompt" | "forwarded" | "serving" }; // a session rule
+  | { layer: "session"; grantedBy: "prompt" | "forwarded" | "serving" | "command" }; // a session rule
 ```
 
 `scope` is one of `global`, `global-local`, `project`, `project-local`, `agent`, `project-agent`, and `file` is that scope's `config.json`, `config.local.json`, or agent definition file.
-A session rule's `grantedBy` is `prompt` for a grant made at this session's own prompt, `forwarded` for one another session's human made for an ask this session forwarded, and `serving` for one made here while serving a subagent's forwarded ask.
+A session rule's `grantedBy` is `prompt` for a grant made at this session's own prompt, `forwarded` for one another session's human made for an ask this session forwarded, and `serving` for one made here while serving a subagent's forwarded ask; it is `command` for a session rule a human edited in `/permission-system:rules`, whatever action it now holds.
+A requesting node on a version that predates `command` reads such a rule decider as none, and still honors the answer.
 A rule the fail-closed floor rewrote keeps its origin; the floor is reported beside it as `ruleFloor`.
 
 ### Resolution Values

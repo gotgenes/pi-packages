@@ -21,6 +21,7 @@ Permission enforcement extension for the [Pi](https://pi.mariozechner.at/) codin
 - **Guards external paths** — prompts before file tools or bash commands reach outside `cwd`
 - **Fails closed** — an internal gate error blocks the tool (with a `gate_error` review-log entry and a matching `permissions:decision` broadcast), and a bash command the parser could not resolve, in whole or in part — or an indirection wrapper that hides the gated command (`bash -c`/`eval`, `sudo`, `env`, `xargs`, `find -exec`, …) — prompts (`ask`) rather than passing silently, unless the wrapped command is a pure reader whose direction is provable whatever it is fed (`xargs grep -l foo`), and a `deny` on the wrapped command denies the wrapper too (`sudo rm x` under `rm *: deny`); where a partial parse failure's own region re-parses cleanly on its own, the commands and paths it holds are recovered and gated rather than merely prompted for
 - **Protects its own policy** — an agent's edit to this extension's config files, an agent definition, or the subagent forwarding directory, and its launch of `pi --auto-approve`, `--unrestricted`, or `--no-extensions`, asks a human whatever your rules say; no judge or auto-approve can answer it ([Self-protection](docs/configuration.md#self-protection))
+- **Shows every rule in effect** — `/permission-system:rules` lists the default, each config scope, and this session's approvals in evaluation order, narrowed as you type, and a session rule can be removed or changed to allow, ask, or deny there, in memory and on the review log ([Managing session rules](docs/session-approvals.md#managing-session-rules))
 - **Steps aside, on the record, when you ask it to** — `pi --unrestricted` or `/permission-system:unrestricted on` allows every tool call, denies included, for the session and its in-process subagents, while every overridden check is still logged and attributed; meant for use inside a container or VM ([Unrestricted](docs/configuration.md#unrestricted))
 - **Forwards prompts from subagents** — `ask` policies work even in non-UI execution contexts, and a forwarded prompt queues behind whatever dialog is already open instead of replacing it
 - **Broadcasts UI prompt events** — `permissions:ui_prompt` fires only when the permission system is about to invoke the active user-facing permission UI (for a queued ask, when its turn comes rather than when it was raised), and every prompt it announces — including one forwarded up from a subagent — is answered by a `permissions:decision` on the same bus
@@ -76,6 +77,7 @@ For an unattended run, set `promptTimeoutMs` and a prompt nobody answers within 
 A file-access ask that proves a single direction offers `b` as well, granting the session both directions instead of only the one the gate proved.
 The prompt shows one fact per line — who is asking, the tool, the matched rule, the value being decided — within a row budget, so a large tool input cannot take over the transcript; `Ctrl+O` (`app.tools.expand`) expands it to the complete request.
 See [docs/configuration.md](docs/configuration.md#inline-permission-dialog-tui) for the hotkeys and [docs/session-approvals.md](docs/session-approvals.md) for session-scoped rules and pattern suggestions.
+Run `/permission-system:rules` to see every rule in effect, this session's approvals included, and to remove a session rule or change its action.
 
 The `path` surface is a cross-cutting gate that applies to **all** file access — Pi tools, bash commands, MCP calls, and extension tools alike.
 Extension and MCP tools that operate on paths (via `input.path`, MCP's `input.arguments.path`, or a registered access extractor) are gated by default, so a `path` deny cannot be overridden by a per-tool allow — making it the right place to protect sensitive files like `.env` or `~/.ssh/*` from every tool at once.
@@ -139,7 +141,7 @@ Config lives in one JSON file per scope, each with an optional machine-local fil
 | Project local | `<cwd>/.pi/extensions/pi-permission-system/config.local.json`   |
 
 Each file overrides the ones above it, and per-agent YAML frontmatter overrides all four.
-A `config.local.json` holds personal policy and settings that should not be shared: the `/permission-system` settings modal saves there, never to a `config.json`, and you can write it by hand.
+A `config.local.json` holds personal policy and settings that should not be shared: the `/permission-system:settings` modal saves there, never to a `config.json`, and you can write it by hand.
 Add the project one to your `.gitignore`.
 Project config (both project files, policy and runtime knobs) is loaded only once the project is trusted — in an untrusted directory only global config applies, so an untrusted repository cannot loosen your global policy (see [Upgrading](#2200--project-config-requires-project-trust)).
 
@@ -167,6 +169,16 @@ Each one that registers an authorizer link decides nothing until you name it in 
 Third-party packages are maintained by their authors; review one before granting it a place in your chain.
 
 ## Upgrading
+
+### The major after 55.x — the settings command is `/permission-system:settings`
+
+Every command now lives in the `/permission-system:` namespace, and the settings command moves there with no alias: run `/permission-system:settings` (and `/permission-system:settings show`, `path`, `reset`, `help`) where you ran `/permission-system`.
+
+Its `show` no longer lists the config rules.
+Run `/permission-system:rules` instead: it lists every rule in effect in evaluation order, this session's approvals included, and edits a session rule in memory.
+
+A session rule edited there reports `{ "layer": "session", "grantedBy": "command" }` as its origin, in the `permissions:decision` event, in `PermissionsService.checkPermission`'s result, and in the review log.
+A requesting subagent on a version that predates this one reads such a rule decider as none; the answer is still honored.
 
 ### The major after 54.x — an agent's edit to the policy files asks a human
 
@@ -238,7 +250,7 @@ Copy each setting into the new file; see [Legacy file locations](docs/migration/
 ### The major after 44.x — auto-approve replaces yolo
 
 The `yoloMode` config key is no longer read, and a config that still sets it is warned.
-Auto-approve replaces it, set for one session and never in a file: launch with `pi --auto-approve`, or run `/permission-system:auto-approve on`, or use the "Auto-approve (this session)" row of the `/permission-system` modal.
+Auto-approve replaces it, set for one session and never in a file: launch with `pi --auto-approve`, or run `/permission-system:auto-approve on`, or use the "Auto-approve (this session)" row of the `/permission-system:settings` modal.
 Write the flag after your prompt or before another option (`pi --auto-approve -p "…"`): Pi reads the word right after a flag as its value.
 
 Four things change:

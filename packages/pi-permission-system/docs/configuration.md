@@ -33,7 +33,7 @@ See [migration/0644-project-trust-gating.md](migration/0644-project-trust-gating
 
 A `config.local.json` takes the same keys as a `config.json` and is validated the same way.
 It is for policy and settings that belong to you and this machine rather than to everyone who shares the `config.json`: a personal `allow` for one project, or a debug switch.
-The `/permission-system` settings modal saves its settings to the global `config.local.json`, and a rule you [save from the permission prompt](#saving-a-rule-from-the-prompt) goes to the global or the project `config.local.json`; no `config.json` is ever written by the extension, and you can write either local file by hand.
+The `/permission-system:settings` modal saves its settings to the global `config.local.json`, and a rule you [save from the permission prompt](#saving-a-rule-from-the-prompt) goes to the global or the project `config.local.json`; no `config.json` is ever written by the extension, and you can write either local file by hand.
 
 The project `config.local.json` sits inside the repository, so add it to the repository's `.gitignore`:
 
@@ -175,7 +175,7 @@ A longer list makes the file invalid, so it is rejected like any other invalid v
 Both logs write to `~/.pi/agent/extensions/pi-permission-system/logs/`.
 No debug output is printed to the terminal.
 
-The `/permission-system` settings modal and `/permission-system reset` save `permissionReviewLog`, `debugLog`, `doublePressToConfirm`, and `projectSaveSummary` to the global [`config.local.json`](#machine-local-files), never to a `config.json`; `/permission-system path` names both global files.
+The `/permission-system:settings` modal and `/permission-system:settings reset` save `permissionReviewLog`, `debugLog`, `doublePressToConfirm`, and `projectSaveSummary` to the global [`config.local.json`](#machine-local-files), never to a `config.json`; `/permission-system:settings path` names both global files.
 A toggle saves only the setting it changed, and `reset` saves all four defaults.
 The project files are read after the global local file, so a setting a trusted project also sets keeps the project's value after a toggle.
 The modal's first row, "Auto-approve (this session)", is not a knob: it turns [auto-approve](#auto-approve) on or off for this session and writes nothing.
@@ -504,7 +504,7 @@ It is set for one session, in memory, and never read from or written to a file.
 Two things turn it on:
 
 - the `--auto-approve` launch flag, which covers this session's own asks and every ask its subagents forward to it;
-- the `/permission-system:auto-approve` command, or the "Auto-approve (this session)" row of the `/permission-system` modal.
+- the `/permission-system:auto-approve` command, or the "Auto-approve (this session)" row of the `/permission-system:settings` modal.
 
 Pi reads the word after a flag as the flag's value when it does not start with `-`, so `pi --auto-approve "fix the bug"` swallows the prompt.
 Write the flag alone, after the prompt (`pi "fix the bug" --auto-approve`), or before another option (`pi --auto-approve -p "fix the bug"`).
@@ -1601,7 +1601,7 @@ That matters most for a restriction: a misspelled *grant* merely produces more p
 #### What you will see change
 
 Prompts, the review log, and the `permissions:decision` event now name the directional surface that decided — `path_read` rather than `path` — when the tool's identity proved a direction.
-`/permission-system show` likewise lists the expanded directional rules for a config written with a bare key, so the display matches what is enforced.
+`/permission-system:rules` likewise lists the expanded directional rules for a config written with a bare key, so the display matches what is enforced.
 
 One cross-version note for subagent permission forwarding: a child running a newer version sends a directional surface to a parent running an older one, which has no such rules and falls back to its default — more prompting, never less.
 Upgrade the parent session to match.

@@ -185,6 +185,27 @@ When the inner command cannot be established from the words alone, the suggestio
 
 This changes only the suggested pattern; the wrapper floors and their exemptions are unchanged.
 
+## Managing Session Rules
+
+`/permission-system:rules` lists every rule in effect for this session in the order evaluation reads them: the default, the MCP baseline, each config scope, then the session rules.
+Each row shows the rule's position, action, surface, pattern, and where it came from (`default`, `baseline`, the config scope such as `global` or `project-local`, or `session (prompt)`).
+Typing narrows the list by fuzzy match over the whole row, the way Pi's `/resume` search matches, and the rows stay in evaluation order; arguments to the command prefill the search, and a session without a UI gets the matching rows as a notification.
+
+A session `allow` or `ask` that a config `deny` outranks on a value it names is marked `shadowed by deny "<pattern>"`, since the deny stays final and editing the session rule changes nothing there.
+A rule the fail-closed floor rewrote is marked `fail-closed`.
+
+Choosing a config row shows its file, its reason, and its floor; a config rule is edited in its file, not here.
+Choosing a session rule offers **Remove** and the two actions it does not hold, so a session rule can become an `ask` or a `deny` as well as an `allow`.
+The edit applies to this session only, in memory, and the edited rule moves to the end of the session rules so it decides over any earlier one.
+Its origin becomes `{ "layer": "session", "grantedBy": "command" }`.
+
+A session `deny` is not final the way a config `deny` is: among session rules the latest decision wins.
+So approving a broader pattern for the session later (`/repo/secret/*` after denying `/repo/secret/key.pem`) overrides the earlier session `deny`, and neither the prompt nor the rules view warns about it.
+To keep a value denied whatever the session approves, deny it in a config file.
+
+A session rule is identified by its surface and pattern: approving the same pattern again replaces the rule rather than adding a second, and moves it last.
+A grant on a bare `path` or `external_directory` key is stored once per direction, so it lists as two rows, and editing one leaves the other.
+
 ## Review Log Entries
 
 The review log records session approval decisions:
@@ -192,6 +213,11 @@ The review log records session approval decisions:
 - `resolution: "approved_for_session"` — when the user approves with the session pattern
 - `sessionGrantWidth: "proven" | "family"` — beside it, the direction width the grant was recorded at (see [Grant direction](#grant-direction))
 - `resolution: "session_approved"` — when a later request is matched by an existing session rule
+
+It records each edit made in the rules view, with the rule's surface and pattern:
+
+- `session_rule.changed` — a session rule given another action, with `before` and `after`, each its `action` and `origin`
+- `session_rule.removed` — a session rule removed, with `before`
 
 ## Permission Prompt Summaries
 

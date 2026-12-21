@@ -166,13 +166,22 @@ The same [combining rule](#combining-rule) joins a request's checks, a bash chai
 
 A rule in the session policy, created when a human answers "for this session" at a prompt; also called a session approval.
 The grant is made in one of three places: at this node's own prompt; at another session's prompt, for an ask this node [forwarded](#forwarding), recorded here when the answer comes back; or at this node's prompt while serving a subagent's forwarded ask, for the whole serving session ([ADR 0006](decisions/0006-forwarded-grant-scope-selection.md)).
-Its [rule origin](#rule-origin) names which, as `grantedBy`: `prompt`, `forwarded`, or `serving`.
+A grant is an `allow`; the [rules view](#rules-view) may then remove the rule or give it any action, `ask` or `deny` included.
+Its [rule origin](#rule-origin) names how it was granted, as `grantedBy`: `prompt`, `forwarded`, or `serving`, or `command` once it was edited in the rules view.
+The session policy holds one rule per surface and pattern: a re-grant or an edit replaces the rule and moves it last.
 It is held in memory, in the session [layer](#layer) after every config rule, and cleared when the session ends.
 It ranks below every config `deny`: a `deny` the rest of the composed policy resolves to is final, whatever session rule also matches ([ADR 0016](decisions/0016-policy-channels.md) §7).
 For bash, the suggested pattern comes from the arity table (`git checkout main` suggests `git checkout *`), unless that pattern would cover a config `deny`; then the suggestion is the exact command, and the prompt names the deny.
 A path suggestion is its directory scope, unless that scope would cover a config `deny` on its surface; then it is the exact path, and the prompt names the deny.
 The human may edit the suggested patterns before choosing, and the session rule then holds the edited ones.
 See [docs/session-approvals.md](session-approvals.md).
+
+### Rules view
+
+The `/permission-system:rules` command: every rule in the [composed policy](#composed-policy) for this session, the session rules included, in evaluation order and narrowed by a fuzzy search over each row ([ADR 0016](decisions/0016-policy-channels.md) §8).
+It marks a session rule a config `deny` outranks, so an edit with no effect is visible.
+It edits [session rules](#session-rule) only, in memory, and writes each edit to the [review log](#review-log) with its before and after; a config rule is shown, not edited.
+See [Managing session rules](session-approvals.md#managing-session-rules).
 
 ### Saved rule
 
