@@ -189,14 +189,15 @@ This changes only the suggested pattern; the wrapper floors and their exemptions
 
 `/permission-system:rules` lists every rule in effect for this session in the order evaluation reads them: the default, the MCP baseline, each config scope, then the session rules.
 Each row shows the rule's position, action, surface, pattern, and where it came from (`default`, `baseline`, the config scope such as `global` or `project-local`, or `session (prompt)`).
-Typing narrows the list: each word of the search must match one column of a row (its action, surface, pattern, origin, or a marker), by substring or by fuzzy match within that column, the way Pi's `/resume` search matches a session's fields.
+Typing narrows the list: each word of the search must match one column of a row (its position, action, surface, pattern, origin, or a marker), by substring or by fuzzy match within that column, as Pi's `/resume` search matches each field of a session on its own.
+Unlike `/resume`, the search has no `"quoted phrase"` or `re:` regular-expression form; a quote is matched as a character, and a space always separates words.
 The rows stay in evaluation order; `Ctrl+S` (Pi's `app.session.toggleSort` binding, the key `/resume` sorts with) switches to best match, which puts substring hits first, and back.
 Arguments to the command prefill the search, and a session without a UI gets the matching rows, in evaluation order, as a notification.
 
 A session `allow` or `ask` that a config `deny` outranks on a value it names is marked `shadowed by deny "<pattern>"`, since the deny stays final and editing the session rule changes nothing there.
 A rule the fail-closed floor rewrote is marked `fail-closed`.
 
-Choosing a config row opens its file, its reason, and its floor in a dialog that stays until you dismiss it; a config rule is edited in its file, not here.
+Choosing a config row shows its file path, its reason, and its floor in a dialog that stays until you dismiss it; a config rule is edited in its file, not here.
 Choosing a session rule offers **Remove** and the two actions it does not hold, so a session rule can become an `ask` or a `deny` as well as an `allow`.
 The edit applies to this session only, in memory, and the edited rule moves to the end of the session rules so it decides over any earlier one.
 Its origin becomes `{ "layer": "session", "grantedBy": "command" }`.
