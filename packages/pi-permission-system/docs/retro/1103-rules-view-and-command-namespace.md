@@ -114,3 +114,26 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
 - The reviewer noted that #874 (the settings modal's scrollback issue) is still open, and that the mode probe now exists in this package for reuse there.
 - Live check: not run.
   `/ship` should open `/permission-system:rules` in a real session in regular mode and in fullscreen mode (plan step 17).
+
+## Stage: Implementation — TDD, search and details (2026-12-21T04:54:08Z)
+
+### Session summary
+
+The operator tried the docked view in a real session and found two defects, settled as plan steps 18–22: a search token now matches within one field of a row instead of straddling columns, `Ctrl+S` switches between evaluation order and best match, and a config row's detail waits in a `select` dialog with one `Back` option.
+Five commits landed for the steps, plus a plan amendment, a `test:` commit and a `docs:` commit that settle the reviewer's five findings.
+The pi-permission-system suite now passes 7643 tests (plus 2 expected-fail).
+
+### Observations
+
+- The search defect: `fuzzyFilter` matched a token against the whole row, so `tmp` matched `external_directory_read  ~/development/pi/pi  global` by taking t, m, and p from three columns.
+  Pi's `/resume` had fixed the same defect by matching each field on its own, with a substring hit ranked above any scattered match; the fix follows it.
+  Measured over the operator's screenshot rows with pi-tui 1.6.1's `fuzzyMatch`: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which plain substring matching drops.
+- Operator decisions: per-field fuzzy matching plus an order toggle (option c of three, over per-field alone and substring alone), and a `Back` dialog for a config row's detail (over a detail panel inside the view and closing the view).
+- The toggle reuses Pi's `app.session.toggleSort` (`Ctrl+S`), the binding `/resume` sorts with, so a remap carries over; the reviewer confirmed nothing claims `Ctrl+S` before the focused view.
+- The detail defect: `notify` writes a dim status line into the chat above the docked view, and the handler reopened the view at once; the floating overlay had hidden that, since the status line showed beneath it.
+- The substring tier needed an input where the raw `fuzzyMatch` score prefers the scattered match, or no test could show the tier matters; a probe found one (`tmp`: `tar -m -p *` scores −21.7, the substring hit in `/private/var/folders/xtmp/*` −8.1).
+- The tokenizer now splits on whitespace only (`fuzzyFilter` also split on `/`), so a path fragment typed in order matches its field; the reviewer found nothing a user plausibly types is lost.
+- Step 20's red was a bulk signature failure (the view's constructor now takes `{ query, order }`), so each claim got its own mutation; all seven killed.
+- Pre-completion reviewer: round 8 returned WARN with five non-blocking findings, all fixed at the operator's direction: the unstated row-order precondition (now in the doc comment and pinned by a test), a `startsWith(…).toBe(true)` assertion (now `toMatch`), and three wording nits in `docs/session-approvals.md` ("opens its file", position missing from the searchable columns, and the `/resume` comparison, which now says the search has no phrase or `re:` form).
+- Live check: the operator's real-session try of the docked view drove steps 18–22; the result of those steps has not been tried live.
+  `/ship` should open `/permission-system:rules` in regular and fullscreen mode, search `tmp`, press `Ctrl+S`, and confirm a config row's detail dialog.
