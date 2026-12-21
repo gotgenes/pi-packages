@@ -5,7 +5,7 @@ import { capabilitySurfaceForEffect } from "#src/access-intent/path-surfaces";
 import type { ScopedPermissionResolver } from "#src/policy/permission-resolver";
 import { pickMostRestrictive } from "#src/policy/restrictiveness";
 import { buildPathAskPayload } from "#src/presentation/path-ask-payload";
-import type { PermissionCheckResult } from "#src/types";
+import { isSessionGrant, type PermissionCheckResult } from "#src/types";
 import type { GateResult } from "./descriptor";
 import { accessFactsFromPath } from "./helpers";
 import {
@@ -82,7 +82,7 @@ export function describeBashPathGate(
       continue;
     }
 
-    if (check.source !== "session") {
+    if (!isSessionGrant(check)) {
       allSessionCovered = false;
     }
 

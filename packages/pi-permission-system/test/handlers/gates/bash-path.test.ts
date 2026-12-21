@@ -178,6 +178,23 @@ describe("describeBashPathGate", () => {
     });
   });
 
+  it.each(["deny", "ask"] as const)(
+    "does not bypass a session rule that resolves %s",
+    async (state) => {
+      const check = makeCheckResult({
+        state,
+        source: "session",
+        matchedPattern: ".env",
+        origin: { layer: "session", grantedBy: "prompt" },
+      });
+
+      const result = await describeGate(makeTcc(), makeResolver(check));
+
+      expect(isGateDescriptor(result)).toBe(true);
+      expect((result as GateDescriptor).preCheck).toEqual(check);
+    },
+  );
+
   it("returns null when command is missing", async () => {
     const result = await describeGate(makeTcc({ input: {} }), makeResolver());
     expect(result).toBeNull();
