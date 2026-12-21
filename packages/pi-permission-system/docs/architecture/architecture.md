@@ -1383,6 +1383,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   The serving node's read-only list of the subagent-only grants it issued is ADR 0016 §8's last clause, split out of [#1103] because it needs a new record on the serving side that the view does not.
 - [#1203] — filed by [#1103]'s planning; out of scope for the roadmap (operator decision).
   `/permission-system:unrestricted` adopting the whole-argument completions and bare-run usage that [#1103] lands for auto-approve is command ergonomics, unrelated to the channel cause.
+- [#1204] — filed by [#1103]'s implementation; becomes a new step after [#1201] (operator decision).
+  A later, broader session grant overrides an earlier session `deny` with no warning, since the deny-aware suggestion and the view's marker read only config denies; it is the session-deny half of ADR 0016 §7 and §8, and reuses the deny marking [#1201] settles.
 
 #### Deferred tidyings swept
 
@@ -1904,6 +1906,22 @@ Release: independent
 
 Release: independent
 
+#### [#1204] A session grant says when it overrides an earlier session deny
+
+**Cause:** among session rules the latest decision wins, so a broader session grant placed after a session `deny` (one the rules view set) re-allows what it denied, and neither the prompt's deny-aware suggestion nor the view's `shadowed by deny` marker reads session denies (ADR 0016 §7 and §8).
+
+- **Smell:** Category C (a deny-awareness probe that knows one of the two layers a deny can come from).
+- **Target:** `src/policy/rule.ts` (`denyPatternsCoveredBy`'s callers), `src/policy/rules-in-effect.ts`, the session suggestion's deny probe in `src/handlers/gates/`.
+- **Hard dependency:** [#1103].
+- **Soft dependency:** [#1201].
+  It settles how a deny is identified and marked in the view, which this step's marker reuses.
+- **Design question the step must settle:** whether a session `deny` should instead be final over later session grants.
+- **Outcome:** a session suggestion that would cover a session `deny` names it and defaults to the exact value, and the rules view marks a session `deny` a later session rule overrides.
+- **Commit type:** `feat:`.
+- **Impact 2 / Risk 2 / Priority 4.**
+
+Release: independent
+
 #### [#1202] The serving session lists the grants it issued to subagents
 
 **Cause:** a subagent-only grant (ADR 0006's default) is recorded in the child, so the serving node that approved it keeps no record of it outside the review log (ADR 0016 §8).
@@ -1973,6 +1991,7 @@ flowchart TD
     S1121["✅ #1121<br/>Self-protection"]
     S1103["✅ #1103<br/>Rules view and namespace"]
     S1201["#1201<br/>Suspend a config deny"]
+    S1204["#1204<br/>Session grant names a session deny"]
     S1202["#1202<br/>Issued-grants list"]
     S1110["#1110<br/>Pattern placeholders"]
     S780["#780<br/>Two boundary records"]
@@ -1988,6 +2007,7 @@ flowchart TD
     S1120 --> S1103
     S1103 --> S1201
     S1103 --> S1202
+    S1103 --> S1204
     S1120 --> S1172
     S1120 --> S1174
     S1164 --> S1176
@@ -2000,6 +2020,7 @@ flowchart TD
     S1028 -.soft.-> S1122
     S1122 -.soft.-> S1124
     S1120 -.soft.-> S1123
+    S1201 -.soft.-> S1204
     S1134 -.soft.-> S1127
     S1119 -.soft.-> S1121
     S1115 -.soft.-> S1121
@@ -2015,7 +2036,7 @@ flowchart TD
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
 - **Track C — live relaxation and self-protection:** [#1118] → [#1119] → [#1121].
   Owns `src/authority/authorizer-selection.ts` and the gate runner's fast paths; [#1118] also edits `config-modal.ts` and `config-store.ts`, so sequence it against whichever Track B step is in flight and never beside one.
-- **Track D — the session layer:** [#1120] → [#1103] → [#1201] → [#1202], [#1172], [#1174].
+- **Track D — the session layer:** [#1120] → [#1103] → [#1201] → [#1204] → [#1202], [#1172], [#1174].
   Owns `src/session/session-rules.ts` and `src/presentation/pattern-suggest.ts`; [#1120] edits `PermissionManager.check`, which [#1108] and [#1119] also touch.
 - **Track E — the forwarding tree:** [#1067], [#1115].
   Owns `src/authority/forwarding-io.ts`, `permission-forwarding.ts`, and `forwarding-liveness.ts`; disjoint from every other track's files, so it can run in a parallel worktree at any point.
@@ -2028,7 +2049,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
 
 ## Refactoring history
 
@@ -2208,3 +2229,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1201]: https://github.com/gotgenes/pi-packages/issues/1201
 [#1202]: https://github.com/gotgenes/pi-packages/issues/1202
 [#1203]: https://github.com/gotgenes/pi-packages/issues/1203
+[#1204]: https://github.com/gotgenes/pi-packages/issues/1204
