@@ -10,6 +10,7 @@ import {
   type KeyId,
   type OverlayOptions,
   type TUI,
+  type TuiMode,
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { Rule } from "#src/policy/rule";
@@ -23,6 +24,11 @@ export const RULES_COMMAND = "permission-system:rules";
 
 /** The share of the terminal's rows the view may take, chrome included. */
 const VIEW_HEIGHT_PCT = 70;
+/**
+ * Rows Pi's default footer takes, which the fullscreen overlay leaves visible
+ * beneath it.
+ */
+const PI_FOOTER_ROWS = 2;
 /** Lines around the rows: the two rules, the search line, and the separator. */
 const CHROME_LINES = 4;
 /** The fewest rows a page holds, however short the terminal. */
@@ -268,18 +274,49 @@ type RulesViewFactory = (
   done: (choice: RulesViewChoice | undefined) => void,
 ) => RulesViewComponent;
 
+/** The mode probe as `ctx.ui.custom` runs it: it closes with the TUI's mode. */
+type ModeProbeFactory = (
+  tui: Pick<TUI, "mode">,
+  theme: unknown,
+  keybindings: unknown,
+  done: (mode: TuiMode) => void,
+) => Component;
+
+/** How the view mounts: docked in place of the editor, or as an overlay. */
+type RulesViewMount =
+  | { overlay: false }
+  | { overlay: true; overlayOptions: OverlayOptions };
+
+/**
+ * Where the fullscreen view floats: the region it docks into in regular mode,
+ * above Pi's footer.
+ */
+const FULLSCREEN_MOUNT: RulesViewMount = {
+  overlay: true,
+  overlayOptions: {
+    anchor: "bottom-center",
+    width: "100%",
+    maxHeight: `${VIEW_HEIGHT_PCT}%`,
+    margin: { bottom: PI_FOOTER_ROWS },
+  },
+};
+
+/** What the mode probe mounts: nothing, since it closes before Pi would mount it. */
+const NOTHING: Component = { render: () => [], invalidate: () => {} };
+
 /**
  * The part of a command context the command uses. `custom` is the SDK's
- * generic mount narrowed to the one view it mounts, so the SDK's context
- * satisfies it and a test double can too.
+ * generic mount narrowed to the two shapes the command mounts, the view and
+ * the mode probe, so the SDK's context satisfies it and a test double can too.
  */
 export interface RulesCommandContext {
   hasUI: boolean;
   ui: Pick<ExtensionCommandContext["ui"], "notify" | "select"> & {
     custom(
       factory: RulesViewFactory,
-      options: { overlay: boolean; overlayOptions: OverlayOptions },
+      options: RulesViewMount,
     ): Promise<RulesViewChoice | undefined>;
+    custom(factory: ModeProbeFactory): Promise<TuiMode | undefined>;
   };
 }
 
@@ -300,15 +337,46 @@ export async function handleRulesCommand(
     ctx.ui.notify(listingText(controller.listRules(), query), "info");
     return;
   }
-  let choice = await showRulesView(ctx, controller.listRules(), query);
+  const mount = rulesViewMount(await probeTuiMode(ctx));
+  let choice = await showRulesView(ctx, mount, controller.listRules(), query);
   while (choice !== undefined) {
     if (choice.row.rule.origin.layer === "session") {
       await editSessionRule(ctx, controller, choice.row);
     } else {
       ctx.ui.notify(ruleDetailText(choice.row), "info");
     }
-    choice = await showRulesView(ctx, controller.listRules(), choice.query);
+    choice = await showRulesView(
+      ctx,
+      mount,
+      controller.listRules(),
+      choice.query,
+    );
   }
+}
+
+/**
+ * The TUI's render mode, read before the view mounts. Pi decides overlay
+ * versus docked before it runs a `ui.custom` factory and exposes no mode
+ * accessor, so this mounts a factory that closes with `tui.mode` before
+ * returning; Pi then never mounts what it returns. A UI that runs no factory
+ * resolves `undefined`, read as regular.
+ */
+async function probeTuiMode(ctx: RulesCommandContext): Promise<TuiMode> {
+  const mode = await ctx.ui.custom((tui, _theme, _keybindings, done) => {
+    done(tui.mode);
+    return NOTHING;
+  });
+  return mode === "fullscreen" ? "fullscreen" : "regular";
+}
+
+/**
+ * Docked in place of the editor in regular mode, where an overlay is
+ * composited into the frame that backs scrollback and would leave its chrome
+ * in terminal history; an overlay at the bottom in fullscreen mode, where
+ * Pi's viewport claims the paging keys before a docked component.
+ */
+function rulesViewMount(mode: TuiMode): RulesViewMount {
+  return mode === "fullscreen" ? FULLSCREEN_MOUNT : { overlay: false };
 }
 
 /**
@@ -368,21 +436,14 @@ function listingText(rows: readonly RuleInEffect[], query: string): string {
 
 function showRulesView(
   ctx: RulesCommandContext,
+  mount: RulesViewMount,
   rows: readonly RuleInEffect[],
   query: string,
 ): Promise<RulesViewChoice | undefined> {
   return ctx.ui.custom(
     (tui, theme, keybindings, done) =>
       new RulesViewComponent(rows, query, keybindings, theme, tui, done),
-    {
-      overlay: true,
-      overlayOptions: {
-        anchor: "center",
-        width: "90%",
-        maxHeight: "85%",
-        margin: 1,
-      },
-    },
+    mount,
   );
 }
 

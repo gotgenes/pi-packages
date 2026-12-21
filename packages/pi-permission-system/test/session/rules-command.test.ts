@@ -1,5 +1,11 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { type KeyId, visibleWidth } from "@earendil-works/pi-tui";
+import {
+  type Component,
+  type KeyId,
+  type OverlayOptions,
+  type TuiMode,
+  visibleWidth,
+} from "@earendil-works/pi-tui";
 import { describe, expect, it, vi } from "vitest";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import {
@@ -345,41 +351,59 @@ describe("RulesViewComponent", () => {
   });
 });
 
+/** How `ui.custom` was asked to mount a component. */
+interface MountOptions {
+  overlay: boolean;
+  overlayOptions?: OverlayOptions;
+}
+
 /**
- * A UI ctx whose `custom` mounts the view and answers with each scripted key
- * run in turn, and whose `select` answers `selectAnswer`.
+ * A UI ctx whose `custom` answers the mode probe (the one mount without
+ * options) with `mode`, and otherwise mounts the view and answers with each
+ * scripted key run in turn; its `select` answers `selectAnswer`.
  */
-function makeUiCtx(keyRuns: readonly string[][], selectAnswer?: string) {
+function makeUiCtx(
+  keyRuns: readonly string[][],
+  selectAnswer?: string,
+  mode: TuiMode = "regular",
+) {
   const notify = vi.fn<(message: string, level?: string) => void>();
-  const renders: string[][] = [];
+  const renders: Array<readonly string[]> = [];
+  const mounts: MountOptions[] = [];
+  let probes = 0;
   let run = 0;
-  const custom = vi.fn(
-    (
-      factory: (
-        tui: { requestRender(): void; terminal: { rows: number } },
-        theme: typeof PLAIN_THEME,
-        keybindings: typeof KEYBINDINGS,
-        done: (choice: RulesViewChoice | undefined) => void,
-      ) => RulesViewComponent,
-    ): Promise<RulesViewChoice | undefined> =>
-      new Promise((resolve) => {
-        const view = factory(
-          { requestRender: vi.fn(), terminal: { rows: TALL_TERMINAL_ROWS } },
-          PLAIN_THEME,
-          KEYBINDINGS,
-          resolve,
-        );
-        renders.push(view.render(120));
-        for (const key of keyRuns[run] ?? [ESCAPE]) view.handleInput(key);
-        run += 1;
-      }),
-  );
+  const tui = {
+    requestRender: vi.fn(),
+    terminal: { rows: TALL_TERMINAL_ROWS },
+    mode,
+  };
+  function custom<T>(
+    factory: (
+      fakeTui: typeof tui,
+      theme: typeof PLAIN_THEME,
+      keybindings: typeof KEYBINDINGS,
+      done: (result: T) => void,
+    ) => Component,
+    options?: MountOptions,
+  ): Promise<T> {
+    return new Promise((resolve) => {
+      const component = factory(tui, PLAIN_THEME, KEYBINDINGS, resolve);
+      if (options === undefined) {
+        probes += 1;
+        return;
+      }
+      mounts.push(options);
+      renders.push(component.render(120));
+      for (const key of keyRuns[run] ?? [ESCAPE]) component.handleInput?.(key);
+      run += 1;
+    });
+  }
   const select = vi.fn(
     (_title: string, _options: string[]): Promise<string | undefined> =>
       Promise.resolve(selectAnswer),
   );
   const ctx = { hasUI: true, ui: { notify, custom, select } };
-  return { ctx, notify, custom, select, renders };
+  return { ctx, notify, select, renders, mounts, probes: () => probes };
 }
 
 /** A controller over `rows`, with a session layer and a review log to tell. */
@@ -434,18 +458,76 @@ describe("handleRulesCommand", () => {
     });
   });
 
-  describe("with a UI", () => {
-    it("closes on cancel without notifying", async () => {
-      const { ctx, notify, custom } = makeUiCtx([[ESCAPE]]);
+  describe("mounting", () => {
+    it("docks in place of the editor in regular mode", async () => {
+      const { ctx, mounts } = makeUiCtx([[ESCAPE]], undefined, "regular");
 
       await handleRulesCommand("", ctx, controller);
 
-      expect(custom).toHaveBeenCalledTimes(1);
+      expect(mounts).toStrictEqual([{ overlay: false }]);
+    });
+
+    it("floats at the bottom of the screen in fullscreen mode", async () => {
+      const { ctx, mounts } = makeUiCtx([[ESCAPE]], undefined, "fullscreen");
+
+      await handleRulesCommand("", ctx, controller);
+
+      expect(mounts).toStrictEqual([
+        {
+          overlay: true,
+          overlayOptions: {
+            anchor: "bottom-center",
+            width: "100%",
+            maxHeight: "70%",
+            margin: { bottom: 2 },
+          },
+        },
+      ]);
+    });
+
+    it("docks when the UI runs no factory", async () => {
+      const mounts: Array<MountOptions | undefined> = [];
+      const ctx = {
+        hasUI: true,
+        ui: {
+          notify: vi.fn(),
+          select: vi.fn(),
+          custom(
+            _factory: unknown,
+            options?: MountOptions,
+          ): Promise<undefined> {
+            mounts.push(options);
+            return Promise.resolve(undefined);
+          },
+        },
+      };
+
+      await handleRulesCommand("", ctx, controller);
+
+      expect(mounts).toStrictEqual([undefined, { overlay: false }]);
+    });
+
+    it("probes the mode once, however often the view reopens", async () => {
+      const { ctx, mounts, probes } = makeUiCtx([[ENTER], [ESCAPE]], "Ask");
+
+      await handleRulesCommand("npm", ctx, makeController());
+
+      expect([probes(), mounts.length]).toEqual([1, 2]);
+    });
+  });
+
+  describe("with a UI", () => {
+    it("closes on cancel without notifying", async () => {
+      const { ctx, notify, mounts } = makeUiCtx([[ESCAPE]]);
+
+      await handleRulesCommand("", ctx, controller);
+
+      expect(mounts).toHaveLength(1);
       expect(notify).not.toHaveBeenCalled();
     });
 
     it("notifies a config row's detail and reopens the view with the same query", async () => {
-      const { ctx, notify, custom, renders } = makeUiCtx([
+      const { ctx, notify, mounts, renders } = makeUiCtx([
         [DOWN, ENTER],
         [ESCAPE],
       ]);
@@ -461,7 +543,7 @@ describe("handleRulesCommand", () => {
         ].join("\n"),
         "info",
       );
-      expect(custom).toHaveBeenCalledTimes(2);
+      expect(mounts).toHaveLength(2);
       expect(
         framedContent(renders[1]).filter((line) => line.startsWith("  ")),
       ).toEqual([
@@ -590,11 +672,11 @@ describe("handleRulesCommand", () => {
     });
 
     it("reopens the view with the same query after an edit", async () => {
-      const { ctx, custom, renders } = makeUiCtx([[ENTER], [ESCAPE]], "Ask");
+      const { ctx, mounts, renders } = makeUiCtx([[ENTER], [ESCAPE]], "Ask");
 
       await handleRulesCommand("npm", ctx, makeController());
 
-      expect(custom).toHaveBeenCalledTimes(2);
+      expect(mounts).toHaveLength(2);
       expect(framedContent(renders[1])[0].startsWith("search: npm")).toBe(true);
     });
   });

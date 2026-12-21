@@ -2441,22 +2441,36 @@ describe("the rules view, /permission-system:rules", () => {
       "tui.select.cancel": "\u001b",
     };
     const keyRuns = [["\r"], ["\u001b"]];
+    // The mode probe (the one mount without options) closes before it
+    // returns and takes no key run; the view takes the next one.
     const custom = (
       factory: (
-        tui: { requestRender(): void; terminal: { rows: number } },
+        tui: {
+          requestRender(): void;
+          terminal: { rows: number };
+          mode: "regular";
+        },
         theme: { fg(color: string, text: string): string },
         keybindings: { matches(data: string, action: string): boolean },
         done: (choice: unknown) => void,
-      ) => { handleInput(data: string): void },
+      ) => { handleInput?(data: string): void },
+      options?: unknown,
     ): Promise<unknown> =>
       new Promise((resolve) => {
         const view = factory(
-          { requestRender: (): void => {}, terminal: { rows: 40 } },
+          {
+            requestRender: (): void => {},
+            terminal: { rows: 40 },
+            mode: "regular",
+          },
           { fg: (_color, text) => text },
           { matches: (data, action) => selectionKeys[action] === data },
           resolve,
         );
-        for (const key of keyRuns.shift() ?? ["\u001b"]) view.handleInput(key);
+        if (options === undefined) return;
+        for (const key of keyRuns.shift() ?? ["\u001b"]) {
+          view.handleInput?.(key);
+        }
       });
     // The gate's prompt picks "for this session" (options[1]); the view's
     // action select picks "Deny".
