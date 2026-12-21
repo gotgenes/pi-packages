@@ -1,0 +1,196 @@
+import { fuzzyFilter } from "@earendil-works/pi-tui";
+import { describe, expect, it } from "vitest";
+import type { RuleInEffect } from "#src/policy/rules-in-effect";
+import {
+  filterRulesInEffect,
+  originLabel,
+  ruleRowText,
+} from "#src/session/rules-view";
+
+describe("originLabel", () => {
+  it.each([
+    [{ layer: "default" }, "default"],
+    [
+      { layer: "default", scope: "project", file: "/p/config.json" },
+      "default (project)",
+    ],
+    [{ layer: "baseline" }, "baseline"],
+    [{ layer: "config", scope: "global", file: "/g/config.json" }, "global"],
+    [
+      { layer: "config", scope: "global-local", file: "/g/config.local.json" },
+      "global-local",
+    ],
+    [{ layer: "config", scope: "project", file: "/p/config.json" }, "project"],
+    [
+      {
+        layer: "config",
+        scope: "project-local",
+        file: "/p/config.local.json",
+      },
+      "project-local",
+    ],
+    [{ layer: "config", scope: "agent", file: "/a/reviewer.md" }, "agent"],
+    [{ layer: "session", grantedBy: "prompt" }, "session (prompt)"],
+    [{ layer: "session", grantedBy: "forwarded" }, "session (forwarded)"],
+    [{ layer: "session", grantedBy: "serving" }, "session (serving)"],
+    [{ layer: "session", grantedBy: "command" }, "session (command)"],
+  ] as const)("labels %j as %j", (origin, label) => {
+    expect(originLabel(origin)).toBe(label);
+  });
+});
+
+describe("ruleRowText", () => {
+  it("names the position, action, surface, pattern, and origin", () => {
+    expect(
+      ruleRowText({
+        position: 7,
+        rule: {
+          surface: "bash",
+          pattern: "git *",
+          action: "allow",
+          origin: { layer: "config", scope: "global", file: "/g.json" },
+        },
+        shadowingDenies: [],
+      }),
+    ).toBe("7  allow  bash  git *  global");
+  });
+
+  it("marks a rule the fail-closed floor rewrote", () => {
+    expect(
+      ruleRowText({
+        position: 2,
+        rule: {
+          surface: "bash",
+          pattern: "git *",
+          action: "ask",
+          origin: { layer: "config", scope: "global", file: "/g.json" },
+          floor: "fail-closed",
+        },
+        shadowingDenies: [],
+      }),
+    ).toBe("2  ask  bash  git *  global  · fail-closed");
+  });
+
+  it("marks a session rule with each deny that shadows it", () => {
+    expect(
+      ruleRowText({
+        position: 9,
+        rule: {
+          surface: "bash",
+          pattern: "systemctl restart *",
+          action: "allow",
+          origin: { layer: "session", grantedBy: "prompt" },
+        },
+        shadowingDenies: [
+          "systemctl restart trader",
+          "systemctl restart broker",
+        ],
+      }),
+    ).toBe(
+      '9  allow  bash  systemctl restart *  session (prompt)  · shadowed by deny "systemctl restart trader", "systemctl restart broker"',
+    );
+  });
+});
+
+describe("filterRulesInEffect", () => {
+  const GLOBAL = {
+    layer: "config",
+    scope: "global",
+    file: "/g.json",
+  } as const;
+  const rows: RuleInEffect[] = [
+    {
+      position: 1,
+      rule: {
+        surface: "*",
+        pattern: "*",
+        action: "ask",
+        origin: { layer: "default" },
+      },
+      shadowingDenies: [],
+    },
+    {
+      position: 2,
+      rule: {
+        surface: "bash",
+        pattern: "rm *",
+        action: "deny",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    },
+    {
+      position: 3,
+      rule: {
+        surface: "read",
+        pattern: "/etc/*",
+        action: "deny",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    },
+    {
+      position: 4,
+      rule: {
+        surface: "bash",
+        pattern: "git *",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    },
+    {
+      position: 5,
+      rule: {
+        surface: "bash",
+        pattern: "npm *",
+        action: "deny",
+        origin: { layer: "session", grantedBy: "command" },
+      },
+      shadowingDenies: [],
+    },
+  ];
+
+  it("returns every row for an empty query", () => {
+    expect(filterRulesInEffect(rows, "")).toEqual(rows);
+    expect(filterRulesInEffect(rows, "   ")).toEqual(rows);
+  });
+
+  it("keeps only the rows every token matches", () => {
+    expect(
+      filterRulesInEffect(rows, "bsh dny").map(({ position }) => position),
+    ).toEqual([2, 5]);
+  });
+
+  it("keeps evaluation order where the fuzzy score would reorder", () => {
+    const scattered: RuleInEffect = {
+      position: 1,
+      rule: {
+        surface: "bash",
+        pattern: "grep -i -t *",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+    const exact: RuleInEffect = {
+      position: 2,
+      rule: {
+        surface: "bash",
+        pattern: "git *",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+
+    expect(fuzzyFilter([scattered, exact], "git", ruleRowText)).toEqual([
+      exact,
+      scattered,
+    ]);
+    expect(filterRulesInEffect([scattered, exact], "git")).toEqual([
+      scattered,
+      exact,
+    ]);
+  });
+});
