@@ -16,7 +16,12 @@ import {
 import type { Rule } from "#src/policy/rule";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import { labeledRule } from "./labeled-rule";
-import { filterRulesInEffect, ruleDetailText, ruleRowText } from "./rules-view";
+import {
+  filterRulesInEffect,
+  type RulesOrder,
+  ruleDetailText,
+  ruleRowText,
+} from "./rules-view";
 import type { SessionRules } from "./session-rules";
 
 /** The command's name, inside the package's `/permission-system:` namespace. */
@@ -34,10 +39,15 @@ const CHROME_LINES = 4;
 /** The fewest rows a page holds, however short the terminal. */
 const MIN_PAGE_ROWS = 3;
 
-/** What the view resolves when a row is chosen: the row, and the query that found it. */
-export interface RulesViewChoice {
-  row: RuleInEffect;
+/** What the view opens with, and carries over when it reopens: the query and the order. */
+interface RulesViewState {
   query: string;
+  order: RulesOrder;
+}
+
+/** What the view resolves when a row is chosen: the row, and the query and order that found it. */
+export interface RulesViewChoice extends RulesViewState {
+  row: RuleInEffect;
 }
 
 /** The TUI surface the view reads: the terminal's height, and a repaint. */
@@ -57,19 +67,21 @@ interface RulesViewTheme {
 
 /**
  * The rules view: a search line over the rules in effect, narrowed as the
- * query is typed and kept in evaluation order. The selection keys move the
- * highlight, confirm resolves the highlighted row, cancel resolves
- * `undefined`, and every other key edits the query.
+ * query is typed, in evaluation order or by best match. The selection keys
+ * move the highlight, the sort key switches the order, confirm resolves the
+ * highlighted row, cancel resolves `undefined`, and every other key edits
+ * the query.
  */
 export class RulesViewComponent implements Component {
   private readonly search = new Input({ prompt: "search: " });
+  private order: RulesOrder;
   private visible: RuleInEffect[];
   private highlighted = 0;
   private firstShown = 0;
 
   constructor(
     private readonly rows: readonly RuleInEffect[],
-    initialQuery: string,
+    initial: RulesViewState,
     private readonly keybindings: RulesViewKeybindings,
     private readonly theme: RulesViewTheme,
     private readonly tui: RulesViewTui,
@@ -78,8 +90,9 @@ export class RulesViewComponent implements Component {
     this.search.focused = true;
     // Delivered as a paste, which leaves the cursor after the text; `setValue`
     // would leave it at the start, and typing would land before the query.
-    this.search.handleInput(`\u001b[200~${initialQuery}\u001b[201~`);
-    this.visible = filterRulesInEffect(rows, initialQuery);
+    this.search.handleInput(`\u001b[200~${initial.query}\u001b[201~`);
+    this.order = initial.order;
+    this.visible = filterRulesInEffect(rows, initial.query, this.order);
   }
 
   // pi-tui's `Component` contract; the TUI calls it, which fallow cannot trace
@@ -123,8 +136,8 @@ export class RulesViewComponent implements Component {
 
   /**
    * The key hints, naming the keys the operator bound: the first key of each
-   * selection action, and no segment for an action left wholly unbound. The
-   * paging hint is the first a narrow rule drops.
+   * action, and no segment for an action left wholly unbound. The paging and
+   * sort hints are the first a narrow rule drops.
    */
   private hintLabels(): string[] {
     const segment = (keys: string, does: string): string =>
@@ -137,10 +150,11 @@ export class RulesViewComponent implements Component {
       this.firstKeys("tui.select.pageUp", "tui.select.pageDown"),
       "page",
     );
+    const sort = segment(this.firstKeys("app.session.toggleSort"), "sort");
     const details = segment(this.firstKeys("tui.select.confirm"), "details");
     const close = segment(this.firstKeys("tui.select.cancel"), "close");
     return [
-      [move, page, details, close],
+      [move, page, sort, details, close],
       [move, details, close],
     ]
       .map((segments) => segments.filter((text) => text !== "").join(" · "))
@@ -161,8 +175,10 @@ export class RulesViewComponent implements Component {
   /** The title, most to least informative, for the rule to fit. */
   private titleLabels(): string[] {
     const count = `${this.visible.length} of ${this.rows.length}`;
+    const order =
+      this.order === "best-match" ? "best match" : "evaluation order";
     return [
-      `Rules in effect · ${count} · evaluation order`,
+      `Rules in effect · ${count} · ${order}`,
       `Rules in effect · ${count}`,
       count,
     ].map((label) => this.theme.fg("accent", label));
@@ -191,7 +207,7 @@ export class RulesViewComponent implements Component {
     if (this.keybindings.matches(data, "tui.select.confirm")) {
       const row = this.visible.at(this.highlighted);
       if (row !== undefined) {
-        this.done({ row, query: this.search.getValue() });
+        this.done({ row, query: this.search.getValue(), order: this.order });
       }
       return;
     }
@@ -199,12 +215,25 @@ export class RulesViewComponent implements Component {
     if (step !== undefined) {
       this.moveHighlight(step);
     } else {
-      this.search.handleInput(data);
-      this.visible = filterRulesInEffect(this.rows, this.search.getValue());
-      this.highlighted = 0;
-      this.firstShown = 0;
+      if (this.keybindings.matches(data, "app.session.toggleSort")) {
+        this.order = this.order === "evaluation" ? "best-match" : "evaluation";
+      } else {
+        this.search.handleInput(data);
+      }
+      this.refilter();
     }
     this.tui.requestRender();
+  }
+
+  /** Match the rows against the query in the current order, from the top. */
+  private refilter(): void {
+    this.visible = filterRulesInEffect(
+      this.rows,
+      this.search.getValue(),
+      this.order,
+    );
+    this.highlighted = 0;
+    this.firstShown = 0;
   }
 
   /**
@@ -351,19 +380,17 @@ export async function handleRulesCommand(
     return;
   }
   const mount = rulesViewMount(await probeTuiMode(ctx));
-  let choice = await showRulesView(ctx, mount, controller.listRules(), query);
+  let choice = await showRulesView(ctx, mount, controller.listRules(), {
+    query,
+    order: "evaluation",
+  });
   while (choice !== undefined) {
     if (choice.row.rule.origin.layer === "session") {
       await editSessionRule(ctx, controller, choice.row);
     } else {
       ctx.ui.notify(ruleDetailText(choice.row), "info");
     }
-    choice = await showRulesView(
-      ctx,
-      mount,
-      controller.listRules(),
-      choice.query,
-    );
+    choice = await showRulesView(ctx, mount, controller.listRules(), choice);
   }
 }
 
@@ -451,11 +478,18 @@ function showRulesView(
   ctx: RulesCommandContext,
   mount: RulesViewMount,
   rows: readonly RuleInEffect[],
-  query: string,
+  { query, order }: RulesViewState,
 ): Promise<RulesViewChoice | undefined> {
   return ctx.ui.custom(
     (tui, theme, keybindings, done) =>
-      new RulesViewComponent(rows, query, keybindings, theme, tui, done),
+      new RulesViewComponent(
+        rows,
+        { query, order },
+        keybindings,
+        theme,
+        tui,
+        done,
+      ),
     mount,
   );
 }

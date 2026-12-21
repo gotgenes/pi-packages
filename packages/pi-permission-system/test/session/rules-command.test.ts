@@ -22,6 +22,7 @@ const UP = "\u001b[A";
 const DOWN = "\u001b[B";
 const ENTER = "\r";
 const ESCAPE = "\u001b";
+const CTRL_S = "\u0013";
 
 /** The default key ids of the selection actions the view reads, as pi-tui binds them. */
 const DEFAULT_KEY_IDS: Record<string, KeyId[]> = {
@@ -31,6 +32,7 @@ const DEFAULT_KEY_IDS: Record<string, KeyId[]> = {
   "tui.select.pageDown": ["pageDown"],
   "tui.select.confirm": ["enter"],
   "tui.select.cancel": ["escape", "ctrl+c"],
+  "app.session.toggleSort": ["ctrl+s"],
 };
 
 /**
@@ -45,6 +47,7 @@ function makeKeybindings(keyIds: Record<string, KeyId[]> = DEFAULT_KEY_IDS) {
     "tui.select.pageDown": "\u001b[6~",
     "tui.select.confirm": ENTER,
     "tui.select.cancel": ESCAPE,
+    "app.session.toggleSort": CTRL_S,
   };
   return {
     matches(data: string, action: string): boolean {
@@ -122,7 +125,7 @@ function mountView(
   const terminal = { rows: terminalRows };
   const view = new RulesViewComponent(
     rows,
-    initialQuery,
+    { query: initialQuery, order: "evaluation" },
     keybindings,
     PLAIN_THEME,
     { requestRender, terminal },
@@ -170,8 +173,8 @@ describe("RulesViewComponent", () => {
     it("closes with a rule carrying the position and the key hints", () => {
       const { view } = mountView();
 
-      expect(view.render(100).at(-1)).toBe(
-        `── rows 1–4 of 4 ${"─".repeat(13)} Up/Down move · PageUp/PageDown page · Enter details · Escape close ──`,
+      expect(view.render(120).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(19)} Up/Down move · PageUp/PageDown page · Ctrl+S sort · Enter details · Escape close ──`,
       );
     });
 
@@ -191,8 +194,8 @@ describe("RulesViewComponent", () => {
         makeKeybindings({ ...DEFAULT_KEY_IDS, "tui.select.confirm": ["tab"] }),
       );
 
-      expect(view.render(100).at(-1)).toBe(
-        `── rows 1–4 of 4 ${"─".repeat(15)} Up/Down move · PageUp/PageDown page · Tab details · Escape close ──`,
+      expect(view.render(120).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(21)} Up/Down move · PageUp/PageDown page · Ctrl+S sort · Tab details · Escape close ──`,
       );
     });
 
@@ -204,8 +207,8 @@ describe("RulesViewComponent", () => {
         makeKeybindings({ ...DEFAULT_KEY_IDS, "tui.select.cancel": [] }),
       );
 
-      expect(view.render(100).at(-1)).toBe(
-        `── rows 1–4 of 4 ${"─".repeat(28)} Up/Down move · PageUp/PageDown page · Enter details ──`,
+      expect(view.render(120).at(-1)).toBe(
+        `── rows 1–4 of 4 ${"─".repeat(34)} Up/Down move · PageUp/PageDown page · Ctrl+S sort · Enter details ──`,
       );
     });
 
@@ -253,6 +256,61 @@ describe("RulesViewComponent", () => {
       "  3  deny  bash  rm *  global",
       "  4  allow  bash  npm *  session (prompt)",
     ]);
+  });
+
+  describe("order", () => {
+    const scattered: RuleInEffect = {
+      position: 1,
+      rule: {
+        surface: "bash",
+        pattern: "tar -m -p *",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+    const literal: RuleInEffect = {
+      position: 2,
+      rule: {
+        surface: "read",
+        pattern: "/private/var/folders/xtmp/*",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+
+    it("switches to best match on the sort key, and names it in the title", () => {
+      const { view, done } = mountView("tmp", [scattered, literal]);
+
+      view.handleInput(CTRL_S);
+
+      expect(view.render(60)[0]).toBe(
+        `── Rules in effect · 2 of 2 · best match ${"─".repeat(19)}`,
+      );
+      expect(renderedRows(view)).toEqual([
+        "› 2  allow  read  /private/var/folders/xtmp/*  global",
+        "  1  allow  bash  tar -m -p *  global",
+      ]);
+      view.handleInput(ENTER);
+      expect(done).toHaveBeenCalledWith({
+        row: literal,
+        query: "tmp",
+        order: "best-match",
+      });
+    });
+
+    it("switches back to evaluation order on the sort key again", () => {
+      const { view } = mountView("tmp", [scattered, literal]);
+
+      view.handleInput(CTRL_S);
+      view.handleInput(CTRL_S);
+
+      expect(renderedRows(view)).toEqual([
+        "› 1  allow  bash  tar -m -p *  global",
+        "  2  allow  read  /private/var/folders/xtmp/*  global",
+      ]);
+    });
   });
 
   describe("height", () => {
@@ -307,7 +365,11 @@ describe("RulesViewComponent", () => {
       view.handleInput("\u001b[6~");
       view.handleInput(ENTER);
 
-      expect(done).toHaveBeenCalledWith({ row: rows[17], query: "" });
+      expect(done).toHaveBeenCalledWith({
+        row: rows[17],
+        query: "",
+        order: "evaluation",
+      });
     });
   });
 
@@ -338,7 +400,11 @@ describe("RulesViewComponent", () => {
     view.handleInput("m");
     view.handleInput(ENTER);
 
-    expect(done).toHaveBeenCalledWith({ row: NPM_SESSION_ROW, query: "npm" });
+    expect(done).toHaveBeenCalledWith({
+      row: NPM_SESSION_ROW,
+      query: "npm",
+      order: "evaluation",
+    });
   });
 
   it("resolves the highlighted row and the query on confirm", () => {
@@ -348,7 +414,11 @@ describe("RulesViewComponent", () => {
     view.handleInput(DOWN);
     view.handleInput(ENTER);
 
-    expect(done).toHaveBeenCalledWith({ row: RM_ROW, query: "bash" });
+    expect(done).toHaveBeenCalledWith({
+      row: RM_ROW,
+      query: "bash",
+      order: "evaluation",
+    });
   });
 
   it("keeps the highlight within the visible rows", () => {
@@ -357,7 +427,11 @@ describe("RulesViewComponent", () => {
     view.handleInput(UP);
     view.handleInput(ENTER);
 
-    expect(done).toHaveBeenCalledWith({ row: DEFAULT_ROW, query: "" });
+    expect(done).toHaveBeenCalledWith({
+      row: DEFAULT_ROW,
+      query: "",
+      order: "evaluation",
+    });
   });
 
   it("resolves nothing on confirm when no row matches", () => {
@@ -695,6 +769,16 @@ describe("handleRulesCommand", () => {
       ]);
       expect(controller.log.review).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
+    });
+
+    it("reopens the view in the same order after an edit", async () => {
+      const { ctx, renders } = makeUiCtx([[CTRL_S, ENTER], [ESCAPE]], "Ask");
+
+      await handleRulesCommand("npm", ctx, makeController());
+
+      expect(
+        renders[1][0].startsWith("── Rules in effect · 1 of 4 · best match ─"),
+      ).toBe(true);
     });
 
     it("reopens the view with the same query after an edit", async () => {
