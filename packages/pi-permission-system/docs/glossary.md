@@ -178,7 +178,7 @@ See [docs/session-approvals.md](session-approvals.md).
 
 ### Rules view
 
-The `/permission-system:rules` command: every rule in the [composed policy](#composed-policy) for this session, the session rules included, in evaluation order and narrowed by a fuzzy search over each row ([ADR 0016](decisions/0016-policy-channels.md) §8).
+The `/permission-system:rules` command: every rule in the [composed policy](#composed-policy) for this session, the session rules included, in evaluation order (or by best match) and narrowed by a search that matches each word within one column of a row ([ADR 0016](decisions/0016-policy-channels.md) §8).
 It marks a session rule a config `deny` outranks, so an edit with no effect is visible.
 It edits [session rules](#session-rule) only, in memory, and writes each edit to the [review log](#review-log) with its before and after; a config rule is shown, not edited.
 See [Managing session rules](session-approvals.md#managing-session-rules).
