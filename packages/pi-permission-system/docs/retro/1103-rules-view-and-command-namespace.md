@@ -62,9 +62,14 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
 - `fallow dead-code` flagged `RulesViewComponent.invalidate`, a pi-tui `Component` member that fallow cannot trace through an external interface; it is suppressed as a verified false positive.
 - Fuzzy matching is looser than it looks: the query `rm` matched `npm … (prompt)`, so the narrowing test uses `deny`.
 - The composition-root test's `runCommand` helper was hoisted to the top level and now takes the command name; the auto-approve, unrestricted, and rules sections share it.
-- Pre-completion reviewer: PASS, then PASS on a delta review.
-  Two non-blocking notes were fixed and autosquashed into earlier commits: the detail text no longer says a baseline or scopeless default rule is "edited in its file", and the architecture `session-rules.ts` entry names `command`.
-- Reviewer warning, open for the operator: a later, broader session grant silently overrides an earlier session `deny`, since the latest session decision wins.
-  The prompt's deny-aware suggestion and the view's `shadowed by deny` marker read only config denies, so neither warns.
-- Live check: not run.
-  The rules view mounts as an overlay; the plan's risk table asks for one try in a real session before shipping, to confirm it does not leave chrome in the scrollback.
+- Pre-completion reviewer: four rounds, ending PASS.
+  Round 1 (PASS) raised two non-blocking notes, fixed and autosquashed into earlier commits: the detail text no longer says a baseline or scopeless default rule is "edited in its file", and the architecture `session-rules.ts` entry names `command`.
+  Round 3 (WARN) found #1204 missing from the roadmap's Track D and Release batches; fixed in the disposition commit, and round 4 returned PASS.
+- Reviewer warning, settled by the operator (option 2): a later, broader session grant silently overrides an earlier session `deny`, since the latest session decision wins, and the prompt's deny-aware suggestion and the view's `shadowed by deny` marker read only config denies.
+  `docs/session-approvals.md` now documents it and points at a config `deny` for a value that must stay denied; #1204 tracks the warning and became a new Phase 16 step after #1201 (operator decision).
+- The operator's screenshot of the view showed it was not delineated: the overlay had no border, and its short lines let the transcript show through beside them.
+  `RulesViewComponent.render` now draws a rounded `border`-colored box, pads every line to the overlay width with `truncateToWidth(…, true)`, and separates the search line from the rows, following Pi's `examples/extensions/overlay-test.ts`.
+  The fix was autosquashed into the step-8 feat commit; the step-9 commit's test file needed a one-line conflict repair during the rebase, and the reviewer confirmed both commits typecheck and pass on their own.
+- An autosquash fixup targeted at a commit that later commits rewrote conflicts on replay; a fixup for `ruleDetailText` was first aimed at step 7, which predates the function, and was redirected to step 8.
+- Live check: partial.
+  The operator ran the view in a real session and the screenshot drove the frame fix; the framed version has not been tried live, so `/ship` should open it once.
