@@ -82,18 +82,39 @@ const NPM_SESSION_ROW: RuleInEffect = {
 };
 const ROWS = [DEFAULT_ROW, GIT_ROW, RM_ROW, NPM_SESSION_ROW];
 
-function mountView(initialQuery = "") {
+/** A terminal tall enough that the view shows every row of `ROWS`. */
+const TALL_TERMINAL_ROWS = 40;
+
+function mountView(
+  initialQuery = "",
+  rows: readonly RuleInEffect[] = ROWS,
+  terminalRows = TALL_TERMINAL_ROWS,
+) {
   const done = vi.fn<(choice: RulesViewChoice | undefined) => void>();
   const requestRender = vi.fn();
   const view = new RulesViewComponent(
-    ROWS,
+    rows,
     initialQuery,
     KEYBINDINGS,
     PLAIN_THEME,
-    requestRender,
+    { requestRender, terminal: { rows: terminalRows } },
     done,
   );
   return { view, done, requestRender };
+}
+
+/** `count` session allows, positions 1..count, each its own pattern. */
+function manyRows(count: number): RuleInEffect[] {
+  return Array.from({ length: count }, (_, index) => ({
+    position: index + 1,
+    rule: {
+      surface: "bash",
+      pattern: `tool${index + 1} *`,
+      action: "allow",
+      origin: GLOBAL,
+    },
+    shadowingDenies: [],
+  }));
 }
 
 /** The lines between the view's two rules, each without its padding. */
@@ -144,6 +165,16 @@ describe("RulesViewComponent", () => {
       );
     });
 
+    it("names the rows shown and how many match once paged", () => {
+      const { view } = mountView("", manyRows(45), 30);
+
+      view.handleInput("\u001b[6~");
+
+      expect(view.render(120).at(-1)?.startsWith("── rows 2–18 of 45 ─")).toBe(
+        true,
+      );
+    });
+
     it("separates the search line from the rows", () => {
       const { view } = mountView();
 
@@ -160,6 +191,37 @@ describe("RulesViewComponent", () => {
       "  3  deny  bash  rm *  global",
       "  4  allow  bash  npm *  session (prompt)",
     ]);
+  });
+
+  describe("height", () => {
+    it("sizes the row list to a short list rather than padding it", () => {
+      const { view } = mountView("", ROWS, 30);
+
+      expect(view.render(120)).toHaveLength(4 + ROWS.length);
+    });
+
+    it("caps the row list at 70% of the terminal, less the chrome", () => {
+      const { view } = mountView("", manyRows(45), 30);
+
+      // floor(30 × 0.7) = 21 lines, less the two rules, the search line, and the separator.
+      expect(renderedRows(view)).toHaveLength(17);
+    });
+
+    it("shows at least three rows on a short terminal", () => {
+      const { view } = mountView("", manyRows(45), 6);
+
+      expect(renderedRows(view)).toHaveLength(3);
+    });
+
+    it("pages down by the row list's height", () => {
+      const rows = manyRows(45);
+      const { view, done } = mountView("", rows, 30);
+
+      view.handleInput("\u001b[6~");
+      view.handleInput(ENTER);
+
+      expect(done).toHaveBeenCalledWith({ row: rows[17], query: "" });
+    });
   });
 
   it("narrows the rows as the query is typed", () => {
@@ -239,7 +301,7 @@ function makeUiCtx(keyRuns: readonly string[][], selectAnswer?: string) {
   const custom = vi.fn(
     (
       factory: (
-        tui: { requestRender(): void },
+        tui: { requestRender(): void; terminal: { rows: number } },
         theme: typeof PLAIN_THEME,
         keybindings: typeof KEYBINDINGS,
         done: (choice: RulesViewChoice | undefined) => void,
@@ -247,7 +309,7 @@ function makeUiCtx(keyRuns: readonly string[][], selectAnswer?: string) {
     ): Promise<RulesViewChoice | undefined> =>
       new Promise((resolve) => {
         const view = factory(
-          { requestRender: vi.fn() },
+          { requestRender: vi.fn(), terminal: { rows: TALL_TERMINAL_ROWS } },
           PLAIN_THEME,
           KEYBINDINGS,
           resolve,

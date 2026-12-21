@@ -2443,7 +2443,7 @@ describe("the rules view, /permission-system:rules", () => {
     const keyRuns = [["\r"], ["\u001b"]];
     const custom = (
       factory: (
-        tui: { requestRender(): void },
+        tui: { requestRender(): void; terminal: { rows: number } },
         theme: { fg(color: string, text: string): string },
         keybindings: { matches(data: string, action: string): boolean },
         done: (choice: unknown) => void,
@@ -2451,7 +2451,7 @@ describe("the rules view, /permission-system:rules", () => {
     ): Promise<unknown> =>
       new Promise((resolve) => {
         const view = factory(
-          { requestRender: (): void => {} },
+          { requestRender: (): void => {}, terminal: { rows: 40 } },
           { fg: (_color, text) => text },
           { matches: (data, action) => selectionKeys[action] === data },
           resolve,

@@ -19,14 +19,23 @@ import type { SessionRules } from "./session-rules";
 /** The command's name, inside the package's `/permission-system:` namespace. */
 export const RULES_COMMAND = "permission-system:rules";
 
-/** How many rule rows the view shows at once. */
-const VISIBLE_ROWS = 12;
+/** The share of the terminal's rows the view may take, chrome included. */
+const VIEW_HEIGHT_PCT = 70;
+/** Lines around the rows: the two rules, the search line, and the separator. */
+const CHROME_LINES = 4;
+/** The fewest rows a page holds, however short the terminal. */
+const MIN_PAGE_ROWS = 3;
 
 /** What the view resolves when a row is chosen: the row, and the query that found it. */
 export interface RulesViewChoice {
   row: RuleInEffect;
   query: string;
 }
+
+/** The TUI surface the view reads: the terminal's height, and a repaint. */
+type RulesViewTui = Pick<TUI, "requestRender"> & {
+  terminal: Pick<TUI["terminal"], "rows">;
+};
 
 /** The keybindings the view consults; only `matches` is read. */
 type RulesViewKeybindings = Pick<KeybindingsManager, "matches">;
@@ -52,7 +61,7 @@ export class RulesViewComponent implements Component {
     initialQuery: string,
     private readonly keybindings: RulesViewKeybindings,
     private readonly theme: RulesViewTheme,
-    private readonly requestRender: () => void,
+    private readonly tui: RulesViewTui,
     private readonly done: (choice: RulesViewChoice | undefined) => void,
   ) {
     this.search.focused = true;
@@ -79,7 +88,7 @@ export class RulesViewComponent implements Component {
     const paint = (rule: string): string => this.theme.fg("border", rule);
     const shown = this.visible.slice(
       this.firstShown,
-      this.firstShown + VISIBLE_ROWS,
+      this.firstShown + this.pageRows(),
     );
     const body = [
       ...this.search.render(width),
@@ -144,28 +153,39 @@ export class RulesViewComponent implements Component {
       this.highlighted = 0;
       this.firstShown = 0;
     }
-    this.requestRender();
+    this.tui.requestRender();
+  }
+
+  /**
+   * How many rows a page holds: the view's share of the terminal less its
+   * chrome, and never fewer than `MIN_PAGE_ROWS`. A shorter list shows only
+   * its own rows.
+   */
+  private pageRows(): number {
+    const share = Math.floor((this.tui.terminal.rows * VIEW_HEIGHT_PCT) / 100);
+    return Math.max(MIN_PAGE_ROWS, share - CHROME_LINES);
   }
 
   private highlightStep(data: string): number | undefined {
     if (this.keybindings.matches(data, "tui.select.up")) return -1;
     if (this.keybindings.matches(data, "tui.select.down")) return 1;
     if (this.keybindings.matches(data, "tui.select.pageUp")) {
-      return -VISIBLE_ROWS;
+      return -this.pageRows();
     }
     if (this.keybindings.matches(data, "tui.select.pageDown")) {
-      return VISIBLE_ROWS;
+      return this.pageRows();
     }
     return undefined;
   }
 
   private moveHighlight(step: number): void {
     const last = Math.max(this.visible.length - 1, 0);
+    const pageRows = this.pageRows();
     this.highlighted = Math.min(Math.max(this.highlighted + step, 0), last);
     if (this.highlighted < this.firstShown) {
       this.firstShown = this.highlighted;
-    } else if (this.highlighted >= this.firstShown + VISIBLE_ROWS) {
-      this.firstShown = this.highlighted - VISIBLE_ROWS + 1;
+    } else if (this.highlighted >= this.firstShown + pageRows) {
+      this.firstShown = this.highlighted - pageRows + 1;
     }
   }
 }
@@ -192,7 +212,7 @@ const ACTION_CHOICES: ReadonlyArray<{ label: string; action: Rule["action"] }> =
 
 /** Builds the view as `ctx.ui.custom` mounts it. */
 type RulesViewFactory = (
-  tui: Pick<TUI, "requestRender">,
+  tui: RulesViewTui,
   theme: RulesViewTheme,
   keybindings: RulesViewKeybindings,
   done: (choice: RulesViewChoice | undefined) => void,
@@ -303,16 +323,7 @@ function showRulesView(
 ): Promise<RulesViewChoice | undefined> {
   return ctx.ui.custom(
     (tui, theme, keybindings, done) =>
-      new RulesViewComponent(
-        rows,
-        query,
-        keybindings,
-        theme,
-        () => {
-          tui.requestRender();
-        },
-        done,
-      ),
+      new RulesViewComponent(rows, query, keybindings, theme, tui, done),
     {
       overlay: true,
       overlayOptions: {
