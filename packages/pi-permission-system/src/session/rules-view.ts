@@ -1,4 +1,4 @@
-import { fuzzyFilter } from "@earendil-works/pi-tui";
+import { fuzzyMatch } from "@earendil-works/pi-tui";
 import type { RuleOrigin } from "#src/policy/rule";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 
@@ -22,14 +22,19 @@ export function originLabel(origin: RuleOrigin): string {
 
 /**
  * One row of the rules view: position, action, surface, pattern, origin, and
- * any markers. It is both what the row renders and what the search matches.
+ * any markers, the fields the search matches one at a time.
  */
-export function ruleRowText({
-  position,
-  rule,
-  shadowingDenies,
-}: RuleInEffect): string {
-  const fields = [
+export function ruleRowText(row: RuleInEffect): string {
+  const { columns, markers } = ruleFields(row);
+  return [...columns, ...markers.map((marker) => `· ${marker}`)].join("  ");
+}
+
+/** A row's fields: its columns, then its markers. */
+function ruleFields({ position, rule, shadowingDenies }: RuleInEffect): {
+  columns: string[];
+  markers: string[];
+} {
+  const columns = [
     String(position),
     rule.action,
     rule.surface,
@@ -44,7 +49,7 @@ export function ruleRowText({
     const denies = shadowingDenies.map((pattern) => `"${pattern}"`).join(", ");
     markers.push(`shadowed by deny ${denies}`);
   }
-  return [...fields, ...markers.map((marker) => `· ${marker}`)].join("  ");
+  return { columns, markers };
 }
 
 /**
@@ -101,15 +106,21 @@ function originDetail(origin: RuleOrigin): string {
 }
 
 /**
- * The rows every token of `query` fuzzy-matches (pi-tui's `fuzzyFilter`, the
- * token rules Pi's `/resume` search uses), kept in evaluation order rather
- * than by match score; an empty query keeps every row.
+ * The rows every whitespace-separated token of `query` matches, in evaluation
+ * order; an empty query keeps every row. A token matches a row when it
+ * fuzzy-matches one of the row's fields (pi-tui's `fuzzyMatch`), never a span
+ * across fields, as Pi's `/resume` search matches a session's fields.
  */
 export function filterRulesInEffect(
   rows: readonly RuleInEffect[],
   query: string,
 ): RuleInEffect[] {
-  return fuzzyFilter([...rows], query, ruleRowText).toSorted(
-    (a, b) => a.position - b.position,
-  );
+  const tokens = query.split(/\s+/).filter((token) => token !== "");
+  return rows.filter((row) => {
+    const { columns, markers } = ruleFields(row);
+    const fields = [...columns, ...markers];
+    return tokens.every((token) =>
+      fields.some((field) => fuzzyMatch(token, field).matches),
+    );
+  });
 }

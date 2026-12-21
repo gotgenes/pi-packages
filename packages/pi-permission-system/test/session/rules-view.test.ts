@@ -275,6 +275,33 @@ describe("filterRulesInEffect", () => {
     ).toEqual([2, 5]);
   });
 
+  it("matches a token within one field, never across fields", () => {
+    const straddling: RuleInEffect = {
+      position: 1,
+      rule: {
+        surface: "external_directory_read",
+        pattern: "~/development/pi/pi",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+    const tmp: RuleInEffect = {
+      position: 2,
+      rule: {
+        surface: "external_directory_read",
+        pattern: "/tmp",
+        action: "allow",
+        origin: GLOBAL,
+      },
+      shadowingDenies: [],
+    };
+
+    // t, m, and p appear in order across the straddling row's surface, pattern, and origin.
+    expect(fuzzyFilter([straddling], "tmp", ruleRowText)).toEqual([straddling]);
+    expect(filterRulesInEffect([straddling, tmp], "tmp")).toEqual([tmp]);
+  });
+
   it("keeps evaluation order where the fuzzy score would reorder", () => {
     const scattered: RuleInEffect = {
       position: 1,
