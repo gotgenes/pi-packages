@@ -106,21 +106,62 @@ function originDetail(origin: RuleOrigin): string {
 }
 
 /**
- * The rows every whitespace-separated token of `query` matches, in evaluation
- * order; an empty query keeps every row. A token matches a row when it
- * fuzzy-matches one of the row's fields (pi-tui's `fuzzyMatch`), never a span
- * across fields, as Pi's `/resume` search matches a session's fields.
+ * How the rules view orders its matches: by position, the order the rules
+ * are evaluated in, or by how well each row matches the query.
+ */
+export type RulesOrder = "evaluation" | "best-match";
+
+/**
+ * A substring hit outranks any scattered subsequence, whatever their scores,
+ * as in Pi's `/resume` search.
+ */
+const SCATTERED_TIER = 1_000_000;
+
+/**
+ * The rows every whitespace-separated token of `query` matches, in `order`;
+ * an empty query keeps every row. A token matches a row when it fuzzy-matches
+ * one of the row's fields (pi-tui's `fuzzyMatch`), never a span across
+ * fields, as Pi's `/resume` search matches a session's fields. Best-match
+ * order ranks a row by its tokens' summed scores, each token scored by its
+ * best field, and keeps evaluation order between equal scores.
  */
 export function filterRulesInEffect(
   rows: readonly RuleInEffect[],
   query: string,
+  order: RulesOrder = "evaluation",
 ): RuleInEffect[] {
   const tokens = query.split(/\s+/).filter((token) => token !== "");
-  return rows.filter((row) => {
-    const { columns, markers } = ruleFields(row);
-    const fields = [...columns, ...markers];
-    return tokens.every((token) =>
-      fields.some((field) => fuzzyMatch(token, field).matches),
-    );
+  const scored = rows.flatMap((row) => {
+    const score = rowScore(row, tokens);
+    return score === undefined ? [] : [{ row, score }];
   });
+  const ranked =
+    order === "best-match"
+      ? scored.toSorted((a, b) => a.score - b.score)
+      : scored;
+  return ranked.map(({ row }) => row);
+}
+
+/** The row's summed token scores, lower better; `undefined` when a token misses. */
+function rowScore(
+  row: RuleInEffect,
+  tokens: readonly string[],
+): number | undefined {
+  const { columns, markers } = ruleFields(row);
+  const fields = [...columns, ...markers];
+  let total = 0;
+  for (const token of tokens) {
+    const scores = fields.flatMap((field) => fieldScore(token, field) ?? []);
+    if (scores.length === 0) return undefined;
+    total += Math.min(...scores);
+  }
+  return total;
+}
+
+/** How well `token` matches one field, lower better; `undefined` when it does not. */
+function fieldScore(token: string, field: string): number | undefined {
+  const match = fuzzyMatch(token, field);
+  if (!match.matches) return undefined;
+  const literal = field.toLowerCase().includes(token.toLowerCase());
+  return literal ? match.score : SCATTERED_TIER + match.score;
 }

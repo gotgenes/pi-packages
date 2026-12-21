@@ -1,4 +1,4 @@
-import { fuzzyFilter } from "@earendil-works/pi-tui";
+import { fuzzyFilter, fuzzyMatch } from "@earendil-works/pi-tui";
 import { describe, expect, it } from "vitest";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import {
@@ -324,13 +324,53 @@ describe("filterRulesInEffect", () => {
       shadowingDenies: [],
     };
 
-    expect(fuzzyFilter([scattered, exact], "git", ruleRowText)).toEqual([
-      exact,
-      scattered,
-    ]);
+    expect(
+      filterRulesInEffect([scattered, exact], "git", "best-match"),
+    ).toEqual([exact, scattered]);
     expect(filterRulesInEffect([scattered, exact], "git")).toEqual([
       scattered,
       exact,
     ]);
+  });
+
+  describe("in best-match order", () => {
+    it("puts a substring hit before a scattered match, whatever the raw scores", () => {
+      const scattered: RuleInEffect = {
+        position: 1,
+        rule: {
+          surface: "bash",
+          pattern: "tar -m -p *",
+          action: "allow",
+          origin: GLOBAL,
+        },
+        shadowingDenies: [],
+      };
+      const literal: RuleInEffect = {
+        position: 2,
+        rule: {
+          surface: "read",
+          pattern: "/private/var/folders/xtmp/*",
+          action: "allow",
+          origin: GLOBAL,
+        },
+        shadowingDenies: [],
+      };
+
+      // fuzzyMatch alone scores the scattered match better: three word starts.
+      expect(fuzzyMatch("tmp", scattered.rule.pattern).score).toBeLessThan(
+        fuzzyMatch("tmp", literal.rule.pattern).score,
+      );
+      expect(
+        filterRulesInEffect([scattered, literal], "tmp", "best-match"),
+      ).toEqual([literal, scattered]);
+    });
+
+    it("keeps evaluation order between equal matches", () => {
+      expect(
+        filterRulesInEffect(rows, "deny", "best-match").map(
+          ({ position }) => position,
+        ),
+      ).toEqual([2, 3, 5]);
+    });
   });
 });
