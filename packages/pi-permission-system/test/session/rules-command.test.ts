@@ -777,9 +777,9 @@ describe("handleRulesCommand", () => {
 
       await handleRulesCommand("npm", ctx, makeController());
 
-      expect(
-        renders[1][0].startsWith("── Rules in effect · 1 of 4 · best match ─"),
-      ).toBe(true);
+      expect(renders[1][0]).toMatch(
+        /^── Rules in effect · 1 of 4 · best match ─/,
+      );
     });
 
     it("reopens the view with the same query after an edit", async () => {

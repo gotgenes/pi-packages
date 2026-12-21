@@ -264,6 +264,16 @@ describe("filterRulesInEffect", () => {
     },
   ];
 
+  it("keeps the rows in the order they are given, the caller's evaluation order", () => {
+    const [first, second, third] = rows;
+
+    expect(
+      filterRulesInEffect([third, first, second], "").map(
+        ({ position }) => position,
+      ),
+    ).toEqual([3, 1, 2]);
+  });
+
   it("returns every row for an empty query", () => {
     expect(filterRulesInEffect(rows, "")).toEqual(rows);
     expect(filterRulesInEffect(rows, "   ")).toEqual(rows);
