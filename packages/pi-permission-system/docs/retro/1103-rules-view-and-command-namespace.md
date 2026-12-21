@@ -36,3 +36,35 @@ Filed #1201 (deny suspension) and #1202 (issued-grants list) as new Phase 16 ste
 #### Deferred tidyings
 
 - `src/authority/unrestricted-command.ts`: the third copy of the single-word `getArgumentCompletions`; tracked by #1203, which reopens a shared completion helper.
+
+## Stage: Implementation — TDD (2026-12-21T00:54:49Z)
+
+### Session summary
+
+All 11 TDD steps landed as 11 commits: the auto-approve convention from PR #1192, the shared `isSessionGrant` predicate, the bash path gate fix, keyed `SessionRules` with `remove`/`setAction`, `listRulesInEffect`, the pure rules view, `/permission-system:rules` with session-rule editing, the breaking `/permission-system:settings` rename, and docs.
+The pi-permission-system suite went from 7516 to 7605 passing tests (+89).
+Every planned killing mutation was run with `mutate` and killed its predicted tests.
+
+### Observations
+
+- Deviation: `PermissionResolver.rulesInEffect` moved from step 6 to step 8, because `fallow dead-code` flags a resolver member with no production caller.
+  `PermissionManager.rulesInEffect` was not flagged because it sits on the `ScopedPermissionManager` interface; the step-6 commit body records the move.
+- Deviation: `rule.ts`'s `ConfigRule` type was deleted with `isConfigRule` in step 10.
+  The plan said `rule-saver.ts` uses it, but that file uses `config-file-writer.ts`'s own `ConfigRule`, so nothing read it.
+- Deviation: the Phase 16 metric row "Namespaced command registrations in `config-modal.ts`" (`grep 'registerCommand("permission-system:'`) was redefined as "Bare `/permission-system` registrations", 1 → 0.
+  The settings command registers through a constant and the rules command lives in `session/rules-command.ts`, so the old grep could never reach its target.
+- Deviation: the README's "major after 46.x" note (the `grantedBy` list the plan cited at line 223) was left as is, since it is a historical upgrade note; the new "major after 55.x" entry names `grantedBy: "command"`.
+- `ctx.ui.custom<T>` is generic, so a typed test double cannot satisfy it.
+  `RulesCommandContext` narrows it to a non-generic `custom(factory, options)` for the one view, which the SDK's generic method is assignable to; no cast was needed.
+- pi-tui's `Input.setValue` leaves the cursor at 0, so a prefilled search query would take typed characters at its start.
+  The view delivers the initial query as a bracketed paste, as the prompt component does.
+  The first version of the "prefills the search line" test was a broken probe that matched the query in the rows; it was caught by mutation and tightened to the search line.
+- `fallow dead-code` flagged `RulesViewComponent.invalidate`, a pi-tui `Component` member that fallow cannot trace through an external interface; it is suppressed as a verified false positive.
+- Fuzzy matching is looser than it looks: the query `rm` matched `npm … (prompt)`, so the narrowing test uses `deny`.
+- The composition-root test's `runCommand` helper was hoisted to the top level and now takes the command name; the auto-approve, unrestricted, and rules sections share it.
+- Pre-completion reviewer: PASS, then PASS on a delta review.
+  Two non-blocking notes were fixed and autosquashed into earlier commits: the detail text no longer says a baseline or scopeless default rule is "edited in its file", and the architecture `session-rules.ts` entry names `command`.
+- Reviewer warning, open for the operator: a later, broader session grant silently overrides an earlier session `deny`, since the latest session decision wins.
+  The prompt's deny-aware suggestion and the view's `shadowed by deny` marker read only config denies, so neither warns.
+- Live check: not run.
+  The rules view mounts as an overlay; the plan's risk table asks for one try in a real session before shipping, to confirm it does not leave chrome in the scrollback.
