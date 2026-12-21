@@ -263,6 +263,22 @@ The template is `packages/pi-subagents/src/ui/session-navigator.ts`:
 The search line, the fuzzy filter, evaluation order, and the edit flow are unchanged.
 The steps are `refactor:`: no released version had the floating view, so nothing a user can observe changes against the last release, and the step-8 `feat:` line already names the command.
 
+### Search and details (operator feedback on the docked view)
+
+Trying the docked view, the operator found two defects.
+
+- **The search was too fuzzy.**
+  `fuzzyFilter` matched each token against the whole row, so a query's letters could straddle columns: `tmp` matched `external_directory_read  ~/development/pi/pi  global` (t, m, p from three fields) and `git commit*-F -*  project`.
+  Pi's `/resume` fixed the same defect by matching each field on its own, with a case-insensitive substring hit ranked above a scattered subsequence (`session-selector-search.ts`, in every Pi release since v1.5.0).
+  Measured over the rows the operator showed, with pi-tui 1.6.1's `fuzzyMatch`: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which substring matching drops.
+  Operator decision: per-field fuzzy matching, plus a key that switches the order between evaluation order and best match.
+  The key is Pi's own `app.session.toggleSort` (`Ctrl+S` by default), the binding `/resume` toggles its sort with; the order survives an edit's reopen, as the query does.
+- **Enter on a config row only flashed.**
+  `notify` writes a dim status line into the chat above the docked view, and the handler reopened the view at once.
+  Operator decision: a config row's detail opens in `ctx.ui.select` with one `Back` option, the dialog a session row's detail already titles, so it waits to be dismissed.
+
+These steps are `refactor:` too, for the same reason.
+
 ### Edge cases stated as behavior
 
 | Edge case                                                           | Test (step)                    |
@@ -466,6 +482,23 @@ Predicted unchanged, each a falsifiable claim:
     - `.pi/skills/package-pi-permission-system/SKILL.md`: an upstream-assumptions row for overlay compositing into scrollback in regular mode and `tui.mode`.
     - Live check before `/ship`: open `/permission-system:rules` in a real session in regular mode and in fullscreen mode.
     - Commit: `docs(pi-permission-system): document the docked rules view (#1103)`.
+18. **refactor: a search token matches one field of a rule, never a span across fields.**
+    - Surface: `test/session/rules-view.test.ts`: `tmp` does not match a row whose t, m, and p fall in three fields; it matches a row whose pattern holds `tmp`; `bsh dny` still matches by abbreviation within the surface and action fields.
+    - `ruleFields(row)` lists a row's fields (position, action, surface, pattern, origin label, markers); `ruleRowText` joins them; `filterRulesInEffect` keeps a row when every whitespace-separated token matches some field, by substring or by `fuzzyMatch`.
+    - Killing mutation: match the token against the joined row text (the straddling case goes red).
+19. **refactor: the rules view can order its matches by best match.**
+    - Surface: `test/session/rules-view.test.ts`: in `best-match` order, a row with a substring hit comes before a row with only a scattered subsequence, though the scattered row's position is earlier; equal scores keep position order; evaluation order stays the default.
+    - Killing mutation: drop the substring tier (the literal-first case goes red).
+20. **refactor: a key switches the rules view between evaluation order and best match.**
+    - Surface: `test/session/rules-command.test.ts`: the toggle key reorders the rendered rows and the title names the order; the hints name the bound key, and a narrow rule drops the sort hint with the paging hint; the order survives an edit's reopen.
+    - Killing mutation: ignore the toggle key (the reorder case goes red); reopen in evaluation order (the survives-reopen case goes red).
+21. **refactor: a config rule's detail waits in a dialog until it is dismissed.**
+    - Surface: `test/session/rules-command.test.ts`: confirming a config row calls `select(detail, ["Back"])` and notifies nothing, then reopens the view with the same query.
+    - Killing mutation: notify instead of selecting (the dialog case goes red).
+22. **docs: per-field search, the order toggle, and the detail dialog.**
+    - `docs/architecture/architecture.md`: the `rules-view.ts` and `rules-command.ts` module-tree entries and the #1103 `Landed:` note.
+    - `.pi/skills/package-pi-permission-system/SKILL.md`: the rules-view upstream row names `fuzzyMatch` per field and `app.session.toggleSort`.
+    - `docs/session-approvals.md` § Managing session rules, where it describes the search or a config row's detail.
 
 Re-read each new or moved module against the `code-design` skill before its commit; steps 6 through 9 create four modules, and step 12 a fifth.
 
