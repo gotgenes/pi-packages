@@ -73,3 +73,8 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
 - An autosquash fixup targeted at a commit that later commits rewrote conflicts on replay; a fixup for `ruleDetailText` was first aimed at step 7, which predates the function, and was redirected to step 8.
 - Live check: partial.
   The operator ran the view in a real session and the screenshot drove the frame fix; the framed version has not been tried live, so `/ship` should open it once.
+- After the frame fix the operator compared the view with `/subagents:sessions` and adopted that pattern: docked in place of the editor in regular mode, a bottom overlay in fullscreen, labeled rules instead of a box, a content-sized height, and key hints from the operator's bindings.
+  The overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007, which the plan's risk table had accepted; pi-tui 1.6.1 and Pi's `main` still composite overlays before storing the frame.
+  Filed as #1205, a new Phase 16 step after #1103; #1103 is held unshipped so the two release together in the "rules-view" batch (operator decisions).
+  Next: `/plan-issue 1205` in a new session, then `/ship` for both once #1205 lands.
+- `scripts/roadmap-check.mjs` caught a wrong published Priority on #1204 (written here) and #1202 (written at planning); run it before committing any roadmap edit, which this session did not do for #1204's first disposition commit.
