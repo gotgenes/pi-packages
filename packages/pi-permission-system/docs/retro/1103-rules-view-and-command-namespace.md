@@ -105,9 +105,12 @@ Every planned killing mutation was run with `mutate` and killed its predicted te
 - `fallow dead-code` did not flag `labeled-rule.ts` in the step-12 commit, before its production consumer existed.
 - Pre-completion reviewer: WARN, no blocking findings.
   It traced Pi 1.6.1's `showExtensionCustom` and confirmed the probe mounts nothing and restores the editor text.
-- Reviewer warnings, open for the operator:
-  - a terminal shrink while the view is open can leave the highlighted row below the shown slice, since `firstShown` is re-fitted only on a key or a query edit;
-  - the `String.fromCharCode(27)` regex sidesteps the lint rule; `node:util`'s `stripVTControlCharacters` needs no regex.
+- Reviewer warnings, both settled by the operator as fixes:
+  - a terminal shrink while the view is open could leave the highlighted row below the shown slice, since `firstShown` was re-fitted only on a key or a query edit; `render` now re-fits it through `keepHighlightShown` ("the rules view keeps its highlighted row in view when the terminal shrinks");
+  - the `String.fromCharCode(27)` regex sidestepped the lint rule; the test now uses `node:util`'s `stripVTControlCharacters`, after the operator weighed the Node coupling (the package's `src/` already imports `node:util` four times and its `engines` field requires Node 22).
+    pi-tui's own `stripTerminalSequences` was the alternative not taken.
+- Round 6 found that the shrink fix left a short list under-filled when the terminal grew back; `keepHighlightShown` now also caps `firstShown` at the last full page, folded into the same commit by an autosquash fixup.
+  Round 7, a delta review of the final state, returned PASS.
 - The reviewer noted that #874 (the settings modal's scrollback issue) is still open, and that the mode probe now exists in this package for reuse there.
 - Live check: not run.
   `/ship` should open `/permission-system:rules` in a real session in regular mode and in fullscreen mode (plan step 17).
