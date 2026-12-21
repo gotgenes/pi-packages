@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { assert, describe, expect, it, vi } from "vitest";
 import { AutoApproval } from "#src/authority/auto-approval";
 import {
   AUTO_APPROVE_COMMAND,
@@ -9,7 +10,8 @@ import {
 
 describe("parseAutoApproveArgs", () => {
   it.each([
-    ["", { kind: "status" }],
+    ["", { kind: "summary" }],
+    ["   ", { kind: "summary" }],
     ["status", { kind: "status" }],
     ["help", { kind: "help" }],
     ["on", { kind: "on", scopes: [{ kind: "own" }, { kind: "forwarded" }] }],
@@ -100,6 +102,21 @@ describe("handleAutoApproveCommand", () => {
     );
   });
 
+  it("shows the state and the usage when run without arguments, and changes nothing", () => {
+    const { approval, ctx, controller } = setup();
+
+    handleAutoApproveCommand("", ctx, controller);
+    approval.enable({ kind: "own" }, "flag");
+    handleAutoApproveCommand("  ", ctx, controller);
+
+    const usage = "Usage: on|off [own|forwarded|agent <name>] | status | help";
+    expect(ctx.ui.notify.mock.calls).toEqual([
+      [`auto-approve: off\n${usage}`, "info"],
+      [`auto-approve: own (flag)\n${usage}`, "info"],
+    ]);
+    expect(ctx.ui.setStatus).not.toHaveBeenCalled();
+  });
+
   it("reports the state without changing it", () => {
     const { approval, ctx, controller } = setup();
     approval.enable({ kind: "own" }, "flag");
@@ -150,20 +167,93 @@ describe("handleAutoApproveCommand", () => {
 });
 
 describe("registerAutoApproveCommand", () => {
-  it("registers the command in the package's namespace", () => {
-    const registerCommand = vi.fn();
-
+  function setup() {
+    const registerCommand = vi.fn<ExtensionAPI["registerCommand"]>();
+    const approval = new AutoApproval();
     registerAutoApproveCommand(
       { registerCommand },
-      {
-        approval: new AutoApproval(),
-        role: { adjudicatesLocally: () => true },
-      },
+      { approval, role: { adjudicatesLocally: () => true } },
     );
+    const options = registerCommand.mock.calls[0][1];
+    const complete = options.getArgumentCompletions;
+    assert.isDefined(complete);
+    return { registerCommand, approval, options, complete };
+  }
+
+  function asCompletions(values: readonly string[]) {
+    return values.map((value) => ({ value, label: value }));
+  }
+
+  it("registers the command in the package's namespace", () => {
+    const { registerCommand } = setup();
 
     expect(registerCommand).toHaveBeenCalledWith(
       "permission-system:auto-approve",
       expect.objectContaining({ handler: expect.any(Function) }),
+    );
+  });
+
+  it("leads its description with the argument syntax", () => {
+    const { options } = setup();
+
+    expect(options.description).toBe(
+      "on|off [own|forwarded|agent <name>] | status | help — auto-approve asks every authorizer link defers, for this session only",
+    );
+  });
+
+  describe("argument completions", () => {
+    it("offers every whole argument for an empty prefix", async () => {
+      const { complete } = setup();
+
+      expect(await complete("")).toEqual(
+        asCompletions([
+          "on",
+          "off",
+          "on own",
+          "on forwarded",
+          "off own",
+          "off forwarded",
+          "status",
+          "help",
+        ]),
+      );
+    });
+
+    it("completes a scope after a verb", async () => {
+      const { complete } = setup();
+
+      expect(await complete("on ")).toEqual(
+        asCompletions(["on own", "on forwarded"]),
+      );
+    });
+
+    it("collapses runs of whitespace and ignores case", async () => {
+      const { complete } = setup();
+
+      expect(await complete("  on  o")).toEqual(asCompletions(["on own"]));
+      expect(await complete("OFF f")).toEqual(asCompletions(["off forwarded"]));
+    });
+
+    it("offers off agent for each agent with a scope on", async () => {
+      const { complete, approval } = setup();
+      approval.enable({ kind: "agent", agentName: "Reviewer" }, "command");
+      approval.enable({ kind: "agent", agentName: "worker" }, "command");
+
+      expect(await complete("off agent ")).toEqual(
+        asCompletions(["off agent Reviewer", "off agent worker"]),
+      );
+      expect(await complete("off  agent  r")).toEqual(
+        asCompletions(["off agent Reviewer"]),
+      );
+    });
+
+    it.each(["bogus", "on agent ", "status now"])(
+      "offers nothing for %j",
+      async (prefix) => {
+        const { complete } = setup();
+
+        expect(await complete(prefix)).toBeNull();
+      },
     );
   });
 });

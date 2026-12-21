@@ -162,6 +162,13 @@ export class AutoApproval
     return false;
   }
 
+  /** The agents with a scope on, in the order they were turned on. */
+  activeAgentNames(): string[] {
+    return [...this.scopes.values()].flatMap(({ scope }) =>
+      scope.kind === "agent" ? [scope.agentName] : [],
+    );
+  }
+
   /** Whether any scope is on. */
   isActive(): boolean {
     return this.scopes.size > 0;

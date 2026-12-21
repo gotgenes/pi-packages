@@ -164,6 +164,25 @@ describe("AutoApproval", () => {
       expect(approval.describe()).toBe("own (flag), agent reviewer (command)");
     });
   });
+
+  describe("activeAgentNames", () => {
+    it("is empty when no agent scope is on", () => {
+      const approval = new AutoApproval();
+      approval.enable({ kind: "own" }, "flag");
+      approval.enable({ kind: "forwarded" }, "flag");
+
+      expect(approval.activeAgentNames()).toEqual([]);
+    });
+
+    it("names each agent with a scope on, in the order they were turned on", () => {
+      const approval = new AutoApproval();
+      approval.enable({ kind: "agent", agentName: "Reviewer" }, "command");
+      approval.enable({ kind: "own" }, "flag");
+      approval.enable({ kind: "agent", agentName: "worker" }, "command");
+
+      expect(approval.activeAgentNames()).toEqual(["Reviewer", "worker"]);
+    });
+  });
 });
 
 describe("AutoApproval launch flag and status", () => {

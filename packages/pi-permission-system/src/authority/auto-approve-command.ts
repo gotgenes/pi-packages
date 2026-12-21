@@ -12,38 +12,30 @@ export const AUTO_APPROVE_COMMAND = "permission-system:auto-approve";
 export type AutoApproveRequest =
   | { kind: "on"; scopes: AutoApproveScope[] }
   | { kind: "off"; scope?: AutoApproveScope }
+  | { kind: "summary" }
   | { kind: "status" }
   | { kind: "help" }
   | { kind: "usage" };
 
+const SYNTAX = "on|off [own|forwarded|agent <name>] | status | help";
+
 const USAGE_TEXT =
-  `Usage: /${AUTO_APPROVE_COMMAND} [on|off] [own|forwarded|agent <name>] | status | help\n` +
+  `Usage: /${AUTO_APPROVE_COMMAND} ${SYNTAX}\n` +
   "  on       auto-approve this session's own asks and every forwarded ask\n" +
   "  on own | on forwarded | on agent <name>   turn on one scope\n" +
   "  off      turn every scope off; off <scope> turns one off\n" +
   "Asks every authorizer link defers are allowed instead of prompted; a deny still denies. Nothing is written to a file.";
 
-const COMMAND_ARGUMENTS = [
-  {
-    value: "on",
-    label: "Turn auto-approve on",
-    description: "Auto-approve this session's own and forwarded asks",
-  },
-  {
-    value: "off",
-    label: "Turn auto-approve off",
-    description: "Prompt again for every ask",
-  },
-  {
-    value: "status",
-    label: "Show auto-approve",
-    description: "Report which scopes are on and what set each",
-  },
-  {
-    value: "help",
-    label: "Show help",
-    description: "Display command usage",
-  },
+/** Every whole argument the completer offers, before the per-agent ones. */
+const WHOLE_ARGUMENTS = [
+  "on",
+  "off",
+  "on own",
+  "on forwarded",
+  "off own",
+  "off forwarded",
+  "status",
+  "help",
 ] as const;
 
 /** Parse the command's arguments into a request. */
@@ -51,6 +43,7 @@ export function parseAutoApproveArgs(args: string): AutoApproveRequest {
   const [verb = "", ...rest] = args.trim().split(/\s+/).filter(Boolean);
   switch (verb.toLowerCase()) {
     case "":
+      return { kind: "summary" };
     case "status":
       return rest.length === 0 ? { kind: "status" } : { kind: "usage" };
     case "help":
@@ -90,24 +83,34 @@ function parseScope(words: readonly string[]): AutoApproveScope | undefined {
   }
 }
 
-function getArgumentCompletions(
+/**
+ * The whole arguments that start with `argumentPrefix`, matched
+ * case-insensitively with runs of whitespace collapsed, or `null` for none.
+ */
+function completeArguments(
   argumentPrefix: string,
-): Array<{ value: string; label: string; description: string }> | null {
-  const normalized = argumentPrefix.trim().toLowerCase();
-  if (normalized.includes(" ")) {
-    return null;
-  }
-  const filtered = COMMAND_ARGUMENTS.filter((item) =>
-    item.value.startsWith(normalized),
-  );
-  return filtered.length > 0 ? [...filtered] : null;
+  agentNames: readonly string[],
+): Array<{ value: string; label: string }> | null {
+  const typed = argumentPrefix.trimStart().replace(/\s+/g, " ").toLowerCase();
+  const matches = [
+    ...WHOLE_ARGUMENTS,
+    ...agentNames.map((name) => `off agent ${name}`),
+  ].filter((value) => value.toLowerCase().startsWith(typed));
+  return matches.length > 0
+    ? matches.map((value) => ({ value, label: value }))
+    : null;
 }
 
 /** What the command drives: the session's state, and this node's chain role. */
 export interface AutoApproveCommandController {
   approval: Pick<
     AutoApproval,
-    "enable" | "disable" | "describe" | "syncStatus" | "isActive"
+    | "enable"
+    | "disable"
+    | "describe"
+    | "syncStatus"
+    | "isActive"
+    | "activeAgentNames"
   >;
   /** Whether this node decides its own asks or relays them (ADR 0007 §7). */
   role: AdjudicationRole;
@@ -132,6 +135,12 @@ export function handleAutoApproveCommand(
       return;
     case "help":
       ctx.ui.notify(USAGE_TEXT, "info");
+      return;
+    case "summary":
+      ctx.ui.notify(
+        `auto-approve: ${approval.describe()}\nUsage: ${SYNTAX}`,
+        "info",
+      );
       return;
     case "status":
       ctx.ui.notify(`auto-approve: ${approval.describe()}`, "info");
@@ -161,9 +170,9 @@ export function registerAutoApproveCommand(
   controller: AutoApproveCommandController,
 ): void {
   pi.registerCommand(AUTO_APPROVE_COMMAND, {
-    description:
-      "Auto-approve asks every authorizer link defers, for this session only",
-    getArgumentCompletions,
+    description: `${SYNTAX} — auto-approve asks every authorizer link defers, for this session only`,
+    getArgumentCompletions: (argumentPrefix) =>
+      completeArguments(argumentPrefix, controller.approval.activeAgentNames()),
     handler: (args, ctx) => {
       handleAutoApproveCommand(args, ctx, controller);
       return Promise.resolve();
