@@ -1347,6 +1347,215 @@ describe("BashProgram", () => {
       });
     });
 
+    describe("a cd to the home directory", () => {
+      beforeEach(() => {
+        vi.stubEnv("HOME", "/home/me");
+      });
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      /** Where `../n` is projected in `<prefix> && cat ../n`. */
+      async function parentFileAfter(
+        prefix: string,
+        at?: PathNormalizer,
+      ): Promise<string[]> {
+        const values = await externalValuesOf(`${prefix} && cat ../n`, at);
+        return values.filter((value) => /[\\/]n$/.test(value));
+      }
+
+      it.each([
+        "cd ~/work",
+        'cd ~/"work"',
+        "cd $HOME/work",
+        'cd "$HOME/work"',
+        'cd "${HOME}/work"',
+        'cd $HOME"/work"',
+        "cd -- ~/work",
+        "cd 2>/dev/null ~/work",
+      ])("resolves a traversal beneath home after `%s`", async (cd) => {
+        expect(await externalValuesOf(`${cd} && cat ../notes.txt`)).toEqual([
+          "/home/me/work",
+          "/home/me/notes.txt",
+        ]);
+      });
+
+      it.each([
+        "cd ~",
+        "cd $HOME",
+        'cd "$HOME"',
+        "cd ${HOME}",
+        "cd",
+        "cd --",
+        "cd 2>/dev/null",
+        "cd >/dev/null 2>&1",
+      ])("resolves a traversal out of home after `%s`", async (cd) => {
+        expect(await parentFileAfter(cd)).toEqual(["/home/n"]);
+      });
+
+      it("folds a directory named like the end of the options", async () => {
+        expect(await externalValuesOf("cd -- -- && cat ../n")).toEqual([]);
+      });
+
+      it("folds a target that is a plain number", async () => {
+        expect(await externalValuesOf("cd 2024 && cat ../n")).toEqual([]);
+      });
+
+      describe("a target the source does not settle keeps the directory unknown", () => {
+        // An unknown directory flags `../n` against the session cwd.
+        it.each([
+          ["another user's home", "~root/x"],
+          ["another user's home, quoted in part", '~root/"x"'],
+          ["the current directory's tilde", '~+/"x"'],
+          ["the previous directory's tilde", '~-/"x"'],
+          ["a brace after a tilde", "~{root,x}"],
+          ["a tilde running into a quoted name", '~"work"'],
+          ["a tilde before a quoted slash", '~"/work"'],
+          ["a tilde before an empty string", '~""'],
+          ["a tilde before a variable", "~$HOME"],
+          ["a tilde before an escaped slash", "~\\/work"],
+          ["an escape beneath home", "~/a\\ b"],
+          ["a glob beneath home", "~/a*"],
+          ["$PWD", "$PWD"],
+          ["$PWD inside a name", '"$PWD-old"'],
+          ["$PWD running into a name", "${PWD}x"],
+          ["$PWD after $HOME", "$HOME$PWD"],
+          ["an operator on $HOME", "${HOME:-/tmp}/x"],
+          ["the previous directory", "-"],
+          ["the previous directory ahead of a redirect", "- 2>/dev/null"],
+          ["the previous directory ahead of `2>&1`", "-- - 2>&1"],
+          ["the previous directory ahead of a home target", "- 2>/dev/null ~"],
+          ["an option quoted in part", '-"P"'],
+          ["a descriptor the grammar reads as a target", "0</dev/null /etc"],
+          ["a descriptor ahead of a home target", "0</dev/null ~root"],
+          ["an escaped space after a redirect", "2>/dev/null \\ "],
+          ["a word the grammar splits at an escape", '"$HOME/x"\\/..'],
+          ["a word the grammar splits at a line continuation", "~/x\\\n/.."],
+          ["a word that opens with an escaped space", "\\ ~"],
+          ["a tilde before a carriage return", "~\r"],
+          ["a carriage return alone", "\r"],
+          ["an escaped space alone", "\\ "],
+          ["an escaped space ahead of the end of the options", "\\ --"],
+          ["a brace range the grammar cannot parse", "{..}"],
+          ["a dollar sign running into a slash", "$/"],
+          ["a number running into a hash", "7#"],
+          ["a lone dollar sign", "$"],
+          ["a lone dollar sign before another word", "$ /etc"],
+        ])("%s (cd %s)", async (_label, target) => {
+          expect(await parentFileAfter(`cd ${target}`)).toEqual([
+            "/projects/n",
+          ]);
+        });
+
+        it.each([
+          "HOME=/tmp; cd ~/w",
+          "HOME=/tmp cd",
+          'HOME=/tmp; cd "$HOME/w"',
+          "HOME=/tmp; cd $HOME",
+        ])("a HOME the program rebinds (%s)", async (prefix) => {
+          expect(await parentFileAfter(prefix)).toEqual(["/projects/n"]);
+        });
+
+        it.each([
+          ["the previous directory ahead of it", "cd - <<E"],
+          ["the previous directory after it", "cd <<E - 2>&1 ~"],
+          ["only the previous directory after it", "cd <<E - 2>&1"],
+          ["an escaped space after it", "cd <<E \\ ~"],
+        ])("a heredoc with %s (%s)", async (_label, cd) => {
+          expect(await externalValuesOf(`${cd} && cat ../n\nx\nE`)).toEqual([
+            "/projects/n",
+          ]);
+        });
+
+        it.each([
+          "cd <> /dev/null /etc",
+          "cd <> /dev/null",
+          "true && cd <> /dev/null /etc",
+        ])("an operand a failed parse may have taken (%s)", async (prefix) => {
+          expect(await parentFileAfter(prefix)).toEqual(["/projects/n"]);
+        });
+
+        // The shell leaves the directory the text names, so folding the text
+        // would place `../secret` inside the cwd.
+        it.each([
+          "~/dev/proj/{../../..,x}",
+          "~/dev/proj/\\.\\./\\.\\.",
+          "~/dev/proj/.?/.?",
+        ])("a rewritten target that names the cwd (cd %s)", async (target) => {
+          const beneathHome = new PathNormalizer(
+            pathFlavorForPlatform(process.platform),
+            "/home/me/dev/proj",
+          );
+          // Subset matcher: the cd target may itself be projected.
+          expect(
+            await externalValuesOf(
+              `cd ${target} && cat ../secret`,
+              beneathHome,
+            ),
+          ).toContain("/home/me/dev/secret");
+        });
+      });
+
+      describe("a file named relative to home", () => {
+        const tmp = createTmpFixture();
+        let home: string;
+
+        beforeEach(() => {
+          home = tmp.dir("pi-perm-home-");
+          tmp.file(home, "id_rsa", "key");
+          vi.stubEnv("HOME", home);
+        });
+        afterEach(() => {
+          tmp.cleanup();
+        });
+
+        it("is projected with the home directory after `cd ~`", async () => {
+          expect(await externalValuesOf("cd ~ && cat ./id_rsa")).toEqual([
+            home,
+            join(home, "id_rsa"),
+          ]);
+        });
+
+        it.each(["cd && cat id_rsa", "cd $HOME && cat id_rsa"])(
+          "is projected by `%s`",
+          async (command) => {
+            expect(await externalValuesOf(command)).toEqual([
+              join(home, "id_rsa"),
+            ]);
+          },
+        );
+      });
+
+      describe("on a win32 host", () => {
+        beforeEach(() => {
+          vi.stubEnv("HOME", "C:\\Users\\me");
+        });
+
+        it.each(["cd ~/work", 'cd "$HOME/work"'])(
+          "resolves a traversal beneath home after `%s`",
+          async (cd) => {
+            const win32 = new PathNormalizer(
+              win32PathFlavor,
+              "C:\\Projects\\App",
+            );
+            expect(await parentFileAfter(cd, win32)).toEqual([
+              "c:\\users\\me\\n",
+            ]);
+          },
+        );
+      });
+    });
+
+    describe("a cd to a locale-translated string", () => {
+      it.each(['cd $"/etc"', 'cd $"/etc"/'])(
+        "folds the literal string it holds (%s)",
+        async (cd) => {
+          // Subset matcher: how the target itself is spelled is not the claim.
+          expect(await externalValuesOf(`${cd} && cat ../n`)).toContain("/n");
+        },
+      );
+    });
+
     describe("a leading cd", () => {
       it("leaves a traversal back into cwd from a cd'd subdirectory alone", async () => {
         // A real command that prompted as a false positive: the traversal

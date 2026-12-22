@@ -274,6 +274,35 @@ describe("ShellVariables.scan", () => {
   });
 });
 
+describe("ShellVariables.withPwdUnresolved", () => {
+  it("still resolves $HOME, but not $PWD", () => {
+    const variables = ShellVariables.UNREBOUND.withPwdUnresolved();
+    expect(variables.resolveReference(simpleExpansion("HOME"))).toBe(homedir());
+    expect(variables.resolveReference(simpleExpansion("PWD"))).toBeNull();
+  });
+
+  it("keeps a HOME the program rebinds unresolved", async () => {
+    const parser = await getParser();
+    const tree = parser.parse("HOME=/etc");
+    if (!tree) throw new Error("parser.parse returned null");
+    try {
+      const variables = ShellVariables.scan([
+        tree.rootNode,
+      ]).withPwdUnresolved();
+      expect(variables.resolveReference(simpleExpansion("HOME"))).toBeNull();
+    } finally {
+      tree.delete();
+    }
+  });
+
+  it("leaves the variables it was asked of as they were", () => {
+    ShellVariables.UNREBOUND.withPwdUnresolved();
+    expect(
+      ShellVariables.UNREBOUND.resolveReference(simpleExpansion("PWD")),
+    ).toBe(".");
+  });
+});
+
 describe("ShellVariables.spellHomeAtStart", () => {
   /** The spelling `text` gets inside the program `command`. */
   async function spellingIn(

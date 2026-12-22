@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BashProgram } from "#src/access-intent/bash/program";
 import {
   type ProtectedRoot,
@@ -242,6 +242,30 @@ describe("describeSelfProtectionGate", () => {
       );
 
       expect(gate.preCheck?.state).toBe("ask");
+    });
+
+    describe("after a cd beneath the home directory", () => {
+      beforeEach(() => {
+        vi.stubEnv("HOME", root);
+      });
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it.each([
+        "cd ~/agent/agents && echo x > a.md",
+        'cd "$HOME/agent" && echo x > agents/a.md',
+      ])(
+        "asks on a relative write into the agents directory (%s)",
+        async (command) => {
+          const gate = descriptorOf(await bashGate(command));
+
+          expect(gate.preCheck?.state).toBe("ask");
+          expect(gate.promptDetails.accessIntent?.selfProtection).toBe(
+            "policy-file",
+          );
+        },
+      );
     });
 
     it("asks on a launch of pi with a relaxing flag", async () => {

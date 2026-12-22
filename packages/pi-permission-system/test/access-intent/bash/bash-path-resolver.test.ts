@@ -67,6 +67,13 @@ describe("BashPathResolver argument spellings", () => {
       ]);
     });
 
+    it("against the home directory a cd moved to", async () => {
+      expect(await spellingsOf("cd ~/x && rm a/b")).toEqual([
+        ["~/x", join(homedir(), "x")],
+        ["a/b", join(homedir(), "x/a/b")],
+      ]);
+    });
+
     it("against the working directory with no cd", async () => {
       expect(await spellingsOf("rm a/x")).toEqual([
         ["a/x", "/projects/my-app/a/x"],

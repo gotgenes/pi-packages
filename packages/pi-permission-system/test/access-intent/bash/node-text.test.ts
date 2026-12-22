@@ -227,6 +227,47 @@ describe("WordReader.isComputed", () => {
   });
 });
 
+describe("WordReader.exactValue", () => {
+  beforeEach(() => {
+    vi.stubEnv("HOME", "/home/me");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function exactValueIn(program: string): Promise<string | undefined> {
+    return readArgument(program, (reader, node) => reader.exactValue(node));
+  }
+
+  it.each([
+    ["a plain word", "work", "work"],
+    ["a quoted tilde, which bash leaves alone", '"~/x"', "~/x"],
+    ["a tilde after an empty string", '""~/x', "~/x"],
+    ["a lone tilde", "~", "/home/me"],
+    ["a tilde path", "~/a/../b", "/home/me/a/../b"],
+    ["a tilde path quoted in part", '~/"my dir"', "/home/me/my dir"],
+    ["a home variable", "$HOME", "/home/me"],
+    ["a home variable inside quotes", '"${HOME}/x"', "/home/me/x"],
+  ])(
+    "answers %s as the program receives it (%s)",
+    async (_label, argument, value) => {
+      expect(await exactValueIn(`echo ${argument}`)).toBe(value);
+    },
+  );
+
+  it.each([
+    ["a word the shell rewrites", "echo ~/a*"],
+    ["a variable the source does not settle", "echo $DIR/x"],
+    ["$PWD, whose resolved form is a marker", 'echo "$PWD-old"'],
+    ["another user's home", "echo ~root/x"],
+    ["a tilde running into a quoted part", 'echo ~"/x"'],
+    ["a tilde once HOME is rebound", "HOME=/tmp; echo ~/x"],
+    ["a home variable once HOME is rebound", 'HOME=/tmp; echo "$HOME/x"'],
+  ])("answers nothing for %s (%s)", async (_label, program) => {
+    expect(await exactValueIn(program)).toBeUndefined();
+  });
+});
+
 describe("WordReader.argWord", () => {
   /** Parse `echo <argument>` and read the command's first argument. */
   function argWordOf(argument: string) {

@@ -345,6 +345,20 @@ describe("BashProgram", () => {
       expect(fileCandidate?.path.value()).toBe("src/foo.ts");
     });
 
+    it("resolves a relative token beneath home after a cd there", async () => {
+      const program = await BashProgram.parse(
+        "cd ~/x && cat src/a.ts",
+        normalizer,
+      );
+      const fileCandidate = program
+        .pathRuleCandidates()
+        .find((candidate) => candidate.token === "src/a.ts");
+      expect(fileCandidate?.path.matchValues()).toEqual([
+        `${homedir()}/x/src/a.ts`,
+        "src/a.ts",
+      ]);
+    });
+
     it("keeps an unknown-cd token literal-only even when it would resolve a symlink (#393)", async () => {
       // A canonical alias here would resolve against the wrong (unknown) base.
       realpathSync.mockImplementation(() => "/somewhere/else");

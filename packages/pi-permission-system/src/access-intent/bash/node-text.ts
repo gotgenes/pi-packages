@@ -88,6 +88,26 @@ export class WordReader {
     };
   }
 
+  /**
+   * The string the program receives for an argument, or `undefined` unless the
+   * source and the startup home settle it.
+   *
+   * {@link ArgWord.value} is not that string even when `computed` is false: it
+   * keeps a leading `~` as written and reads `$PWD` as a marker. Here a leading
+   * `~` is spelled as the home directory, and a `~` that reads anything else
+   * (`~user`) or that bash leaves alone (`~"/x"`) gets no value, as `$PWD` does.
+   */
+  exactValue(node: TSNode): string | undefined {
+    const reader = new WordReader(this.variables.withPwdUnresolved());
+    const { value, computed } = reader.argWord(node);
+    if (computed) return undefined;
+    const lead = leadingUnquotedText(node);
+    if (!lead.startsWith("~")) return value;
+    // A lone `~` part is a tilde prefix only when it is the whole word.
+    if (node.text !== "~" && !lead.startsWith("~/")) return undefined;
+    return this.variables.spellHomeAtStart(value);
+  }
+
   /** The string the shell passes after quote removal ({@link resolveText}). */
   text(node: TSNode): string {
     return resolveText(node, this.variables);

@@ -189,9 +189,10 @@ export class BashProgram {
    * Resolved eagerly at parse time through the `PathNormalizer` supplied to
    * `parse()` (platform + cwd baked in).
    * Each token is resolved against the effective working directory in force at
-   * the token's position (folding literal current-shell `cd` commands), while
+   * the token's position (folding the current-shell `cd` commands whose target
+   * the source and the startup home settle), while
    * raw and project-relative aliases are retained for backward-compatible
-   * relative rules. A token after a non-literal `cd` keeps only its literal
+   * relative rules. A token after any other `cd` keeps only its literal
    * value so no spurious absolute rule can match (#393).
    */
   pathRuleCandidates(): BashPathRuleCandidate[] {

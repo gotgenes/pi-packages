@@ -59,6 +59,17 @@ export class ShellVariables {
   private constructor(private readonly rebound: ReadonlySet<string>) {}
 
   /**
+   * These variables with `PWD` left unresolved, for a caller that needs the
+   * string a reference expands to: `PWD` resolves to a marker, not its value.
+   *
+   * The result's rebound names then hold `PWD` whether or not the program
+   * rebinds it.
+   */
+  withPwdUnresolved(): ShellVariables {
+    return new ShellVariables(new Set([...this.rebound, "PWD"]));
+  }
+
+  /**
    * The value of a plain `$NAME` / `${NAME}` reference, or `null` when the
    * node is not a plain reference or names a variable outside the resolvable
    * set.

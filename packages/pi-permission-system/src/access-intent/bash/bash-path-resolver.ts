@@ -38,11 +38,12 @@ import {
  * The working directory in force where a path candidate appears.
  *
  * A `known` base carries an `offset` to be joined with `cwd` at resolution
- * time: a relative-or-absolute path string built by folding the literal targets
- * of current-shell `cd` commands (`""` = `cwd`); an absolute offset (from
- * `cd /abs`) ignores `cwd` at resolution time.
- * An `unknown` base marks a non-literal `cd` target (`cd "$DIR"`, `cd $(…)`,
- * `cd -`, bare `cd`, `cd ~…`) that made the effective directory unresolvable.
+ * time: a relative-or-absolute path string built by folding the targets of
+ * current-shell `cd` commands (`""` = `cwd`); an absolute offset (from
+ * `cd /abs`, `cd ~/x`, or a bare `cd`) ignores `cwd` at resolution time.
+ * An `unknown` base marks a `cd` target the source does not settle
+ * (`cd "$DIR"`, `cd $(…)`, `cd -`, `cd ~user`, `cd ~/a*`) that made the
+ * effective directory unresolvable.
  */
 type EffectiveBase =
   | { readonly kind: "known"; readonly offset: string }
@@ -56,6 +57,16 @@ type EffectiveBase =
  */
 interface PathCandidate extends PathToken {
   readonly base: EffectiveBase;
+}
+
+/** The walk of one parsed tree: what it collects, and what it may read. */
+interface PathWalk {
+  readonly candidates: PathCandidate[];
+  /**
+   * The text the tree's spans index into, or `undefined` for a salvaged
+   * region, whose spans index its own re-parse.
+   */
+  readonly source: SourceText | undefined;
 }
 
 /** A promoted bare token and its resolved path, before an effect is attached. */
@@ -114,7 +125,7 @@ export interface ResolvedBashPaths {
 /** The working directory in force at the start of a program (`cwd`). */
 const CWD_BASE: EffectiveBase = { kind: "known", offset: "" };
 
-/** The effective directory after a non-literal or unresolvable `cd`. */
+/** The effective directory after a `cd` whose target the source does not settle. */
 const UNKNOWN_BASE: EffectiveBase = { kind: "unknown" };
 
 /**
@@ -193,10 +204,14 @@ export class BashPathResolver {
       this.workdir === undefined
         ? CWD_BASE
         : this.deriveBaseFromCdTarget(CWD_BASE, this.workdir);
-    const collected = this.collectPathCandidates(rootNode, initialBase);
+    const text = new SourceText(source);
+    const collected = this.collectPathCandidates(rootNode, initialBase, text);
     for (const salvaged of salvagedRoots) {
-      const fragment: PathCandidate[] = [];
-      this.walkForCandidates(salvaged, UNKNOWN_BASE, fragment);
+      const fragment = this.collectPathCandidates(
+        salvaged,
+        UNKNOWN_BASE,
+        undefined,
+      );
       collected.push(...fragment.map(withoutSpan));
     }
     const candidates = collected.filter(
@@ -206,7 +221,7 @@ export class BashPathResolver {
       this.projectRuleCandidates(candidates);
     return {
       externalAccesses: this.withWorkdirExternal(
-        this.projectExternalPaths(candidates, new SourceText(source)),
+        this.projectExternalPaths(candidates, text),
       ),
       ruleCandidates,
       argumentSpellings,
@@ -250,8 +265,8 @@ export class BashPathResolver {
    * effective working directory projected onto its position.
    *
    * The effective directory is stateful: it starts at `cwd` and each
-   * current-shell `cd <literal>` (joined by `&&`, `||`, `;`, or a newline)
-   * folds into it for subsequent commands.
+   * current-shell `cd` (joined by `&&`, `||`, `;`, or a newline) folds into it
+   * for subsequent commands, as {@link foldCd} describes.
    * A `cd` inside a pipeline or a backgrounded command runs in a subshell and
    * does not update the running directory; subshell and brace-group interiors
    * inherit the enclosing base without folding their own `cd`s (a conservative
@@ -262,38 +277,40 @@ export class BashPathResolver {
   private collectPathCandidates(
     rootNode: TSNode,
     initialBase: EffectiveBase,
+    source: SourceText | undefined,
   ): PathCandidate[] {
-    const out: PathCandidate[] = [];
-    this.walkForCandidates(rootNode, initialBase, out);
-    return out;
+    const walk: PathWalk = { candidates: [], source };
+    this.walkForCandidates(rootNode, initialBase, walk);
+    return walk.candidates;
   }
 
   /**
    * Collect a single node's candidates tagged with `base`, returning the
    * effective base in force *after* the node (the input base unless the node is
-   * a current-shell `cd <literal>` that folds the running directory).
+   * a current-shell `cd` that moves the running directory).
    */
   private walkForCandidates(
     node: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
     switch (node.type) {
       case "program":
       case "list":
+        return this.walkCurrentShellSequence(node, base, walk);
       case "redirected_statement":
-        return this.walkCurrentShellSequence(node, base, out);
+        return this.walkCurrentShellSequence(node, base, walk);
       case "command": {
         const timed = timedSubshellOf(node);
         if (timed !== null) {
-          return this.walkTimedSubshell(node, timed, base, out);
+          return this.walkTimedSubshell(node, timed, base, walk);
         }
         tagTokens(
           collectCommandTokens(node, this.words, this.declared),
           base,
-          out,
+          walk,
         );
-        return this.foldCd(node, base);
+        return this.foldCd(node, base, walk);
       }
       case "pipeline":
         // tree-sitter-bash mis-groups a redirect-bearing `&&`/`;` list as the
@@ -303,25 +320,25 @@ export class BashPathResolver {
         // precedence (`|` binds tighter than `&&`/`||`/`;`): fold the first
         // stage's leading current-shell commands while keeping its terminal
         // command and every downstream stage as non-folding subshells (#454).
-        return this.walkPipeline(node, base, out);
+        return this.walkPipeline(node, base, walk);
       case "subshell":
         // A subshell runs in a child shell: its interior `cd`s fold within the
         // subshell but reset on exit, so the folded base is discarded.
-        this.walkCurrentShellSequence(node, base, out);
+        this.walkCurrentShellSequence(node, base, walk);
         return base;
       case "compound_statement":
         // A `{ … }` brace group runs in the current shell, so its `cd`s persist
         // to following commands — thread and return the folded base.
-        return this.walkCurrentShellSequence(node, base, out);
+        return this.walkCurrentShellSequence(node, base, walk);
       default:
         // Pipelines, control-flow bodies, redirect targets, and command/process
         // substitution interiors: collect every candidate in the subtree tagged
-        // with the enclosing base and do not fold their internal `cd`s. (Folding
-        // inside substitutions is deferred — conservative, never under-flags.)
+        // with the enclosing base and do not fold their internal `cd`s, so a
+        // path after one is resolved against the wrong directory (#1181).
         tagTokens(
           collectPathCandidateTokens(node, this.words, this.declared),
           base,
-          out,
+          walk,
         );
         return base;
     }
@@ -339,7 +356,7 @@ export class BashPathResolver {
     command: TSNode,
     subshell: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
     for (let i = 0; i < command.childCount; i++) {
       const child = command.child(i);
@@ -348,10 +365,10 @@ export class BashPathResolver {
       tagTokens(
         collectPathCandidateTokens(child, this.words, this.declared),
         base,
-        out,
+        walk,
       );
     }
-    this.walkForCandidates(subshell, base, out);
+    this.walkForCandidates(subshell, base, walk);
     return base;
   }
 
@@ -365,14 +382,14 @@ export class BashPathResolver {
   private walkCurrentShellSequence(
     seqNode: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
     let current = base;
     for (let i = 0; i < seqNode.childCount; i++) {
       const child = seqNode.child(i);
       if (!child?.isNamed) continue;
       if (SKIP_SUBTREE_TYPES.has(child.type)) continue;
-      const after = this.walkForCandidates(child, current, out);
+      const after = this.walkForCandidates(child, current, walk);
       current = isBackgrounded(seqNode, i) ? current : after;
     }
     return current;
@@ -395,7 +412,7 @@ export class BashPathResolver {
   private walkPipeline(
     node: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
     let current = base;
     let first = true;
@@ -404,7 +421,7 @@ export class BashPathResolver {
       if (!child?.isNamed) continue;
       if (SKIP_SUBTREE_TYPES.has(child.type)) continue;
       if (first) {
-        current = this.foldPipelineFirstStage(child, current, out);
+        current = this.foldPipelineFirstStage(child, current, walk);
         first = false;
         continue;
       }
@@ -413,7 +430,7 @@ export class BashPathResolver {
       tagTokens(
         collectPathCandidateTokens(child, this.words, this.declared),
         current,
-        out,
+        walk,
       );
     }
     return current;
@@ -432,10 +449,10 @@ export class BashPathResolver {
   private foldPipelineFirstStage(
     node: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
     if (node.type === "list")
-      return this.foldListExceptTerminal(node, base, out);
+      return this.foldListExceptTerminal(node, base, walk);
     if (node.type === "redirected_statement") {
       let current = base;
       for (let i = 0; i < node.childCount; i++) {
@@ -447,13 +464,13 @@ export class BashPathResolver {
           tagTokens(
             collectRedirectTokens(child, this.words, this.declared),
             current,
-            out,
+            walk,
           );
           continue;
         }
         // The inner statement is the `list`/`command` being redirected; fold its
         // leading current-shell commands via the terminal-excluding walk.
-        current = this.foldPipelineFirstStage(child, current, out);
+        current = this.foldPipelineFirstStage(child, current, walk);
       }
       return current;
     }
@@ -461,21 +478,41 @@ export class BashPathResolver {
     tagTokens(
       collectPathCandidateTokens(node, this.words, this.declared),
       base,
-      out,
+      walk,
     );
     return base;
   }
 
   /**
-   * Fold every named, non-skip child of a `list` except the last, threading the
-   * effective base left-to-right through the leading current-shell commands; the
-   * terminal child is the real pipe stage and is collected without folding.
+   * Fold a `list`'s leading current-shell commands; the terminal child is the
+   * real pipe stage and is collected without folding.
    */
   private foldListExceptTerminal(
     node: TSNode,
     base: EffectiveBase,
-    out: PathCandidate[],
+    walk: PathWalk,
   ): EffectiveBase {
+    const leading = this.foldLeadingCommands(node, base, walk);
+    if (leading.terminal) {
+      tagTokens(
+        collectPathCandidateTokens(leading.terminal, this.words, this.declared),
+        leading.base,
+        walk,
+      );
+    }
+    return leading.base;
+  }
+
+  /**
+   * Fold every named, non-skip child of a `list` except the last, threading the
+   * effective base left-to-right through them. Returns the last child, left
+   * for the caller to walk, and the base in force where it starts.
+   */
+  private foldLeadingCommands(
+    node: TSNode,
+    base: EffectiveBase,
+    walk: PathWalk,
+  ): { base: EffectiveBase; terminal: TSNode | undefined } {
     const namedChildren: TSNode[] = [];
     for (let i = 0; i < node.childCount; i++) {
       const child = node.child(i);
@@ -484,24 +521,14 @@ export class BashPathResolver {
       }
     }
     let current = base;
-    for (let i = 0; i < namedChildren.length; i++) {
-      const child = namedChildren[i];
-      if (i < namedChildren.length - 1) {
-        current = this.walkForCandidates(child, current, out);
-      } else {
-        // Terminal child = the real pipe stage; collect without folding.
-        tagTokens(
-          collectPathCandidateTokens(child, this.words, this.declared),
-          current,
-          out,
-        );
-      }
+    for (const child of namedChildren.slice(0, -1)) {
+      current = this.walkForCandidates(child, current, walk);
     }
-    return current;
+    return { base: current, terminal: namedChildren.at(-1) };
   }
 
   /**
-   * Compute the effective base after a command runs.
+   * Compute the effective base after a command runs, taking a `cd` to succeed.
    * Returns `base` unchanged unless the command is `cd`:
    *
    * - `cd /abs` (absolute literal) → a fresh known base, recovering from an
@@ -510,18 +537,50 @@ export class BashPathResolver {
    *   (`cd /tmp`) is not deterministically resolvable and yields unknown (#533).
    * - `cd rel` (relative literal) → fold into a known base, or stay unknown if
    *   the base was already unknown.
-   * - `cd "$DIR"` / `cd $(…)` / `cd -` / bare `cd` / `cd ~…` (non-literal) →
-   *   unknown.
+   * - `cd ~` / `cd ~/x` / `cd "$HOME/x"` / bare `cd` → beneath the startup
+   *   home, while the program leaves `HOME` alone and the source shows no more
+   *   of the target than the tree does ({@link settledTarget}).
+   * - `cd "$DIR"` / `cd $(…)` / `cd "$PWD"` / `cd -` / `cd ~user` / `cd ~/a*`,
+   *   a target the source does not settle → unknown.
    *
    * The target's platform/MSYS interpretation is delegated to the
    * {@link PathNormalizer}; this method owns only the base-folding state.
    */
-  private foldCd(commandNode: TSNode, base: EffectiveBase): EffectiveBase {
+  private foldCd(
+    commandNode: TSNode,
+    base: EffectiveBase,
+    walk: PathWalk,
+  ): EffectiveBase {
     if (extractCommandName(commandNode, this.words) !== "cd") return base;
     const operand = cdOperand(commandNode);
-    const target = operand && literalTextOf(operand);
-    if (target === null) return UNKNOWN_BASE;
+    const target =
+      (operand && literalTextOf(operand)) ??
+      this.settledTarget(commandNode, operand, walk);
+    if (target === undefined) return UNKNOWN_BASE;
     return this.deriveBaseFromCdTarget(base, target);
+  }
+
+  /**
+   * Where a `cd` goes when its operand is not literal: the operand's exact
+   * value, or the home directory when it has none. `undefined` unless the
+   * source and the startup home settle it.
+   *
+   * The tree alone is not evidence of what `cd` receives: the grammar can split
+   * a word, or drop an argument with or without an error. So the source must
+   * account for everything around the arguments the tree shows.
+   */
+  private settledTarget(
+    commandNode: TSNode,
+    operand: TSNode | null,
+    { source }: PathWalk,
+  ): string | undefined {
+    if (!source?.showsEveryArgument(commandNode, operand)) return undefined;
+    if (operand === null) return this.words.spellHomeAtStart("~");
+    const span = { start: operand.startIndex, end: operand.endIndex };
+    if (!source.standsAlone(span)) return undefined;
+    const value = this.words.exactValue(operand);
+    // An option, or the previous directory.
+    return value?.startsWith("-") ? undefined : value;
   }
 
   /**
@@ -904,6 +963,38 @@ class SourceText {
   }
 
   /**
+   * Whether the tree shows every argument of `command` up to `operand`, or all
+   * of them when that is `null`: nothing but blanks and plain redirects lies
+   * between the ones it shows, nor after the last of them.
+   *
+   * It says what may be there rather than what may not, because the grammar
+   * drops text it cannot place (an escaped blank, the `-` of `cd - 2>f`)
+   * without an error. A heredoc's node runs past the words after it on its
+   * line, so what lies between them cannot be read, and is not vouched for.
+   */
+  showsEveryArgument(command: TSNode, operand: TSNode | null): boolean {
+    let end = command.startIndex;
+    for (let i = 0; i < command.childCount; i++) {
+      const child = command.child(i);
+      if (!child) continue;
+      if (child.startIndex < end) return false;
+      const gap = this.text.slice(end, child.startIndex);
+      if (!BETWEEN_ARGUMENTS.test(gap)) return false;
+      if (child.startIndex === operand?.startIndex) {
+        return !this.isDescriptor(child);
+      }
+      end = child.endIndex;
+    }
+    return AFTER_ARGUMENTS.test(this.text.slice(end));
+  }
+
+  /** Whether bash reads `node` as the descriptor of the redirect it abuts. */
+  private isDescriptor(node: TSNode): boolean {
+    const next = this.text.charAt(node.endIndex);
+    return /^\d+$/.test(node.text) && (next === "<" || next === ">");
+  }
+
+  /**
    * Whether the character at `index` ends a word, or the index is past the
    * source edge. A `<` or `>` that opens a process substitution (`<(`, `>(`)
    * continues the word, and so does a parenthesis, which ends one only around
@@ -932,6 +1023,19 @@ class SourceText {
  * splits on a carriage return, form feed, or vertical tab, where bash does not.
  */
 const WORD_BOUNDARY = /[ \t\n;&|<>]/;
+
+/**
+ * Redirects to a plain word (`2>/dev/null`, `>&2`), which hold no argument.
+ * The lookahead holds a word whole: digits it could give up would match as the
+ * next redirect's descriptor, and trying each split is exponential.
+ */
+const PLAIN_REDIRECTS = String.raw`(?:[ \t]*\d*(?:>>|>\||[<>]&?)[ \t]*[\w./-]+(?![\w./-]))*[ \t]*`;
+
+/** All that may lie between two arguments the tree shows side by side. */
+const BETWEEN_ARGUMENTS = new RegExp(`^${PLAIN_REDIRECTS}$`);
+
+/** All that may follow a command's last argument, up to where the command ends. */
+const AFTER_ARGUMENTS = new RegExp(`^${PLAIN_REDIRECTS}(?:$|[\\n;|)]|&(?!>))`);
 
 /** The key an argument spelling is filed under: its node's source span. */
 function spanKey({ start, end }: SourceSpan): string {
@@ -962,10 +1066,10 @@ function isBackgrounded(seqNode: TSNode, index: number): boolean {
 function tagTokens(
   tokens: readonly PathToken[],
   base: EffectiveBase,
-  out: PathCandidate[],
+  walk: PathWalk,
 ): void {
   for (const token of tokens) {
-    out.push({ ...token, base });
+    walk.candidates.push({ ...token, base });
   }
 }
 
@@ -1021,26 +1125,44 @@ function recordExternal(
   };
 }
 
-/** The argument a `cd` command moves to, or `null` when it is given none. */
+/**
+ * The argument a `cd` command moves to, or `null` when it is given none.
+ *
+ * An unnamed node counts as an argument: the grammar reads a lone `$` as one,
+ * and `cd $` is not a bare `cd`.
+ */
 function cdOperand(commandNode: TSNode): TSNode | null {
+  let optionsEnded = false;
   for (let i = 0; i < commandNode.childCount; i++) {
     const child = commandNode.child(i);
     if (!child) continue;
     if (COMMAND_PREFIX_TYPES.has(child.type)) continue;
     // A redirect is not cd's operand, wherever it sits (`2>/dev/null cd a`).
     if (REDIRECT_NODE_TYPES.has(child.type)) continue;
-    if (!child.isNamed) continue;
     // Skip the `--` end-of-flags marker; the next argument is the target.
-    if (child.type === "word" && child.text === "--") continue;
+    if (!optionsEnded && child.type === "word" && child.text === "--") {
+      optionsEnded = true;
+      continue;
+    }
+    // `$"…"` is a string bash may translate; the grammar splits its `$` off.
+    if (child.type === "$" && opensStringAt(commandNode.child(i + 1), child)) {
+      continue;
+    }
     return child;
   }
   return null;
 }
 
+/** Whether `next` is a word that opens with a `"` right where `node` ends. */
+function opensStringAt(next: TSNode | null, node: TSNode): boolean {
+  if (next?.startIndex !== node.endIndex) return false;
+  return next.text.startsWith('"');
+}
+
 /**
- * The literal string value of an argument node, or `null` when it contains a
- * variable expansion / command substitution or is a non-resolvable `cd`
- * destination (`-`, `~…`).
+ * An argument node's text as written, without its quotes, or `null` when it
+ * holds an expansion, a `~` leading a part, or a lone `-`. An escape, glob, or
+ * brace the shell would rewrite passes through as text.
  */
 function literalTextOf(node: TSNode): string | null {
   switch (node.type) {
