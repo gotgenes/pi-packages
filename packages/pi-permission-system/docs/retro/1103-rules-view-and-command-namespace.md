@@ -140,5 +140,6 @@ The pi-permission-system suite now passes 7643 tests (plus 2 expected-fail).
   - a `read` of `/etc/hosts` asked, and "for this session" granted `/etc/*` on `external_directory_read`;
   - changing it to `deny` in the view logged `session_rule.changed` (`allow`/`prompt` to `deny`/`command`), and a `read` of `/etc/shells` was then blocked without a prompt, decided by that session rule;
   - removing it logged `session_rule.removed` with its `before`, and the same `read` asked again under the global `*` rule.
-- Not confirmed: which screen mode the live check ran in, so `/ship` should ask whether both regular and fullscreen were tried.
+- Both screen modes were tried live: the session-rule cycle above ran in fullscreen mode (Pi's default), and the operator then tried the view in regular mode (`pi --tui-mode regular`), against a checklist covering the docked mount, paging, the detail dialog, and leftovers in scrollback, and reported that it "worked well".
+  Nothing is left for `/ship` to check live.
 - An edit changes a rule's origin label from `session (prompt)` to `session (command)`, so a view filtered by `prompt` reopens without the row just edited; noted to the operator, no change requested.
