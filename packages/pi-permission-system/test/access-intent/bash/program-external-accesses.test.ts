@@ -1393,6 +1393,21 @@ describe("BashProgram", () => {
         expect(await parentFileAfter(cd)).toEqual(["/home/n"]);
       });
 
+      it("resolves a redirect on the cd itself where the cd started", async () => {
+        expect(await externalValuesOf("cd ~/work > ../f")).toEqual([
+          "/home/me/work",
+          "/projects/f",
+        ]);
+      });
+
+      it("reads a long run of abutting redirects without backtracking", async () => {
+        // Each `11` could end one redirect's word or number the next; trying
+        // every split takes seconds here and doubles with each redirect.
+        const started = performance.now();
+        await externalValuesOf(`cd ${">11".repeat(26)} # home`);
+        expect(performance.now() - started).toBeLessThan(1000);
+      });
+
       it("folds a directory named like the end of the options", async () => {
         expect(await externalValuesOf("cd -- -- && cat ../n")).toEqual([]);
       });
@@ -1552,6 +1567,43 @@ describe("BashProgram", () => {
         async (cd) => {
           // Subset matcher: how the target itself is spelled is not the claim.
           expect(await externalValuesOf(`${cd} && cat ../n`)).toContain("/n");
+        },
+      );
+    });
+
+    describe("a redirect on a statement that changes directory", () => {
+      // bash opens a redirect before it runs the command the redirect is on.
+      it.each([
+        "cd sub > ../f",
+        "cd sub 2> ../f && ls",
+        "true && cd sub > ../f",
+        "{ cd sub; ls; } > ../f",
+        "cd sub < ../f > ../f",
+        "cd sub <<EOF\n$(cat ../f)\nEOF",
+      ])("is resolved where the command started (%s)", async (command) => {
+        expect(await externalValuesOf(command)).toEqual(["/projects/f"]);
+      });
+
+      it.each([
+        "cd sub && ls > ../f",
+        "cd a && cd b > ../f",
+        "cd sub && ls 2>/dev/null | cat > ../f",
+        "true && cd sub && ls 2>/dev/null | cat > ../f",
+      ])(
+        "is resolved after the commands ahead of the one it is on (%s)",
+        async (command) => {
+          expect(await externalValuesOf(command)).toEqual([]);
+        },
+      );
+
+      it.each([
+        "cd sub > f && cat ../x",
+        "cd a && cd b > f; cat ../../x",
+        "{ cd sub; } > f; cat ../x",
+      ])(
+        "leaves the directory change in force after it (%s)",
+        async (command) => {
+          expect(await externalValuesOf(command)).toEqual([]);
         },
       );
     });

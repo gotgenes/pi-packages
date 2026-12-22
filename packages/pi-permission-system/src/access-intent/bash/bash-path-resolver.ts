@@ -299,7 +299,7 @@ export class BashPathResolver {
       case "list":
         return this.walkCurrentShellSequence(node, base, walk);
       case "redirected_statement":
-        return this.walkCurrentShellSequence(node, base, walk);
+        return this.walkRedirectedStatement(node, base, walk);
       case "command": {
         const timed = timedSubshellOf(node);
         if (timed !== null) {
@@ -373,7 +373,7 @@ export class BashPathResolver {
   }
 
   /**
-   * Fold a current-shell sequence (`program` / `list` / `redirected_statement`):
+   * Fold a current-shell sequence (`program` / `list` / a `{ … }` group):
    * thread the effective base left-to-right through the children so a `cd`
    * updates the base for following siblings.
    * A statement immediately followed by the background operator (`&`) runs in a
@@ -393,6 +393,55 @@ export class BashPathResolver {
       current = isBackgrounded(seqNode, i) ? current : after;
     }
     return current;
+  }
+
+  /**
+   * Walk a statement and the redirects on it, returning the base in force after
+   * it.
+   *
+   * bash opens a redirect before it runs the command the redirect is on, so
+   * `cd sub > ../f` writes beside the directory it started in.
+   */
+  private walkRedirectedStatement(
+    node: TSNode,
+    base: EffectiveBase,
+    walk: PathWalk,
+  ): EffectiveBase {
+    let opened = base;
+    let after = base;
+    for (let i = 0; i < node.childCount; i++) {
+      const child = node.child(i);
+      if (!child?.isNamed || SKIP_SUBTREE_TYPES.has(child.type)) continue;
+      if (REDIRECT_NODE_TYPES.has(child.type)) {
+        this.walkForCandidates(child, opened, walk);
+      } else {
+        ({ opened, after } = this.walkRedirectedBody(child, after, walk));
+      }
+    }
+    return after;
+  }
+
+  /**
+   * Walk what a redirect is on, returning the base in force where the redirect
+   * is opened and the one in force after it.
+   *
+   * The grammar hangs the redirect of a list's or a pipeline's last command on
+   * the whole of it, so there it is opened after the commands ahead of that
+   * one. A pipeline's own base is already the one its last stage starts in.
+   */
+  private walkRedirectedBody(
+    node: TSNode,
+    base: EffectiveBase,
+    walk: PathWalk,
+  ): { opened: EffectiveBase; after: EffectiveBase } {
+    if (node.type === "list") {
+      const leading = this.foldLeadingCommands(node, base, walk);
+      return leading.terminal
+        ? this.walkRedirectedBody(leading.terminal, leading.base, walk)
+        : { opened: leading.base, after: leading.base };
+    }
+    const after = this.walkForCandidates(node, base, walk);
+    return { opened: node.type === "pipeline" ? after : base, after };
   }
 
   /**
