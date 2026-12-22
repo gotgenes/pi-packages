@@ -124,3 +124,44 @@ Issue #1181 was widened from a verdict tree to one recursive walk that also carr
 ## Stage: User Note (2026-12-22T06:26:29Z)
 
 When proposing a fresh session for `/tdd-plan` or `/build-plan`, always include the issue number, such as `/tdd-plan 1181` (or `/tdd-plan #1181`).
+
+## Stage: Implementation — TDD (2026-12-22T08:45:54Z)
+
+### Session summary
+
+All six plan steps are done, plus one unplanned fix the operator approved: a redirect on a `cd` now resolves where the shell opens it.
+The package suite went from 7643 to 7756 passing tests.
+The pre-completion review took four rounds: FAIL, FAIL, FAIL, then WARN.
+
+### Observations
+
+- **Measured effect matches the plan.**
+  Over 11,557 logged commands, 457 change external paths (453 gain, 7 lose), 633 change rule candidates, and 609 change spellings, on the final tree as on the first.
+- **Unplanned: a redirect on the `cd` itself.**
+  `cd ~/dev/proj/sub > ../f` was flagged on `main` only because the directory was unknown, so the home fold would have silenced it.
+  The first version of the fix misplaced the redirect of a pipeline's last stage; re-measuring the log caught that in three real commands.
+- **The plan's probe of 33 `cd` spellings was too small.**
+  It found three lost operands and refused two.
+  Review and later sweeps found many more, including the ordinary `cd - 2>/dev/null`, whose `-` the grammar drops without an error.
+- **What worked was stating what may surround the arguments, not what may not.**
+  The first fix listed the characters the grammar drops, and the next round found one it missed.
+  `SourceText.showsEveryArgument` replaced both that list and the plan's `redirected_statement` arm.
+- **My own sweep had produced `cd - 2>/dev/null` before the reviewer did.**
+  I had put operands starting with `-` in a bucket of commands bash rejects, and did not read it.
+  A sweep's set-aside classes need the same reading as its mismatches.
+- **The positive check then introduced a hang.**
+  Its first regex backtracked exponentially on abutting redirects (94 characters took 12.6 s).
+  A regex run over a command's source needs a timing test with the change that adds it.
+- **Deviations from the plan's text.**
+  `exactOperand` became the method `settledTarget`, and there is no `bareCdBase` field.
+  Besides `cd $ /etc`, an operand opening with `==` or `=~` also goes from folded to unknown, and `cd -- --` folds to a directory named `--`.
+- **Accepted by the operator and recorded in ADR 0009:** a `HOME` rebinding the scan does not see (`command export HOME=…`), and a `cd` that never runs (`true || cd ~/x`).
+- **For #1181, not yet in its issue text:** `true || cd x`, `cd ~ <<E 2>&1 | :`, `cd ~ {..} &`, `! cd a` and `time cd a`, a literal operand after a dropped word (`cd \ ""`), and a redirect-bearing pipeline nested in another pipeline's first stage.
+- **Forms refused although bash reads them plainly:** `cd # comment`, `cd &>/dev/null`, `cd 2>"/dev/null"`, and a home target after a heredoc.
+  They keep the earlier behavior.
+- **Live check: run twice** in an isolated `pi -p` session, the second time on the final code.
+  The issue's command ran under a `~/.config/*` allow; `cd && cat outside.txt`, `cd ~/.config/project/sub > ../../../leak.txt`, and `cd - 2>/dev/null; cat ../../outside.txt` were blocked, as was the absolute-path control.
+  The published 54.1.0 blocked the first and let the second read the file.
+- **Pre-completion reviewer: WARN.**
+- **Reviewer warnings (settled):** the redirect commit has no `Co-authored-by: Saúl Nogueras` trailer, though the plan asks for one on every commit from step 3 on.
+  It was left off because that fix is not from PR #1084, and the operator agreed to keep it that way.
