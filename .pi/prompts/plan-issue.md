@@ -335,5 +335,5 @@ Before stopping, persist planning observations for cross-session continuity:
 Wrap code identifiers, filenames, and text containing underscores in backticks in the retro file.
 When appending a new stage to an existing retro, anchor the `Edit` on the file's last line or use `Write` with the full content — the repeated `### Observations` / `### Session summary` headers make header-anchored edits ambiguous.
 
-Then print a 5-line summary of the plan's key decisions, end with the next command (`/tdd-plan` or `/build-plan`) on its own line, and stop.
+Then print a 5-line summary of the plan's key decisions, end with the next command and its issue number (`/tdd-plan <N>` or `/build-plan <N>`) on its own line, and stop.
 Recommend running it in a fresh session: the plan and this stage entry carry the handoff, and planning's reads would otherwise fill the implementation's context.
