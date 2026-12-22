@@ -15,7 +15,7 @@ This extension turns that repetitive hand-denial into an automatic, explained de
 
 The reviewer runs a short, cheap decision on each ask and defers at the first miss:
 
-1. The ask is on the `external_directory` surface (otherwise defer).
+1. The ask is on an `external_directory` surface: the bare name, `external_directory_read`, or `external_directory_write` (otherwise defer).
 2. A candidate path is present (otherwise defer).
 3. The path matches one of your `typoPatterns` (otherwise defer — no model call).
 4. The model confirms the typo and returns a teaching reason (`deny`), or is unsure (`defer`).
@@ -34,6 +34,7 @@ Once an ask matches a `typoPattern` — the case that _should_ reach the model �
 | Field            | Meaning                                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `requestId`      | Joins to the `permission_request.*` entries for the same ask.                                                                       |
+| `surface`        | The surface the ask was raised on: `external_directory`, `external_directory_read`, or `external_directory_write`.                  |
 | `path`           | The candidate path reviewed.                                                                                                        |
 | `matchedPattern` | The `typoPatterns` entry (as you wrote it) that matched.                                                                            |
 | `modelCalled`    | `false` when the model or its auth did not resolve.                                                                                 |
@@ -45,7 +46,7 @@ Once an ask matches a `typoPattern` — the case that _should_ reach the model �
 | `deferReason`    | `null` on a deny, else one of `model-unresolved` / `auth-failed` / `no-tool-call` / `non-deny-verdict` / `timeout` / `call-failed`. |
 
 Cheaper events go to pi-permission-system's **debug** log, and only when its `debugLog` toggle is on: `model_judge.short_circuit` (a `no-path` or `pattern-miss` defer) and `model_judge.model_reply` (the verdict tool-call arguments as JSON, or the model's text when it emitted no tool call).
-A non-`external_directory` ask is not logged — it is not this link's concern.
+An ask on any other surface is not logged — it is not this link's concern.
 
 Because every pattern-matched ask leaves a positive record, a misconfiguration that silently defers every path (an auth failure, an unresolved model) shows up as a run of `deferReason` entries rather than an empty log.
 

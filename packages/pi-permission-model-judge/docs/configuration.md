@@ -93,7 +93,7 @@ Keep it short — the reviewer sits in front of an interactive prompt.
 Every uncertain outcome defers, which sends the ask to the normal permission prompt:
 
 - no config, or an invalid config;
-- a surface other than `external_directory`;
+- a surface other than `external_directory`, `external_directory_read`, or `external_directory_write`;
 - a path matching no `typoPatterns`;
 - an unresolved model, a timeout, an unparseable reply, or an unsure verdict.
 
@@ -106,22 +106,22 @@ This closes the observability gap that let an auth failure defer every path unde
 
 The **review** log (`~/.pi/agent/extensions/pi-permission-system/logs/pi-permission-system-permission-review.jsonl`, on by default via pi-permission-system's `permissionReviewLog`) carries one `model_judge.decision` entry per **pattern-matched** ask — the case that should reach the model:
 
-| Field            | Meaning                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `requestId`      | The ask id, shared with the `permission_request.*` entries.                                                                  |
-| `surface`        | Always `external_directory` (the only reviewed surface).                                                                     |
-| `path`           | The candidate path reviewed.                                                                                                 |
-| `matchedPattern` | The `typoPatterns` entry, as written, that matched.                                                                          |
-| `modelCalled`    | `false` for a `model-unresolved` / `auth-failed` defer.                                                                      |
-| `modelId`        | `<provider>/<model>`.                                                                                                        |
-| `latencyMs`      | Model-call wall-clock in milliseconds, or `null` when no call was made.                                                      |
-| `api`            | The provider API the call was addressed to, or `null` when no call was made.                                                 |
-| `toolChoice`     | The forcing value sent (`any` or `required`, per API), or `null` when no call was made.                                      |
-| `verdict`        | `"deny"` or `"defer"`.                                                                                                       |
-| `deferReason`    | `null` on a deny, else `model-unresolved` / `auth-failed` / `no-tool-call` / `non-deny-verdict` / `timeout` / `call-failed`. |
+| Field            | Meaning                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestId`      | The ask id, shared with the `permission_request.*` entries.                                                                                                    |
+| `surface`        | The surface the ask was raised on: `external_directory_read` for a proven read, `external_directory_write` for a proven write, `external_directory` otherwise. |
+| `path`           | The candidate path reviewed.                                                                                                                                   |
+| `matchedPattern` | The `typoPatterns` entry, as written, that matched.                                                                                                            |
+| `modelCalled`    | `false` for a `model-unresolved` / `auth-failed` defer.                                                                                                        |
+| `modelId`        | `<provider>/<model>`.                                                                                                                                          |
+| `latencyMs`      | Model-call wall-clock in milliseconds, or `null` when no call was made.                                                                                        |
+| `api`            | The provider API the call was addressed to, or `null` when no call was made.                                                                                   |
+| `toolChoice`     | The forcing value sent (`any` or `required`, per API), or `null` when no call was made.                                                                        |
+| `verdict`        | `"deny"` or `"defer"`.                                                                                                                                         |
+| `deferReason`    | `null` on a deny, else `model-unresolved` / `auth-failed` / `no-tool-call` / `non-deny-verdict` / `timeout` / `call-failed`.                                   |
 
 The **debug** log (same directory, `pi-permission-system-debug.jsonl`, only when pi-permission-system's `debugLog` is on) carries the verbose and cheap-path detail: `model_judge.short_circuit` (a `no-path` or `pattern-miss` defer before the model stage), `model_judge.model_reply` (the verdict tool-call arguments as JSON, or the model's text when it emitted no tool call), and `model_judge.invalid_patterns` (skipped `typoPatterns`).
-A non-`external_directory` ask is not logged at all.
+An ask on any other surface is not logged at all.
 
 To diagnose "the judge defers everything," read the review log for `model_judge.decision` entries and inspect `deferReason`: an empty result means no ask ever matched a pattern, `auth-failed` / `model-unresolved` means it is misconfigured, `non-deny-verdict` means the model saw the path and chose not to deny, and `no-tool-call` means the model replied without calling the verdict tool.
 For a run of `no-tool-call` entries, check the same entry's `api` and `toolChoice`: the tool is forced per provider API, so a spelling that provider does not accept is discarded silently and the model answers in prose.
