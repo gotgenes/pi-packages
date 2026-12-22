@@ -39,7 +39,9 @@ The judge's suite went from 90 to 97 tests, and the root `check`, `lint`, `test`
   The second fix and the last docs commit are additions the operator approved after review.
 - Live check: run with `pi -p --approve` from the repo root.
   A `read` of `~/development/pi/pi-nocd/README.md` was denied with the corrected path, and the review log gained a `model_judge.decision` entry with `surface: "external_directory_read"`.
-  This ran before the second fix, which changes only what a forwarded ask is matched on and was not tried live.
+  The second fix was tried at ship time, through a subagent in an interactive session.
+  `ls ~/development/pi/pi-nocd/ -la` was denied, with the resolved path on the record.
+  `ls /opt/homebrew/etc # development/pi/pi-nocd/README.md` left no `model_judge.decision` entry and reached the prompt.
 - Pre-completion reviewer, round 1: WARN (fixed).
   `candidatePathsOf` tested a forwarded `bash` ask's `value`, the whole command, as if it were a path.
   Two of the 78 decisions in the operator's log hold a command in `path`; both deferred.
