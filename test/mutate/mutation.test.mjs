@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   classifyRun,
+  judgeRun,
   locateMutation,
   runMutation,
   toToolResult,
@@ -269,6 +270,154 @@ describe("classifyRun", () => {
         testsRun: 0,
         failedTests: [],
         detail: "unreadable Vitest report",
+      });
+    });
+  });
+});
+
+describe("judgeRun", () => {
+  /**
+   * A completed run of one passing file, for a test to change one part of.
+   *
+   * @param {Record<string, unknown>} changes
+   */
+  function completed(changes) {
+    return {
+      kind: "completed",
+      exitCode: 0,
+      unmatchedPaths: [],
+      files: ["test/a.test.ts"],
+      tests: { passed: 4, failed: 0, skipped: 0, unfinished: 0 },
+      failures: [],
+      unhandledErrors: [],
+      ...changes,
+    };
+  }
+
+  const FAILED_TEST = {
+    kind: "test",
+    file: "test/a.test.ts",
+    name: "a > is 1",
+    errors: [
+      {
+        name: "AssertionError",
+        message: "expected 2 to be 1 // Object.is equality\nmore",
+        diff: "- 1\n+ 2",
+        location: "test/a.test.ts:4",
+      },
+    ],
+  };
+  const FAILED_FILE = {
+    kind: "file",
+    file: "test/b.test.ts",
+    name: "test/b.test.ts",
+    errors: [{ name: "Error", message: "Transform failed with 1 error:\n\n[" }],
+  };
+  const FAILED_SUITE = {
+    kind: "suite",
+    file: "test/a.test.ts",
+    name: "a > hooked",
+    errors: [{ name: "Error", message: "hook boom" }],
+  };
+
+  describe("killed", () => {
+    const KILLED = {
+      verdict: "killed",
+      testsRun: 4,
+      failedTests: [
+        {
+          name: "a > is 1",
+          message: "AssertionError: expected 2 to be 1 // Object.is equality",
+        },
+      ],
+    };
+
+    it("names each failed test with the first line of its error", () => {
+      expect(
+        judgeRun(
+          completed({
+            exitCode: 1,
+            tests: { passed: 3, failed: 1, skipped: 2, unfinished: 0 },
+            failures: [FAILED_TEST],
+          }),
+        ),
+      ).toEqual(KILLED);
+    });
+
+    it("lists only the tests when a file and a suite failed too", () => {
+      expect(
+        judgeRun(
+          completed({
+            exitCode: 1,
+            tests: { passed: 3, failed: 1, skipped: 0, unfinished: 0 },
+            failures: [FAILED_FILE, FAILED_SUITE, FAILED_TEST],
+          }),
+        ),
+      ).toEqual(KILLED);
+    });
+  });
+
+  it("is survived when every test that ran passed", () => {
+    expect(
+      judgeRun(
+        completed({
+          tests: { passed: 4, failed: 0, skipped: 3, unfinished: 0 },
+        }),
+      ),
+    ).toEqual({ verdict: "survived", testsRun: 4, failedTests: [] });
+  });
+
+  it("is no-tests when the run passed with nothing executed", () => {
+    expect(
+      judgeRun(
+        completed({
+          tests: { passed: 0, failed: 0, skipped: 4, unfinished: 0 },
+        }),
+      ),
+    ).toEqual({ verdict: "no-tests", testsRun: 0, failedTests: [] });
+  });
+
+  describe("errored", () => {
+    it.each([
+      [
+        "a run that did not happen",
+        { kind: "not-run", reason: "terminated (timeout or abort)" },
+        "terminated (timeout or abort)",
+      ],
+      [
+        "a path that selects no test file, despite a zero exit",
+        completed({ unmatchedPaths: ["test/typo.test.ts"] }),
+        "no test file matches test/typo.test.ts",
+      ],
+      [
+        "a file that cannot load",
+        completed({ exitCode: 1, failures: [FAILED_FILE] }),
+        "test/b.test.ts: Error: Transform failed with 1 error:",
+      ],
+      [
+        "a suite whose hook threw",
+        completed({ exitCode: 1, failures: [FAILED_SUITE] }),
+        "a > hooked: Error: hook boom",
+      ],
+      [
+        "an error that escaped the passing tests",
+        completed({
+          exitCode: 1,
+          unhandledErrors: [{ name: "Error", message: "late boom\nmore" }],
+        }),
+        "unhandled error: Error: late boom",
+      ],
+      [
+        "a failing exit whose report names no failure",
+        completed({ exitCode: 1 }),
+        "exit code 1, but the report names no failure",
+      ],
+    ])("gives the cause of %s", (_label, run, detail) => {
+      expect(judgeRun(run)).toEqual({
+        verdict: "errored",
+        testsRun: 0,
+        failedTests: [],
+        detail,
       });
     });
   });

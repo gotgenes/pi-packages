@@ -105,6 +105,59 @@ export function classifyRun({ code, killed, stderr, reportText }) {
 }
 
 /**
+ * Judge a mutation from a run of the tests that should catch it.
+ *
+ * Only a failed test counts as a kill: a file that cannot load, a hook that
+ * throws, and an error outside any test say nothing about an assertion.
+ *
+ * @param {import("../vitest/test-run.mjs").TestRun} run
+ * @returns {Classification}
+ */
+export function judgeRun(run) {
+  if (run.kind === "not-run") return errored(run.reason);
+  const [unmatchedPath] = run.unmatchedPaths;
+  if (unmatchedPath !== undefined) {
+    return errored(`no test file matches ${unmatchedPath}`);
+  }
+  const { passed, failed } = run.tests;
+  const testsRun = passed + failed;
+  if (failed > 0) {
+    const failedTests = run.failures
+      .filter((failure) => failure.kind === "test")
+      .map(({ name, errors }) => ({ name, message: errorLine(errors[0]) }));
+    return { verdict: "killed", testsRun, failedTests };
+  }
+  if (run.exitCode !== 0) return errored(causeOutsideTests(run));
+  return {
+    verdict: passed === 0 ? "no-tests" : "survived",
+    testsRun,
+    failedTests: [],
+  };
+}
+
+/**
+ * Why a run in which no test failed still exited non-zero.
+ *
+ * @param {import("../vitest/test-run.mjs").TestRun & { kind: "completed" }} run
+ * @returns {string}
+ */
+function causeOutsideTests({ exitCode, failures, unhandledErrors }) {
+  const [failure] = failures;
+  if (failure) return `${failure.name}: ${errorLine(failure.errors[0])}`;
+  const [unhandled] = unhandledErrors;
+  if (unhandled) return `unhandled error: ${errorLine(unhandled)}`;
+  return `exit code ${exitCode}, but the report names no failure`;
+}
+
+/**
+ * @param {import("../vitest/run-reporter.mjs").RunError} error
+ * @returns {string}
+ */
+function errorLine({ name, message }) {
+  return `${name}: ${firstLine(message)}`;
+}
+
+/**
  * @param {string} detail
  * @returns {Classification}
  */
