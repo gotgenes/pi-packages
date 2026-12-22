@@ -83,6 +83,16 @@ The negative lookahead `(?!pi-packages/)` exempts the correct `pi-packages` path
 Both patterns anchor the segment with `(/|$)`, not a bare trailing `/`, so a path that *ends* at the offending segment (`…/pi-permission-system`) still matches.
 Adjust the `development/pi/…` prefix to wherever your checkouts live.
 
+The second pattern matches **every** `pi-*` directory under that prefix, including a real checkout that sits beside the monorepo.
+The model sees only the path, not whether it exists, so it can deny a legitimate read of such a checkout.
+If you keep one there, name it in the lookahead:
+
+```json
+"development/pi/(?!(?:pi-packages|pi-ask)(?:/|$))pi-[^/]+(/|$)"
+```
+
+The lookahead here ends in `(?:/|$)`, so a path that ends at an exempt directory is exempt too.
+
 ### `timeoutMs`
 
 The model call is aborted after this many milliseconds, and an aborted call defers.
