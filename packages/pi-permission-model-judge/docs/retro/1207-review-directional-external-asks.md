@@ -24,3 +24,22 @@ Settled the design with the operator, ran it as a disposable spike (96 of 96 tes
   This is an open question in the plan, not part of the fix.
 - The Tidy First assessor found that `log.review(DECISION_EVENT, record)` does not compile, because `DecisionBase` is an interface; the plan keeps the spread.
 - The live check needs a fresh Pi session that loads the judge from this checkout.
+
+## Stage: Implementation — TDD (2026-12-22T04:33:26Z)
+
+### Session summary
+
+Completed all five plan steps: the record refactor, the family rule with its tests, two judge docs commits, and the `cross-extension-api.md` correction.
+The judge's suite went from 90 to 95 tests, and the root `check`, `lint`, `test`, and `fallow dead-code` gates pass.
+
+### Observations
+
+- No deviations from the plan; every planned mutation was killed by the tests it named.
+- Live check: run with `pi -p --approve` from the repo root.
+  A `read` of `~/development/pi/pi-nocd/README.md` was denied with the corrected path, and the review log gained a `model_judge.decision` entry with `surface: "external_directory_read"`.
+- Pre-completion reviewer: WARN, with two findings that share one cause.
+- Reviewer warnings (open):
+  - `candidatePathsOf` tests a forwarded `bash` ask's `value`, which is the command string, as if it were a path, even when `accessIntent` is present.
+    This predates the change, but the fix extends it to directional asks.
+    Two of the 78 decisions in the operator's log hold a whole command in `path`; both deferred.
+  - For the same reason, the new docs sentence saying a path that ends at an exempt directory is exempt does not hold for some forwarded `bash` asks.
