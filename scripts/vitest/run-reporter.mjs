@@ -106,7 +106,7 @@ function moduleFailures(module, root) {
 
 /**
  * A thrown value that is not an `Error` reaches a reporter without a name, and
- * without a message, or with one that is not text, when it is an object.
+ * with whatever its own `message`, `diff`, and `stack` hold.
  *
  * @param {import("vitest/node").SerializedError & { diff?: string }} error
  * @param {string} root
@@ -116,7 +116,10 @@ function runError(error, root) {
   return {
     name: error.name ?? "Thrown value",
     message: stripVTControlCharacters(String(error.message ?? "(no message)")),
-    diff: error.diff && withoutLegend(stripVTControlCharacters(error.diff)),
+    diff:
+      typeof error.diff === "string"
+        ? withoutLegend(stripVTControlCharacters(error.diff))
+        : undefined,
     location: errorLocation(error, root),
   };
 }
@@ -154,12 +157,9 @@ function errorLocation(error, root) {
  * @param {string} root
  * @returns {string | undefined}
  */
-function unhandledErrorLocation(
-  { stack = "", VITEST_TEST_PATH: testFile },
-  root,
-) {
+function unhandledErrorLocation({ stack, VITEST_TEST_PATH: testFile }, root) {
   if (typeof testFile !== "string") return undefined;
-  const [, afterPath = ""] = stack.split(`${testFile}:`);
+  const [, afterPath = ""] = String(stack).split(`${testFile}:`);
   const line = /^\d+/.exec(afterPath);
   const file = path.relative(root, testFile);
   return line ? `${file}:${line[0]}` : file;

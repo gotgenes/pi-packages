@@ -147,7 +147,7 @@ A file-level hook failure arrives as `kind: "file"` and a `describe`-level one a
   Terminated, missing-report, and unreadable-report runs are `not-run`; a missing report's reason is the first line of stderr that is neither blank nor Vitest's banner, then of stdout.
   A path is unmatched when no file in `files` contains it, by the rule of Vitest's `filterTestFiles`: the path as typed or relative to the package, in any letter case, with a trailing slash kept and a `:line` suffix dropped.
 - `executeTestRun({ pkg, testPaths, testName }, { cwd, reportFile, readFile, exec })`: spawns, reads the report, and returns a `TestRun`.
-  A spawn failure is `not-run` with `test run failed: <message>`.
+  A spawn failure is `not-run` with `test run failed: <message>`, and a name that is not a valid pattern is `not-run` without spawning.
   The reporter's path is `path.join(cwd, "scripts/vitest/run-reporter.mjs")`, so a worktree uses its own copy.
 
 ### Consumers

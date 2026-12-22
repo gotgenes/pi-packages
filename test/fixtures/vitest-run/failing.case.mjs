@@ -13,8 +13,8 @@ describe("outer", () => {
     throw { code: 7 };
   });
 
-  it("throws an object whose message is not text", () => {
-    throw { message: 5 };
+  it("throws an object whose fields are not text", () => {
+    throw { message: 5, diff: 5, stack: 5 };
   });
 
   it.skip("is skipped", () => {});

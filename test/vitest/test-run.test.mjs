@@ -96,8 +96,8 @@ describe("vitestInvocation", () => {
     ]);
   });
 
-  it.each(["0", "-x", "zz)|("])(
-    "passes the name %s so that Vitest filters by it or rejects it",
+  it.each(["0", "-x"])(
+    "passes the name %s so that Vitest filters by it",
     (testName) => {
       expect(
         vitestInvocation({
@@ -380,6 +380,33 @@ describe("executeTestRun", () => {
       ...REPORT,
     });
   });
+
+  it.each([
+    ["zz)|(", "Invalid regular expression: /zz)|(/: Unmatched ')'"],
+    // The appended group would complete this one into a valid pattern.
+    ["(a\\", "Invalid regular expression: /(a\\/: \\ at end of pattern"],
+  ])(
+    "runs nothing for the name %s, which is not a pattern",
+    async (testName, message) => {
+      const exec = vi.fn();
+
+      await expect(
+        executeTestRun(
+          { testPaths: [], testName },
+          {
+            cwd: "/repo",
+            reportFile: REPORT_FILE,
+            readFile: memoryIo({}).readFile,
+            exec,
+          },
+        ),
+      ).resolves.toEqual({
+        kind: "not-run",
+        reason: `test_name is not a valid pattern: ${message}`,
+      });
+      expect(exec).not.toHaveBeenCalled();
+    },
+  );
 
   it("gives the reason when Vitest cannot be spawned", async () => {
     const exec = async () => {

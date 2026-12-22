@@ -18,7 +18,8 @@ import { firstNonBlankLine, messageOf } from "../lib/text.mjs";
 /**
  * Run Vitest and read what it did.
  *
- * A run that cannot be spawned is a `not-run` one, not a rejection.
+ * A run that cannot be spawned, or whose name is not a valid pattern, is a
+ * `not-run` one, not a rejection.
  *
  * @param {TestRequest} request
  * @param {{ cwd: string, reportFile: string, readFile: (path: string) => Buffer, exec: Exec }} deps
@@ -28,6 +29,10 @@ export async function executeTestRun(
   { pkg, testPaths, testName },
   { cwd, reportFile, readFile, exec },
 ) {
+  const nameError = patternError(testName ?? "");
+  if (nameError !== undefined) {
+    return notRun(`test_name is not a valid pattern: ${nameError}`);
+  }
   const { command, args } = vitestInvocation({
     pkg,
     testPaths,
@@ -54,9 +59,8 @@ export async function executeTestRun(
  * `--fail-if-no-match` makes pnpm fail on a package that does not exist, which
  * it otherwise skips with a zero exit. A leading dash must not make a path or a
  * name an option, so the path gets a `./` and the name shares its flag's
- * argument. The name ends in an empty group because Vitest reads a bare `0` as
- * no filter at all; it is not wrapped in one, which would turn the invalid
- * `a)|(` into a pattern that matches every test.
+ * argument. The name ends in an empty group, which changes nothing in a valid
+ * pattern, because Vitest reads a bare `0` as no filter at all.
  *
  * @param {TestRequest & { reporter: string, reportFile: string }} options
  * @returns {{ command: "pnpm", args: string[] }}
@@ -85,6 +89,19 @@ export function vitestInvocation({
       ...(testName === undefined ? [] : [`--testNamePattern=${testName}(?:)`]),
     ],
   };
+}
+
+/**
+ * @param {string} pattern
+ * @returns {string | undefined}
+ */
+function patternError(pattern) {
+  try {
+    new RegExp(pattern);
+    return undefined;
+  } catch (error) {
+    return messageOf(error);
+  }
 }
 
 /**

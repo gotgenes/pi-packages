@@ -42,6 +42,7 @@ describe("the run reporter, over a real Vitest run", () => {
     // Files finish in no fixed order; within a file the order is the source's.
     report.files.sort();
     report.failures.sort((a, b) => a.file.localeCompare(b.file));
+    report.unhandledErrors.sort((a, b) => b.message.localeCompare(a.message));
 
     expect(report).toEqual({
       files: [
@@ -87,7 +88,7 @@ describe("the run reporter, over a real Vitest run", () => {
         {
           kind: "test",
           file: "failing.case.mjs",
-          name: "outer > throws an object whose message is not text",
+          name: "outer > throws an object whose fields are not text",
           errors: [{ name: "Thrown value", message: "5" }],
         },
         {
@@ -104,6 +105,11 @@ describe("the run reporter, over a real Vitest run", () => {
         },
       ],
       unhandledErrors: [
+        {
+          name: "Thrown value",
+          message: "late object",
+          location: "late-error.case.mjs",
+        },
         {
           name: "Error",
           message: "late boom",

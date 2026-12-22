@@ -7,5 +7,6 @@ it("passes before an error escapes", () => {
   setImmediate(() => {
     throw new Error("late boom");
   });
+  Promise.reject({ message: "late object", stack: 5 });
   expect(1).toBe(1);
 });
