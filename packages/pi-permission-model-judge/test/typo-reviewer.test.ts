@@ -446,6 +446,65 @@ describe("createTypoReviewer", () => {
     expect(log.review).not.toHaveBeenCalled();
   });
 
+  it("does not match a forwarded bash ask's command string as a path", async () => {
+    const complete = denyingComplete();
+    const log = makeLog();
+    const authorize = createTypoReviewer({
+      getConfig: () => ({
+        ...CONFIG,
+        typoPatterns: ["dev/(?!pi-ask(?:/|$))pi-[^/]+(/|$)"],
+      }),
+      getRegistry: () => makeRegistry(MODEL),
+      complete,
+    });
+    const verdict = await authorize(
+      makeDetails({
+        surface: "bash",
+        path: undefined,
+        value: "ls /x/dev/pi-ask -la",
+        accessIntent: {
+          surface: "external_directory_read",
+          matchValues: ["/x/dev/pi-ask"],
+          boundaryValue: "/x/dev/pi-ask",
+        },
+      }),
+      {} as never,
+      log,
+    );
+    expect(verdict).toEqual({ kind: "defer" });
+    expect(complete).not.toHaveBeenCalled();
+    expect(log.review).not.toHaveBeenCalled();
+    expect(log.debug).toHaveBeenCalledWith("model_judge.short_circuit", {
+      requestId: "req-1",
+      path: "/x/dev/pi-ask",
+      reason: "pattern-miss",
+    });
+  });
+
+  it("falls back to the display value when the ask carries no accessIntent", async () => {
+    const complete = denyingComplete();
+    const log = makeLog();
+    const authorize = createTypoReviewer({
+      getConfig: () => CONFIG,
+      getRegistry: () => makeRegistry(MODEL),
+      complete,
+    });
+    const verdict = await authorize(
+      makeDetails({ path: undefined, value: TYPO_PATH }),
+      {} as never,
+      log,
+    );
+    expect(verdict).toEqual({
+      kind: "deny",
+      reason: "Doubled segment; use pi-packages.",
+    });
+    // The candidate's source is the claim here, not the rest of the record.
+    expect(log.review).toHaveBeenCalledWith(
+      "model_judge.decision",
+      expect.objectContaining({ path: TYPO_PATH }),
+    );
+  });
+
   it("logs a no-path short-circuit when accessIntent carries no matchValues", async () => {
     const complete = denyingComplete();
     const log = makeLog();

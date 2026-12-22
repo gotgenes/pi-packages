@@ -247,10 +247,12 @@ function surfaceOf(details: PromptPermissionDetails): string | undefined {
  * `accessIntent.matchValues` is the raising gate's authoritative path alias set
  * (absolute ∪ cwd-relative ∪ canonical) — present for both file-tool and
  * `bash` external_directory asks, and the only place a `bash`-surfaced path
- * appears (the gate sets `command`/`accessIntent`, never `path`). `path` and
- * `value` are fallbacks for a details bag without `accessIntent` (an older
- * forwarded request or a hand-built local ask). `value` is last because a
- * forwarded `bash` ask's display value is the command string, not a path.
+ * appears (the gate sets `command`/`accessIntent`, never `path`). `path` is
+ * a file tool's path as typed.
+ *
+ * `value` is read only when the ask carries no `accessIntent` (an older
+ * forwarded request or a hand-built local ask): a forwarded `bash` ask's display
+ * value is the command string, not a path.
  */
 function candidatePathsOf(details: PromptPermissionDetails): string[] {
   const seen = new Set<string>();
@@ -260,7 +262,7 @@ function candidatePathsOf(details: PromptPermissionDetails): string[] {
   if (details.path !== undefined) {
     seen.add(details.path);
   }
-  if (details.value != null) {
+  if (details.accessIntent === undefined && details.value != null) {
     seen.add(details.value);
   }
   return [...seen];
