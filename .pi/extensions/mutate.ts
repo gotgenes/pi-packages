@@ -2,10 +2,10 @@
  * mutate — apply one killing mutation, run its Vitest file, and restore the file in one call.
  *
  * Project-local extension (auto-discovered from `.pi/extensions/`). `/tdd-plan` uses it to
- * verify each step's killing mutation. The decisions (locating the mutation, the Vitest
- * invocation, classifying the run, rendering the result) live in `scripts/mutate/mutation.mjs`,
- * where the root Vitest suite tests them; this file only wires Pi's context, `pi.exec`, and the
- * file system to that core.
+ * verify each step's killing mutation. The decisions (locating the mutation, judging the run,
+ * rendering the result) live in `scripts/mutate/mutation.mjs`, and running Vitest and reading
+ * its report in `scripts/vitest/`, shared with `run_tests`. The root Vitest suite tests both;
+ * this file only wires Pi's context, `pi.exec`, and the file system to them.
  *
  * `executionMode: "sequential"` is load-bearing: Pi's agent loop (`executeToolCalls`) runs every
  * call in a batch one at a time, in message order, when any call names a sequential tool. That is

@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  executeTestRun,
   readTestRun,
   vitestInvocation,
 } from "../../scripts/vitest/test-run.mjs";
+import { memoryIo } from "../helpers/memory-io.mjs";
 
 describe("vitestInvocation", () => {
   it("runs a package's test file through pnpm --filter", () => {
@@ -11,6 +13,7 @@ describe("vitestInvocation", () => {
       vitestInvocation({
         pkg: "pi-nocd",
         testPaths: ["test/working-directory-prompt.test.ts"],
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
       }),
     ).toEqual({
@@ -18,12 +21,13 @@ describe("vitestInvocation", () => {
       args: [
         "--filter",
         "@gotgenes/pi-nocd",
+        "--fail-if-no-match",
         "exec",
         "vitest",
         "run",
         "test/working-directory-prompt.test.ts",
-        "--reporter=json",
-        "--outputFile.json=/tmp/mutate-x/report.json",
+        "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+        "--outputFile=/tmp/mutate-x/report.json",
       ],
     });
   });
@@ -32,6 +36,7 @@ describe("vitestInvocation", () => {
     expect(
       vitestInvocation({
         testPaths: ["test/lint/invisible-characters.test.mjs"],
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
       }),
     ).toEqual({
@@ -41,8 +46,8 @@ describe("vitestInvocation", () => {
         "vitest",
         "run",
         "test/lint/invisible-characters.test.mjs",
-        "--reporter=json",
-        "--outputFile.json=/tmp/mutate-x/report.json",
+        "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+        "--outputFile=/tmp/mutate-x/report.json",
       ],
     });
   });
@@ -51,6 +56,7 @@ describe("vitestInvocation", () => {
     expect(
       vitestInvocation({
         testPaths: ["test/lint", "test/mutate/mutation.test.mjs"],
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
       }).args,
     ).toEqual([
@@ -59,8 +65,8 @@ describe("vitestInvocation", () => {
       "run",
       "test/lint",
       "test/mutate/mutation.test.mjs",
-      "--reporter=json",
-      "--outputFile.json=/tmp/mutate-x/report.json",
+      "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+      "--outputFile=/tmp/mutate-x/report.json",
     ]);
   });
 
@@ -68,14 +74,15 @@ describe("vitestInvocation", () => {
     expect(
       vitestInvocation({
         testPaths: [],
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
       }).args,
     ).toEqual([
       "exec",
       "vitest",
       "run",
-      "--reporter=json",
-      "--outputFile.json=/tmp/mutate-x/report.json",
+      "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+      "--outputFile=/tmp/mutate-x/report.json",
     ]);
   });
 
@@ -86,6 +93,7 @@ describe("vitestInvocation", () => {
         testPaths: ["test/working-directory-prompt.test.ts"],
         testName:
           "buildWorkingDirectoryPrompt > is the instruction sentence alone",
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
       }).args.slice(-2),
     ).toEqual([
@@ -244,6 +252,127 @@ describe("readTestRun", () => {
 
     it("are none when no path was asked for", () => {
       expect(unmatchedPaths([], ["test/a.test.ts"])).toEqual([]);
+    });
+  });
+});
+
+describe("executeTestRun", () => {
+  const REPORT_FILE = "/tmp/run-x/report.json";
+  const REPORT = {
+    files: ["test/a.test.ts"],
+    tests: { passed: 1, failed: 0, skipped: 3, unfinished: 0 },
+    failures: [],
+    unhandledErrors: [],
+  };
+
+  it("spawns Vitest from the repo root with its own reporter, and reads the report", async () => {
+    const io = memoryIo({});
+    const exec = vi.fn(async () => {
+      io.writeFile(REPORT_FILE, JSON.stringify(REPORT));
+      return { code: 0, killed: false, stdout: "", stderr: "" };
+    });
+
+    const run = await executeTestRun(
+      {
+        pkg: "pi-nocd",
+        testPaths: ["/repo/packages/pi-nocd/test/a.test.ts", "test/b.test.ts"],
+        testName: "a > is 1",
+      },
+      { cwd: "/repo", reportFile: REPORT_FILE, readFile: io.readFile, exec },
+    );
+
+    expect(exec).toHaveBeenCalledWith(
+      "pnpm",
+      [
+        "--filter",
+        "@gotgenes/pi-nocd",
+        "--fail-if-no-match",
+        "exec",
+        "vitest",
+        "run",
+        "/repo/packages/pi-nocd/test/a.test.ts",
+        "test/b.test.ts",
+        "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+        `--outputFile=${REPORT_FILE}`,
+        "-t",
+        "a > is 1",
+      ],
+      { cwd: "/repo" },
+    );
+    expect(run).toEqual({
+      kind: "completed",
+      exitCode: 0,
+      unmatchedPaths: ["test/b.test.ts"],
+      ...REPORT,
+    });
+  });
+
+  it("resolves paths against the repo root when no package is given", async () => {
+    const io = memoryIo({
+      [REPORT_FILE]: Buffer.from(JSON.stringify(REPORT), "utf8"),
+    });
+    const exec = async () => ({
+      code: 0,
+      killed: false,
+      stdout: "",
+      stderr: "",
+    });
+
+    await expect(
+      executeTestRun(
+        { testPaths: ["/repo/test/a.test.ts"] },
+        { cwd: "/repo", reportFile: REPORT_FILE, readFile: io.readFile, exec },
+      ),
+    ).resolves.toEqual({
+      kind: "completed",
+      exitCode: 0,
+      unmatchedPaths: [],
+      ...REPORT,
+    });
+  });
+
+  it("gives the reason when Vitest cannot be spawned", async () => {
+    const exec = async () => {
+      throw new Error("spawn pnpm ENOENT");
+    };
+
+    await expect(
+      executeTestRun(
+        { testPaths: [] },
+        {
+          cwd: "/repo",
+          reportFile: REPORT_FILE,
+          readFile: memoryIo({}).readFile,
+          exec,
+        },
+      ),
+    ).resolves.toEqual({
+      kind: "not-run",
+      reason: "test run failed: spawn pnpm ENOENT",
+    });
+  });
+
+  it("gives the reason when the run wrote no report", async () => {
+    const exec = async () => ({
+      code: 1,
+      killed: false,
+      stdout: 'No projects matched the filters in "/repo"\n',
+      stderr: "",
+    });
+
+    await expect(
+      executeTestRun(
+        { pkg: "nope", testPaths: [] },
+        {
+          cwd: "/repo",
+          reportFile: REPORT_FILE,
+          readFile: memoryIo({}).readFile,
+          exec,
+        },
+      ),
+    ).resolves.toEqual({
+      kind: "not-run",
+      reason: 'no Vitest report: No projects matched the filters in "/repo"',
     });
   });
 });

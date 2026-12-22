@@ -2,6 +2,7 @@
 // (`.pi/extensions/mutate.ts`), which `/tdd-plan` uses to verify a step's
 // killing mutation in one call: apply one exact find/replace, run one Vitest
 // file, restore the original bytes whatever the run did, and report a verdict.
+// `scripts/vitest/test-run.mjs` runs the tests and reads what they did.
 //
 // Separate save, `Edit`, and restore calls raced when batched, because Pi runs
 // one message's tool calls concurrently. The tool declares
@@ -10,10 +11,9 @@
 // (`executeToolCalls`), not here.
 
 import path from "node:path";
-import { stripVTControlCharacters } from "node:util";
 
 import { firstLine, messageOf } from "../lib/text.mjs";
-import { vitestInvocation } from "../vitest/test-run.mjs";
+import { executeTestRun } from "../vitest/test-run.mjs";
 
 /**
  * @typedef {{ kind: "located", mutated: string }
@@ -62,47 +62,6 @@ export function locateMutation(text, find, replace) {
  * @typedef {{ name: string, message: string }} FailedTest
  * @typedef {{ verdict: Verdict, testsRun: number, failedTests: FailedTest[], detail?: string }} Classification
  */
-
-/**
- * Classify a mutation run from Vitest's JSON report.
- *
- * The exit status alone cannot decide it: `pnpm --filter` matching no project
- * exits 0 without writing a report, and a suite that fails to load exits 1
- * with no assertion failing. Only assertion failures count as a kill.
- *
- * @param {{ code: number, killed: boolean, stderr: string, reportText: string | undefined }} run
- * @returns {Classification}
- */
-export function classifyRun({ code, killed, stderr, reportText }) {
-  if (killed) return errored("terminated (timeout or abort)");
-  if (reportText === undefined) {
-    return errored(`no Vitest report: ${firstLine(stderr)}`);
-  }
-  let report;
-  try {
-    report = JSON.parse(reportText);
-  } catch {
-    return errored("unreadable Vitest report");
-  }
-  const testsRun = report.numPassedTests + report.numFailedTests;
-  if (report.numFailedTests > 0) {
-    return { verdict: "killed", testsRun, failedTests: failedTests(report) };
-  }
-  if (code !== 0) {
-    const suite = report.testResults.find(
-      (result) => result.status === "failed",
-    );
-    return errored(
-      firstLine(stripVTControlCharacters(suite?.message ?? "")) ||
-        firstLine(stderr) ||
-        `exit code ${code}, but no test or suite failed and stderr is empty`,
-    );
-  }
-  if (report.numPassedTests === 0) {
-    return { verdict: "no-tests", testsRun, failedTests: [] };
-  }
-  return { verdict: "survived", testsRun, failedTests: [] };
-}
 
 /**
  * Judge a mutation from a run of the tests that should catch it.
@@ -166,25 +125,8 @@ function errored(detail) {
 }
 
 /**
- * Each failed assertion, named the way Vitest's `-t` filter joins it.
- *
- * @param {{ testResults: { assertionResults: { ancestorTitles: string[], title: string, status: string, failureMessages: string[] }[] }[] }} report
- * @returns {FailedTest[]}
- */
-function failedTests(report) {
-  return report.testResults
-    .flatMap((result) => result.assertionResults)
-    .filter((assertion) => assertion.status === "failed")
-    .map((assertion) => ({
-      name: [...assertion.ancestorTitles, assertion.title].join(" > "),
-      message: firstLine(assertion.failureMessages[0] ?? ""),
-    }));
-}
-
-/**
  * @typedef {{ path: string, find: string, replace: string, pkg?: string, testPath: string, testName?: string }} MutationRequest
  * @typedef {{ readFile: (path: string) => Buffer, writeFile: (path: string, data: string | Buffer) => void }} Io
- * @typedef {(command: string, args: string[], options: { cwd: string }) => Promise<{ code: number, killed: boolean, stderr: string }>} Exec
  * @typedef {{ outcome: "refused", path: string, reason: string, matches?: number }
  *   | ({ outcome: "ran", path: string, restored: boolean } & Classification)} MutationResult
  */
@@ -198,7 +140,7 @@ function failedTests(report) {
  * reported as `restored: false`, never thrown.
  *
  * @param {MutationRequest} request
- * @param {{ cwd: string, reportFile: string, io: Io, exec: Exec }} deps
+ * @param {{ cwd: string, reportFile: string, io: Io, exec: import("../vitest/test-run.mjs").Exec }} deps
  * @returns {Promise<MutationResult>}
  */
 export async function runMutation(request, { cwd, reportFile, io, exec }) {
@@ -232,23 +174,23 @@ export async function runMutation(request, { cwd, reportFile, io, exec }) {
     return refuse(located.reason, { matches: located.matches });
   }
 
-  const { command, args } = vitestInvocation({
-    pkg: request.pkg,
-    testPaths: [request.testPath],
-    testName: request.testName,
-    reportFile,
-  });
   let classification;
   let restored;
   try {
     io.writeFile(target, located.mutated);
-    const run = await exec(command, args, { cwd });
-    classification = classifyRun({
-      ...run,
-      reportText: readReport(io, reportFile),
-    });
+    const run = await executeTestRun(
+      {
+        pkg: request.pkg,
+        testPaths: [request.testPath],
+        testName: request.testName,
+      },
+      { cwd, reportFile, readFile: io.readFile, exec },
+    );
+    classification = judgeRun(run);
   } catch (error) {
-    classification = errored(`test run failed: ${messageOf(error)}`);
+    classification = errored(
+      `could not write the mutation: ${messageOf(error)}`,
+    );
   } finally {
     restored = restore(io, target, original);
   }
@@ -309,19 +251,6 @@ function verdictLines({ verdict, testsRun, failedTests, detail }) {
       ];
     case "errored":
       return [`errored: ${detail} (not a discrimination signal)`];
-  }
-}
-
-/**
- * @param {Io} io
- * @param {string} reportFile
- * @returns {string | undefined}
- */
-function readReport(io, reportFile) {
-  try {
-    return io.readFile(reportFile).toString("utf8");
-  } catch {
-    return undefined;
   }
 }
 

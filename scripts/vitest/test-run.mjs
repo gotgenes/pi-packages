@@ -4,30 +4,79 @@
 
 import path from "node:path";
 
-import { firstNonBlankLine } from "../lib/text.mjs";
+import { firstNonBlankLine, messageOf } from "../lib/text.mjs";
 
 /**
- * The command that runs Vitest files and writes a JSON report.
+ * `pkg` is a directory name under `packages/`; without it, the repo root's own
+ * tests run. `testPaths` are relative to that directory, and none means the
+ * whole suite.
  *
- * With `pkg`, the run goes through `pnpm --filter @gotgenes/<pkg>`, so
- * `testPaths` are relative to the package; without it, the repo root's own
- * Vitest runs. No test path means the whole suite. The arguments are spawned without a shell, so `testName` needs
- * no quoting.
+ * @typedef {{ pkg?: string, testPaths: string[], testName?: string }} TestRequest
+ * @typedef {(command: string, args: string[], options: { cwd: string }) => Promise<{ code: number, killed: boolean, stdout: string, stderr: string }>} Exec
+ */
+
+/**
+ * Run Vitest and read what it did.
  *
- * @param {{ pkg?: string, testPaths: string[], testName?: string, reportFile: string }} options
+ * It never rejects: a run that cannot be spawned is a `not-run` one.
+ *
+ * @param {TestRequest} request
+ * @param {{ cwd: string, reportFile: string, readFile: (path: string) => Buffer, exec: Exec }} deps
+ * @returns {Promise<TestRun>}
+ */
+export async function executeTestRun(
+  { pkg, testPaths, testName },
+  { cwd, reportFile, readFile, exec },
+) {
+  const { command, args } = vitestInvocation({
+    pkg,
+    testPaths,
+    testName,
+    reporter: path.join(cwd, "scripts/vitest/run-reporter.mjs"),
+    reportFile,
+  });
+  let finished;
+  try {
+    finished = await exec(command, args, { cwd });
+  } catch (error) {
+    return notRun(`test run failed: ${messageOf(error)}`);
+  }
+  return readTestRun(
+    { ...finished, reportText: readReport(readFile, reportFile) },
+    testPaths,
+    pkg === undefined ? cwd : path.join(cwd, "packages", pkg),
+  );
+}
+
+/**
+ * The command that runs a request with `reporter` writing to `reportFile`.
+ *
+ * `--fail-if-no-match` makes pnpm fail on a package that does not exist, which
+ * it otherwise skips with a zero exit. The arguments are spawned without a
+ * shell, so `testName` needs no quoting.
+ *
+ * @param {TestRequest & { reporter: string, reportFile: string }} options
  * @returns {{ command: "pnpm", args: string[] }}
  */
-export function vitestInvocation({ pkg, testPaths, testName, reportFile }) {
+export function vitestInvocation({
+  pkg,
+  testPaths,
+  testName,
+  reporter,
+  reportFile,
+}) {
   return {
     command: "pnpm",
     args: [
-      ...(pkg === undefined ? [] : ["--filter", `@gotgenes/${pkg}`]),
+      ...(pkg === undefined
+        ? []
+        : ["--filter", `@gotgenes/${pkg}`, "--fail-if-no-match"]),
       "exec",
       "vitest",
       "run",
       ...testPaths,
-      "--reporter=json",
-      `--outputFile.json=${reportFile}`,
+      `--reporter=${reporter}`,
+      `--outputFile=${reportFile}`,
       ...(testName === undefined ? [] : ["-t", testName]),
     ],
   };
@@ -99,4 +148,17 @@ function notRun(reason) {
 function matchesAny(files, testPath, packageDir) {
   const filter = path.relative(packageDir, path.resolve(packageDir, testPath));
   return files.some((file) => file.includes(filter));
+}
+
+/**
+ * @param {(path: string) => Buffer} readFile
+ * @param {string} reportFile
+ * @returns {string | undefined}
+ */
+function readReport(readFile, reportFile) {
+  try {
+    return readFile(reportFile).toString("utf8");
+  } catch {
+    return undefined;
+  }
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  classifyRun,
   judgeRun,
   locateMutation,
   runMutation,
@@ -82,194 +81,6 @@ describe("locateMutation", () => {
         kind: "refused",
         matches: 0,
         reason: "find is empty",
-      });
-    });
-  });
-});
-
-describe("classifyRun", () => {
-  const ESC = String.fromCodePoint(0x1b);
-
-  /**
-   * A Vitest JSON report in the measured shape, reduced to the fields read.
-   *
-   * @param {{ passed: number, failed: number, pending?: number, testResults?: object[] }} counts
-   */
-  function report({ passed, failed, pending = 0, testResults = [] }) {
-    return JSON.stringify({
-      numPassedTests: passed,
-      numFailedTests: failed,
-      numPendingTests: pending,
-      testResults,
-    });
-  }
-
-  it("reports killed with each failed test's nested name and first message line", () => {
-    const reportText = report({
-      passed: 3,
-      failed: 1,
-      testResults: [
-        {
-          status: "failed",
-          message: "",
-          assertionResults: [
-            {
-              ancestorTitles: ["buildWorkingDirectoryPrompt"],
-              title: "is the instruction sentence alone",
-              status: "failed",
-              failureMessages: [
-                "AssertionError: expected 'a' to be 'b' // Object.is equality\n    at test.ts:12:3",
-              ],
-            },
-            {
-              ancestorTitles: ["buildWorkingDirectoryPrompt"],
-              title: "names the path",
-              status: "passed",
-              failureMessages: [],
-            },
-          ],
-        },
-      ],
-    });
-    expect(
-      classifyRun({ code: 1, killed: false, stderr: "", reportText }),
-    ).toEqual({
-      verdict: "killed",
-      testsRun: 4,
-      failedTests: [
-        {
-          name: "buildWorkingDirectoryPrompt > is the instruction sentence alone",
-          message:
-            "AssertionError: expected 'a' to be 'b' // Object.is equality",
-        },
-      ],
-    });
-  });
-
-  it("reports survived when every test that ran passed", () => {
-    const reportText = report({ passed: 4, failed: 0 });
-    expect(
-      classifyRun({ code: 0, killed: false, stderr: "", reportText }),
-    ).toEqual({
-      verdict: "survived",
-      testsRun: 4,
-      failedTests: [],
-    });
-  });
-
-  it("reports no-tests when the run passed with nothing executed", () => {
-    const reportText = report({ passed: 0, failed: 0, pending: 4 });
-    expect(
-      classifyRun({ code: 0, killed: false, stderr: "", reportText }),
-    ).toEqual({
-      verdict: "no-tests",
-      testsRun: 0,
-      failedTests: [],
-    });
-  });
-
-  describe("errored", () => {
-    it("when no report was written, despite a zero exit", () => {
-      expect(
-        classifyRun({
-          code: 0,
-          killed: false,
-          stderr: 'No projects matched the filters in "/repo"\n',
-          reportText: undefined,
-        }),
-      ).toEqual({
-        verdict: "errored",
-        testsRun: 0,
-        failedTests: [],
-        detail: 'no Vitest report: No projects matched the filters in "/repo"',
-      });
-    });
-
-    it("when a suite failed to load and no assertion failed", () => {
-      const reportText = report({
-        passed: 0,
-        failed: 0,
-        testResults: [
-          {
-            status: "failed",
-            message: `${ESC}[1mTransform failed with 1 error:\n\n${ESC}[31m[PARSE_ERROR] ${ESC}[0mUnexpected token`,
-            assertionResults: [],
-          },
-        ],
-      });
-      expect(
-        classifyRun({ code: 1, killed: false, stderr: "", reportText }),
-      ).toEqual({
-        verdict: "errored",
-        testsRun: 0,
-        failedTests: [],
-        detail: "Transform failed with 1 error:",
-      });
-    });
-
-    describe("when the exit is non-zero but no test or suite failed", () => {
-      // Measured: an error thrown after every test passed exits 1 with a
-      // passing report and, under the JSON reporter, nothing on stderr.
-      const reportText = report({
-        passed: 2,
-        failed: 0,
-        testResults: [{ status: "passed", message: "", assertionResults: [] }],
-      });
-
-      it("gives stderr's first line", () => {
-        expect(
-          classifyRun({
-            code: 1,
-            killed: false,
-            stderr: "Error: boom after pass\n    at a.test.mjs:2:3\n",
-            reportText,
-          }),
-        ).toEqual({
-          verdict: "errored",
-          testsRun: 0,
-          failedTests: [],
-          detail: "Error: boom after pass",
-        });
-      });
-
-      it("names the exit code when stderr is empty", () => {
-        expect(
-          classifyRun({ code: 1, killed: false, stderr: "", reportText }),
-        ).toEqual({
-          verdict: "errored",
-          testsRun: 0,
-          failedTests: [],
-          detail:
-            "exit code 1, but no test or suite failed and stderr is empty",
-        });
-      });
-    });
-
-    it("when the run was terminated", () => {
-      const reportText = report({ passed: 4, failed: 0 });
-      expect(
-        classifyRun({ code: 143, killed: true, stderr: "", reportText }),
-      ).toEqual({
-        verdict: "errored",
-        testsRun: 0,
-        failedTests: [],
-        detail: "terminated (timeout or abort)",
-      });
-    });
-
-    it("when the report is not JSON", () => {
-      expect(
-        classifyRun({
-          code: 1,
-          killed: false,
-          stderr: "",
-          reportText: "{trunc",
-        }),
-      ).toEqual({
-        verdict: "errored",
-        testsRun: 0,
-        failedTests: [],
-        detail: "unreadable Vitest report",
       });
     });
   });
@@ -428,23 +239,17 @@ describe("runMutation", () => {
   const ORIGINAL = Buffer.from("const a = 1;\n", "utf8");
   const REPORT_FILE = "/tmp/mutate-x/report.json";
   const KILLED_REPORT = JSON.stringify({
-    numPassedTests: 0,
-    numFailedTests: 1,
-    numPendingTests: 0,
-    testResults: [
+    files: ["test/a.test.ts"],
+    tests: { passed: 0, failed: 1, skipped: 0, unfinished: 0 },
+    failures: [
       {
-        status: "failed",
-        message: "",
-        assertionResults: [
-          {
-            ancestorTitles: ["a"],
-            title: "is 1",
-            status: "failed",
-            failureMessages: ["AssertionError: expected 2 to be 1"],
-          },
-        ],
+        kind: "test",
+        file: "test/a.test.ts",
+        name: "a > is 1",
+        errors: [{ name: "AssertionError", message: "expected 2 to be 1" }],
       },
     ],
+    unhandledErrors: [],
   });
 
   /** @param {Record<string, unknown>} overrides */
@@ -520,7 +325,7 @@ describe("runMutation", () => {
       const exec = vi.fn(async () => {
         onDiskDuringRun = io.files[TARGET].toString("utf8");
         io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
-        return { code: 1, killed: false, stderr: "" };
+        return { code: 1, killed: false, stdout: "", stderr: "" };
       });
 
       const result = await runMutation(request({ testName: "a > is 1" }), {
@@ -535,12 +340,13 @@ describe("runMutation", () => {
         [
           "--filter",
           "@gotgenes/pi-nocd",
+          "--fail-if-no-match",
           "exec",
           "vitest",
           "run",
           "test/a.test.ts",
-          "--reporter=json",
-          `--outputFile.json=${REPORT_FILE}`,
+          "--reporter=/repo/scripts/vitest/run-reporter.mjs",
+          `--outputFile=${REPORT_FILE}`,
           "-t",
           "a > is 1",
         ],
@@ -586,6 +392,40 @@ describe("runMutation", () => {
       });
     });
 
+    it("restores the file and runs nothing when the mutation cannot be written", async () => {
+      const io = memoryIo({ [TARGET]: ORIGINAL });
+      const writeFile = io.writeFile;
+      let calls = 0;
+      io.writeFile = (path, data) => {
+        calls += 1;
+        if (calls === 1) {
+          writeFile(path, "const");
+          throw new Error("ENOSPC: no space left on device");
+        }
+        writeFile(path, data);
+      };
+      const exec = vi.fn();
+
+      const result = await runMutation(request(), {
+        cwd: "/repo",
+        reportFile: REPORT_FILE,
+        io,
+        exec,
+      });
+
+      expect(exec).not.toHaveBeenCalled();
+      expect(io.files[TARGET].equals(ORIGINAL)).toBe(true);
+      expect(result).toEqual({
+        outcome: "ran",
+        path: "src/a.ts",
+        restored: true,
+        verdict: "errored",
+        testsRun: 0,
+        failedTests: [],
+        detail: "could not write the mutation: ENOSPC: no space left on device",
+      });
+    });
+
     it("reports a restore that does not leave the original bytes", async () => {
       const io = memoryIo({ [TARGET]: ORIGINAL });
       const writeFile = io.writeFile;
@@ -596,7 +436,7 @@ describe("runMutation", () => {
       };
       const exec = vi.fn(async () => {
         io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
-        return { code: 1, killed: false, stderr: "" };
+        return { code: 1, killed: false, stdout: "", stderr: "" };
       });
 
       const result = await runMutation(request(), {
@@ -630,7 +470,7 @@ describe("runMutation", () => {
       };
       const exec = vi.fn(async () => {
         io.files[REPORT_FILE] = Buffer.from(KILLED_REPORT, "utf8");
-        return { code: 1, killed: false, stderr: "" };
+        return { code: 1, killed: false, stdout: "", stderr: "" };
       });
 
       const result = await runMutation(request(), {
@@ -655,9 +495,10 @@ describe("runMutation", () => {
     it("reports errored when the run wrote no report", async () => {
       const io = memoryIo({ [TARGET]: ORIGINAL });
       const exec = vi.fn(async () => ({
-        code: 0,
+        code: 1,
         killed: false,
-        stderr: 'No projects matched the filters in "/repo"\n',
+        stdout: 'No projects matched the filters in "/repo"\n',
+        stderr: "",
       }));
 
       const result = await runMutation(request(), {
