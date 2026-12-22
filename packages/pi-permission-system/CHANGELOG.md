@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [56.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v55.0.0...pi-permission-system-v56.0.0) (2026-12-22)
+
+
+### Features
+
+* **pi-permission-system:** auto-approve completes whole arguments and shows its usage when run bare ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([45b4d96](https://github.com/gotgenes/pi-packages/commit/45b4d967e499ac955df69b619c0ed7ea51b880e3)), closes [#1192](https://github.com/gotgenes/pi-packages/issues/1192)
+* **pi-permission-system:** /permission-system:rules lists every rule in effect, filtered as you type ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([e502832](https://github.com/gotgenes/pi-packages/commit/e5028326d8bfb72e1814b2eac9f04110ffc594a9))
+* **pi-permission-system:** a session rule can be removed or changed to allow, ask, or deny from the rules view ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([53e7625](https://github.com/gotgenes/pi-packages/commit/53e76250d57b0b4d7e3d64f5599bb6a4db05d722))
+* **pi-permission-system:** **breaking:** the settings command is /permission-system:settings ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([af78a13](https://github.com/gotgenes/pi-packages/commit/af78a130dcc1ba4517abdeebb83b0c4dc8ef136a))
+
+### Documentation
+
+* **pi-permission-system:** document the rules view, session-layer editing, and the command namespace ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([78a380d](https://github.com/gotgenes/pi-packages/commit/78a380d6c1a9b6bbe81278b9772cfb58f58b3501))
+* **pi-permission-system:** document per-field rules search, the order toggle, and the detail dialog ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([1dd864f](https://github.com/gotgenes/pi-packages/commit/1dd864f2a48135e61e12ec095f6d481ea5bad436))
+* **pi-permission-system:** state what the rules search matches and does not ([#1103](https://github.com/gotgenes/pi-packages/issues/1103)) ([66be035](https://github.com/gotgenes/pi-packages/commit/66be035c663f660ce87b1b9a777c74e3f3c77b1b))
+
 ## [55.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v54.1.0...pi-permission-system-v55.0.0) (2026-12-20)
 
 
