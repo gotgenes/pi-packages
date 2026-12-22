@@ -93,3 +93,30 @@ Attribution:
 - Every implementation and docs commit carries `Co-authored-by: Saúl Nogueras <susensio@gmail.com>`.
 - The PR close comment thanks `@Susensio` by name and links the implementing SHAs.
 - Reference the PR as `Refs #1084`, never with a closing keyword.
+
+## Stage: Planning (2026-12-22T06:25:16Z)
+
+### Session summary
+
+Planned the home-directory `cd` fold as a breaking fix in `docs/plans/1083-fold-home-prefixed-cd-target.md`, after running the design, its refusals, and its killing mutations through an uncommitted prototype.
+Issue #1181 was widened from a verdict tree to one recursive walk that also carries shell state.
+
+### Observations
+
+- **Order agreed with the operator:** land this fix first, then #1181.
+  The operator asked whether the repeated bugs point at a deeper flaw, and suggested carrying the directory through a recursive walk.
+  That is right: the path walk loses the directory in control-flow bodies, substitutions, functions, and later pipeline stages, and can project nothing for a file the shell reads.
+- **One departure from the PR review's scope:** a home target with an escape, glob, or brace stays unknown instead of folding with its backslash.
+  Folding it silences `cd ~/dev/proj/\.\./\.\. && cat ../secret`, which `main` flags when the cwd is `~/dev/proj`.
+  It costs 4 of 11,554 logged commands.
+- **`$PWD` stays unknown in a `cd` target.**
+  The PR review's prototype resolved it, but `$PWD` is replaced with the marker `.`, so `"$PWD-old"` would read as a directory inside the cwd.
+- **The new reading is consulted only where `literalTextOf` answered unknown**, so targets that fold today are untouched.
+  Applying the refusal to every spelling was tried and rejected: after `cd /abs/my\ dir`, a `path` deny on `../x` that works today would stop matching.
+- **The tidy-first assessor found two ways to misread a bare `cd`** (`cd <> /dev/null /etc` and `cd $`); both were confirmed and are refused.
+- **One flag does go silent:** `cd ~/dev/proj/missing; cat ../secret`, because the fold assumes the `cd` succeeds.
+  The relative and absolute spellings already behave this way.
+- **No new issues were filed.**
+  `$PWD` inside a word, a rewritten absolute `cd` target, and a bare `cd` that enters home unreported went into #1181 as cases.
+- **Before #1181's verdict half,** proposal P2 in `docs/architecture/complexity-review.md` needs a decision; it was found late in this session and should be read first next time.
+- The first gate was bounced: it offered a choice between two patches when the operator's question was about the design underneath them.
