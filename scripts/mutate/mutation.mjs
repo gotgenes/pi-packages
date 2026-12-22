@@ -12,6 +12,7 @@
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
+import { firstLine, messageOf } from "../lib/text.mjs";
 import { vitestInvocation } from "../vitest/test-run.mjs";
 
 /**
@@ -125,14 +126,6 @@ function failedTests(report) {
       name: [...assertion.ancestorTitles, assertion.title].join(" > "),
       message: firstLine(assertion.failureMessages[0] ?? ""),
     }));
-}
-
-/**
- * @param {string} text
- * @returns {string}
- */
-function firstLine(text) {
-  return text.split("\n")[0];
 }
 
 /**
@@ -294,14 +287,6 @@ function restore(io, target, original) {
   } catch {
     return false;
   }
-}
-
-/**
- * @param {unknown} error
- * @returns {string}
- */
-function messageOf(error) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
