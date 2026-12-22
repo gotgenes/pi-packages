@@ -64,3 +64,18 @@ The repo root's own suite went from 334 tests (the plan's measurement) to 397; n
 - Live check: run, through `pi -p` with the real tools.
   It covered passing, failing, and mistyped `run_tests` calls, clean, failing, and unknown-package `typecheck` calls, both tools in one message, and one `mutate` kill.
 - This session's own `mutate` was the old version throughout, so restart Pi before relying on the new one.
+
+## Stage: Sync (worktree) (2026-12-22T09:19:52Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` passed before the rebase, and no review finding is open.
+The plan's marker is `**Release:** ship independently`, but every changed file is outside `packages/`, so there is no release to dispatch.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1190--/2026-12-22T06-54-57-906Z_01a29c88-2571-7053-af49-288bc999b038.jsonl` (read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time).
+
+### Observations
+
+- Run `/ship 1190` and the final `/retro` in a Pi session started after the merge, so that it loads `run_tests`, `typecheck`, the new `mutate`, and the edited prompts.
+- The live check is recorded in the TDD stage entry.
+- The plan's Open Questions ask for the piped-`vitest run` survey to be repeated about a month after landing; no issue tracks it.
