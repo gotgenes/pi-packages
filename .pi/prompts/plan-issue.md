@@ -82,10 +82,10 @@ Before investigating the issue, load skills relevant to the change:
    When the change introduces a mechanism a mature ecosystem already standardizes (log redaction, retry/backoff, caching, rate limiting), check what established libraries in that space actually do before building the `ask_user` option set — a set built only from first principles can omit the standard, lowest-maintenance choice.
    When the plan **removes** an existing repo-wide convention rather than introducing one, find why it was introduced before planning its removal: `git log -S'<literal>'` to the first commit, then read that commit's plan and retro.
    A rationale that turns out to govern a *different* mechanism belongs in the plan's Non-Goals, or the convention gets restored later on the strength of the same memory.
-8. Determine the issue's **release recommendation** from the package's architecture roadmap, if it is part of one.
-   Grep `packages/<PKG>/docs/architecture/architecture.md` for the step that references this issue (`(#$1)` / `[#$1]`) and read its `Release:` tag (defined by the `improvement-discovery` skill):
+8. Determine the issue's **release recommendation** from the package's open roadmap, if it is part of one.
+   Grep `packages/<PKG>/docs/architecture/roadmap.md` (absent when no phase is open) for the step that references this issue (`(#$1)` / `[#$1]`) and read its `Release:` tag (defined by the `improvement-discovery` skill):
    - `Release: independent` (or no tag, or the issue is not in any roadmap) → **ship independently**.
-   - `Release: batch "<name>"` → look up `<name>` in the roadmap's `Release batches` subsection; if this step is the batch tail (last listed member) → **ship now — batch tail**; otherwise → **mid-batch — defer**.
+   - `Release: batch "<name>"` → look up `<name>` in the roadmap's `Release batches` section; if this step is the batch tail (last listed member) → **ship now — batch tail**; otherwise → **mid-batch — defer**.
    You will write this into the plan's `Release Recommendation` section (see Write the plan).
 
 ## Check for prior session context

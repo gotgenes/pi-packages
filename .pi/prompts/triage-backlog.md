@@ -55,7 +55,7 @@ Read, in this order:
    A recorded scope verdict is settled and carries forward untouched unless the package's charter or the item itself changed since that triage's date — see Step 6.
 2. **PR-review triage notes** — `docs/retro/` and `packages/*/docs/retro/`, whose `## Stage: PR Review` entries record the direction already chosen for a PR (adopt as-is, adopt with simplified design, decline, or await reporter).
    A direction recorded there is **settled**: rank the follow-through, do not re-open the decision.
-3. **Active improvement roadmaps** — the `## Improvement roadmap` section of each `packages/*/docs/architecture/architecture.md`.
+3. **Active improvement roadmaps** — each `packages/*/docs/architecture/roadmap.md`, present only while that package has a phase open.
    An issue already sequenced in a phase belongs to that phase and stays out of this list, unless it is a keystone (see the promotion rule above).
 4. **Existing plans** — `docs/plans/` and `packages/*/docs/plans/`.
    An issue with a committed plan is already planned; note its `**Release:**` marker and rank the execution, not the planning.

@@ -29,7 +29,7 @@ Load these skills before starting:
 
 ## Step 1: Identify the current phase
 
-Read `packages/$1/docs/architecture/architecture.md` and locate the active **"Improvement roadmap (Phase N — …)"** section (or the package's equivalent open-phase section).
+Read `packages/$1/docs/architecture/roadmap.md`, the open phase's roadmap, and `packages/$1/docs/architecture/architecture.md`, which Step 3 reconciles.
 
 Record:
 
@@ -42,7 +42,7 @@ Record:
 
 Then immediately call `set_session_name` with `$1 — Phase N Archive` so the session is labelled for the rest of the work.
 
-If no open roadmap section exists (every phase is already archived), stop and report that there is nothing to finish.
+If there is no `roadmap.md` (every phase is already archived), stop and report that there is nothing to finish.
 
 ## Step 2: Verify every step is complete (hard gate)
 
@@ -67,11 +67,11 @@ The gate above sees only issues carrying a step of their own.
 An issue spun off *during* the phase — by a step's implementation, by one step's planning, or by a retrospective — has no step, so the gate is blind to it and the archive drops it from the phase's history entirely.
 The `roadmap-fit` skill dispositions these at filing time; this is the net for the ones that escaped it, including any filed by hand outside a prompt.
 
-1. Take the phase-window start from the roadmap's `### Findings (planned YYYY-MM-DD)` heading.
-   When it carries no date, fall back to the commit that added the roadmap section:
+1. Take the phase-window start from the roadmap's `## Findings (planned YYYY-MM-DD)` heading.
+   When it carries no date, fall back to the commit that last added the roadmap file:
 
    ```bash
-   git log --diff-filter=M --format=%ad --date=short -S'Improvement roadmap — Phase N' -- packages/$1/docs/architecture/architecture.md | tail -1
+   git log --max-count=1 --diff-filter=A --format=%ad --date=short -- packages/$1/docs/architecture/roadmap.md
    ```
 
 2. List the issues created inside the window:
@@ -82,7 +82,7 @@ The `roadmap-fit` skill dispositions these at filing time; this is the net for t
 
    The query keys on the package label, so an issue born from the phase but filed without one does not surface — label it at filing time.
 
-3. Drop the ones already accounted for: the phase's step issues from Step 1, and any number already named in the roadmap's `#### Open-issue sweep dispositions` list (grep `architecture.md` for each `[#N]`).
+3. Drop the ones already accounted for: the phase's step issues from Step 1, and any number already named in the roadmap's `### Open-issue sweep dispositions` list (grep `roadmap.md` for each `[#N]`).
 
 4. Propose a disposition for each survivor and put the whole set to the user in **one** `ask_user` pass — not one round-trip per issue.
    Issues sharing a verdict share one bullet, matching the list's existing convention (`Feature issues [#736], [#720], … — out of scope for a structural phase`).

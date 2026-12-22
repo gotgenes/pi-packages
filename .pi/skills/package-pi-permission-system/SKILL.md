@@ -19,7 +19,7 @@ A new term of art earns an entry in the same change that introduces it.
 Read `docs/plans/` before making architectural changes.
 Pre-monorepo plans from the upstream fork live in `docs/plans/archive/` — issue numbers there refer to the upstream repo, not this monorepo.
 
-When a plan touches the `docs/architecture/architecture.md` roadmap, enumerate the whole phase: search dependents too (`gh issue list --search "#N"`), not just the issues the current one references.
+When a plan touches the open phase's `docs/architecture/roadmap.md`, enumerate the whole phase: search dependents too (`gh issue list --search "#N"`), not just the issues the current one references.
 
 ## Where a module goes
 

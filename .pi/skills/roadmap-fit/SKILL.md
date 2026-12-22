@@ -27,13 +27,13 @@ Take the package from the new issue's `pkg:*` label.
 With no label, use the package the session is working in (the plan's package).
 An issue carrying two `pkg:*` labels gets a disposition in each package that has an open phase.
 
-Then run one grep per resolved package:
+An open phase is the presence of its roadmap file, so check for one per resolved package:
 
 ```bash
-grep -n '^## Improvement roadmap — Phase' packages/<PKG>/docs/architecture/architecture.md
+grep -n '^# Phase' packages/<PKG>/docs/architecture/roadmap.md
 ```
 
-No match, no architecture doc, or no resolvable package means there is no open phase.
+No such file, or no resolvable package, means there is no open phase.
 Stop here — record nothing and say nothing further.
 Most sessions exit at this step.
 
@@ -60,25 +60,25 @@ The work still happens under the filed issue, on its own schedule.
 
 ## Step 3: Record the disposition
 
-Append a bullet to the roadmap's `#### Open-issue sweep dispositions` subsection, inside `### Findings (planned <date>)`.
-Create that subsection at the end of `### Findings` if the roadmap has none.
-The list must stay inside the roadmap section: `/finish-phase` moves that section wholesale into `history/phase-N-<slug>.md`, so a disposition recorded anywhere else is orphaned at archive time.
+Append a bullet to the `### Open-issue sweep dispositions` subsection of `roadmap.md`, inside `## Findings (planned <date>)`.
+Create that subsection at the end of `## Findings` if the roadmap has none.
+The list must stay in that file: `/finish-phase` moves the file wholesale to `history/phase-N-<slug>.md`, so a disposition recorded anywhere else is orphaned at archive time.
 
 ```markdown
 - [#N] — filed by <[#M]'s planning | [#M]'s implementation | the #X retrospective>; <disposition>.
   <One or two sentences of rationale.>
 ```
 
-Add the matching `[#N]:` reference definition at the end of `architecture.md` — the doc uses reference-style issue links, and a bare `[#N]` renders as literal text.
+Add the matching `[#N]:` reference definition at the end of `roadmap.md` — the file uses reference-style issue links, and a bare `[#N]` renders as literal text.
 
-A fold-in also edits the named step: its heading gains the issue as a suffix (`#### [#610] Title (with [#753])`), and its `Target:`/`Outcome:` gain the added scope.
+A fold-in also edits the named step: its heading gains the issue as a suffix (`### [#610] Title (with [#753])`), and its `Target:`/`Outcome:` gain the added scope.
 The step keeps leading with its primary issue, which is what `/tdd-plan`'s `✅`-mark verification counts.
 When the disposition narrows a step that has already **shipped**, edit that step's `Outcome:` to match what landed rather than reopening the step.
 
 ## Step 4: Commit it separately
 
 ```bash
-git add packages/<PKG>/docs/architecture/architecture.md
+git add packages/<PKG>/docs/architecture/roadmap.md
 git commit -m "docs(<PKG>): disposition #N against Phase N"
 ```
 

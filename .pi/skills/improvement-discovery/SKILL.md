@@ -28,7 +28,7 @@ Run `gh issue list --label "pkg:<PKG>" --state open` and cross-check it against 
 An open issue that already names a cause-level finding is a pre-discovered candidate — adopt it as a phase step under its existing number rather than re-deriving it; read each labeled issue's body first, since a package label is sometimes contextual and the real work targets another package.
 Track repeat deferrals: an issue swept as out-of-scope across multiple consecutive phases gets an explicit decision this phase — schedule it into the phase, or recommend closing it as not-planned — never a silent re-defer.
 Structural phases must not starve feature and bug work indefinitely.
-Record the verdicts under the `#### Open-issue sweep dispositions` heading (see Output format) — the list stays live for the whole phase, not just planning.
+Record the verdicts under the `### Open-issue sweep dispositions` heading (see Output format) — the list stays live for the whole phase, not just planning.
 
 ### 3. Run fallow for corroboration and baseline
 
@@ -227,7 +227,8 @@ Priority = Impact × (6 − Risk)
 
 ## Output format
 
-The plan should produce:
+The plan is written to `packages/<PKG>/docs/architecture/roadmap.md`, which exists only while a phase is open.
+It should produce:
 
 1. **Updated health metrics** — table comparing before/after for the phase.
    Prefer cause-level metrics recomputable by a single command (a `grep -c`, `wc -l`, or fallow field — e.g. `canConfirm` occurrences in `src/`, role-interface count) and record the recompute command with the metric, so `/finish-phase` can verify delivered vs. predicted deterministically.
@@ -250,10 +251,10 @@ The plan should produce:
    Inserting a step at any priority is therefore "write the section where it belongs" — nothing renumbers, because nothing is numbered.
    Mid-phase insertion is the normal case rather than the exception: append-only numbering is what mid-phase discovery produces, so the operation to keep cheap is insertion at an arbitrary position.
    Issue numbers sort chronologically, so identity preserves provenance for free.
-   A step that absorbs a folded-in issue leads with its primary issue and names the fold-in as a suffix (`#### [#802] Title (with [#892])`), which keeps the primary issue countable and the two roles distinct:
+   A step that absorbs a folded-in issue leads with its primary issue and names the fold-in as a suffix (`### [#802] Title (with [#892])`), which keeps the primary issue countable and the two roles distinct:
 
    ```markdown
-   #### [✅ ][#NNN] Title
+   ### [✅ ][#NNN] Title
 
    **Cause:** the first-principles structural cause, as prose (one sentence per line; a second sentence continues on the next line with no blank line between).
 
@@ -302,12 +303,12 @@ The plan should produce:
   - `Release: independent` — the step ships on its own; no coordination.
   - `Release: batch "<batch-name>"` — the step is a member of the named batch and is meant to ship together with the rest of that batch.
 
-- A `Release batches` subsection (after the parallel tracks) naming each batch and listing its member steps in dependency order; the **last listed member is the batch tail** — the step whose landing completes the batch.
+- A `## Release batches` section (after the parallel tracks) naming each batch and listing its member steps in dependency order; the **last listed member is the batch tail** — the step whose landing completes the batch.
 
   List independently releasable steps separately.
 
      ```markdown
-     ### Release batches
+     ## Release batches
 
      - **Batch "activity-disentanglement":** [#301], [#302], [#303] (ship together; tail = [#303]).
      - Independently releasable: [#304], [#305].
@@ -318,12 +319,12 @@ The plan should produce:
   A phase may mix commit types: a `fix:` (or unhidden `docs:`) step is the phase's release vehicle, while `refactor:`/`test:` steps are hidden changelog types that cut no release on their own — name the release vehicle in the `Release batches` subsection instead of assuming a refactor-only phase.
 
 6. **A format a checker reads.**
-   `./scripts/roadmap-check.mjs <pkg>` validates the published inputs above against each other, so four structural anchors are load-bearing: the `### Steps` subsection steps are taken from, the single ```mermaid fence, `### Parallel tracks`, and `### Release batches`.
+   `./scripts/roadmap-check.mjs <pkg>` validates the published inputs above against each other, so five structural anchors are load-bearing: the `# Phase N: <title>` heading, the `## Steps` section steps are taken from, the single ```mermaid fence, `## Parallel tracks`, and `## Release batches`.
    It verifies that `Priority` equals `Impact × (6 − Risk)` rather than taking the published product on trust, that every step carries exactly one recognized `Release:` tag whose batch resolves to a bullet, that steps and diagram nodes correspond, and that the hard-dependency graph is acyclic.
    It also holds each `**Hard dependency:**` bullet to the diagram's `-->` edges and each `**Soft dependency:**` bullet to its `-.soft.->` edges, in both directions — the diagram is the dependency authority and the bullet is the explanation — and reports a step named in no track or no release batch.
    An edge spelled outside those two is an error.
    Run it before committing a roadmap.
-7. **Open-issue sweep dispositions** — the Step 2 verdicts, under a `#### Open-issue sweep dispositions` heading inside the roadmap's `### Findings (planned YYYY-MM-DD)` section.
+7. **Open-issue sweep dispositions** — the Step 2 verdicts, under a `### Open-issue sweep dispositions` heading inside the roadmap's `## Findings (planned YYYY-MM-DD)` section.
    Use that exact spelling: the `roadmap-fit` skill appends a bullet to it whenever an issue is spun off mid-phase, and `/finish-phase` greps it to reconcile phase-born issues before archiving.
    A bold prose lead-in or a per-phase variant (`Deferred work (explicit dispositions, …)`) breaks both.
    Each entry is `[#N] — <disposition>` plus a sentence of rationale; several issues sharing one verdict may share one bullet.

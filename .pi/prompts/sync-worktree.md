@@ -73,7 +73,7 @@ The stage note lives in an `exclude-paths` dir, so it triggers no release — bu
 3. On a conflict, attempt the resolution yourself, in docs, tests, config, and source alike.
    Read what actually collided first: `git log --oneline HEAD..main` for the commits, and the conflicting hunks, not a cause inferred from the file's recent history.
    Keep both sides' intent, then continue with `GIT_EDITOR=true git rebase --continue`.
-   When both sides only add distinct lines, such as `[#N]:` link definitions or bullets in a roadmap's `#### Open-issue sweep dispositions` list, keep every line, with definitions ascending by number and `main`'s bullets first.
+   When both sides only add distinct lines, such as `[#N]:` link definitions or bullets in a roadmap's `### Open-issue sweep dispositions` list, keep every line, with definitions ascending by number and `main`'s bullets first.
    After resolving anything outside markdown, re-run the checks in the `## 2. Pre-push checks` section, since they ran before the rebase.
    Report each conflict to the operator: the files, the commits that collided, and how you resolved it.
    Run `git rebase --abort` and stop only when no resolution keeps both sides' intent, or when the re-run checks fail.

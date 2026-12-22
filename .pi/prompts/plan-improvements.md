@@ -45,7 +45,7 @@ Note:
 Determine the next phase number N (last completed phase + 1), then immediately call `set_session_name` with `$1 — Phase N Planning` so the session is labelled for the rest of the work.
 
 **Hard gate — the previous phase must be archived first.**
-If Phase N−1's full detailed roadmap (its steps with `Outcome:` lines and a dependency diagram) is still inline in `architecture.md` rather than archived to a `history/phase-(N−1)-<slug>.md` file with only a "Refactoring history" table row left behind, stop and tell the user to run `/finish-phase $1` first, then resume `/plan-improvements $1`.
+If `packages/$1/docs/architecture/roadmap.md` exists, Phase N−1 is still open: stop and tell the user to run `/finish-phase $1` first, then resume `/plan-improvements $1`.
 Archiving the prior phase — with its step-completion gate and doc reconciliation — is `/finish-phase`'s job; do not do it inline here.
 
 A declared direction for Phase N most often lives **not** in `architecture.md` but in the previous phase's history file — `history/phase-(N−1)-<slug>.md`, whose **Findings** section is where `/finish-phase` records the "leading Phase N candidate."
@@ -73,13 +73,13 @@ gh issue list --label "pkg:$1" --state open
 Cross-check each open issue against the architecture doc's claims about which issues remain open, and note any that are parked candidates for this phase or already-filed work you must not re-plan.
 An open issue that already names a cause-level finding is a **pre-discovered candidate** — adopt it as a phase step under its existing number rather than re-deriving or re-filing it.
 Read each labeled issue's body before counting it in scope: a package label is sometimes contextual (the body targets another package), and a mislabeled issue must not pull cross-package work into the phase.
-When the sweep exposes doc/tracker drift in prose outside the roadmap sections (e.g. a stale "remaining open issues" claim), fix it in the roadmap commit rather than leaving it for the next reader.
+When the sweep exposes doc/tracker drift in `architecture.md` (e.g. a stale "remaining open issues" claim), fix it in the roadmap commit rather than leaving it for the next reader.
 Sweep open pull requests too: `gh pr list --state open`, reading any whose title or changed files touch `packages/$1/` — this repo reimplements adopted external PRs rather than merging them, so an open PR is a pre-discovered candidate or a step's close target, never noise.
 Record each relevant PR's disposition alongside the issue it serves.
 Track repeat deferrals: an issue swept as out-of-scope across multiple consecutive phases (check the prior phase retros/roadmaps) gets an explicit decision this phase — schedule it, or recommend closing it as not-planned — never a silent re-defer.
 State the ordinal in the disposition itself — each deferral bullet carries its consecutive-sweep count (`2nd consecutive sweep`) so the next phase reads the count instead of re-deriving it from prior archives.
 Surface each repeat-deferral as an explicit `ask_user` decision (schedule / defer-with-recorded-rationale / close as not-planned), not a self-made call — these are preference-sensitive judgments the user should own; bundle them into the Step 8 composition `ask_user`, not separate round-trips.
-Record the sweep's verdicts under the `#### Open-issue sweep dispositions` heading the Output section prescribes — mid-phase filing sites and `/finish-phase` both append to and grep that exact heading.
+Record the sweep's verdicts under the `### Open-issue sweep dispositions` heading the Output section prescribes — mid-phase filing sites and `/finish-phase` both append to and grep that exact heading.
 
 Sweep recorded deferred tidyings too: `grep -r -A 5 '#### Deferred tidyings' packages/$1/docs/retro/`.
 Each is a finding a `tidy-first-assessor` judged real but out of scope for the change it was dispatched over — triage like any other candidate, or say why it stays deferred.
@@ -200,30 +200,30 @@ Steps adopted from already-filed issues need no new issue; file only the steps w
 
 ## Output
 
-Write the proposed plan as a new `## Improvement roadmap — Phase N: <title>` section in `packages/$1/docs/architecture/architecture.md`, inserted **immediately above the `## Refactoring history` section**.
-`/finish-phase` archives prior phases to `history/` and leaves only their "Refactoring history" table rows — there is no completed-phase summary chain to sit above, so the active roadmap you are writing is the only `## Improvement roadmap` section in the doc while it is in progress.
+Write the proposed plan as a new file, `packages/$1/docs/architecture/roadmap.md`, opening with `# Phase N: <title>`.
+The file exists only while the phase is open: its presence is what marks one, and `/finish-phase` moves it to `history/`.
 
-The section should include:
+The file should include:
 
-1. A summary of findings (updated health metrics table), under a `### Findings (planned YYYY-MM-DD)` heading whose date is the phase-window start `/finish-phase` reconciles against.
-   The Step 2 sweep's verdicts go in that section under a `#### Open-issue sweep dispositions` heading — that exact spelling, never a bold prose lead-in or a per-phase variant, because the `roadmap-fit` skill appends to it mid-phase and `/finish-phase` greps it at close.
+1. A summary of findings (updated health metrics table), under a `## Findings (planned YYYY-MM-DD)` heading whose date is the phase-window start `/finish-phase` reconciles against.
+   The Step 2 sweep's verdicts go in that section under a `### Open-issue sweep dispositions` heading — that exact spelling, never a bold prose lead-in or a per-phase variant, because the `roadmap-fit` skill appends to it mid-phase and `/finish-phase` greps it at close.
    Prefer cause-level metrics recomputable by a single command (a `grep -c`, `wc -l`, or fallow field) and record the recompute command with the metric, so `/finish-phase` can verify delivered vs. predicted deterministically.
    When a metric greps for a symbol or filename the phase has not created yet (a predicted name), the step whose work creates it must either use the roadmap's name or update the metric row in the same commit — note this on that step, or a rename silently breaks `/finish-phase`'s recompute.
    Run each recompute command before committing and confirm it reproduces the stated baseline — a wrong command silently breaks `/finish-phase`'s delivered-vs-predicted verification.
    A command containing `|` cannot sit in a table cell verbatim: the cell requires `\|`, so the raw source — what `/finish-phase` copies and runs — carries a corrupted command.
    Prefer pipe-free forms (`grep -c`, multiple `-e` patterns, a single-path `grep -rc`); when a pipeline is unavoidable, put the command in a fenced block below the table and point the row at it.
-2. Steps, in working-sequence order — the section order _is_ the sequence, so nothing is numbered — each with:
-   - Title, in a `#### [#N] Title` heading carrying the step's issue number as its identity (`#### [#N] Title (with [#M])` when a step absorbs a folded-in issue)
+2. Steps, under a `## Steps` heading, in working-sequence order — the section order _is_ the sequence, so nothing is numbered — each with:
+   - Title, in a `### [#N] Title` heading carrying the step's issue number as its identity (`### [#N] Title (with [#M])` when a step absorbs a folded-in issue)
    - **Cause** — the first-principles structural cause the step dissolves, named explicitly; a fallow signal is cited as the _symptom_ of that cause, never as the step's motivation (a step justified only by a fallow finding is symptom-driven — trace it to a cause or drop it).
    - Target files/functions — when a step extracts or moves code and a domain directory applies (Step 6), name the destination path (e.g. `src/<domain>/<file>.ts`) so directory placement rides along with the change rather than landing flat and being moved later.
    - Smell category addressed
    - Expected measurable outcome
    - **Impact / Risk / Priority** — the per-step scores (`Priority = Impact × (6 − Risk)`), published on the step so the ranking is auditable in the committed roadmap and at `/plan-issue` time, not left in the session transcript.
    - A `Release:` tag on its own line — `Release: independent` or `Release: batch "<batch-name>"` (see the `improvement-discovery` skill's Output format).
-3. Step dependency diagram (Mermaid flowchart), laid out by dependency rather than by sequence, with `S<issue>` node IDs and the bare issue number in the label (`S857["✅ #857<br/>Workspace-backed resume"]`) — that bare number is what `/tdd-plan`'s and `/build-plan`'s `✅`-mark verification counts.
+3. A `## Step dependency diagram` section (Mermaid flowchart), laid out by dependency rather than by sequence, with `S<issue>` node IDs and the bare issue number in the label (`S857["✅ #857<br/>Workspace-backed resume"]`) — that bare number is what `/tdd-plan`'s and `/build-plan`'s `✅`-mark verification counts.
    Draw a hard dependency as `-->` and a soft one as `-.soft.->`, and no other edge (the `improvement-discovery` skill's Output format defines both).
-4. Named parallel tracks, naming their members as `[#N]`.
-5. A `Release batches` subsection (after the parallel tracks) naming each batch, its member steps as `[#N]` in dependency order (last listed = tail), and the independently releasable steps.
+4. A `## Parallel tracks` section of named tracks, naming their members as `[#N]`.
+5. A `## Release batches` section (after the parallel tracks) naming each batch, its member steps as `[#N]` in dependency order (last listed = tail), and the independently releasable steps.
    This is the deterministic source `/plan-issue` reads to recommend a release decision — keep it grep-able, not prose.
 
 Add a reference-link definition for every `[#N]` at the end of the file, then verify every `[#N]` reference resolves to one — `rumdl`'s MD053 flags _unused_ definitions but not _missing_ ones, so a dangling reference inherited from a prior phase's summary passes lint silently.
@@ -241,7 +241,7 @@ After writing the plan, present a summary to the user and ask whether to commit.
 If confirmed, commit with:
 
 ```bash
-git add packages/$1/docs/architecture/architecture.md
+git add packages/$1/docs/architecture/roadmap.md packages/$1/docs/architecture/architecture.md
 git commit -m "docs($1): propose Phase N improvement roadmap"
 git push
 ```

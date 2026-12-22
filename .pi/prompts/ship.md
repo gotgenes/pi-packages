@@ -77,7 +77,7 @@ A decision presented early from the plan is far less likely to be reversed than 
    Do this in **both** lanes: a plan's risk table and the planning and TDD stage notes routinely record a ship-time close target — an adopted third-party PR — that no commit in the range mentions.
    A step that only greps the plan for `**Release:**` cannot see it.
    Carry what you find into step 9 and step 10.
-   The package roadmap's `#### Open-issue sweep dispositions` can also name requester issues and reference PRs that close when this issue ships; read the lines `grep -n '\[#$1\]' packages/<pkg>/docs/architecture/architecture.md` returns.
+   The package roadmap's `### Open-issue sweep dispositions` can also name requester issues and reference PRs that close when this issue ships; while a phase is open, read the lines `grep -n '\[#$1\]' packages/<pkg>/docs/architecture/roadmap.md` returns.
    A verification the stage notes say has not run (a manual or end-to-end check) is a decision, not a report line: ask the operator now whether to run it before step 9 or ship without it, and record the answer in the close comment.
    A ship-time comment on another issue takes its content from the plan's or retro's wording, not a paraphrase of the hit that named it.
 
@@ -223,7 +223,7 @@ Read each PR's body first (`gh pr view <M> --json body -q .body`) — what a PR 
 
 Then check whether this push shipped work for **other** issues in the `"$PLAN"^..HEAD` range (re-derive `PLAN` in the same call — a fresh shell does not carry the one above).
 A co-shipped issue shows as a stacked refactor/enabler, a subject-trailing `(#M)` commit ref, or a sibling `docs/plans/`/`docs/retro/` file added in range — a body-line `Refs #M` is a citation, not a ship.
-A roadmap step heading in the package's `docs/architecture/architecture.md` that names a second issue (`#### Step 16: … ([#885], with [#896])`) is a fold-in: its work shipped here and it closes with this issue, even where no commit subject carries its number.
+A step heading in the package's `docs/architecture/roadmap.md` that names a second issue (`### [#885] … (with [#896])`) is a fold-in: its work shipped here and it closes with this issue, even where no commit subject carries its number.
 A mid-batch sibling that shipped on its own ship is already closed by it — this scan is for stacked work that never had a ship of its own.
 Close each with its own short summary — `refactor:` commits are omitted from the changelog, so a stacked refactor issue leaves no reminder.
 A co-shipped issue already `CLOSED` still gets its summary: `gh api repos/gotgenes/pi-packages/issues/<M>/events --jq '.[]|select(.event=="closed")'` showing a `commit_id` means a keyword auto-closed it, so post the summary with `gh issue comment`.
@@ -295,8 +295,8 @@ Print:
 - Issue close confirmation(s), including any co-shipped issue and any third-party PR closed.
 - Worktree/branch teardown confirmation (worktree lane).
 - Anything that was skipped and why.
-- Whether this issue completed the **last** step of a roadmap phase — run the check, never report it unchecked.
-  `grep -nE '^#{3,4} ✅ .*\[#$1\]' packages/<pkg>/docs/architecture/architecture.md` finds this issue's landed step and `grep -nE '^#{3,4} .*\[#[0-9]+\]' packages/<pkg>/docs/architecture/architecture.md | grep -v '✅'` lists the open ones.
+- Whether this issue completed the **last** step of a roadmap phase — run the check, never report it unchecked; no `roadmap.md` means no open phase.
+  `grep -nE '^#{3,4} ✅ .*\[#$1\]' packages/<pkg>/docs/architecture/roadmap.md` finds this issue's landed step and `grep -nE '^#{3,4} .*\[#[0-9]+\]' packages/<pkg>/docs/architecture/roadmap.md | grep -v '✅'` lists the open ones.
   A landed step with no open steps means flag it: the phase-close runs via `/finish-phase <PKG>` (after `/retro`), never as a filed issue.
 - The next step: `/retro $1` — the deliberate, interactive final retrospective, run here at the root on `main` (commits straight to `main`).
 

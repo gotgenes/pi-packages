@@ -65,7 +65,8 @@ The capture comes from this package's only `before_agent_start` handler: `getSys
 
 ## Architecture
 
-See `docs/architecture/architecture.md` for the full architecture document with Mermaid diagrams, domain model, structural analysis, and improvement roadmap.
+See `docs/architecture/architecture.md` for the full architecture document with Mermaid diagrams, domain model, and structural analysis.
+While an improvement phase is open, its roadmap is `docs/architecture/roadmap.md`.
 Refactoring history is preserved in `docs/architecture/history/` (one file per completed phase).
 
 ### Domain organization
