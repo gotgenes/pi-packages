@@ -57,6 +57,8 @@ type PreModelDeferReason = "model-unresolved" | "auth-failed";
 
 /** The shared fields of a `model_judge.decision` record, before the outcome. */
 interface DecisionBase {
+  /** The surface the ask was raised on. */
+  surface: string;
   requestId: string;
   path: string;
   matchedPattern: string;
@@ -115,7 +117,8 @@ export function createTypoReviewer(
     if (!config) {
       return { kind: "defer" };
     }
-    if (surfaceOf(details) !== REVIEWED_SURFACE) {
+    const surface = surfaceOf(details);
+    if (surface !== REVIEWED_SURFACE) {
       return { kind: "defer" };
     }
     const { requestId } = details;
@@ -144,7 +147,13 @@ export function createTypoReviewer(
     const { path, matchedPattern } = matched;
 
     const modelId = `${config.provider}/${config.model}`;
-    const base: DecisionBase = { requestId, path, matchedPattern, modelId };
+    const base: DecisionBase = {
+      surface,
+      requestId,
+      path,
+      matchedPattern,
+      modelId,
+    };
     const registry = deps.getRegistry();
     const model = registry?.find(config.provider, config.model);
     if (!registry || !model) {
@@ -207,11 +216,10 @@ function deferWith(
 
 /**
  * Write one decision record to the review log. The only writer of
- * `DECISION_EVENT`, so neither caller can omit a field or spell the surface
- * differently.
+ * `DECISION_EVENT`, so neither caller can omit a field.
  */
 function writeDecision(log: AuthorizerLog, record: DecisionRecord): void {
-  log.review(DECISION_EVENT, { surface: REVIEWED_SURFACE, ...record });
+  log.review(DECISION_EVENT, { ...record });
 }
 
 /** The gate-authoritative surface, falling back to the display surface. */
