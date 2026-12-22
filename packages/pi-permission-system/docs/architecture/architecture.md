@@ -1388,6 +1388,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A later, broader session grant overrides an earlier session `deny` with no warning, since the deny-aware suggestion and the view's marker read only config denies; it is the session-deny half of ADR 0016 §7 and §8, and reuses the deny marking [#1201] settles.
 - [#1205] — filed by [#1103]'s implementation; folds into [#1103] (operator decision).
   The rules view's overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007; [#1103] has not shipped, so the view is redone docked under [#1103] rather than released floating and corrected after.
+- [#1208] — filed by [#1207]'s implementation; out of scope for the roadmap (operator decision).
+  A forwarded file-tool ask reaches the serving node without the path the subagent typed; it is a gap in the forwarding wire worked from the triage lane, not a channel.
 
 #### Deferred tidyings swept
 
@@ -2236,3 +2238,5 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1203]: https://github.com/gotgenes/pi-packages/issues/1203
 [#1204]: https://github.com/gotgenes/pi-packages/issues/1204
 [#1205]: https://github.com/gotgenes/pi-packages/issues/1205
+[#1207]: https://github.com/gotgenes/pi-packages/issues/1207
+[#1208]: https://github.com/gotgenes/pi-packages/issues/1208
