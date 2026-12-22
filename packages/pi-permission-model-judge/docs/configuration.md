@@ -93,6 +93,17 @@ If you keep one there, name it in the lookahead:
 
 The lookahead here ends in `(?:/|$)`, so a path that ends at an exempt directory is exempt too.
 
+Write patterns to match the **resolved** path, which an ask normally carries.
+A pattern is also tested against other spellings when the ask has them, but do not rely on those.
+The path exactly as the agent typed it is guaranteed only for a file tool in the session itself, and `~` is expanded in every other form, so a pattern that starts with `^~/` misses `bash` asks and asks from subagents.
+
+On Windows the resolved path is lowercase and uses backslashes (`c:\users\…\development\pi\pi-nocd`), so a pattern written with `/` does not match it.
+Accept either separator and write the names in lowercase, as in this version of the dropped-prefix pattern:
+
+```json
+"development[\\\\/]pi[\\\\/](?!pi-packages[\\\\/])pi-[^\\\\/]+([\\\\/]|$)"
+```
+
 ### `timeoutMs`
 
 The model call is aborted after this many milliseconds, and an aborted call defers.

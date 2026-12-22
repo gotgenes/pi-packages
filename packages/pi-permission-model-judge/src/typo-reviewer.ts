@@ -248,11 +248,12 @@ function surfaceOf(details: PromptPermissionDetails): string | undefined {
  * (absolute ∪ cwd-relative ∪ canonical) — present for both file-tool and
  * `bash` external_directory asks, and the only place a `bash`-surfaced path
  * appears (the gate sets `command`/`accessIntent`, never `path`). `path` is
- * a file tool's path as typed.
+ * a file tool's path as typed, which a forwarded ask does not carry.
  *
- * `value` is read only when the ask carries no `accessIntent` (an older
- * forwarded request or a hand-built local ask): a forwarded `bash` ask's display
- * value is the command string, not a path.
+ * `value` is read only when the ask carries no `accessIntent`, which every
+ * external-directory gate sets. A forwarded ask's display value is the typed
+ * path for a file tool but the whole command string for `bash`, so it is not
+ * trusted as a path.
  */
 function candidatePathsOf(details: PromptPermissionDetails): string[] {
   const seen = new Set<string>();
