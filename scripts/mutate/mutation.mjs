@@ -67,7 +67,9 @@ export function locateMutation(text, find, replace) {
  * Judge a mutation from a run of the tests that should catch it.
  *
  * Only a failed test counts as a kill: a file that cannot load, a hook that
- * throws, and an error outside any test say nothing about an assertion.
+ * throws, and an error outside any test say nothing about an assertion. The
+ * exit status, the count, and a named test must agree on it, because a mutation
+ * of the reporter itself makes the report lie.
  *
  * @param {import("../vitest/test-run.mjs").TestRun} run
  * @returns {Classification}
@@ -80,13 +82,17 @@ export function judgeRun(run) {
   }
   const { passed, failed } = run.tests;
   const testsRun = passed + failed;
-  if (failed > 0) {
+  if (run.exitCode !== 0) {
     const failedTests = run.failures
       .filter((failure) => failure.kind === "test")
       .map(({ name, errors }) => ({ name, message: errorLine(errors[0]) }));
-    return { verdict: "killed", testsRun, failedTests };
+    return failed > 0 && failedTests.length > 0
+      ? { verdict: "killed", testsRun, failedTests }
+      : errored(causeOutsideTests(run));
   }
-  if (run.exitCode !== 0) return errored(causeOutsideTests(run));
+  if (failed > 0) {
+    return errored("exit code 0, but the report counts a failed test");
+  }
   return {
     verdict: passed === 0 ? "no-tests" : "survived",
     testsRun,
@@ -95,7 +101,7 @@ export function judgeRun(run) {
 }
 
 /**
- * Why a run in which no test failed still exited non-zero.
+ * Why a run that names no failed test still exited non-zero.
  *
  * @param {import("../vitest/test-run.mjs").TestRun & { kind: "completed" }} run
  * @returns {string}
@@ -188,9 +194,7 @@ export async function runMutation(request, { cwd, reportFile, io, exec }) {
     );
     classification = judgeRun(run);
   } catch (error) {
-    classification = errored(
-      `could not write the mutation: ${messageOf(error)}`,
-    );
+    classification = errored(`mutation run failed: ${messageOf(error)}`);
   } finally {
     restored = restore(io, target, original);
   }

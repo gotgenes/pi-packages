@@ -218,6 +218,27 @@ describe("judgeRun", () => {
         }),
         "unhandled error: Error: late boom",
       ],
+      // A mutation of the reporter itself can make the report contradict the run.
+      [
+        "a failed test counted by a run that passed",
+        completed({
+          tests: { passed: 0, failed: 4, skipped: 0, unfinished: 0 },
+        }),
+        "exit code 0, but the report counts a failed test",
+      ],
+      [
+        "a failed test that is counted but not named",
+        completed({
+          exitCode: 1,
+          tests: { passed: 3, failed: 1, skipped: 0, unfinished: 0 },
+        }),
+        "exit code 1, but the report names no failure",
+      ],
+      [
+        "a failed test that is named but not counted",
+        completed({ exitCode: 1, failures: [FAILED_TEST] }),
+        "a > is 1: AssertionError: expected 2 to be 1 // Object.is equality",
+      ],
       [
         "a failing exit whose report names no failure",
         completed({ exitCode: 1 }),
@@ -421,7 +442,7 @@ describe("runMutation", () => {
         verdict: "errored",
         testsRun: 0,
         failedTests: [],
-        detail: "could not write the mutation: ENOSPC: no space left on device",
+        detail: "mutation run failed: ENOSPC: no space left on device",
       });
     });
 

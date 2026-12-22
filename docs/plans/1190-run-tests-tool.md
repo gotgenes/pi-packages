@@ -167,10 +167,11 @@ const { text, isError } = toToolResult(run, request);
 
 1. `not-run` is `errored` with its reason.
 2. An unmatched path is `errored`: `no test file matches <path>`.
-3. `tests.failed > 0` is `killed`, never decided from `failures.length`, which also holds file and suite entries.
-4. A non-zero exit is `errored`, naming the first file, suite, or unhandled error, else the exit code.
-5. `tests.passed === 0` is `no-tests`.
-6. Otherwise `survived`.
+3. A non-zero exit with `tests.failed > 0` and at least one failure of kind `test` is `killed`, never decided from `failures.length`, which also holds file and suite entries.
+4. Any other non-zero exit is `errored`, naming the first file, suite, or unhandled error, else the exit code.
+5. A zero exit with `tests.failed > 0` is `errored`: the report contradicts the run.
+6. `tests.passed === 0` is `no-tests`.
+7. Otherwise `survived`.
 
 A failed test's message is `<name>: <first line of message>`, which matched today's text in every one of 40 replayed mutations.
 
@@ -339,7 +340,7 @@ It still reads Vitest's JSON report, so it can verify every step's mutations, in
 7. **Switch `mutate` onto the shared reading.**
    One commit, because the reporter flag and its reader cannot change separately.
    `vitestInvocation` emits the custom reporter and `--fail-if-no-match`; `executeTestRun` lands with tests for a spawn that rejects and a report that is missing; `runMutation` uses it with `judgeRun`; `classifyRun`, `failedTests`, `readReport`, and the old `classifyRun` tests go.
-   `runMutation`'s `catch` now covers only a failed mutated write, so reword its detail to `could not write the mutation: …` and add a test for it.
+   `runMutation`'s `catch` now covers a failed mutated write and a report of the wrong shape, so reword its detail to `mutation run failed: …` and add a test for it.
    Update the header comments in `mutation.mjs` and `mutate.ts`.
    Killing mutations: drop `--fail-if-no-match`; delete `executeTestRun`'s `catch`; move the restore out of `finally`.
    Before committing, replay at least 20 recorded `mutate` calls through the new `runMutation` with a throwaway script and compare verdicts and names with `git show HEAD:scripts/mutate/mutation.mjs`.
@@ -371,7 +372,8 @@ It still reads Vitest's JSON report, so it can verify every step's mutations, in
 - **The reporter API changes in a Vitest major.**
   The acceptance test runs the installed Vitest, so an upgrade that breaks the reporter fails the root suite.
 - **A mutation aimed at the reporter or `test-run.mjs` breaks the tool that runs it**, once a fresh session loads the new `mutate`.
-  A broken reporter writes no valid report, so the verdict is `errored`, never a false kill or survival; a subtler reporter mutation needs a throwaway script instead.
+  A reporter that writes no valid report gives `errored`, and a `killed` verdict needs the exit status, the failed count, and a named failed test to agree, so a mutated count alone cannot fake one.
+  The names and counts in the result still come from the mutated reporter, so run a reporter mutation from a throwaway script when they matter.
 - **The two shells are untyped and untested.**
   They hold no decisions, and the live checks run them through the real CLI.
 - **Two more tools in every session's prompt.**
