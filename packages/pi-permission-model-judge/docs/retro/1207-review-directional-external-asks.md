@@ -53,3 +53,76 @@ The judge's suite went from 90 to 97 tests, and the root `check`, `lint`, `test`
   Two sentences in the new docs commit overstated what an ask carries; both were corrected in that commit.
 - The first run of the second fix's test raced the source edit in the same message, so its Red was invalid; reverting the guard with `mutate` supplied the evidence instead.
 - When #1208 ships, the resolved-path paragraphs under `typoPatterns` in `docs/configuration.md` need an update.
+
+## Stage: Final Retrospective (2026-12-22T05:22:03Z)
+
+### Session summary
+
+Planned, implemented, shipped, and reviewed #1207 in one session: `pi-permission-model-judge` 5.0.1 and `pi-permission-system` 56.0.1.
+The planned five-step fix landed cleanly; review then exposed an older bug that the fix widened, and correcting it took three more review passes.
+The typed-path gap that correction left is filed as #1208, and the operator's own `typoPatterns` now exempt their sibling checkouts.
+
+### Observations
+
+#### What went well
+
+- The reviewer was told to enumerate its own ask shapes, and it found the command-as-path bug, which no test, spike, or mutation could see.
+- The ship-time live check drove an interactive session through `tmux` with two subagent commands.
+  Putting the typo in a shell comment (`ls /opt/homebrew/etc # development/pi/pi-nocd/README.md`) isolated the second fix: the resolved path was clean and only the command text matched.
+- Reverting the guard with `mutate` replaced an invalid Red run in one call.
+
+#### What caused friction
+
+- `judgment` (reviewer-caught): planning did not notice that the judge matched a forwarded `bash` ask's whole command as a path.
+  The planning session had printed the #630 plan's risk table, which names this case, and had read `candidatePathsOf`.
+  The surface check had been hiding it for directional asks.
+  Impact: a second `fix:` commit and three more review passes.
+- `rule-ignored` (reviewer-caught): three claims about what an ask carries were written without checking the code that builds it.
+  They were "asks from an older subagent stay as they are" (told to the operator at a gate), "nothing here tells the two apart" (source comment), and "carry the resolved path alone" (docs).
+  `AGENTS.md` principle 1 and the `clarification-gates` skill both cover this.
+  Impact: one correction to the operator, one commit amended twice, two edits to #1208, and two of the review passes.
+- `rule-ignored` (operator-caught): the round-2 gate used "typed path" without defining it, and all its options assumed the judge must work with what the forwarded ask already carries.
+  `clarification-gates` covers both: define terms first, and offer the option that removes a shared premise.
+  Impact: two extra round trips; the better design (forward `path`, #1208) appeared only after the operator's second question.
+- `rule-ignored` (self-identified): calls that depended on each other went out in one message, which Pi runs in parallel.
+  A Vitest Red run raced the `Edit` that made it pass, and the post-release `git pull` ran beside `ci_watch` instead of after it.
+  Impact: one invalid Red replaced by a mutation, and one extra investigation of a release that was fine.
+- `rule-ignored` (self-identified here): two Red runs piped Vitest through `grep`, against the `testing` skill.
+  Impact: none here, but this is at least the seventh retro to record it.
+- `rule-ignored` (self-identified): the operator was told several times that sibling checkouts could be wrongly denied, on the evidence that 6 of 56 past denials were for paths that exist.
+  All six came from `claude-haiku-4-5` under older instructions; the current instructions already defer on other checkouts, and the one such review under them did defer.
+  The config file had been opened by script, but only its patterns were printed.
+  Impact: an overstated risk at the planning gate and in the plan; no rework.
+- `rule-ignored` (mechanism fired): two planning commands were denied for `cd packages/…` and for binding a package path to a variable.
+  Impact: two re-issued commands.
+- `slip` (mechanism fired): the first reviewer-WARN `ask_user` call had no visible text, and the text-first guard blocked it.
+  Impact: the gate was rewritten as plain text; #1087 tracks the guard's permanent home.
+- `other`: a Homebrew upgrade broke `node` for under a minute, failing one lint run and two commits.
+  Impact: one diagnostic call and a retry.
+
+#### What the operator steered
+
+- `steer:choice`: "I think it would be nice to restore it for file tools, but you said something could fall out of sync or out of date?", after the agent recommended documenting the typed-path gap.
+  Reach unstated; no earlier retro records the same choice.
+- `steer:choice`: "I accept 2 but I want to hold off on 1, for now.
+  Let's continue to monitor this.", after the agent recommended both retro proposals.
+  Proposal 1 was an issue for a project extension that makes `edit` and `write` sequential, so Pi runs a message's calls in order when it edits a file.
+  Reach unstated; the hold covers this proposal only.
+- Every other gate answer took the recommended option.
+  "Sorry, what do you mean by "typed path" and also "Restore the typed path"?" was a question about the gate, not a choice.
+
+### Diagnostic details
+
+- **Model-performance correlation:** every turn, and all four subagent transcripts (the tidy-first assessor and three reviewer sessions, one resumed), ran on `anthropic/claude-opus-5-6`.
+  All of that work was judgment-heavy, so there is no mismatch.
+- **Feedback-loop gap analysis:** the package suite and `tsc` ran at each code step and the root gates after each commit batch; no gap.
+- **Batching, measured over this repo's transcripts:** in December so far, 138 messages ran Vitest in the same parallel message as an `edit` or `write`, out of 1,040 messages with an edit.
+  October (sessions from the 15th on) had 85 of 658 and November had 83 of 960.
+- **Piped Vitest, same transcripts:** 308 of 511 commands in December, 327 of 482 in November, and 247 of 411 in October.
+  The count is a regex match on `vitest run … |` with `tail`, `grep`, `head`, `rg`, or `sed`, so it is approximate.
+
+### Changes made
+
+1. Commented on #1190 with the piped-Vitest counts above.
+2. Held, by operator decision: the sequential `edit`/`write` extension.
+   The batching counts above are the baseline for a later retro to compare against; a count shows how often the calls share a message, not how often the race changed a result.
