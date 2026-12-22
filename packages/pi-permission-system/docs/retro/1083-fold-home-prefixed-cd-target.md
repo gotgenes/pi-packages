@@ -120,3 +120,7 @@ Issue #1181 was widened from a verdict tree to one recursive walk that also carr
   `$PWD` inside a word, a rewritten absolute `cd` target, and a bare `cd` that enters home unreported went into #1181 as cases.
 - **Before #1181's verdict half,** proposal P2 in `docs/architecture/complexity-review.md` needs a decision; it was found late in this session and should be read first next time.
 - The first gate was bounced: it offered a choice between two patches when the operator's question was about the design underneath them.
+
+## Stage: User Note (2026-12-22T06:26:29Z)
+
+When proposing a fresh session for `/tdd-plan` or `/build-plan`, always include the issue number, such as `/tdd-plan 1181` (or `/tdd-plan #1181`).
