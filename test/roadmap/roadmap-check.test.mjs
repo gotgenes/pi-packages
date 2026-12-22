@@ -27,6 +27,15 @@ function givenPackage(pkg, document) {
 }
 
 /**
+ * Write a package whose architecture document has no open phase.
+ *
+ * @param {string} pkg
+ */
+function givenPackageWithoutRoadmap(pkg) {
+  givenPackage(pkg, "# Architecture\n\nNo roadmap yet.\n");
+}
+
+/**
  * @param {object} options
  * @param {number} options.priority the published Priority, which should be 8
  * @param {string} [options.tracks]
@@ -108,7 +117,7 @@ describe("checkRoadmaps", () => {
     });
 
     it("reports that the question could not be answered when a named package has no roadmap", () => {
-      givenPackage("pi-example", "# Architecture\n\nNo roadmap yet.\n");
+      givenPackageWithoutRoadmap("pi-example");
       const result = checkRoadmaps({
         root: workspace,
         packages: ["pi-example"],
@@ -120,7 +129,7 @@ describe("checkRoadmaps", () => {
   describe("package selection", () => {
     it("skips a package with no roadmap when no package is named", () => {
       givenPackage("pi-example", roadmapDocument({ priority: 8 }));
-      givenPackage("pi-quiet", "# Architecture\n\nNo roadmap yet.\n");
+      givenPackageWithoutRoadmap("pi-quiet");
       const result = checkRoadmaps({ root: workspace, packages: [] });
       expect(result.code).toBe(0);
       expect(result.report).toContain("pi-example");
@@ -129,7 +138,7 @@ describe("checkRoadmaps", () => {
 
     it("keeps the unanswerable status when another named package also has an error", () => {
       givenPackage("pi-example", roadmapDocument({ priority: 9 }));
-      givenPackage("pi-quiet", "# Architecture\n\nNo roadmap yet.\n");
+      givenPackageWithoutRoadmap("pi-quiet");
       const result = checkRoadmaps({
         root: workspace,
         packages: ["pi-quiet", "pi-example"],
