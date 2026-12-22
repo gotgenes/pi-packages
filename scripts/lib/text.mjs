@@ -7,6 +7,20 @@ export function firstLine(text) {
 }
 
 /**
+ * The first line with anything on it, trimmed, or `undefined` when every line
+ * is blank.
+ *
+ * @param {string} text
+ * @returns {string | undefined}
+ */
+export function firstNonBlankLine(text) {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line !== "");
+}
+
+/**
  * @param {unknown} error
  * @returns {string}
  */
