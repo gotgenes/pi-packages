@@ -616,7 +616,7 @@ Self-protection is best-effort, and these are outside it:
 
 - a write from inside an interpreter (`python -c`, a heredoc fed to `node`), which the bash analysis does not read;
 - a write inside an inline-shell or `eval` payload (`bash -c 'echo x > .pi/agents/a.md'`), which gets the ordinary wrapper-floor ask instead, one an authorizer link or auto-approve may answer ([#1200](https://github.com/gotgenes/pi-packages/issues/1200));
-- a path the bash analysis cannot pin down before the command runs: a token after a non-literal `cd` (`cd ~/.pi/agent/agents && echo x > a.md`), one spelled through a variable (`echo x > $D/a.md`), or one handed over through `xargs`;
+- a path the bash analysis cannot pin down before the command runs: a token after a non-literal `cd` (`cd "$DIR" && echo x > a.md`), one spelled through a variable (`echo x > $D/a.md`), or one handed over through `xargs`;
 - a launch whose program name is computed (`$PI_BIN --auto-approve`), that runs Pi's entry script directly (`node …/cli.js --auto-approve`), that names Pi's package by a tarball or URL (`npx https://…/pi-coding-agent-1.6.1.tgz -ne`), or that names a Windows shim (`pi.cmd`, `pi.exe`);
 - a bash token naming a directory above a protected one (`rm -rf .pi`), which would otherwise prompt on every `cd` into the repository;
 - a subagent running in another working directory, which protects its own project files, not its parent's ([#1198](https://github.com/gotgenes/pi-packages/issues/1198)).
@@ -734,7 +734,7 @@ Control-flow bodies (`if`/`while`/`for`/`case`) and `{ … }` brace groups are n
 A command that starts with `~`, `$HOME`, or `${HOME}` also matches a home-anchored pattern spelled any of those ways, or with the absolute home directory (see [Home Directory Expansion in Patterns](#home-directory-expansion-in-patterns)).
 
 A path argument also matches in its absolute spelling.
-Each command is matched as typed and with every path argument replaced by the absolute path it resolves to, against the working directory a literal `cd` earlier in the chain moved to.
+Each command is matched as typed and with every path argument replaced by the absolute path it resolves to, against the working directory an earlier `cd` in the chain moved to, when its target is literal or names the home directory.
 The last rule matching either text wins, as for any other pattern.
 
 ```jsonc
@@ -755,7 +755,7 @@ An absolute `allow` written *before* the broader `ask` still loses to it.
 
 Some arguments get no absolute spelling and are matched as typed only:
 
-- an argument after a `cd` whose target is not literal (`cd "$DIR"`, `cd -`, a bare `cd`), since the directory is not known;
+- an argument after a `cd` whose target is not literal (`cd "$DIR"`, `cd -`) or is a home path the shell rewrites (`cd ~/a*`, `cd ~/my\ dir`), since the directory is not known;
 - an argument holding a glob (`*`, `?`, `[`), quoted or not;
 - an argument a variable or substitution computes (`$DIR/x`, `$(pwd)/x`);
 - a bare name such as `config.json` that names nothing on disk;
@@ -1038,7 +1038,7 @@ Extension and MCP tool paths keep their literal spelling.
 
 For bash commands, the extension extracts path-candidate tokens from the command (dot-files like `.env`, relative paths like `src/foo.ts`, and absolute paths) and evaluates each against the path rules.
 The most restrictive result across all tokens determines the outcome.
-When the current working directory is known, relative bash tokens are matched with cwd-normalized policy values, resolved against the effective directory after literal `cd` commands; a token after a non-literal `cd` (e.g. `cd "$DIR"`) stays conservative and matches only its literal form.
+When the current working directory is known, relative bash tokens are matched with cwd-normalized policy values, resolved against the effective directory after `cd` commands whose target is literal or names the home directory; a token after any other `cd` (e.g. `cd "$DIR"`) stays conservative and matches only its literal form.
 
 A bare filename with no path shape at all (e.g. `id_rsa` in `cat id_rsa`) is also gated, provided it names a file that actually exists — so `"id_rsa": "deny"` or `"*.pem": "deny"` blocks the file whether it is referenced by a bare name, a relative path, or the `read` tool.
 Because the resolved path is matched, this covers a bare **symlink** whose target a rule names: with `".some.secret": "deny"`, `cat a_sym` is denied when `a_sym` points at `.some.secret`.
@@ -1165,11 +1165,15 @@ What the bash projection resolves:
 
 - Absolute, home-relative (`~/`), parent-traversal (`../`), and separator-bearing tokens, plus redirect targets (`> out.txt`, including a file the redirect creates) and values embedded in long options (`--file=/tmp/patterns`).
 - The plain shell variables `$HOME` / `${HOME}` and `$PWD` / `${PWD}`, so `$HOME/x` is gated exactly as `~/x` and the literal absolute spelling, whether or not the target exists, as long as the command does not reassign them.
-- Relative tokens, against the working directory produced by folding literal current-shell `cd` commands.
+- Relative tokens, against the working directory produced by folding current-shell `cd` commands whose target is literal or names the home directory: `cd ~`, `cd ~/x`, `cd $HOME`, `cd "$HOME/x"`, or a bare `cd`.
 - A bare token (`cat id_rsa`) when it names an existing filesystem entry.
 
 What it deliberately does not resolve: any other variable (`$CONFIG_DIR`), a command substitution (`$(cmd)`), an expansion carrying an operator (`${HOME:-/tmp}`), a variable reached through an assignment (`CURRENT="$HOME"; ls "$CURRENT"`), and `$HOME`, `$PWD`, or a leading `~` in a command that reassigns the variable anywhere (`HOME=/etc; cat "$HOME/shadow"`), including through `read`, `unset`, `eval`, or `source`.
 A non-literal `cd` (`cd "$DIR"`) makes the working directory unknown, after which relative tokens are kept literal rather than resolved against a guess.
+So does a `cd` to another user's home (`~user`), to `~+`, `~-`, `-`, or `$PWD`, to a home path holding an escape, glob, or brace (`cd ~/my\ dir`), or to any home spelling in a command that visibly reassigns `HOME`.
+Quote the part that needs it to keep the directory known: `cd ~/"my dir"`.
+A `cd` is taken to run and succeed, so after one that fails or is skipped (`true || cd ~/x; cat ../y`), relative tokens are resolved against the directory it named rather than the one the shell stayed in.
+A `HOME` reassigned through a wrapper (`command export HOME=…`) is not noticed, so a later `~` is still read as the original home directory.
 Commands whose payload is opaque (`bash -c`, `eval`, `sudo`, `xargs`) are floored to `ask` instead of projected.
 The governing record is [ADR 0009](https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0009-bash-path-projection-completeness-contract.md), which states what the projection guarantees and which gaps are accepted residuals rather than bugs.
 

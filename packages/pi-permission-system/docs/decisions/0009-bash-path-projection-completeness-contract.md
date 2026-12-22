@@ -1,16 +1,57 @@
 ---
 status: accepted
 date: 2026-07-24
-amended: 2026-10-03
+amended: 2026-12-22
 ---
 
 # 0009 — The bash path projection is a completeness contract, not a best-effort heuristic
 
 ## Status
 
-Accepted, as amended 2026-10-03.
+Accepted, as amended 2026-12-22.
 This decision states the contract the bash path projection upholds, and settles how a "the gate missed my path" report is triaged.
 It is the framing for [#645], which closes two gaps the contract names as in-scope; it composes with `docs/decisions/0003-git-bash-posix-path-semantics.md` (win32 token shapes) and `docs/decisions/0007-model-judge-authorizer-chain-adr.md` (the judge that absorbs false positives).
+
+### Amendment, 2026-12-22: a `cd` to the home directory moves the effective directory
+
+The effective-directory guarantee below folded a literal `cd` only, so `cd ~/work && cat ../notes.txt` left the directory unknown and projected `../notes.txt` against the session cwd, while `./x` after it was matched only as typed and a bare name was not projected at all ([#1083]).
+The package already resolved `~` and `$HOME` in path tokens, so this was the inconsistency [#694]'s `$HOME` half closed for path tokens, met this time on a `cd` target.
+
+`cd ~`, `cd ~/x`, `cd $HOME`, `cd $HOME/x` (quoted or not, `${HOME}` included), and a bare `cd` now fold to the startup home.
+The set of resolvable names is unchanged, and the fold follows the rebinding rule of the 2026-09-30 amendment below.
+Beyond a literal, a target folds only when the source and the startup home settle the exact string `cd` receives, so these stay unknown:
+
+- A tilde that is not read from `HOME` (`~user`, `~+`, `~-`), or that bash leaves alone because a quoted part or an expansion follows it (`~"/x"`, `~$HOME`).
+- A home path holding an escape, a glob, or a brace expansion.
+  The shell rewrites it and may leave the directory the text names: with a cwd of `~/dev/proj`, folding `cd ~/dev/proj/\.\./\.\.` as written would place a following `../secret` inside the cwd.
+- `$PWD`, which this projection resolves to a marker rather than to the text the shell receives, and an operator form (`${HOME:-/tmp}/x`).
+- `-`, and a target that leads with `-` once its quotes are removed (`-"P"`).
+  One quoted whole (`"-"`) is a literal and folds as spelled, as it did before.
+- Any home spelling once the scan sees the program rebind `HOME`.
+- A home target, or a bare `cd`, whose arguments the tree does not fully show.
+  The grammar splits some words (`cd "$HOME/x"\/..`) and drops some arguments (`cd {..}`, `cd - 2>/dev/null`, `cd <> /dev/null /etc`), often without an error.
+  So the operand must be a whole word in the source, and only blanks and plain redirects may surround the arguments the tree shows; words after a heredoc on its line are never vouched for.
+- `cd $`, whose operand is a directory named `$`.
+
+The fold takes the `cd` to run and succeed, as it already did for a relative or absolute target.
+With a cwd of `~/dev/proj`, `cd ~/dev/proj/missing; cat ../secret` was flagged under the unknown base and no longer is, although the shell stays where it was and reads `~/dev/secret`.
+A `cd` the shell skips is the same: `true || cd ~/dev/proj/sub; cat ../secret` lost its flag too, as does a `cd` run by path (`/usr/bin/cd ~/x`), which moves only its own process.
+How the walk should treat a `cd` that may not have moved the shell is left to [#1181], which also carries what this amendment does not reach: a `cd` inside a control-flow body, a substitution, a function, or a later pipeline stage, an absolute or relative target the shell rewrites, and the home directory a bare `cd` enters, which no argument names.
+Two shapes there fold a `cd` that runs in a subshell, for a home target as they already did for a literal one: a pipeline's first stage holding a heredoc (`cd ~ <<E 2>&1 | :`), and a backgrounded `cd` beside a parse error (`cd ~ {..} &`).
+
+Two residuals can now cost a flag on a home target, where the unknown base kept it before.
+A rebinding the scan does not see, as the 2026-09-30 amendment lists (`command export HOME=…`, `read "$n"`), leaves a later `cd ~/x` folding to the startup home.
+An unquoted `$HOME` whose value holds a space folds whole, where bash splits it into two words.
+
+A redirect on a `cd`, or on a group holding one, is now resolved where the shell opens it, before the `cd` runs.
+It was resolved after the `cd` for every target, so `cd sub > ../f` projected a write inside the cwd that the shell makes outside it; the unknown base hid the same mistake for a home target.
+Over 19,232 generated commands run through `/bin/bash`, the commands whose redirect is projected somewhere other than where the shell wrote it fall from 3627 to 180, and none is newly wrong.
+A redirect after a `cd` the walk does not fold (`! cd a; cd a > ../../f`, or one behind `time`) can be newly wrong, where two mistakes used to cancel.
+In the 180 left, a pipeline whose first stage moves the directory sits inside another pipeline.
+Both are [#1181]'s.
+
+Measured over 11,557 distinct commands of a real review log, 457 change their external paths: 453 gain one, and 7 lose one that was a guess against the cwd.
+It shipped as a breaking change, because a command that ran silently can now ask.
 
 ### Amendment, 2026-10-03: the command-pattern surface reads the same `HOME`
 
@@ -297,7 +338,7 @@ A path reaches the `path` and `external_directory` surfaces when it appears as:
   A `case` *pattern* is not one: it is matched against the subject string rather than naming a path.
 - A **plain `$HOME` / `${HOME}` / `$PWD` / `${PWD}` reference**, resolved at token collection before classification ([#694]), unless the program rebinds the name ([#995]).
   `$HOME/x` is therefore gated exactly as `~/x` and as the literal absolute spelling, independent of whether the target exists; `$PWD/x` is gated exactly as `./x`.
-- Any of the above resolved against the **effective working directory** after literal current-shell `cd` folding; a non-literal `cd` renders the base unknown and keeps tokens literal-only ([#393]).
+- Any of the above resolved against the **effective working directory** after current-shell `cd` folding, for a target that is literal or spells the home directory, and for a bare `cd` ([#1083]); any other `cd` renders the base unknown and keeps tokens literal-only ([#393]).
 
 These guarantees are **positional-invariant**: they hold for a command's own operands wherever that command appears.
 A command nested in a substitution is itself gated ([#306]), so its operands are projected whether the substitution sits in argument position (`diff <(cat /etc/shadow)`), in a redirect destination (`echo hi > $(cat /etc/shadow)`), in an interpolating heredoc body ([#741]), in command-name position (`$(cat /etc/shadow)`, `while $(cat /etc/shadow); do …`), or in an env-var prefix assignment (`FOO=$(cat /etc/shadow) echo hi`) ([#742]).
@@ -481,3 +522,5 @@ Cost is ~0.04 ms p95 per command, ~19% of the already-paid tree-sitter parse.
 [#977]: https://github.com/gotgenes/pi-packages/issues/977
 [#979]: https://github.com/gotgenes/pi-packages/issues/979
 [#985]: https://github.com/gotgenes/pi-packages/issues/985
+[#1083]: https://github.com/gotgenes/pi-packages/issues/1083
+[#1181]: https://github.com/gotgenes/pi-packages/issues/1181
