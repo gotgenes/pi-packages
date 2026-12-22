@@ -374,7 +374,7 @@ describe("runMutation", () => {
         return { code: 1, killed: false, stderr: "" };
       });
 
-      const result = await runMutation(request(), {
+      const result = await runMutation(request({ testName: "a > is 1" }), {
         cwd: "/repo",
         reportFile: REPORT_FILE,
         io,
@@ -392,6 +392,8 @@ describe("runMutation", () => {
           "test/a.test.ts",
           "--reporter=json",
           `--outputFile.json=${REPORT_FILE}`,
+          "-t",
+          "a > is 1",
         ],
         { cwd: "/repo" },
       );

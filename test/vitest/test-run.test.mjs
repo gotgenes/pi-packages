@@ -7,7 +7,7 @@ describe("vitestInvocation", () => {
     expect(
       vitestInvocation({
         pkg: "pi-nocd",
-        testPath: "test/working-directory-prompt.test.ts",
+        testPaths: ["test/working-directory-prompt.test.ts"],
         reportFile: "/tmp/mutate-x/report.json",
       }),
     ).toEqual({
@@ -28,7 +28,7 @@ describe("vitestInvocation", () => {
   it("runs the repo root's own Vitest when no package is given", () => {
     expect(
       vitestInvocation({
-        testPath: "test/lint/invisible-characters.test.mjs",
+        testPaths: ["test/lint/invisible-characters.test.mjs"],
         reportFile: "/tmp/mutate-x/report.json",
       }),
     ).toEqual({
@@ -44,11 +44,43 @@ describe("vitestInvocation", () => {
     });
   });
 
+  it("passes each test path as its own argument", () => {
+    expect(
+      vitestInvocation({
+        testPaths: ["test/lint", "test/mutate/mutation.test.mjs"],
+        reportFile: "/tmp/mutate-x/report.json",
+      }).args,
+    ).toEqual([
+      "exec",
+      "vitest",
+      "run",
+      "test/lint",
+      "test/mutate/mutation.test.mjs",
+      "--reporter=json",
+      "--outputFile.json=/tmp/mutate-x/report.json",
+    ]);
+  });
+
+  it("runs the whole suite when given no test path", () => {
+    expect(
+      vitestInvocation({
+        testPaths: [],
+        reportFile: "/tmp/mutate-x/report.json",
+      }).args,
+    ).toEqual([
+      "exec",
+      "vitest",
+      "run",
+      "--reporter=json",
+      "--outputFile.json=/tmp/mutate-x/report.json",
+    ]);
+  });
+
   it("passes a test name as one -t argument", () => {
     expect(
       vitestInvocation({
         pkg: "pi-nocd",
-        testPath: "test/working-directory-prompt.test.ts",
+        testPaths: ["test/working-directory-prompt.test.ts"],
         testName:
           "buildWorkingDirectoryPrompt > is the instruction sentence alone",
         reportFile: "/tmp/mutate-x/report.json",

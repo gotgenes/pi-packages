@@ -186,7 +186,12 @@ export async function runMutation(request, { cwd, reportFile, io, exec }) {
     return refuse(located.reason, { matches: located.matches });
   }
 
-  const { command, args } = vitestInvocation({ ...request, reportFile });
+  const { command, args } = vitestInvocation({
+    pkg: request.pkg,
+    testPaths: [request.testPath],
+    testName: request.testName,
+    reportFile,
+  });
   let classification;
   let restored;
   try {
