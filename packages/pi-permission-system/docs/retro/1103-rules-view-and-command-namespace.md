@@ -135,5 +135,10 @@ The pi-permission-system suite now passes 7643 tests (plus 2 expected-fail).
 - The tokenizer now splits on whitespace only (`fuzzyFilter` also split on `/`), so a path fragment typed in order matches its field; the reviewer found nothing a user plausibly types is lost.
 - Step 20's red was a bulk signature failure (the view's constructor now takes `{ query, order }`), so each claim got its own mutation; all seven killed.
 - Pre-completion reviewer: round 8 returned WARN with five non-blocking findings, all fixed at the operator's direction: the unstated row-order precondition (now in the doc comment and pinned by a test), a `startsWith(…).toBe(true)` assertion (now `toMatch`), and three wording nits in `docs/session-approvals.md` ("opens its file", position missing from the searchable columns, and the `/resume` comparison, which now says the search has no phrase or `re:` form).
-- Live check: the operator's real-session try of the docked view drove steps 18–22; the result of those steps has not been tried live.
-  `/ship` should open `/permission-system:rules` in regular and fullscreen mode, search `tmp`, press `Ctrl+S`, and confirm a config row's detail dialog.
+- Live check: run in the operator's session on 2026-12-22, after steps 18–22.
+  The operator reported the view "seems better", then drove a session rule through its whole cycle while the agent made the tool calls, each step confirmed in the review log:
+  - a `read` of `/etc/hosts` asked, and "for this session" granted `/etc/*` on `external_directory_read`;
+  - changing it to `deny` in the view logged `session_rule.changed` (`allow`/`prompt` to `deny`/`command`), and a `read` of `/etc/shells` was then blocked without a prompt, decided by that session rule;
+  - removing it logged `session_rule.removed` with its `before`, and the same `read` asked again under the global `*` rule.
+- Not confirmed: which screen mode the live check ran in, so `/ship` should ask whether both regular and fullscreen were tried.
+- An edit changes a rule's origin label from `session (prompt)` to `session (command)`, so a view filtered by `prompt` reopens without the row just edited; noted to the operator, no change requested.
