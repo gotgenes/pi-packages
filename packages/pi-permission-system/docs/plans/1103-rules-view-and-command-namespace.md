@@ -270,7 +270,7 @@ Trying the docked view, the operator found two defects.
 - **The search was too fuzzy.**
   `fuzzyFilter` matched each token against the whole row, so a query's letters could straddle columns: `tmp` matched `external_directory_read  ~/development/pi/pi  global` (t, m, p from three fields) and `git commit*-F -*  project`.
   Pi's `/resume` fixed the same defect by matching each field on its own, with a case-insensitive substring hit ranked above a scattered subsequence (`session-selector-search.ts`, in every Pi release since v1.5.0).
-  Measured over the rows the operator showed, with pi-tui 1.6.1's `fuzzyMatch`: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which substring matching drops.
+  Measured with pi-tui 1.6.1's `fuzzyMatch` over a 12-row sample, 10 of them from the operator's screenshot: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which substring matching drops.
   Operator decision: per-field fuzzy matching, plus a key that switches the order between evaluation order and best match.
   The key is Pi's own `app.session.toggleSort` (`Ctrl+S` by default), the binding `/resume` toggles its sort with; the order survives an edit's reopen, as the query does.
 - **Enter on a config row only flashed.**

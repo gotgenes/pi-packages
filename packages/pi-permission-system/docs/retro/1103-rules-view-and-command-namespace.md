@@ -127,7 +127,8 @@ The pi-permission-system suite now passes 7643 tests (plus 2 expected-fail).
 
 - The search defect: `fuzzyFilter` matched a token against the whole row, so `tmp` matched `external_directory_read  ~/development/pi/pi  global` by taking t, m, and p from three columns.
   Pi's `/resume` had fixed the same defect by matching each field on its own, with a substring hit ranked above any scattered match; the fix follows it.
-  Measured over the operator's screenshot rows with pi-tui 1.6.1's `fuzzyMatch`: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which plain substring matching drops.
+  Measured with pi-tui 1.6.1's `fuzzyMatch` over a 12-row sample, 10 of them from the operator's screenshot: per-field matching cut `tmp` from 10 rows to 4 and `ext write tmp` from 8 to 1, and kept `bsh dny` and `pkg`, which plain substring matching drops.
+  On the operator's full config, `tmp` went from 17 rows to 8 (screenshot before, live view after).
 - Operator decisions: per-field fuzzy matching plus an order toggle (option c of three, over per-field alone and substring alone), and a `Back` dialog for a config row's detail (over a detail panel inside the view and closing the view).
 - The toggle reuses Pi's `app.session.toggleSort` (`Ctrl+S`), the binding `/resume` sorts with, so a remap carries over; the reviewer confirmed nothing claims `Ctrl+S` before the focused view.
 - The detail defect: `notify` writes a dim status line into the chat above the docked view, and the handler reopened the view at once; the floating overlay had hidden that, since the status line showed beneath it.
@@ -143,3 +144,83 @@ The pi-permission-system suite now passes 7643 tests (plus 2 expected-fail).
 - Both screen modes were tried live: the session-rule cycle above ran in fullscreen mode (Pi's default), and the operator then tried the view in regular mode (`pi --tui-mode regular`), against a checklist covering the docked mount, paging, the detail dialog, and leftovers in scrollback, and reported that it "worked well".
   Nothing is left for `/ship` to check live.
 - An edit changes a rule's origin label from `session (prompt)` to `session (command)`, so a view filtered by `prompt` reopens without the row just edited; noted to the operator, no change requested.
+
+## Stage: Final Retrospective (2026-12-22T03:49:28Z)
+
+### Session summary
+
+Three trunk sessions carried #1103: planning, TDD steps 1–11, and a third that ran steps 12–22, the live checks, the ship, and this retro.
+`@gotgenes/pi-permission-system` 56.0.0 shipped `/permission-system:rules`, session-rule editing, and the settings rename; PR #1192 closed as reimplemented and #1205 as folded in.
+The plan's 11 steps became 22, because each of the operator's first looks at the view changed it.
+
+### Observations
+
+#### What went well
+
+- The live session-rule check split the work: the agent made the tool calls, the operator drove the view, and the review log confirmed each step.
+  It exercised a real grant, edit, block, removal, and re-ask, where the tests had a fake UI.
+- Reviewer round 6 found a defect the round-5 fix had introduced (a short list left under-filled after the terminal grows back), so the delta round paid for itself.
+- Finding Pi's own fix for the same search defect in `session-selector-search.ts` settled the per-field design and supplied the sort key.
+
+#### What caused friction
+
+- `fact` (operator-caught) — every first look at the view was the operator's: a missing frame, a centered overlay where `/subagents:sessions` docks, a search that matched across columns, and a detail message that flashed.
+  The suite and the reviewer had passed each version, and each stage note said `Live check: not run`.
+  Nothing written said the agent can look for itself, though `packages/pi-permission-system/docs/retro/1091-report-inline-dialog-blocked-status.md` had driven Pi in a detached `tmux` session.
+  Checked during this retro: one call of about 16 seconds opened the view with `tmp` typed, opened a rule's detail dialog, and counted no leftover chrome in scrollback.
+  Impact: a frame fix folded back by rebase, steps 18–22, and three rounds of operator testing.
+- `rule-ignored` (operator-caught) — the plan said the whole-row filter used "the token rules Pi's `/resume` search uses".
+  Planning had only grepped `session-selector-search.js` for `fuzzy` and `sort`; the pinned 1.6.1 file matches each field on its own.
+  `AGENTS.md` principle 1 covers it.
+  Impact: steps 18 and 19.
+- `judgment` (operator-caught) — step 8 saw the search defect and read it as a loose fixture: `rm` matched `npm … (prompt)`, and the test's query was changed to `deny`.
+  The stage note recorded "Fuzzy matching is looser than it looks" and nobody asked whether a user would mind.
+  Impact: the defect stayed until the operator's first search.
+- `judgment` (operator-caught) — planning read `session-navigator.ts`, and the risk table accepted the overlay mount that pi-subagents had retired in its ADR 0007.
+  Impact: steps 12–17, #1205 filed, dispositioned, and then folded in, and a third session.
+- `judgment` (operator-caught) — the pre-ship checklist after step 22 listed the search, the sort key, and the detail dialog, and left out editing a session rule, the issue's main behavior.
+  Impact: no rework; the operator named the gap.
+- `rule-ignored` (self-identified here) — the agent reported that `tmp` went from ten rows to four "on the rows from your screenshot", from a 12-row sample of a 17-row screenshot; the real change was 17 to 8.
+  `AGENTS.md` principle 2 covers it.
+  Impact: a wrong figure in the plan, a stage note, and two chat messages; the two files are corrected.
+- `rule-ignored` (mechanism fired) — a package path was bound to a shell variable four times (one in planning, two in steps 1–11, one in step 17), and `cd packages/…` was refused three times.
+  Impact: seven denied calls, each rewritten at once.
+- `rule-ignored` (mechanism fired) — all five `ask_user` calls were blocked for a message with no text block, so every gate went out as chat text.
+  Impact: five wasted calls; the operator answered in chat each time.
+- `rule-ignored` (self-identified here) — a pattern count over the two TDD transcripts found 33 of 63 `vitest run` commands piped to `grep`, `tail`, or `head`, against the `testing` skill's run-bare rule.
+  Impact: none seen; #1190 tracks the mechanism.
+- `slip` — this retro joined file reads and searches with `echo ======` separators in one `bash` call the permission parser could not parse, and the operator had to deny it.
+  Impact: one prompt and one denied call.
+
+#### What the operator steered
+
+- `steer:fact`: "There's also an open issue or PR for improving the sub-command ergonomics of auto-approve.", during the planning gate; the agent had seen PR #1192 and not raised it.
+- `steer:choice`: "No human is going to want to type `surface=bash action=deny`.", against filter arguments; worded generally about typed `key=value` arguments.
+- `steer:choice`: "Can we somehow use fuzzyFilter?
+  I do think fuzzy search helps, like when we select sessions in `/resume`", added to the recommended custom view; reach unstated.
+- `steer:fact`: "The UI is not well delineated from the rest of the interface.", after a PASS review.
+- `steer:choice`: "I'm wondering if we should have done something more like /subagents:sessions.", then "I will adopt the subagents sessions pattern.
+  We will implement in a new tdd session."; reach unstated.
+- `steer:choice`: "1.a.
+  2.b.", holding #1103 back until #1205 landed, against the recommended "Ship #1103 now"; then "I really intended us to redo 1103, but if 1205 corrects it, fine." and "Fold it in.", against the filed follow-up.
+  Reach unstated.
+  Earlier overrides of a defer recommendation (`packages/pi-permission-system/docs/retro/1028-config-file-read-once.md`, `packages/pi-subagents/docs/retro/1088-collapsible-transcript-blocks.md`) concerned adjacent work, and the operator called those particular; this one redoes the issue's own unshipped work, which no earlier retro records.
+- `steer:choice`: "2 is interesting but couples us to Node.
+  Do we already have Node imports?", before accepting `stripVTControlCharacters`.
+  The agent found pi-tui's `stripTerminalSequences` while answering and named it only after the operator had accepted.
+- `steer:fact`: "The fuzzy search is perhaps too fuzzy" and "Hitting Enter to view details quickly flashes a message but then goes back to the selection menu."
+- `steer:choice`: "1. c, 2. a.", taking the order toggle against the recommended per-field matching alone; reach unstated.
+- `steer:fact`: "I have yet to confirm a session rule interaction." and "I only viewed in fullscreen mode", each naming a live check the agent had not separated out.
+
+### Diagnostic details
+
+- **Model-performance correlation** — the main sessions ran on `anthropic/claude-opus-5-5` until the live session-rule check, then on `anthropic/claude-opus-5-6` for the live checks, the ship, and this retro.
+  All ten subagent runs (one `tidy-first-assessor`, nine `pre-completion-reviewer`) ran on `claude-opus-5-5`, judgment work.
+- **Unused-tool detection** — `tmux`, as above.
+- **Escalation-delay tracking** and **feedback-loop gap analysis** — nothing notable: no error took more than five calls, and tests, `check`, and `fallow` ran per step.
+
+### Changes made
+
+1. `.pi/skills/testing/SKILL.md`: a line under "Running tests" on trying a TUI view in a detached `tmux` session before handing it to the operator.
+2. `AGENTS.md`: dropped the shell-variable clause from the package-path rule, which the `*=packages/*` bash deny enforces with its own reason.
+3. `packages/pi-permission-system/docs/plans/1103-rules-view-and-command-namespace.md` and this file's search-and-details stage: the `tmp` figures now say they come from a 12-row sample, and this file adds the full-config count (17 to 8).

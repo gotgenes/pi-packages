@@ -154,6 +154,7 @@ A missing export throws `is not a function` at runtime but surfaces as `TS2305` 
   Write findings to a file (`appendFileSync("/tmp/out.txt", …)`) when the output must outlive the run.
 - When a multi-file run reports a failure, re-run the failing file alone, unpiped — a `grep`/`sed` filter over Vitest output often matches nothing and prints empty, which reads as "no failure" rather than "wrong filter".
 - A live check through the real CLI names the model with its provider (`pi -p --model anthropic/claude-sonnet-5-5`); a bare alias fails when two authenticated providers serve it.
+- Try a TUI view yourself before handing it to the operator: start `pi --no-session --tui-mode regular` in a detached `tmux` session (`tmux new-session -d -x 120 -y 40`), drive it with `tmux send-keys`, and read it with `tmux capture-pane -p` (`-S -` adds scrollback).
 
 ## TDD planning rules
 
