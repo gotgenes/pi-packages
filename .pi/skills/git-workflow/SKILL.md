@@ -28,7 +28,7 @@ Prefer small, reviewable commits that leave the repository in a valid state.
 Do not gate a commit (or any `&&` step) on a check piped through `tail`/`head` — a pipeline's exit status is the filter's, so a failed `pnpm run lint`/`check` is masked and the commit still runs.
 Run the check unpiped, or test `${PIPESTATUS[0]}`.
 `git commit … | tail -3` likewise hides a hook rejection behind the hook's own PASS lines — confirm the commit landed with `git log -1`.
-To keep the output short without losing the gate, redirect rather than pipe: `log=$(mktemp); pnpm run check >"$log" 2>&1 || tail -30 "$log"`.
+To keep the output short without losing the gate, redirect rather than pipe: `log=$(mktemp); pnpm run lint >"$log" 2>&1 || tail -30 "$log"`.
 Never a fixed `/tmp` name: peer worktree sessions run concurrently on this host and overwrite it, and a reused name prints a previous step's log when this one short-circuits.
 Do not append `; echo $?` to that recipe — on the failing branch `$?` is `tail`'s, so a failed gate prints `0`; capture the gate's own status first (`cmd >log 2>&1; rc=$?`).
 That redirect hides Biome findings at **warning** level, which exit 0 — `pnpm run lint` reports PASS while new warnings accumulate.

@@ -58,7 +58,7 @@ Skip any already in this session's context — the trunk flow runs planning, imp
 
 Before writing any code, confirm the starting state is clean:
 
-1. `pnpm run check` — must pass.
+1. The `typecheck` tool with no `package` — must pass.
 2. `pnpm run lint` **from the repo root** — must pass.
    Package-scoped lint (`pnpm --filter …`) silently passes on `MD051` cross-file fragment links and cross-package issues that CI's root lint catches.
 3. `pnpm run test` — must pass.
@@ -79,15 +79,15 @@ For **each** step in the plan's "TDD Order", in order:
 
 1. **Red.**
    Write the failing tests the step describes.
-   Run only the affected test file, unpiped: `pnpm --filter @gotgenes/<pkg> exec vitest run <test-path>` and confirm failures (plain `pnpm vitest run` fails at the repo root in this workspace; a `| tail` or `| grep` replaces Vitest's exit status with the filter's).
+   Run only the affected test files with the `run_tests` tool and confirm the failures are the ones the step predicts.
    When the step pins a literal pattern (regex, glob, format string), derive your own input set — the plan's examples are a floor, not the case list.
    Run the pattern over the values the repo already produces in bulk (`git tag --list`, `gh pr list`) before committing.
    When the step quotes a string the code under test **produces** (a rendered sentence, an error message), copy it from the producer or an existing assertion — a plan transcribes it from memory and drops an article.
 
 2. **Green.**
    Implement the minimum code to make those tests pass.
-   Re-run the same file and confirm green.
-   When the step adds or changes a shared type/interface (or a loop/consumer over one), run `pnpm run check` before committing — Vitest does not typecheck, and a type error caught only at end-of-cycle forces a commit reorder.
+   Re-run the same files and confirm green.
+   When the step adds or changes a shared type/interface (or a loop/consumer over one), run the `typecheck` tool before committing — Vitest does not typecheck, and a type error caught only at end-of-cycle forces a commit reorder.
    When the step adds a module or an import between modules, also run `pnpm fallow dead-code` from the root — an import cycle caught only at end-of-cycle forces a history rewrite.
 
 3. **Verify the pins.**
@@ -138,7 +138,7 @@ The skill exits at its first step when no phase is open, and recording a disposi
 
 1. Run the full suite: `pnpm run test`.
    Must be all green.
-2. Run the type check: `pnpm run check` (`tsc --noEmit`).
+2. Run the type check: the `typecheck` tool with no `package`.
    Must succeed — Vitest does not typecheck.
 3. Run the linter **from the repo root**: `pnpm run lint`.
    If it fails, run `pnpm exec biome check --write .` to auto-fix, then re-check.

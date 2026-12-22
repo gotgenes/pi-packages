@@ -49,6 +49,7 @@ Continue the current step (e.g. Red→Green→Verify→Commit) until it is compl
 It also reflows what you just wrote (line wrapping, quote style), so an `oldText` — or a shell/regex pattern — built from the layout you emitted can fail to match; re-read a region you just edited before matching against it again.
 It formats at `turn_end`, after every call in the batch, so a check batched with an `Edit`/`Write` always sees the unformatted file, and a same-file `Read` or `cp` runs concurrently with the edit itself.
 Never batch an edit with a call that reads, runs, copies, or diffs the same file.
+`mutate`, `run_tests`, and `typecheck` are the exception: Pi runs a message that contains one of them in order, but not when the call is made inside `codemode`.
 
 ### Stale prompt-template expansion
 

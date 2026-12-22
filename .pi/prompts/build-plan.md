@@ -61,7 +61,7 @@ Skip any already in this session's context — the trunk flow runs planning, imp
 
 Before making any changes, confirm the starting state is clean:
 
-1. `pnpm run check` — must pass (if the package has TypeScript sources).
+1. The `typecheck` tool with no `package` — must pass (if the package has TypeScript sources).
 2. `pnpm run lint` — must pass.
 
 If any check fails, stop and report to the user.
@@ -109,7 +109,7 @@ The skill exits at its first step when no phase is open, and recording a disposi
 
 1. If any `src/` or `test/` files were touched (even tangentially), run the full suite: `pnpm run test`.
    Must be all green.
-2. If any `.ts` files were touched, run the type check: `pnpm run check` (`tsc --noEmit`).
+2. If any `.ts` files were touched, run the type check: the `typecheck` tool with no `package`.
    Must succeed.
 3. Run the linter one final time: `pnpm run lint`.
    Commit any fixup as `style:` if you haven't pushed yet.

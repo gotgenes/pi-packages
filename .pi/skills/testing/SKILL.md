@@ -134,25 +134,23 @@ Do not wrap the system-under-test call in a helper to eliminate a duplication-me
 ## Type checking
 
 Vitest uses esbuild and does not typecheck.
-Run `pnpm run check` (`tsc --noEmit`) for type-only changes.
+Run the `typecheck` tool for type-only changes.
 Confirm any claim about what a module exports with `tsc`, not a runtime symptom.
 A missing export throws `is not a function` at runtime but surfaces as `TS2305` under `tsc`.
 
 ## Running tests
 
-- Run a single file: `pnpm --filter @gotgenes/<pkg> exec vitest run <test-path>` — plain `pnpm vitest run` fails at the repo root (`Command "vitest" not found`).
-- Run the full suite: `pnpm --filter @gotgenes/<pkg> exec vitest run`
+- Run tests with the `run_tests` tool: `package` (omit it for the repo root's own tests), `test_paths` (files or directories relative to the package; omit it for the whole suite), and `test_name` for one test.
+  It reports the real outcome with each failure's message and diff, and a mistyped package, path, or name is an error rather than a pass.
+  Vitest joins a nested name with `>` (`<describe> > <test>`); a space-joined name matches nothing.
+- Send `typecheck` in the same message as `run_tests` to get both results.
+  Either tool makes Pi run its whole message in order, so an `Edit` placed before it has landed by the time it runs.
+- Run Vitest in bash only for what the tool does not cover, such as `--coverage` or a spike's `--reporter=verbose`, and never through a pipe, which replaces the exit status with the filter's.
 - The root `pnpm run test` finishes in under a minute (measured: 39 s together with `pnpm fallow dead-code`), and root `pnpm run lint` in about 45 s.
   A root gate that hits a long timeout has stalled, not run slowly: re-run it alone, one gate per call, and never record it as slow without a measured run.
-- Run Vitest bare — no `| tail`, `| grep`, or `>/tmp/…` redirect.
-  Its non-TTY summary is already short (measured: 9 lines for `pi-permission-system`'s 4824-test suite), and a pipe replaces Vitest's exit status with the filter's, so a failing run reads as a pass.
-  A failing run adds one `×` line per failing test and about 20 lines of assertion detail per failure; that detail is the signal, so narrow the run instead of the output: pass the test path, and `-t "<name>"` for one test.
-  Vitest 5 joins a nested name with `>` (`-t "<describe> > <test>"`); a space-joined name matches nothing and skips every test.
-- Pair a run with the typecheck using `&&`: `pnpm --filter @gotgenes/<pkg> exec vitest run <test-path> && pnpm --filter @gotgenes/<pkg> run check` keeps both exit statuses and skips `check` when a test fails.
 - When a fix changes shared helper functions, run the full suite before committing — not just the directly affected test file.
 - A disposable spike test's `console.log` is hidden by Vitest's default reporter; run it with `--reporter=verbose` (measured: `--silent=false` alone does **not** surface it, and `--reporter=basic` was removed in Vitest 4).
   Write findings to a file (`appendFileSync("/tmp/out.txt", …)`) when the output must outlive the run.
-- When a multi-file run reports a failure, re-run the failing file alone, unpiped — a `grep`/`sed` filter over Vitest output often matches nothing and prints empty, which reads as "no failure" rather than "wrong filter".
 - A live check through the real CLI names the model with its provider (`pi -p --model anthropic/claude-sonnet-5-6`); a bare alias fails when two authenticated providers serve it.
 - Try a TUI view yourself before handing it to the operator: start `pi --no-session --tui-mode regular` in a detached `tmux` session (`tmux new-session -d -x 120 -y 40`), drive it with `tmux send-keys`, and read it with `tmux capture-pane -p` (`-S -` adds scrollback).
 
@@ -173,11 +171,11 @@ A missing export throws `is not a function` at runtime but surfaces as `TS2305` 
 - When a plan adds a parameter that flows through callback chains, the "Module-Level Changes" section must list every file in the chain.
 - When a plan adds a lint guard forbidding a global read (e.g. `process.platform`), it bans the *text* everywhere — including `= process.platform` default parameters.
   Every such default must be removed in the guard's commit, which makes the param required and cascades to all callers, so enumerate every occurrence and caller at plan time rather than a representative subset.
-- When a TDD step changes a shared interface, run `pnpm run check` immediately after that step's commit.
+- When a TDD step changes a shared interface, run the `typecheck` tool immediately after that step's commit.
 - When a TDD step changes an interface that has a single call site (e.g., a deps bag constructed in `index.ts`), the step must include updating that call site — the type checker will not allow the interface change and the call-site update to land in separate commits.
 - When a TDD plan deletes a module across multiple steps (extract → remove consumers → delete), account for the doomed module's own imports at each intermediate step.
   If step N removes a type or function that the doomed module still imports, either delete the module in the same step or patch its imports to compile cleanly.
-- When a TDD step adds test infrastructure to a package that had none (vitest config, tsconfig path aliases, test scripts), run `pnpm run check` immediately after that step to catch config issues before subsequent steps depend on the infrastructure.
+- When a TDD step adds test infrastructure to a package that had none (vitest config, tsconfig path aliases, test scripts), run the `typecheck` tool immediately after that step to catch config issues before subsequent steps depend on the infrastructure.
 
 ### Interface and type changes
 
