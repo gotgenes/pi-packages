@@ -888,25 +888,16 @@ describe("BashProgram", () => {
       });
 
       it("does not flag a revision range after a non-literal cd", async () => {
-        // `..` inside a segment traverses nothing, so only the cd target is
-        // external.
-        const program = await BashProgram.parse(
-          "cd ~/x && git log HEAD..origin/main",
-          normalizer,
-        );
+        // `..` inside a segment traverses nothing.
         expect(
-          program.externalAccesses().map(({ path }) => path.value()),
-        ).toEqual([join(homedir(), "x")]);
+          await externalValuesOf('cd "$DIR" && git log HEAD..origin/main'),
+        ).toEqual([]);
       });
 
       it("flags a whole-segment traversal inside a longer token after a non-literal cd", async () => {
-        const program = await BashProgram.parse(
-          "cd ~/x && cat a/../../b",
-          normalizer,
-        );
-        expect(
-          program.externalAccesses().map(({ path }) => path.value()),
-        ).toEqual([join(homedir(), "x"), "/projects/b"]);
+        expect(await externalValuesOf('cd "$DIR" && cat a/../../b')).toEqual([
+          "/projects/b",
+        ]);
       });
 
       it("still resolves an absolute path normally after a non-literal cd", async () => {

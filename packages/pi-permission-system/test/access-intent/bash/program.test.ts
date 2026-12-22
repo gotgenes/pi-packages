@@ -475,12 +475,10 @@ describe("BashProgram", () => {
 
       it("does not make a revision range a rule candidate after an unknown cd", async () => {
         const program = await BashProgram.parse(
-          "cd ~/x && git log v1..v2",
+          'cd "$DIR" && git log v1..v2',
           probeNormalizer,
         );
-        expect(program.pathRuleCandidates().map(({ token }) => token)).toEqual([
-          "~/x",
-        ]);
+        expect(program.pathRuleCandidates()).toEqual([]);
       });
 
       it("does not double-promote a token the shape gate already accepts", async () => {
