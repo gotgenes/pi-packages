@@ -30,16 +30,24 @@ Settled the design with the operator, ran it as a disposable spike (96 of 96 tes
 ### Session summary
 
 Completed all five plan steps: the record refactor, the family rule with its tests, two judge docs commits, and the `cross-extension-api.md` correction.
-The judge's suite went from 90 to 95 tests, and the root `check`, `lint`, `test`, and `fallow dead-code` gates pass.
+Two review rounds then added a second fix (a subagent's whole `bash` command is no longer matched as a path) and a docs commit on which form of a path the patterns see.
+The judge's suite went from 90 to 97 tests, and the root `check`, `lint`, `test`, and `fallow dead-code` gates pass.
 
 ### Observations
 
-- No deviations from the plan; every planned mutation was killed by the tests it named.
+- The five plan steps landed as written, and every planned mutation was killed by the tests it named.
+  The second fix and the last docs commit are additions the operator approved after review.
 - Live check: run with `pi -p --approve` from the repo root.
   A `read` of `~/development/pi/pi-nocd/README.md` was denied with the corrected path, and the review log gained a `model_judge.decision` entry with `surface: "external_directory_read"`.
-- Pre-completion reviewer: WARN, with two findings that share one cause.
-- Reviewer warnings (open):
-  - `candidatePathsOf` tests a forwarded `bash` ask's `value`, which is the command string, as if it were a path, even when `accessIntent` is present.
-    This predates the change, but the fix extends it to directional asks.
-    Two of the 78 decisions in the operator's log hold a whole command in `path`; both deferred.
-  - For the same reason, the new docs sentence saying a path that ends at an exempt directory is exempt does not hold for some forwarded `bash` asks.
+  This ran before the second fix, which changes only what a forwarded ask is matched on and was not tried live.
+- Pre-completion reviewer, round 1: WARN (fixed).
+  `candidatePathsOf` tested a forwarded `bash` ask's `value`, the whole command, as if it were a path.
+  Two of the 78 decisions in the operator's log hold a command in `path`; both deferred.
+- Pre-completion reviewer, round 2: WARN (documented, with a follow-up).
+  Ignoring `value` also drops the typed path of a forwarded file-tool ask, which matters mainly on Windows.
+  The operator chose to document it here and to have `pi-permission-system` forward `path` separately, filed as #1208.
+  A list of file-tool names in the judge was rejected because it could go stale silently, as the surface name did in this issue.
+- Pre-completion reviewer, round 3: WARN (fixed).
+  Two sentences in the new docs commit overstated what an ask carries; both were corrected in that commit.
+- The first run of the second fix's test raced the source edit in the same message, so its Red was invalid; reverting the guard with `mutate` supplied the evidence instead.
+- When #1208 ships, the resolved-path paragraphs under `typoPatterns` in `docs/configuration.md` need an update.
