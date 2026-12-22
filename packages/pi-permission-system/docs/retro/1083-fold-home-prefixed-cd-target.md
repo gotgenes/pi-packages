@@ -1,0 +1,95 @@
+---
+issue: 1083
+issue_title: "`cd ~/…` leaves the effective directory unknown and resolves later tokens against the cwd"
+pr: 1084
+---
+
+# Retro: #1083 — a home-prefixed `cd` target leaves the effective directory unknown
+
+## Stage: PR Review (2026-12-22T05:42:31Z)
+
+### Session summary
+
+PR #1084 by `@Susensio` folds a `cd ~` or `cd ~/x` target to the home directory, so later relative paths resolve where the shell runs them.
+The defect is real on current `main` and common in this repo's own sessions, but the patch adds a fail-open for other tilde prefixes.
+The operator chose to adopt the capability with our own simplified design, extended to `$HOME` and bare `cd`, shipped as a breaking fix.
+
+### Evaluation
+
+#### The defect
+
+Reproduced on `main` at `256b3cf9a` with a throwaway test over `BashProgram.parse`, cwd `/projects/my-app`:
+
+- `cd ~/work && cat ../notes.txt` projects `/projects/notes.txt`; the shell reads `~/notes.txt`.
+- `cd ~ && cat ./notes.txt` gives `external_directory` nothing for `notes.txt`, and its `path` candidate is only the literal `./notes.txt`.
+
+Blast radius, measured on the live review log (11,553 distinct commands, parsed with this repo's root as the cwd):
+
+- 736 commands match a `cd ~` or `cd ~/…` text pattern.
+- The PR changes the external paths of 457: 453 gain a path and 7 lose one (some do both).
+- It changes the rule candidates of 637.
+- No command uses `cd $HOME`, `cd ~user`, or bare `cd`.
+
+#### Checks at the PR head (`757d2ee23`)
+
+- `pnpm run check` and `pnpm run lint` pass, all 6,420 package tests pass, and CI run 44890778733 is green.
+- The branch conflicts with `main` in `docs/architecture/architecture.md` only; `bash-path-resolver.ts` is unchanged on `main` since the PR's base.
+
+#### What is valuable
+
+- The capability, and the reasoning about which tilde spellings are static.
+- The ADR 0009 amendment, the configuration guide wording, and most of the seven tests.
+
+#### What to change
+
+1. **Fail-open on other tilde prefixes.**
+   `literalConcatenationText` applies the tilde rule only when the first part starts with `~/`, so any other tilde word with a quoted or separate part becomes a literal directory inside the cwd.
+   For `cd ~root/"x" && cat ../secret`, `main` flags `../secret` as external and the PR flags nothing.
+   `~+/"x"` and `~-/"x"` do the same.
+   Bash 3.2 and 5.3 both expand `~root/"."` to root's home.
+   `cd ~{root,x}` is affected too: bash 3.2 (macOS `/bin/bash`, which Pi runs) enters root's home, and 5.3 rejects it.
+   No PR test covers these.
+2. **Duplicated expansion.**
+   `literalWordText` rebuilds what `WordReader.spellHomeAtStart` already does: verbatim rest, nothing when `HOME` is rebound, nothing for `~\/`.
+   Calling it on the whole word removes the `expandTilde` flag and the direct `homedir` import.
+3. **Consistency.**
+   `cd $HOME/x`, `cd "$HOME/x"`, and bare `cd` keep the defect in the PR.
+
+#### The alternative was run
+
+A prototype replaced the PR's source change:
+
+- It reads the literal text first, then looks at the word's leading unquoted part.
+- A leading `~` or `~/…` goes through `spellHomeAtStart`.
+- Any other leading `~`, and a lone `~` followed by a quoted part, stays unknown.
+- Plain `$HOME` and `$PWD` references resolve through the `WordReader`, and bare `cd` is the home directory unless the program rebinds `HOME`.
+
+It gave the same external paths and rule candidates as the PR on all 11,553 logged commands, and kept `main`'s flag on every fail-open row above.
+One package test failed, the PR's own `cd ~"work"` case: the prototype keeps that base unknown, as `main` does, where the PR reads it as a literal directory.
+
+### Decision and attribution
+
+Direction: adopt the capability with a simplified design; PR #1084 is the reference, not the merge target.
+
+Agreed scope:
+
+- `cd` targets spelled `~`, `~/…`, `$HOME`, `$HOME/…` (quoted or not, `${HOME}` included), and bare `cd`.
+- Commit type `fix(pi-permission-system)!:`, following #694's `$HOME` token change: commands that ran silently can now ask or be denied.
+- Regression tests for `~root/"x"`, `~+/"x"`, `~-/"x"`, and `~{root,x}`, plus win32 coverage of the fold, which the PR lacks.
+
+Non-goals:
+
+- `~user`, `~+`, `~-`, `cd -`, and a tilde running into a quoted part stay unknown.
+- Issue #1209: an unquoted `$HOME` that is a whole argument reaches no path gate.
+  The two overlap at one point: `cd $HOME` needs `cdLiteralTarget` to accept the expansion node, but the `$HOME` argument itself stays unprojected until #1209.
+- Issue #1210: `cd -P /etc` folds to a directory named `-P`, in the same function.
+  Bare `cd` must not be confused with it: a `cd` holding only options is still #1210's.
+
+One residual to know about while planning: an escaped target (`cd ~/my\ dir`) keeps its backslash in the folded base, as `cd /abs/my\ dir` already does on `main`.
+A later `../x` resolves correctly, but `./x` names a path with the backslash in it.
+
+Attribution:
+
+- Every implementation and docs commit carries `Co-authored-by: Saúl Nogueras <susensio@gmail.com>`.
+- The PR close comment thanks `@Susensio` by name and links the implementing SHAs.
+- Reference the PR as `Refs #1084`, never with a closing keyword.
