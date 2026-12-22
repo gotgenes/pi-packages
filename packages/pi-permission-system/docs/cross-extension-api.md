@@ -453,7 +453,7 @@ A request written by a version that predates the field carries no `decidingPath`
 
 The top-level `surface` and `request.surface` are two different facts and both belong on the event.
 The top-level one is the **display** projection — the child's tool name, what a notification shows.
-`request.surface` is the **gate** surface the rule fired on: a `read` of a path outside the working directory displays as `"read"` and gates on `"external_directory"`.
+`request.surface` is the **gate** surface the rule fired on: a `read` of a path outside the working directory displays as `"read"` and gates on `"external_directory_read"`.
 
 #### `ForwardedPromptContext`
 
