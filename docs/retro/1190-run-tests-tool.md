@@ -29,3 +29,38 @@ The plan is `docs/plans/1190-run-tests-tool.md`: 12 steps, of which three are Ti
   The plan's Open Questions say to repeat the survey about a month after landing.
 - The prototypes and probe files were removed; the tree held only the plan before the commit.
 - No follow-up issues filed.
+
+## Stage: Implementation — TDD (2026-12-22T07:49:33Z)
+
+### Session summary
+
+All 12 plan steps landed, then seven `fix:` commits from five rounds of pre-completion review.
+The repo root's own suite went from 334 tests (the plan's measurement) to 397; no package's code or tests changed.
+`run_tests` and `typecheck` work in a fresh Pi session, and `mutate` reads its runs through the same code.
+
+### Observations
+
+- Pre-completion reviewer: FAIL, then WARN four times.
+  Round 1 found two ways `run_tests` could pass without testing what was asked (a mistyped directory with a trailing slash, and the test name `0`) and one false `killed` when the mutation target is the reporter itself.
+  The operator chose to fix everything.
+- My fix for the name `0` opened a new false pass: wrapping the name in a group made the invalid pattern `zz)|(` match every test.
+  Changing where the group went left another form of it, and only refusing an invalid pattern before the run closed the class.
+  Validate first, then transform.
+- Rounds 3 to 5 each found another thrown-object field that could crash the reporter, because each fix covered only the reported example.
+  A sweep of every field against many value types (522 errors, then 484 varying the stack frame) replaced that loop, and should have come first.
+- The last commit, a one-line guard on a stack frame's line number, landed after round 5 and was checked by that sweep and the gates, not by a reviewer.
+- Reviewer warning, open: `throw { message: new Error("inner") }` prints the whole inspected error, up to 40 lines.
+  The reviewer called it optional; the operator has not settled it.
+- A `mutate` call made inside `codemode` does not put the outer message in order.
+  A `git add` sent beside one staged a live mutation, and only an unrelated hook failure stopped the commit.
+  `AGENTS.md` now says so.
+- Several Red runs proved nothing because the edit that turned them green was sent in the same message.
+  The mutations covered those steps, and one of them showed that dropping `testName` from the `mutate` request was untested.
+- Deviations from the plan: `clipLines` stayed private in `run-tests.mjs`, since nothing else uses it, and `count` is shared from `scripts/lib/text.mjs` instead.
+  `typecheck` skips pnpm's `$ tsc --noEmit` echo when it looks for a reason.
+  Three more skill lines now name the `typecheck` tool.
+- Replaying 24 recorded `mutate` calls through the old and the new core gave the same text for 23.
+  The other is a crashed worker, which only the new text names.
+- Live check: run, through `pi -p` with the real tools.
+  It covered passing, failing, and mistyped `run_tests` calls, clean, failing, and unknown-package `typecheck` calls, both tools in one message, and one `mutate` kill.
+- This session's own `mutate` was the old version throughout, so restart Pi before relying on the new one.
