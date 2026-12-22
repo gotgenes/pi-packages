@@ -62,7 +62,8 @@ A skill read earlier in the session is a snapshot; after a `git pull` that chang
 
 ### Stale in-process extension code
 
-Pi loads each package's extension once at session start, so a session that edits — or fast-forward-merges — `packages/<pkg>/src/` keeps running the **pre-merge** tool for the rest of its life.
+Pi loads each package's extension once at session start, so a session that edits — or fast-forward-merges — `packages/<pkg>/src/` keeps running the **pre-merge** tool until a reload or a restart.
+`/reload` re-reads `.ts` files but not an `.mjs` file the process already imported, so a change to the `scripts/**/*.mjs` code behind `mutate`, `run_tests`, or `typecheck` needs a restart.
 When the change targets a tool the workflow itself calls (`ci_find`, `ci_watch`, `issue_close`), restart Pi before the step that uses it — otherwise `/ship` exercises the old behavior and the new code looks broken.
 The same applies when a change **removes** a tool `/ship` calls: the running session still has it registered.
 A session that renames or deletes a prompt template is subject to the same staleness: it keeps the commands it registered at startup, so the first run of a renamed command needs a fresh session.

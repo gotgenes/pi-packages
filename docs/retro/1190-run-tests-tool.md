@@ -79,3 +79,54 @@ The plan's marker is `**Release:** ship independently`, but every changed file i
 - Run `/ship 1190` and the final `/retro` in a Pi session started after the merge, so that it loads `run_tests`, `typecheck`, the new `mutate`, and the edited prompts.
 - The live check is recorded in the TDD stage entry.
 - The plan's Open Questions ask for the piped-`vitest run` survey to be repeated about a month after landing; no issue tracks it.
+
+## Stage: Final Retrospective (2026-12-22T09:29:52Z)
+
+### Session summary
+
+The root ship fast-forward-merged the 24-commit branch, passed lint, dead-code, and CI, closed the issue, and tore down the worktree; nothing was released.
+Across the stages, `run_tests` and `typecheck` were planned, built, and landed, and `mutate` moved onto the same reading of a run.
+The cost sat in the TDD stage: five pre-completion rounds took 36 minutes, 07:11 to 07:47 UTC.
+
+### Observations
+
+#### What went well
+
+- Planning used the `mutate` calls recorded in session transcripts as its test corpus.
+  Replaying them compared the old and new readings on real failures, and TDD reused the same replay to check the switch.
+- The first call to each tool in this retro was also a check of the loaded code, and it found that `mutate` was stale after a reload (below).
+
+#### What caused friction
+
+- `fact` (self-identified) — an in-process reload leaves part of the tooling stale.
+  This Pi process started before the merge and gained `run_tests` and `typecheck` without a restart, but its `mutate` still gave the old core's wording for a mistyped test path.
+  A probe with Pi's own `jiti` settings showed why: a reload re-reads `.ts` files, while an `.mjs` file the process already imported stays cached.
+  `AGENTS.md` says to restart but does not say that a reload is not enough.
+  Impact: no rework, but a session in this state looks updated and runs the old `mutate`.
+- `judgment` (reviewer-caught) — rounds 3, 4, and 5 each found one more thrown-object field that lost the report, because each fix covered the reported example and nothing else.
+  The sweep over every field and many value types ran only after round 4.
+  Earlier retros record the same call: `packages/pi-permission-system/docs/retro/0979-heredoc-tail-hoisted.md`, `packages/pi-permission-system/docs/retro/1127-strict-frontmatter-permission-block.md`, `packages/pi-permission-system/docs/retro/1128-wrapper-inner-command-spellings.md`, and `packages/pi-permission-system/docs/retro/1165-domain-vocabulary.md`.
+  Impact: three of the seven `fix:` commits and about two extra review rounds.
+- `rule-ignored` (self-identified) — in steps 2, 6, and 8 the source edit went out in the same message as the Red run, so no failure was seen before Green.
+  Impact: no rework; the mutations covered those steps, and one found an untested `testName`.
+  `run_tests` makes Pi run its message in order, so the same message now gives a real Red.
+- `rule-ignored` — 23 of the 43 `vitest run` command lines in the TDD session were piped to a filter (a regex count), with the "run Vitest bare" rule loaded.
+  Impact: none seen; replacing that rule with a tool is what this issue did.
+- `rule-ignored` (caught by the `ask_user` guard) — the gate on the reviewer's FAIL was called with no visible text, right after `clarification-gates` was read.
+  Impact: one blocked call, then the briefing went out as text.
+- `slip` (self-identified) — two scripted substitutions over several files stopped partway on a pattern that did not match, leaving some files written.
+  Impact: one repair script and one rerun.
+
+#### What the operator steered
+
+- Nothing against a recommendation: the planning gate took both recommended options, and the two TDD answers ("A" and "I think that's fine, yes.") accepted what was proposed.
+
+### Diagnostic details
+
+- **Escalation-delay tracking** — review rounds 3 to 5 stayed on one defect class before the approach changed from fixing examples to sweeping the input.
+
+### Changes made
+
+1. `AGENTS.md` (`### Stale in-process extension code`): the old tool runs until a reload or a restart, and a changed `.mjs` file behind `mutate`, `run_tests`, or `typecheck` needs a restart.
+2. `.pi/skills/pre-completion/SKILL.md`: a finding about a mishandled input is swept across that input's whole domain before the next review round.
+   The operator had declined a related rule in `packages/pi-permission-system/docs/retro/1127-strict-frontmatter-permission-block.md`.
