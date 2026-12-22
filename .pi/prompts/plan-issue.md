@@ -68,7 +68,7 @@ Before investigating the issue, load skills relevant to the change:
    When the design rests on the dependency's internal behavior rather than its API, also read that mechanism in the tracking checkout and confirm it is unchanged from the pinned version.
    The tracker answers the maintainer's posture; the checkout answers whether the code already moved.
 5. Open the source files most relevant to the change and skim them before writing.
-6. When a bug report does not reproduce locally, dispatch `Explore` (`model: "sonnet-5-5"`) for the root-cause hunt instead of running it inline — a hunt that ends in "not determinable from the code" still costs this session's context, and the plan is written right after.
+6. When a bug report does not reproduce locally, dispatch `Explore` (`model: "sonnet-5-6"`) for the root-cause hunt instead of running it inline — a hunt that ends in "not determinable from the code" still costs this session's context, and the plan is written right after.
    Verifying a diagnosis the report already supplies (named files, a numbered source trace) is not that hunt — keep it inline, since what it establishes is the design's input.
    A hunt that needs live execution — a CLI repro, an authenticated API spike, a variant table you iterate on — also stays inline; `Explore` is read-only and cannot run it.
    For any bug report, trace what **triggers** the defect, not only what the defect does: name and cite the code path that changes the input (a cache key, an event, a config re-read).
