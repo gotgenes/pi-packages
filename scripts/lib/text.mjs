@@ -27,3 +27,14 @@ export function firstNonBlankLine(text) {
 export function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
 }
+
+/**
+ * `1 test`, `2 tests`.
+ *
+ * @param {number} n
+ * @param {string} noun
+ * @returns {string}
+ */
+export function count(n, noun) {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}

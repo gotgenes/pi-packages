@@ -2,6 +2,8 @@
 // (`.pi/extensions/run-tests.ts`): short enough that nobody pipes it, and never
 // a pass unless every requested path matched and a test really ran.
 
+import { count } from "../lib/text.mjs";
+
 /**
  * @typedef {import("./run-reporter.mjs").RunError} RunError
  * @typedef {import("./run-reporter.mjs").RunFailure} RunFailure
@@ -156,7 +158,7 @@ function clipLines(text) {
   if (cut <= 0) return lines;
   return [
     ...lines.slice(0, ERROR_LINES),
-    `… ${cut} more ${cut === 1 ? "line" : "lines"}; run Vitest in bash to see everything`,
+    `… ${count(cut, "more line")}; run Vitest in bash to see everything`,
   ];
 }
 
@@ -171,13 +173,4 @@ function tally(counts) {
     .filter(([, n]) => n > 0)
     .map(([label, n]) => `, ${n} ${label}`)
     .join("");
-}
-
-/**
- * @param {number} n
- * @param {string} noun
- * @returns {string}
- */
-function count(n, noun) {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
