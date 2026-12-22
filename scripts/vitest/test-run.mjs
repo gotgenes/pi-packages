@@ -18,7 +18,7 @@ import { firstNonBlankLine, messageOf } from "../lib/text.mjs";
 /**
  * Run Vitest and read what it did.
  *
- * It never rejects: a run that cannot be spawned is a `not-run` one.
+ * A run that cannot be spawned is a `not-run` one, not a rejection.
  *
  * @param {TestRequest} request
  * @param {{ cwd: string, reportFile: string, readFile: (path: string) => Buffer, exec: Exec }} deps
@@ -52,8 +52,9 @@ export async function executeTestRun(
  * The command that runs a request with `reporter` writing to `reportFile`.
  *
  * `--fail-if-no-match` makes pnpm fail on a package that does not exist, which
- * it otherwise skips with a zero exit. The arguments are spawned without a
- * shell, so `testName` needs no quoting.
+ * it otherwise skips with a zero exit. The name is one argument, wrapped in a
+ * group, because Vitest reads a bare `0` as no filter at all and a separate
+ * `-x` as an option.
  *
  * @param {TestRequest & { reporter: string, reportFile: string }} options
  * @returns {{ command: "pnpm", args: string[] }}
@@ -77,7 +78,7 @@ export function vitestInvocation({
       ...testPaths,
       `--reporter=${reporter}`,
       `--outputFile=${reportFile}`,
-      ...(testName === undefined ? [] : ["-t", testName]),
+      ...(testName === undefined ? [] : [`--testNamePattern=(?:${testName})`]),
     ],
   };
 }
@@ -137,8 +138,10 @@ function notRun(reason) {
 }
 
 /**
- * Whether Vitest's own path filter would select one of `files`: it resolves
- * the path, then accepts any file whose path contains it.
+ * Whether `testPath` selects one of `files`, by the rule of Vitest's own
+ * `filterTestFiles`: a file matches when its path contains the filter, as typed
+ * or relative to the package, in any letter case. A trailing slash counts, so
+ * `test/a/` does not select `test/ab.test.ts`.
  *
  * @param {string[]} files
  * @param {string} testPath
@@ -146,8 +149,15 @@ function notRun(reason) {
  * @returns {boolean}
  */
 function matchesAny(files, testPath, packageDir) {
-  const filter = path.relative(packageDir, path.resolve(packageDir, testPath));
-  return files.some((file) => file.includes(filter));
+  const typed = testPath.replace(/:\d+$/, "");
+  const relative = path.relative(packageDir, path.resolve(packageDir, typed));
+  const filters = [
+    typed,
+    typed.endsWith("/") ? path.join(relative, "/") : relative,
+  ].map((filter) => filter.toLowerCase());
+  return files.some((file) =>
+    filters.some((filter) => file.toLowerCase().includes(filter)),
+  );
 }
 
 /**

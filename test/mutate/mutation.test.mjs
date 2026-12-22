@@ -347,8 +347,7 @@ describe("runMutation", () => {
           "test/a.test.ts",
           "--reporter=/repo/scripts/vitest/run-reporter.mjs",
           `--outputFile=${REPORT_FILE}`,
-          "-t",
-          "a > is 1",
+          "--testNamePattern=(?:a > is 1)",
         ],
         { cwd: "/repo" },
       );

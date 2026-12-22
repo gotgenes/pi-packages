@@ -86,7 +86,21 @@ describe("vitestInvocation", () => {
     ]);
   });
 
-  it("passes a test name as one -t argument", () => {
+  it.each(["0", "-x"])(
+    "makes the name %s a pattern Vitest filters by",
+    (testName) => {
+      expect(
+        vitestInvocation({
+          testPaths: [],
+          testName,
+          reporter: "/repo/scripts/vitest/run-reporter.mjs",
+          reportFile: "/tmp/mutate-x/report.json",
+        }).args.at(-1),
+      ).toBe(`--testNamePattern=(?:${testName})`);
+    },
+  );
+
+  it("passes a test name as one argument", () => {
     expect(
       vitestInvocation({
         pkg: "pi-nocd",
@@ -95,11 +109,10 @@ describe("vitestInvocation", () => {
           "buildWorkingDirectoryPrompt > is the instruction sentence alone",
         reporter: "/repo/scripts/vitest/run-reporter.mjs",
         reportFile: "/tmp/mutate-x/report.json",
-      }).args.slice(-2),
-    ).toEqual([
-      "-t",
-      "buildWorkingDirectoryPrompt > is the instruction sentence alone",
-    ]);
+      }).args.at(-1),
+    ).toBe(
+      "--testNamePattern=(?:buildWorkingDirectoryPrompt > is the instruction sentence alone)",
+    );
   });
 });
 
@@ -241,11 +254,24 @@ describe("readTestRun", () => {
       ).toEqual(["./test/typo.test.ts"]);
     });
 
+    it("names a directory that only begins a file's name", () => {
+      expect(
+        unmatchedPaths(
+          ["test/work/", "test/working.test.ts"],
+          ["test/working.test.ts"],
+        ),
+      ).toEqual(["test/work/"]);
+    });
+
     it.each([
       ["a leading ./", "./test/a.test.ts"],
       ["an absolute path", `${PACKAGE_DIR}/test/a.test.ts`],
       ["a directory", "test/"],
+      ["the package directory", "./"],
+      ["a file and line", "test/a.test.ts:12"],
       ["part of a file name", "a.test"],
+      ["part of a path that starts with a slash", "/a.test"],
+      ["another letter case", "Test/A.test.ts"],
     ])("matches %s", (_label, testPath) => {
       expect(unmatchedPaths([testPath], ["test/a.test.ts"])).toEqual([]);
     });
@@ -294,8 +320,7 @@ describe("executeTestRun", () => {
         "test/b.test.ts",
         "--reporter=/repo/scripts/vitest/run-reporter.mjs",
         `--outputFile=${REPORT_FILE}`,
-        "-t",
-        "a > is 1",
+        "--testNamePattern=(?:a > is 1)",
       ],
       { cwd: "/repo" },
     );
