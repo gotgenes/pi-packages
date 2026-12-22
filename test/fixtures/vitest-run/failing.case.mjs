@@ -14,7 +14,8 @@ describe("outer", () => {
   });
 
   it("throws an object whose fields are not text", () => {
-    throw { message: 5, diff: 5, stack: 5 };
+    // Vitest hands its reporters a nested `toString` as text, not a function.
+    throw { message: { toString: () => "" }, diff: 5 };
   });
 
   it.skip("is skipped", () => {});

@@ -62,7 +62,7 @@ describe("the run reporter, over a real Vitest run", () => {
             {
               name: "Error",
               message: "hook boom",
-              location: "failing.case.mjs:27",
+              location: "failing.case.mjs:28",
             },
           ],
         },
@@ -89,7 +89,12 @@ describe("the run reporter, over a real Vitest run", () => {
           kind: "test",
           file: "failing.case.mjs",
           name: "outer > throws an object whose fields are not text",
-          errors: [{ name: "Thrown value", message: "5" }],
+          errors: [
+            {
+              name: "Thrown value",
+              message: "{ toString: 'Function<toString>' }",
+            },
+          ],
         },
         {
           kind: "file",

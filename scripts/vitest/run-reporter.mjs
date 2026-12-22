@@ -8,7 +8,7 @@
 
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { stripVTControlCharacters } from "node:util";
+import { inspect, stripVTControlCharacters } from "node:util";
 
 /**
  * `location` is `file:line`, or the file alone when the line is unknown.
@@ -106,7 +106,8 @@ function moduleFailures(module, root) {
 
 /**
  * A thrown value that is not an `Error` reaches a reporter without a name, and
- * with whatever its own `message`, `diff`, and `stack` hold.
+ * with whatever its own `message`, `diff`, `stack`, and `stacks` hold, so none
+ * of them can be trusted to have its declared type.
  *
  * @param {import("vitest/node").SerializedError & { diff?: string }} error
  * @param {string} root
@@ -114,14 +115,27 @@ function moduleFailures(module, root) {
  */
 function runError(error, root) {
   return {
-    name: error.name ?? "Thrown value",
-    message: stripVTControlCharacters(String(error.message ?? "(no message)")),
+    name: asText(error.name ?? "Thrown value"),
+    message: asText(error.message ?? "(no message)"),
     diff:
       typeof error.diff === "string"
         ? withoutLegend(stripVTControlCharacters(error.diff))
         : undefined,
     location: errorLocation(error, root),
   };
+}
+
+/**
+ * `inspect` rather than `String`, which throws on an object whose `toString` is
+ * not a function, as Vitest leaves it when it serializes one.
+ *
+ * @param {unknown} value
+ * @returns {string}
+ */
+function asText(value) {
+  return stripVTControlCharacters(
+    typeof value === "string" ? value : inspect(value),
+  );
 }
 
 /**
@@ -144,7 +158,7 @@ function withoutLegend(diff) {
  */
 function errorLocation(error, root) {
   const frame = error.stacks?.[0];
-  return frame
+  return typeof frame?.file === "string"
     ? `${path.relative(root, frame.file)}:${frame.line}`
     : unhandledErrorLocation(error, root);
 }
@@ -159,8 +173,9 @@ function errorLocation(error, root) {
  */
 function unhandledErrorLocation({ stack, VITEST_TEST_PATH: testFile }, root) {
   if (typeof testFile !== "string") return undefined;
-  const [, afterPath = ""] = String(stack).split(`${testFile}:`);
-  const line = /^\d+/.exec(afterPath);
   const file = path.relative(root, testFile);
+  if (typeof stack !== "string") return file;
+  const [, afterPath = ""] = stack.split(`${testFile}:`);
+  const line = /^\d+/.exec(afterPath);
   return line ? `${file}:${line[0]}` : file;
 }
