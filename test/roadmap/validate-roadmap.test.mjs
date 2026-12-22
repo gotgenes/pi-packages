@@ -16,7 +16,7 @@ function makeRoadmap(overrides = {}) {
     )
     .join(", ");
   return {
-    phaseTitle: "Improvement roadmap — Phase 1: Example",
+    phaseTitle: "Phase 1: Example",
     steps,
     edges: [],
     nodeIssues: steps.map((step) => step.issue),

@@ -1,6 +1,6 @@
 /**
- * Reading a package architecture document's live improvement roadmap into a
- * model the validator can check.
+ * Reading a package's live improvement roadmap (`docs/architecture/roadmap.md`)
+ * into a model the validator can check.
  *
  * The parser takes a string rather than a path, so every test is a fixture
  * literal and the filesystem stays in the command layer.
@@ -42,11 +42,12 @@ import { parseStepReferenceRun } from "./step-references.mjs";
  * @property {string} batchesText
  */
 
-const ROADMAP_HEADING = /^## (Improvement roadmap.*)$/m;
-const STEPS_HEADING = "\n### Steps";
-const DIAGRAM_HEADING = "\n### Step dependency diagram";
-const TRACKS_HEADING = "\n### Parallel tracks";
-const BATCHES_HEADING = "\n### Release batches";
+const PHASE_HEADING = /^# (Phase \d+: .*)$/m;
+const STEPS_HEADING = "\n## Steps";
+const DIAGRAM_HEADING = "\n## Step dependency diagram";
+const TRACKS_HEADING = "\n## Parallel tracks";
+const BATCHES_HEADING = "\n## Release batches";
+const LINK_DEFINITION = /^\[[^\]\n]+\]: .*$/gm;
 
 const ORDINAL_HEADING = /^(?:✅ )?Step (\d+): (.*?) \(\[#(\d+)\][^)]*\)$/;
 const ISSUE_HEADING = /^(?:✅ )?\[#(\d+)\] (.*)$/;
@@ -71,68 +72,56 @@ const HARD_LINK = "-->";
 const SOFT_LINK = /^-\.\s*soft\s*\.->$/;
 
 /**
- * Parse the live `## Improvement roadmap` section out of an architecture
- * document.
+ * Parse a roadmap file.
+ *
+ * The link definitions at its foot are dropped first: each one names an issue,
+ * so a step missing from the release batches would otherwise read as listed.
  *
  * @param {string} document
- * @returns {Roadmap|null} null when the document carries no roadmap section
+ * @returns {Roadmap|null} null when the document has no `# Phase N: …` heading
  */
 export function parseRoadmap(document) {
-  const heading = ROADMAP_HEADING.exec(document);
+  const heading = PHASE_HEADING.exec(document);
   if (heading === null) return null;
 
-  const section = sliceSection(document, heading.index);
-  const stepsBody = sliceBetween(section, STEPS_HEADING, DIAGRAM_HEADING);
-  const diagram = parseDiagram(section);
+  const prose = document.replace(LINK_DEFINITION, "");
+  const stepsBody = sliceBetween(prose, STEPS_HEADING, DIAGRAM_HEADING);
+  const diagram = parseDiagram(prose);
 
   return {
     phaseTitle: heading[1],
     steps: parseSteps(stepsBody),
     edges: diagram.edges,
     nodeIssues: diagram.nodeIssues,
-    tracksText: sliceBetween(section, TRACKS_HEADING, BATCHES_HEADING),
-    batchesText: sliceBetween(section, BATCHES_HEADING, null),
+    tracksText: sliceBetween(prose, TRACKS_HEADING, BATCHES_HEADING),
+    batchesText: sliceBetween(prose, BATCHES_HEADING, null),
   };
 }
 
 /**
- * The roadmap section runs to the next `##` heading, which is `## Refactoring
- * history` in every architecture document that has one.
- *
- * @param {string} document
- * @param {number} start
- * @returns {string}
- */
-function sliceSection(document, start) {
-  const rest = document.slice(start);
-  const nextTopLevel = rest.slice(1).search(/^## /m);
-  return nextTopLevel === -1 ? rest : rest.slice(0, nextTopLevel + 1);
-}
-
-/**
- * @param {string} section
+ * @param {string} prose
  * @param {string} from
  * @param {string|null} to
  * @returns {string}
  */
-function sliceBetween(section, from, to) {
-  const start = section.indexOf(from);
+function sliceBetween(prose, from, to) {
+  const start = prose.indexOf(from);
   if (start === -1) return "";
-  const end = to === null ? -1 : section.indexOf(to, start);
-  return end === -1 ? section.slice(start) : section.slice(start, end);
+  const end = to === null ? -1 : prose.indexOf(to, start);
+  return end === -1 ? prose.slice(start) : prose.slice(start, end);
 }
 
 /**
- * Steps are taken from the `### Steps` subsection alone. The roadmap section
- * also holds `#### Open-issue sweep dispositions` and `#### Deferred tidyings
- * swept` above it, which a section-wide `####` scan would read as steps.
+ * Steps are taken from the `## Steps` section alone. The file also holds
+ * `### Open-issue sweep dispositions` and `### Deferred tidyings swept` above
+ * it, which a file-wide `###` scan would read as steps.
  *
  * @param {string} stepsBody
  * @returns {RoadmapStep[]}
  */
 function parseSteps(stepsBody) {
   const steps = stepsBody
-    .split(/^#### /m)
+    .split(/^### /m)
     .slice(1)
     .map(parseStep)
     .filter((step) => step !== null);
@@ -227,11 +216,11 @@ function parseStepHeading(heading) {
  * the other, so the issue is read from the label, which carries it either way.
  * Only `-->` is hard and only `-.soft.->` is soft; see `classifyLink`.
  *
- * @param {string} section
+ * @param {string} prose
  * @returns {{ edges: RoadmapEdge[], nodeIssues: number[] }}
  */
-function parseDiagram(section) {
-  const fence = MERMAID_FENCE.exec(section);
+function parseDiagram(prose) {
+  const fence = MERMAID_FENCE.exec(prose);
   if (fence === null) return { edges: [], nodeIssues: [] };
 
   const issueByNode = new Map();

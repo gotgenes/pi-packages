@@ -7,14 +7,17 @@
 // those published inputs agreed with each other, or with the prose around them
 // (Refs #894).
 //
+// An open phase is the presence of `docs/architecture/roadmap.md`; a package
+// without that file has none.
+//
 // Usage:
 //   ./scripts/roadmap-check.mjs                 # every package with a roadmap
 //   ./scripts/roadmap-check.mjs pi-subagents    # one package
 //
 // Exit status is the answer: 0 when no error was found (warnings may still be
 // printed), 1 when an error was found, and 2 when the question could not be
-// answered — a package that does not exist, or a named package whose
-// architecture document carries no roadmap section.
+// answered — a package that does not exist, a named package with no roadmap
+// file, or a roadmap file with no phase heading.
 //
 // An error's inputs parse strictly, so a violation is unambiguous. A warning
 // reads prose on at least one side, so it reports omissions rather than
@@ -57,17 +60,23 @@ export function checkRoadmaps({ root, packages }) {
       pkg,
       "docs",
       "architecture",
-      "architecture.md",
+      "roadmap.md",
     );
     const document = read(path.join(root, documentPath));
-    const roadmap = document === null ? null : parseRoadmap(document);
 
-    if (roadmap === null) {
+    if (document === null) {
       // Only an explicitly named package makes a missing roadmap an answer the
       // command owes: sweeping every package, most have none by design.
       if (packages.length === 0) continue;
+      lines.push(`${documentPath}: no such file, so there is no open phase`);
+      code = EXIT_UNANSWERABLE;
+      continue;
+    }
+
+    const roadmap = parseRoadmap(document);
+    if (roadmap === null) {
       lines.push(
-        `${documentPath}: no \`## Improvement roadmap\` section to check`,
+        `${documentPath}: no \`# Phase N: …\` heading, so it cannot be checked`,
       );
       code = EXIT_UNANSWERABLE;
       continue;

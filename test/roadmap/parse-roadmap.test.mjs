@@ -4,31 +4,31 @@ import { parseRoadmap } from "../../scripts/roadmap/parse-roadmap.mjs";
 
 /**
  * A roadmap in the ordinal heading shape both live phases still use, with the
- * two `####` sweep headings that sit inside the section above `### Steps`.
+ * two `###` sweep headings that sit above `## Steps`.
  */
-const ORDINAL_ROADMAP = `## Improvement roadmap — Phase 22: Front-door contract parity
+const ORDINAL_ROADMAP = `# Phase 22: Front-door contract parity
 
-### Findings (planned 2026-08-29)
+## Findings (planned 2026-08-29)
 
-#### Open-issue sweep dispositions
+### Open-issue sweep dispositions
 
 - [#830] — adopted as Step 2.
 
-#### Deferred tidyings swept
+### Deferred tidyings swept
 
 Nothing outstanding.
 
 The shape a step takes this phase:
 
 \`\`\`markdown
-#### ✅ Step 9: An example quoted in the findings ([#999])
+### ✅ Step 9: An example quoted in the findings ([#999])
 
 - **Impact 1 / Risk 1 / Priority 5.**
 \`\`\`
 
-### Steps
+## Steps
 
-#### ✅ Step 1: Land first-class SDK spawns ([#724])
+### ✅ Step 1: Land first-class SDK spawns ([#724])
 
 **Cause:** the manager forks on provider.
 
@@ -37,7 +37,7 @@ The shape a step takes this phase:
 
 Release: independent
 
-#### A heading that names no issue at all
+### A heading that names no issue at all
 
 **Cause:** it is malformed, and the parser cannot key it.
 
@@ -45,7 +45,7 @@ Release: independent
 
 Release: independent
 
-#### Step 2: Decide the allowlist policy ([#830], with [#834])
+### Step 2: Decide the allowlist policy ([#830], with [#834])
 
 **Cause:** the record is produced, never implemented.
 
@@ -55,7 +55,7 @@ Release: independent
 
 Release: batch "front-door-majors"
 
-### Step dependency diagram
+## Step dependency diagram
 
 \`\`\`mermaid
 flowchart TD
@@ -63,26 +63,26 @@ flowchart TD
     S1 -.soft.-> S2
 \`\`\`
 
-### Parallel tracks
+## Parallel tracks
 
 - **Track A — Front-door contract:** Steps 1 → 2.
 
-### Release batches
+## Release batches
 
 - **Batch "front-door-majors":** Steps 2 (ship together; tail = Step 2).
 - Independently releasable: Step 1.
 
-## Refactoring history
-
-Nothing here.
+[#724]: https://github.com/gotgenes/pi-packages/issues/724
+[#830]: https://github.com/gotgenes/pi-packages/issues/830
+[#834]: https://github.com/gotgenes/pi-packages/issues/834
 `;
 
 /** The same phase in the issue-identity heading shape the format spec now specifies. */
-const ISSUE_ROADMAP = `## Improvement roadmap — Phase 23: Resume delivery
+const ISSUE_ROADMAP = `# Phase 23: Resume delivery
 
-### Steps
+## Steps
 
-#### ✅ [#857] Re-prepare or refuse a workspace-backed resume
+### ✅ [#857] Re-prepare or refuse a workspace-backed resume
 
 **Cause:** \`completeRun()\` disposes the workspace.
 
@@ -90,7 +90,7 @@ const ISSUE_ROADMAP = `## Improvement roadmap — Phase 23: Resume delivery
 
 Release: independent
 
-#### [#878] Stop advertising a resume that will be refused (with [#892])
+### [#878] Stop advertising a resume that will be refused (with [#892])
 
 **Cause:** the affordance is rendered from \`pendingQuestion\` alone.
 
@@ -100,7 +100,7 @@ Release: independent
 
 Release: independent
 
-### Step dependency diagram
+## Step dependency diagram
 
 \`\`\`mermaid
 flowchart TD
@@ -109,19 +109,21 @@ flowchart TD
     S857 -.informs.-> S878
 \`\`\`
 
-### Parallel tracks
+## Parallel tracks
 
 - **Track A — Result delivery:** [#857] → [#878].
 
-### Release batches
+## Release batches
 
 - Independently releasable: [#857], [#878].
 
-## Refactoring history
+[#857]: https://github.com/gotgenes/pi-packages/issues/857
+[#878]: https://github.com/gotgenes/pi-packages/issues/878
+[#892]: https://github.com/gotgenes/pi-packages/issues/892
 `;
 
 describe("parseRoadmap", () => {
-  it("returns null for a document with no improvement roadmap section", () => {
+  it("returns null for a document with no phase heading", () => {
     expect(parseRoadmap("# Architecture\n\nNo roadmap here.\n")).toBeNull();
   });
 
@@ -129,9 +131,7 @@ describe("parseRoadmap", () => {
     const roadmap = parseRoadmap(ORDINAL_ROADMAP);
 
     it("reads the phase title", () => {
-      expect(roadmap.phaseTitle).toBe(
-        "Improvement roadmap — Phase 22: Front-door contract parity",
-      );
+      expect(roadmap.phaseTitle).toBe("Phase 22: Front-door contract parity");
     });
 
     it("takes steps from the Steps subsection, not from a heading quoted above it", () => {
@@ -202,7 +202,13 @@ describe("parseRoadmap", () => {
       expect(roadmap.tracksText).toContain("Track A — Front-door contract");
       expect(roadmap.tracksText).not.toContain("Batch");
       expect(roadmap.batchesText).toContain('Batch "front-door-majors"');
-      expect(roadmap.batchesText).not.toContain("Refactoring history");
+    });
+
+    it("does not read the file's link definitions as part of the batches", () => {
+      // A definition names its issue, so counting one as a mention would
+      // silence the "named in no release batch" warning for every step.
+      expect(roadmap.batchesText).not.toContain("[#724]:");
+      expect(roadmap.batchesText).not.toContain("issues/830");
     });
   });
 
@@ -252,11 +258,11 @@ describe("parseRoadmap", () => {
   describe("diagram edge spellings", () => {
     /** @param {string} link */
     const edgesDrawnWith = (link) =>
-      parseRoadmap(`## Improvement roadmap — Phase 1: Example
+      parseRoadmap(`# Phase 1: Example
 
-### Steps
+## Steps
 
-### Step dependency diagram
+## Step dependency diagram
 
 \`\`\`mermaid
 flowchart TD

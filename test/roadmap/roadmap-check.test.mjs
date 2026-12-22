@@ -9,12 +9,30 @@ import { checkRoadmaps } from "../../scripts/roadmap-check.mjs";
 let workspace;
 
 /**
- * Write an architecture document for a package inside the temporary workspace.
+ * Write an open phase's roadmap for a package inside the temporary workspace.
  *
  * @param {string} pkg
  * @param {string} document
  */
 function givenPackage(pkg, document) {
+  writeArchitectureFile(pkg, "roadmap.md", document);
+}
+
+/**
+ * Write a package whose architecture directory holds no roadmap file.
+ *
+ * @param {string} pkg
+ */
+function givenPackageWithoutRoadmap(pkg) {
+  writeArchitectureFile(pkg, "architecture.md", "# Architecture\n");
+}
+
+/**
+ * @param {string} pkg
+ * @param {string} name
+ * @param {string} document
+ */
+function writeArchitectureFile(pkg, name, document) {
   const directory = path.join(
     workspace,
     "packages",
@@ -23,34 +41,25 @@ function givenPackage(pkg, document) {
     "architecture",
   );
   mkdirSync(directory, { recursive: true });
-  writeFileSync(path.join(directory, "architecture.md"), document);
-}
-
-/**
- * Write a package whose architecture document has no open phase.
- *
- * @param {string} pkg
- */
-function givenPackageWithoutRoadmap(pkg) {
-  givenPackage(pkg, "# Architecture\n\nNo roadmap yet.\n");
+  writeFileSync(path.join(directory, name), document);
 }
 
 /**
  * @param {object} options
  * @param {number} options.priority the published Priority, which should be 8
  * @param {string} [options.tracks]
+ * @param {string} [options.batches]
  */
 function roadmapDocument({
   priority,
   tracks = "- **Track A — Example:** [#857].",
+  batches = "- Independently releasable: [#857].",
 }) {
-  return `# Architecture
+  return `# Phase 1: Example
 
-## Improvement roadmap — Phase 1: Example
+## Steps
 
-### Steps
-
-#### [#857] Re-prepare or refuse a workspace-backed resume
+### [#857] Re-prepare or refuse a workspace-backed resume
 
 **Cause:** the workspace is disposed on completion.
 
@@ -58,22 +67,22 @@ function roadmapDocument({
 
 Release: independent
 
-### Step dependency diagram
+## Step dependency diagram
 
 \`\`\`mermaid
 flowchart TD
     S857["#857<br/>Workspace-backed resume"]
 \`\`\`
 
-### Parallel tracks
+## Parallel tracks
 
 ${tracks}
 
-### Release batches
+## Release batches
 
-- Independently releasable: [#857].
+${batches}
 
-## Refactoring history
+[#857]: https://github.com/gotgenes/pi-packages/issues/857
 `;
 }
 
@@ -105,6 +114,28 @@ describe("checkRoadmaps", () => {
       const result = checkRoadmaps({ root: workspace, packages: [] });
       expect(result.code).toBe(0);
       expect(result.report).toContain("is named in no parallel track");
+    });
+
+    it("warns about a step that only a link definition names", () => {
+      givenPackage(
+        "pi-example",
+        roadmapDocument({ priority: 8, batches: "- No batches." }),
+      );
+      const result = checkRoadmaps({ root: workspace, packages: [] });
+      expect(result.code).toBe(0);
+      expect(result.report).toContain("is named in no release batch");
+    });
+
+    it.each([
+      { packages: ["pi-example"], when: "the package is named" },
+      { packages: [], when: "every package is swept" },
+    ])("cannot answer for a malformed roadmap when $when", ({ packages }) => {
+      givenPackage("pi-example", "## Steps\n\nNo phase heading.\n");
+      const result = checkRoadmaps({ root: workspace, packages });
+      expect(result.code).toBe(2);
+      expect(result.report).toBe(
+        "packages/pi-example/docs/architecture/roadmap.md: no `# Phase N: …` heading, so it cannot be checked\n",
+      );
     });
 
     it("reports that the question could not be answered when a named package is absent", () => {
@@ -161,9 +192,9 @@ describe("checkRoadmaps", () => {
       givenPackage("pi-example", roadmapDocument({ priority: 9 }));
       const result = checkRoadmaps({ root: workspace, packages: [] });
       expect(result.report).toContain(
-        "packages/pi-example/docs/architecture/architecture.md",
+        "packages/pi-example/docs/architecture/roadmap.md",
       );
-      expect(result.report).toContain("Improvement roadmap — Phase 1: Example");
+      expect(result.report).toContain("Phase 1: Example");
       expect(result.report).toContain(
         "error   #857 published Priority 9, but Impact 2 × (6 − Risk 2) is 8",
       );
