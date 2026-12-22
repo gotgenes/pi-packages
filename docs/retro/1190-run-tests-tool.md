@@ -49,8 +49,8 @@ The repo root's own suite went from 334 tests (the plan's measurement) to 397; n
 - Rounds 3 to 5 each found another thrown-object field that could crash the reporter, because each fix covered only the reported example.
   A sweep of every field against many value types (522 errors, then 484 varying the stack frame) replaced that loop, and should have come first.
 - The last commit, a one-line guard on a stack frame's line number, landed after round 5 and was checked by that sweep and the gates, not by a reviewer.
-- Reviewer warning, open: `throw { message: new Error("inner") }` prints the whole inspected error, up to 40 lines.
-  The reviewer called it optional; the operator has not settled it.
+- Reviewer warning, accepted by the operator: `throw { message: new Error("inner") }` prints the whole inspected error, up to 40 lines.
+  Nothing is lost from the report, and the case is rare.
 - A `mutate` call made inside `codemode` does not put the outer message in order.
   A `git add` sent beside one staged a live mutation, and only an unrelated hook failure stopped the commit.
   `AGENTS.md` now says so.
