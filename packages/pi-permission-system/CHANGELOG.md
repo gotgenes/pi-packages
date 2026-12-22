@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [57.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v56.0.1...pi-permission-system-v57.0.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** **breaking:** resolve paths after a cd to the home directory where the shell reads them ([#1083](https://github.com/gotgenes/pi-packages/issues/1083)) ([c31e13c](https://github.com/gotgenes/pi-packages/commit/c31e13c2f5a124f5814e728a27823555a6d60df9)), closes [#1084](https://github.com/gotgenes/pi-packages/issues/1084)
+* **pi-permission-system:** **breaking:** resolve a redirect on a cd where the shell opens it ([#1083](https://github.com/gotgenes/pi-packages/issues/1083)) ([f4dada4](https://github.com/gotgenes/pi-packages/commit/f4dada40c53c6973493a593fead6d6127a5281db))
+
+### Documentation
+
+* **pi-permission-system:** describe a cd to the home directory ([#1083](https://github.com/gotgenes/pi-packages/issues/1083)) ([8c7a68b](https://github.com/gotgenes/pi-packages/commit/8c7a68b54225c8102febe77533478e7b671f0d4b)), closes [#1084](https://github.com/gotgenes/pi-packages/issues/1084)
+
 ## [56.0.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v56.0.0...pi-permission-system-v56.0.1) (2026-12-22)
 
 
