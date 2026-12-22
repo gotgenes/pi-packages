@@ -4,7 +4,8 @@
  *
  * The decision runs top to bottom, deferring at the first miss so the cheap
  * gates short-circuit before any model call:
- *   1. surface is `external_directory` (else defer, silently — not our surface),
+ *   1. surface is in the `external_directory` family (else defer, silently — not
+ *      our surface),
  *   2. a candidate path is present (else defer),
  *   3. the path matches a configured typo pattern (else defer, no model call),
  *   4. the model confirms the typo (deny with a teaching reason) or defers.
@@ -17,7 +18,7 @@
  * positive `model_judge.decision` review entry recording the outcome and, on a
  * defer, its reason — so a silent 100%-defer regression cannot hide again. The
  * cheap short-circuits (`no-path`, `pattern-miss`) and the raw model reply go to
- * the debug log; a non-`external_directory` surface is not logged at all.
+ * the debug log; a surface outside the family is not logged at all.
  */
 
 import type {
@@ -41,7 +42,12 @@ import {
   matchTypoPattern,
 } from "./typo-patterns";
 
-const REVIEWED_SURFACE = "external_directory";
+/**
+ * The surface family this link reviews. pi-permission-system raises an ask on
+ * the bare name when it cannot prove a direction, and on a suffixed member
+ * (`external_directory_read`, `external_directory_write`) when it can.
+ */
+const REVIEWED_FAMILY = "external_directory";
 
 /** Review-log event: one positive decision record per pattern-matched ask. */
 const DECISION_EVENT = "model_judge.decision";
@@ -118,7 +124,7 @@ export function createTypoReviewer(
       return { kind: "defer" };
     }
     const surface = surfaceOf(details);
-    if (surface !== REVIEWED_SURFACE) {
+    if (!isReviewedSurface(surface)) {
       return { kind: "defer" };
     }
     const { requestId } = details;
@@ -220,6 +226,14 @@ function deferWith(
  */
 function writeDecision(log: AuthorizerLog, record: DecisionRecord): void {
   log.review(DECISION_EVENT, { ...record });
+}
+
+/** Whether a surface is the reviewed family's bare name or one of its members. */
+function isReviewedSurface(surface: string | undefined): surface is string {
+  return (
+    surface === REVIEWED_FAMILY ||
+    surface?.startsWith(`${REVIEWED_FAMILY}_`) === true
+  );
 }
 
 /** The gate-authoritative surface, falling back to the display surface. */

@@ -55,26 +55,36 @@ function makeLog() {
 }
 
 describe("createTypoReviewer", () => {
-  it("defers a non-external_directory surface without logging (not our surface)", async () => {
-    const complete = denyingComplete();
-    const registry = makeRegistry(MODEL);
-    const log = makeLog();
-    const authorize = createTypoReviewer({
-      getConfig: () => CONFIG,
-      getRegistry: () => registry,
-      complete,
-    });
-    const verdict = await authorize(
-      makeDetails({ surface: "bash", path: undefined, command: "ls" }),
-      {} as never,
-      log,
-    );
-    expect(verdict).toEqual({ kind: "defer" });
-    expect(complete).not.toHaveBeenCalled();
-    expect(registry.find).not.toHaveBeenCalled();
-    expect(log.review).not.toHaveBeenCalled();
-    expect(log.debug).not.toHaveBeenCalled();
-  });
+  it.each(["bash", "path", "path_read", "external_directoryish"])(
+    "defers a %s ask without logging (not our surface)",
+    async (surface) => {
+      const complete = denyingComplete();
+      const registry = makeRegistry(MODEL);
+      const log = makeLog();
+      const authorize = createTypoReviewer({
+        getConfig: () => CONFIG,
+        getRegistry: () => registry,
+        complete,
+      });
+      const verdict = await authorize(
+        makeDetails({
+          surface: null,
+          accessIntent: {
+            surface,
+            matchValues: [TYPO_PATH],
+            boundaryValue: TYPO_PATH,
+          },
+        }),
+        {} as never,
+        log,
+      );
+      expect(verdict).toEqual({ kind: "defer" });
+      expect(complete).not.toHaveBeenCalled();
+      expect(registry.find).not.toHaveBeenCalled();
+      expect(log.review).not.toHaveBeenCalled();
+      expect(log.debug).not.toHaveBeenCalled();
+    },
+  );
 
   it("defers when there is no config, without logging", async () => {
     const complete = denyingComplete();
@@ -322,6 +332,54 @@ describe("createTypoReviewer", () => {
       deferReason: null,
     });
   });
+
+  it.each([
+    { displaySurface: "read", gateSurface: "external_directory_read" },
+    { displaySurface: "write", gateSurface: "external_directory_write" },
+  ])(
+    "reviews a forwarded $displaySurface ask raised on $gateSurface and records that surface",
+    async ({ displaySurface, gateSurface }) => {
+      const complete = denyingComplete();
+      const log = makeLog();
+      const authorize = createTypoReviewer({
+        getConfig: () => CONFIG,
+        getRegistry: () => makeRegistry(MODEL),
+        complete,
+      });
+      const verdict = await authorize(
+        makeDetails({
+          surface: displaySurface,
+          path: undefined,
+          value: TYPO_PATH,
+          accessIntent: {
+            surface: gateSurface,
+            matchValues: [TYPO_PATH],
+            boundaryValue: TYPO_PATH,
+          },
+        }),
+        {} as never,
+        log,
+      );
+      expect(verdict).toEqual({
+        kind: "deny",
+        reason: "Doubled segment; use pi-packages.",
+      });
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(log.review).toHaveBeenCalledWith("model_judge.decision", {
+        requestId: "req-1",
+        surface: gateSurface,
+        path: TYPO_PATH,
+        matchedPattern: CONFIG.typoPatterns[0],
+        modelCalled: true,
+        modelId: "anthropic/claude-haiku",
+        latencyMs: expect.any(Number),
+        api: "anthropic-messages",
+        toolChoice: "any",
+        verdict: "deny",
+        deferReason: null,
+      });
+    },
+  );
 
   it("matches a later alias when the first candidate misses (first-match-wins)", async () => {
     const complete = denyingComplete();
