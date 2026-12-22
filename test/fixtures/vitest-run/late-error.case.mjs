@@ -10,7 +10,7 @@ it("passes before an error escapes", () => {
   Promise.reject({
     message: "late object",
     stack: { toString: () => "" },
-    stacks: [{}],
+    stacks: [{ file: "x", line: { toString: () => "" } }],
   });
   expect(1).toBe(1);
 });

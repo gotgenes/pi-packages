@@ -158,7 +158,7 @@ function withoutLegend(diff) {
  */
 function errorLocation(error, root) {
   const frame = error.stacks?.[0];
-  return typeof frame?.file === "string"
+  return typeof frame?.file === "string" && typeof frame.line === "number"
     ? `${path.relative(root, frame.file)}:${frame.line}`
     : unhandledErrorLocation(error, root);
 }
