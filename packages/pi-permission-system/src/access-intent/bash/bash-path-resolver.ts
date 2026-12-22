@@ -13,11 +13,7 @@ import type { PathNormalizer } from "#src/path/path-normalizer";
 import { isSafeSystemPath } from "#src/path/safe-system-paths";
 import type { ArgumentSpeller } from "./command-enumeration";
 import { timedSubshellOf } from "./nested-execution";
-import {
-  ARG_NODE_TYPES,
-  SKIP_SUBTREE_TYPES,
-  type WordReader,
-} from "./node-text";
+import { SKIP_SUBTREE_TYPES, type WordReader } from "./node-text";
 import type { TSNode } from "./parser";
 import { REDIRECT_NODE_TYPES } from "./redirect-analysis";
 import {
@@ -522,7 +518,8 @@ export class BashPathResolver {
    */
   private foldCd(commandNode: TSNode, base: EffectiveBase): EffectiveBase {
     if (extractCommandName(commandNode, this.words) !== "cd") return base;
-    const target = cdLiteralTarget(commandNode);
+    const operand = cdOperand(commandNode);
+    const target = operand && literalTextOf(operand);
     if (target === null) return UNKNOWN_BASE;
     return this.deriveBaseFromCdTarget(base, target);
   }
@@ -1024,13 +1021,8 @@ function recordExternal(
   };
 }
 
-/**
- * Resolve the literal target of a `cd` command, or `null` when the first
- * argument is not a static literal (contains an expansion or command
- * substitution) or cannot be resolved against the working directory (`cd -`,
- * `cd ~…`, bare `cd`).
- */
-function cdLiteralTarget(commandNode: TSNode): string | null {
+/** The argument a `cd` command moves to, or `null` when it is given none. */
+function cdOperand(commandNode: TSNode): TSNode | null {
   for (let i = 0; i < commandNode.childCount; i++) {
     const child = commandNode.child(i);
     if (!child) continue;
@@ -1040,8 +1032,7 @@ function cdLiteralTarget(commandNode: TSNode): string | null {
     if (!child.isNamed) continue;
     // Skip the `--` end-of-flags marker; the next argument is the target.
     if (child.type === "word" && child.text === "--") continue;
-    if (!ARG_NODE_TYPES.has(child.type)) return null;
-    return literalTextOf(child);
+    return child;
   }
   return null;
 }
