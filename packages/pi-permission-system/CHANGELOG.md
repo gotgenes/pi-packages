@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [56.0.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v56.0.0...pi-permission-system-v56.0.1) (2026-12-22)
+
+
+### Documentation
+
+* **pi-permission-system:** correct the gate surface of a read outside the working directory ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([2c6946c](https://github.com/gotgenes/pi-packages/commit/2c6946c8f81489f0e154e8c3540ac90df3c5ce6a))
+
 ## [56.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v55.0.0...pi-permission-system-v56.0.0) (2026-12-22)
 
 

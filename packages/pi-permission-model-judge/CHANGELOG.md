@@ -1,5 +1,19 @@
 # Changelog
 
+## [5.0.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-model-judge-v5.0.0...pi-permission-model-judge-v5.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **pi-permission-model-judge:** review mistyped paths in proven reads and writes outside the working directory ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([7e89485](https://github.com/gotgenes/pi-packages/commit/7e89485bac8e4999a2305f9cbe6a2001e14c9df9))
+* **pi-permission-model-judge:** stop judging a subagent's whole bash command as a path ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([64c343c](https://github.com/gotgenes/pi-packages/commit/64c343c0cb86f49268cf3d69e140bccf7fdcfe04))
+
+### Documentation
+
+* **pi-permission-model-judge:** name the directional surfaces the judge reviews ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([8c3f014](https://github.com/gotgenes/pi-packages/commit/8c3f014fe4e60d1c5dc979a9ca81de3700024b8a))
+* **pi-permission-model-judge:** show how to exempt sibling checkouts from the dropped-prefix pattern ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([52623c0](https://github.com/gotgenes/pi-packages/commit/52623c0b00af0c51974efcdf1e2960869f6cc528))
+* **pi-permission-model-judge:** say which form of a path the typo patterns are matched against ([#1207](https://github.com/gotgenes/pi-packages/issues/1207)) ([37b53ed](https://github.com/gotgenes/pi-packages/commit/37b53ed2a4d9b470e7671dad649cfff5835fd8fb))
+
 ## [5.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-model-judge-v4.0.0...pi-permission-model-judge-v5.0.0) (2026-10-31)
 
 
