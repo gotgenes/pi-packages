@@ -1390,6 +1390,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   The rules view's overlay mount carries the scrollback mechanism pi-subagents retired in its ADR 0007; [#1103] has not shipped, so the view is redone docked under [#1103] rather than released floating and corrected after.
 - [#1208] — filed by [#1207]'s implementation; out of scope for the roadmap (operator decision).
   A forwarded file-tool ask reaches the serving node without the path the subagent typed; it is a gap in the forwarding wire worked from the triage lane, not a channel.
+- [#1211] — filed by the #1083 retrospective; out of scope for the roadmap (operator decision).
+  Checking `cd` and redirect resolution against real bash guards the bash path walk, which no Phase 16 step touches; it is the check to land ahead of [#1181].
 
 #### Deferred tidyings swept
 
@@ -2240,3 +2242,4 @@ Each phase's findings, step plan, dependency diagram, and health metrics are pre
 [#1205]: https://github.com/gotgenes/pi-packages/issues/1205
 [#1207]: https://github.com/gotgenes/pi-packages/issues/1207
 [#1208]: https://github.com/gotgenes/pi-packages/issues/1208
+[#1211]: https://github.com/gotgenes/pi-packages/issues/1211
