@@ -106,7 +106,7 @@ function moduleFailures(module, root) {
 
 /**
  * A thrown value that is not an `Error` reaches a reporter without a name, and
- * without a message when it is an object.
+ * without a message, or with one that is not text, when it is an object.
  *
  * @param {import("vitest/node").SerializedError & { diff?: string }} error
  * @param {string} root
@@ -115,7 +115,7 @@ function moduleFailures(module, root) {
 function runError(error, root) {
   return {
     name: error.name ?? "Thrown value",
-    message: stripVTControlCharacters(error.message ?? "(no message)"),
+    message: stripVTControlCharacters(String(error.message ?? "(no message)")),
     diff: error.diff && withoutLegend(stripVTControlCharacters(error.diff)),
     location: errorLocation(error, root),
   };

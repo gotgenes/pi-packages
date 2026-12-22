@@ -70,6 +70,16 @@ describe("vitestInvocation", () => {
     ]);
   });
 
+  it("keeps a path that starts with a dash from being read as an option", () => {
+    expect(
+      vitestInvocation({
+        testPaths: ["-", "test/a.test.ts"],
+        reporter: "/repo/scripts/vitest/run-reporter.mjs",
+        reportFile: "/tmp/mutate-x/report.json",
+      }).args.slice(3, 5),
+    ).toEqual(["./-", "test/a.test.ts"]);
+  });
+
   it("runs the whole suite when given no test path", () => {
     expect(
       vitestInvocation({
@@ -86,8 +96,8 @@ describe("vitestInvocation", () => {
     ]);
   });
 
-  it.each(["0", "-x"])(
-    "makes the name %s a pattern Vitest filters by",
+  it.each(["0", "-x", "zz)|("])(
+    "passes the name %s so that Vitest filters by it or rejects it",
     (testName) => {
       expect(
         vitestInvocation({
@@ -96,7 +106,7 @@ describe("vitestInvocation", () => {
           reporter: "/repo/scripts/vitest/run-reporter.mjs",
           reportFile: "/tmp/mutate-x/report.json",
         }).args.at(-1),
-      ).toBe(`--testNamePattern=(?:${testName})`);
+      ).toBe(`--testNamePattern=${testName}(?:)`);
     },
   );
 
@@ -111,7 +121,7 @@ describe("vitestInvocation", () => {
         reportFile: "/tmp/mutate-x/report.json",
       }).args.at(-1),
     ).toBe(
-      "--testNamePattern=(?:buildWorkingDirectoryPrompt > is the instruction sentence alone)",
+      "--testNamePattern=buildWorkingDirectoryPrompt > is the instruction sentence alone(?:)",
     );
   });
 });
@@ -203,6 +213,15 @@ describe("readTestRun", () => {
         "no Vitest report: Error: bad config",
       ],
       [
+        "the line under Vitest's banner",
+        {
+          stderr:
+            "\n⎯⎯⎯⎯⎯⎯⎯ Startup Error ⎯⎯⎯⎯⎯⎯⎯⎯\nSyntaxError: Invalid regular expression: /zz)/: Unmatched ')'\n",
+          stdout: "",
+        },
+        "no Vitest report: SyntaxError: Invalid regular expression: /zz)/: Unmatched ')'",
+      ],
+      [
         "stdout's when stderr is blank",
         {
           stderr: "\n",
@@ -276,6 +295,12 @@ describe("readTestRun", () => {
       expect(unmatchedPaths([testPath], ["test/a.test.ts"])).toEqual([]);
     });
 
+    it("matches a file whose own name has capitals", () => {
+      expect(unmatchedPaths(["test/A.test.ts"], ["test/A.test.ts"])).toEqual(
+        [],
+      );
+    });
+
     it("are none when no path was asked for", () => {
       expect(unmatchedPaths([], ["test/a.test.ts"])).toEqual([]);
     });
@@ -320,7 +345,7 @@ describe("executeTestRun", () => {
         "test/b.test.ts",
         "--reporter=/repo/scripts/vitest/run-reporter.mjs",
         `--outputFile=${REPORT_FILE}`,
-        "--testNamePattern=(?:a > is 1)",
+        "--testNamePattern=a > is 1(?:)",
       ],
       { cwd: "/repo" },
     );

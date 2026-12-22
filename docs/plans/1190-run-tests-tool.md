@@ -122,6 +122,7 @@ interface RunError { name: string; message: string; diff?: string; location?: st
 
 interface RunReport {
   files: string[];                 // relative to the package
+  filesRun: number;                // those not skipped whole
   tests: { passed: number; failed: number; skipped: number; unfinished: number };
   failures: { kind: "file" | "suite" | "test"; file: string; name: string; errors: RunError[] }[];
   unhandledErrors: RunError[];
@@ -140,12 +141,13 @@ A file-level hook failure arrives as `kind: "file"` and a `describe`-level one a
 
 ### `test-run.mjs`
 
-- `vitestInvocation({ pkg, testPaths, testName, reporter, reportFile })`: `pnpm [--filter @gotgenes/<pkg> --fail-if-no-match] exec vitest run <paths…> --reporter=<reporter> --outputFile=<reportFile> [-t <name>]`.
+- `vitestInvocation({ pkg, testPaths, testName, reporter, reportFile })`: `pnpm [--filter @gotgenes/<pkg> --fail-if-no-match] exec vitest run <paths…> --reporter=<reporter> --outputFile=<reportFile> [--testNamePattern=<name>(?:)]`.
+  The empty group makes Vitest filter by a name such as `0`, which it otherwise reads as no filter, and a path that starts with `-` gets a `./` so that it is not read as an option.
 - `readTestRun({ code, killed, stdout, stderr, reportText }, testPaths, packageDir)`: pure.
-  Terminated, missing-report, and unreadable-report runs are `not-run`; a missing report's reason is the first non-blank line of stderr, then of stdout.
-  A path is unmatched when no file in `files` contains it, after `path.relative(packageDir, path.resolve(packageDir, p))`, because Vitest accepts `./test/x`, an absolute path, and any substring.
+  Terminated, missing-report, and unreadable-report runs are `not-run`; a missing report's reason is the first line of stderr that is neither blank nor Vitest's banner, then of stdout.
+  A path is unmatched when no file in `files` contains it, by the rule of Vitest's `filterTestFiles`: the path as typed or relative to the package, in any letter case, with a trailing slash kept and a `:line` suffix dropped.
 - `executeTestRun({ pkg, testPaths, testName }, { cwd, reportFile, readFile, exec })`: spawns, reads the report, and returns a `TestRun`.
-  It never rejects; a spawn failure is `not-run` with `test run failed: <message>`.
+  A spawn failure is `not-run` with `test run failed: <message>`.
   The reporter's path is `path.join(cwd, "scripts/vitest/run-reporter.mjs")`, so a worktree uses its own copy.
 
 ### Consumers

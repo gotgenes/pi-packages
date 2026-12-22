@@ -13,6 +13,10 @@ describe("outer", () => {
     throw { code: 7 };
   });
 
+  it("throws an object whose message is not text", () => {
+    throw { message: 5 };
+  });
+
   it.skip("is skipped", () => {});
 
   it.todo("is still to do");

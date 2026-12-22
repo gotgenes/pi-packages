@@ -52,9 +52,11 @@ export async function executeTestRun(
  * The command that runs a request with `reporter` writing to `reportFile`.
  *
  * `--fail-if-no-match` makes pnpm fail on a package that does not exist, which
- * it otherwise skips with a zero exit. The name is one argument, wrapped in a
- * group, because Vitest reads a bare `0` as no filter at all and a separate
- * `-x` as an option.
+ * it otherwise skips with a zero exit. A leading dash must not make a path or a
+ * name an option, so the path gets a `./` and the name shares its flag's
+ * argument. The name ends in an empty group because Vitest reads a bare `0` as
+ * no filter at all; it is not wrapped in one, which would turn the invalid
+ * `a)|(` into a pattern that matches every test.
  *
  * @param {TestRequest & { reporter: string, reportFile: string }} options
  * @returns {{ command: "pnpm", args: string[] }}
@@ -75,10 +77,12 @@ export function vitestInvocation({
       "exec",
       "vitest",
       "run",
-      ...testPaths,
+      ...testPaths.map((testPath) =>
+        testPath.startsWith("-") ? `./${testPath}` : testPath,
+      ),
       `--reporter=${reporter}`,
       `--outputFile=${reportFile}`,
-      ...(testName === undefined ? [] : [`--testNamePattern=(?:${testName})`]),
+      ...(testName === undefined ? [] : [`--testNamePattern=${testName}(?:)`]),
     ],
   };
 }
@@ -106,9 +110,10 @@ export function readTestRun(
 ) {
   if (killed) return notRun("terminated (timeout or abort)");
   if (reportText === undefined) {
-    // pnpm gives its reason for not running a script on stdout.
+    // Vitest puts its reason under a `⎯⎯⎯ Startup Error ⎯⎯⎯` banner, and pnpm
+    // gives its own for not running a script on stdout.
     const reason =
-      firstNonBlankLine(stderr) ??
+      firstNonBlankLine(stderr.replace(/^⎯.*$/gm, "")) ??
       firstNonBlankLine(stdout) ??
       `exit code ${code} with no output`;
     return notRun(`no Vitest report: ${reason}`);
@@ -141,7 +146,8 @@ function notRun(reason) {
  * Whether `testPath` selects one of `files`, by the rule of Vitest's own
  * `filterTestFiles`: a file matches when its path contains the filter, as typed
  * or relative to the package, in any letter case. A trailing slash counts, so
- * `test/a/` does not select `test/ab.test.ts`.
+ * `test/a/` does not select `test/ab.test.ts`. Unlike Vitest, an absolute path
+ * above the package selects nothing.
  *
  * @param {string[]} files
  * @param {string} testPath

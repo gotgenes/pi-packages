@@ -51,7 +51,7 @@ describe("the run reporter, over a real Vitest run", () => {
         "unloadable.case.mjs",
       ],
       filesRun: 3,
-      tests: { passed: 2, failed: 2, skipped: 4, unfinished: 0 },
+      tests: { passed: 2, failed: 3, skipped: 4, unfinished: 0 },
       failures: [
         {
           kind: "suite",
@@ -61,7 +61,7 @@ describe("the run reporter, over a real Vitest run", () => {
             {
               name: "Error",
               message: "hook boom",
-              location: "failing.case.mjs:23",
+              location: "failing.case.mjs:27",
             },
           ],
         },
@@ -83,6 +83,12 @@ describe("the run reporter, over a real Vitest run", () => {
           file: "failing.case.mjs",
           name: "outer > throws a value that is not an Error",
           errors: [{ name: "Thrown value", message: "(no message)" }],
+        },
+        {
+          kind: "test",
+          file: "failing.case.mjs",
+          name: "outer > throws an object whose message is not text",
+          errors: [{ name: "Thrown value", message: "5" }],
         },
         {
           kind: "file",
