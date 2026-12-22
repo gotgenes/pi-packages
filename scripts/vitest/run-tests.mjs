@@ -28,7 +28,7 @@ export function toToolResult(run, request) {
   }
   if (isPass(run)) {
     const { passed, skipped } = run.tests;
-    const text = `passed: ${count(passed, "test")} in ${count(run.files.length, "file")}${tally({ skipped })}`;
+    const text = `passed: ${count(passed, "test")} in ${count(run.filesRun, "file")}${tally({ skipped })}`;
     return { text, isError: false };
   }
   const lines = [...problemLines(run, request), ...failureLines(run)];
@@ -78,7 +78,7 @@ function problemLines(run, { pkg, testName }) {
  * @param {CompletedRun} run
  * @returns {string}
  */
-function summary({ files, tests, failures, unhandledErrors }) {
+function summary({ filesRun, tests, failures, unhandledErrors }) {
   const { passed, failed, skipped, unfinished } = tests;
   const outside =
     unhandledErrors.length +
@@ -89,7 +89,7 @@ function summary({ files, tests, failures, unhandledErrors }) {
       : `${failed} of ${count(passed + failed + unfinished, "test")} failed`;
   const errors =
     outside === 0 ? "" : `, ${count(outside, "error")} outside a test`;
-  return `${outcome} in ${count(files.length, "file")}${errors}${tally({ skipped, unfinished })}`;
+  return `${outcome} in ${count(filesRun, "file")}${errors}${tally({ skipped, unfinished })}`;
 }
 
 /**

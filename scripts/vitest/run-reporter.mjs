@@ -19,9 +19,10 @@ import { stripVTControlCharacters } from "node:util";
  */
 
 /**
- * Every path in it is relative to the directory Vitest ran in.
+ * Every path in it is relative to the directory Vitest ran in. `files` holds
+ * every file that was selected, and `filesRun` counts those not skipped whole.
  *
- * @typedef {{ files: string[], tests: TestCounts, failures: RunFailure[], unhandledErrors: RunError[] }} RunReport
+ * @typedef {{ files: string[], filesRun: number, tests: TestCounts, failures: RunFailure[], unhandledErrors: RunError[] }} RunReport
  */
 
 /** Vitest's name for each test state, and the count it belongs to. */
@@ -68,6 +69,7 @@ function runReport(modules, unhandledErrors, root) {
   }
   return {
     files: modules.map((module) => module.relativeModuleId),
+    filesRun: modules.filter((module) => module.state() !== "skipped").length,
     tests,
     failures: modules.flatMap((module) => moduleFailures(module, root)),
     unhandledErrors: unhandledErrors.map((error) => runError(error, root)),

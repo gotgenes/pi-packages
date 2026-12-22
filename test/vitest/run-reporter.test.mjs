@@ -44,8 +44,14 @@ describe("the run reporter, over a real Vitest run", () => {
     report.failures.sort((a, b) => a.file.localeCompare(b.file));
 
     expect(report).toEqual({
-      files: ["failing.case.mjs", "late-error.case.mjs", "unloadable.case.mjs"],
-      tests: { passed: 2, failed: 2, skipped: 3, unfinished: 0 },
+      files: [
+        "failing.case.mjs",
+        "late-error.case.mjs",
+        "skipped.case.mjs",
+        "unloadable.case.mjs",
+      ],
+      filesRun: 3,
+      tests: { passed: 2, failed: 2, skipped: 4, unfinished: 0 },
       failures: [
         {
           kind: "suite",

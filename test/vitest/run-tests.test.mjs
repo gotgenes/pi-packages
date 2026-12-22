@@ -13,6 +13,7 @@ function completed(changes) {
     exitCode: 0,
     unmatchedPaths: [],
     files: ["test/a.test.ts"],
+    filesRun: 1,
     tests: { passed: 4, failed: 0, skipped: 0, unfinished: 0 },
     failures: [],
     unhandledErrors: [],
@@ -49,12 +50,29 @@ describe("toToolResult", () => {
         toToolResult(
           completed({
             files: ["test/a.test.ts", "test/b.test.ts"],
-            tests: { passed: 1, failed: 0, skipped: 3, unfinished: 0 },
+            filesRun: 2,
+            tests: { passed: 2, failed: 0, skipped: 3, unfinished: 0 },
           }),
           { pkg: "pi-nocd" },
         ),
       ).toEqual({
-        text: "passed: 1 test in 2 files, 3 skipped",
+        text: "passed: 2 tests in 2 files, 3 skipped",
+        isError: false,
+      });
+    });
+
+    it("does not count a file whose every test was skipped", () => {
+      expect(
+        toToolResult(
+          completed({
+            files: ["test/a.test.ts", "test/b.test.ts"],
+            filesRun: 1,
+            tests: { passed: 1, failed: 0, skipped: 6, unfinished: 0 },
+          }),
+          { pkg: "pi-nocd", testName: "a > is 1" },
+        ),
+      ).toEqual({
+        text: "passed: 1 test in 1 file, 6 skipped",
         isError: false,
       });
     });
@@ -66,7 +84,8 @@ describe("toToolResult", () => {
         toToolResult(
           completed({
             exitCode: 1,
-            files: ["test/a.test.ts", "test/b.test.ts"],
+            files: ["test/a.test.ts", "test/b.test.ts", "test/c.test.ts"],
+            filesRun: 2,
             tests: { passed: 2, failed: 1, skipped: 3, unfinished: 0 },
             failures: [
               {
