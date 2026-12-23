@@ -123,16 +123,25 @@ const PACKAGE_TS_FILES = ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"];
 const APPEND_MESSAGE =
   "Only writeLine in src/logging/logging.ts may append to a file: it is where a log line is masked, bounded, and made owner-only.";
 
-/** The `node:fs` exports that append to a file, for `no-restricted-imports`. */
+/**
+ * The `node:fs` exports that append to a file, for `no-restricted-imports`.
+ * `default` and `promises` are here because either hands over the whole module.
+ */
 const FILE_APPEND_IMPORTS = [
   ...["node:fs", "fs"].map((name) => ({
     name,
-    importNames: ["appendFile", "appendFileSync", "createWriteStream"],
+    importNames: [
+      "appendFile",
+      "appendFileSync",
+      "createWriteStream",
+      "default",
+      "promises",
+    ],
     message: APPEND_MESSAGE,
   })),
   ...["node:fs/promises", "fs/promises"].map((name) => ({
     name,
-    importNames: ["appendFile"],
+    importNames: ["appendFile", "default"],
     message: APPEND_MESSAGE,
   })),
 ];
