@@ -136,7 +136,7 @@ Scalar fields use simple replacement.
 
 Both JSONL logs are created owner-only (`0600`, in a `0700` directory) and key-name redacted; the permission-forwarding request/response files are mode-restricted too (but **not** redacted — the parent reads them to render the ask-prompt).
 Do not add a log write path that bypasses `writeLine` in `src/logging/logging.ts`, and do not pass a `mode`-less `appendFileSync`/`writeFileSync`/`mkdirSync` for an artifact holding tool input.
-`writeLine` is also where the review stream's width bound and both streams' masking live; the `logging.ts`, `log-field-cap.ts`, and `review-log-renderer.ts` entries in `docs/architecture/architecture.md` carry the mechanism.
+`writeLine` is also where the review stream's width bound and both streams' masking live; the comments labelled `Constraint:` in `src/logging/` say which stage must run first and why.
 A width cap is **not** redaction and must not be conflated with it: it narrows by length alone and never reads a value to decide what to shorten, and the two compose — a sensitive-keyed value is masked whole however long it was.
 
 Every terminal entry also carries a `decidedBy` provenance record (`Decider`, `src/authority/decider.ts`) naming what decided; it is stamped at the site that decides, never inferred — do not add a branch that infers one.

@@ -9,7 +9,7 @@ import { isPlainRecord } from "#src/value-guards";
  * a write path cannot be added that escapes it — the same discipline redaction
  * already has there.
  *
- * A cap is not redaction, and the two must not be conflated
+ * Constraint: a cap is not redaction, and the two must not be conflated
  * (`docs/decisions/0010-permission-log-secret-exposure.md`). This narrows by
  * length alone and never reads a value to decide what to shorten; redaction
  * masks a value because of the key name it is bound to, and still does, so a
@@ -50,6 +50,7 @@ export function capLogFieldWidths<T>(details: T, maxWidth: number): T {
   return capValue(details, maxWidth) as T;
 }
 
+/** Constraint: see constraints.md, "Both log stages descend into the same values". */
 function capValue(value: unknown, maxWidth: number): unknown {
   if (typeof value === "string") {
     return value.length <= maxWidth

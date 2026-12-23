@@ -3,7 +3,7 @@ import { createJsonSafeReplacer } from "./json-safe-stringify";
 /**
  * Name-based redaction for the permission logs.
  *
- * The technique is deliberately structural rather than predictive: a value is
+ * Constraint: the technique is structural rather than predictive. A value is
  * masked because of the *name* it is bound to, never because of what it looks
  * like. Value-shape secret detection (provider prefixes, entropy heuristics)
  * was measured against a real 6.7 MB review log and declined — see
@@ -24,10 +24,10 @@ export const REDACTED_PLACEHOLDER = "[redacted]";
 /**
  * Names that bind a credential, matched case-insensitively.
  *
- * `api[-_]?keys?` and `private[-_]?keys?` are kept alongside the general
- * name-boundary `key` rule rather than subsumed by it, so the whole predicate
- * is a union with the pattern it replaced and can add a name but never drop
- * one — the separator-less `apikey` matches only via the specific alternative.
+ * Constraint: the predicate is a union with the pattern it replaced, so it can
+ * add a name but never drop one. That is why `api[-_]?keys?` and
+ * `private[-_]?keys?` stay alongside the general name-boundary `key` rule: the
+ * separator-less `apikey` matches only via the specific alternative.
  */
 const SENSITIVE_NAME_PATTERN =
   /authorization|api[-_]?keys?|private[-_]?keys?|secret|token|password|passwd|credential|cookie|(?:^|[-_])keys?(?:$|[-_])/i;

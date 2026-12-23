@@ -176,5 +176,20 @@ Every package's `docs/architecture/architecture.md` module-tree entries describe
 Cite an issue in a module-tree entry **only** when the ref encodes an active constraint (a lint-guarded boundary, an ADR string boundary, a structural invariant); all other provenance belongs in git log and `docs/architecture/history/`, never in the tree (the "relocated #559, dissolved #505, renamed #510…" trail).
 `/finish-phase`'s bounded doc-hygiene step holds each phase's touched module-tree entries to this standard.
 
+A tree entry is one line that says what the file is for; `pi-permission-system`'s are held to 160 characters.
+A rule never goes there, because nobody editing the module reads it.
+Put it where the edit that breaks it happens:
+
+| The rule                                                    | Goes to                                                                                                                                 |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Breaks when someone edits one module                        | A `Constraint:` sentence in the comment on the function, constant, or statement that would be edited                                    |
+| Holds only while two or more modules agree                  | An entry in the package's `docs/architecture/constraints.md`, plus one `Constraint:` line in each module that names the entry's heading |
+| Explains a decision or carries a measurement no ADR records | The ADR that governs it, as a dated note under its existing text                                                                        |
+| Is already stated in the source                             | Label the existing sentence; never add a second copy                                                                                    |
+| Restates what the code does                                 | Nowhere                                                                                                                                 |
+
+A `constraints.md` entry says what breaks without the rule and what enforces it.
+It names a test only after breaking the rule on purpose turned that test red, and says "nothing yet" otherwise.
+
 An accepted residual — an ADR bullet, a follow-up issue body — is a claim about the **mechanism**, not the symptom that exposed it.
 Enumerate the mechanism's inputs before writing it.

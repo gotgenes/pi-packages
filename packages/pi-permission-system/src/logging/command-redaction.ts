@@ -19,23 +19,24 @@ import { isSensitiveName, REDACTED_PLACEHOLDER } from "./log-redaction";
  * values to — a shell variable and an HTTP header field — so one predicate
  * answers for all three binding forms.
  *
- * Every rule matches a **parse node**, never a substring of the command text.
- * That is what keeps it usable: measured against a 12 MB review log (7146
- * unique commands), a raw-string scan for a sensitively-named assignment
- * matched ten commands and every one was embedded Python (`key=lambda x: x[1]`)
- * or a `sed` pattern; the same rule anchored to a `variable_assignment` node
- * matched none. See `docs/decisions/0010-permission-log-secret-exposure.md`.
+ * Constraint: every rule matches a **parse node**, never a substring of the
+ * command text. That is what keeps it usable: measured against a 12 MB review
+ * log (7146 unique commands), a raw-string scan for a sensitively-named
+ * assignment matched ten commands and every one was embedded Python
+ * (`key=lambda x: x[1]`) or a `sed` pattern; the same rule anchored to a
+ * `variable_assignment` node matched none. See `docs/decisions/0010-permission-log-secret-exposure.md`.
  *
  * A value with no name bound to it — a secret typed as a `grep` pattern — is
  * out of reach of a structural rule and stays unmasked.
  *
  * An inline-shell payload (`bash -c '…'`, `eval "…"`) is one opaque token to
  * the outer parse, so it is re-parsed on its own and the recovered spans are
- * shifted onto the command as written. The widening is restricted to the
- * payloads the wrapper analyzer already identifies as shell: a heredoc body is
- * not one, and applying these rules to the 915 `<<'EOF'` bodies in the same
- * corpus matched six commands, every one embedded Python or TypeScript written
- * to a file (#923).
+ * shifted onto the command as written.
+ *
+ * Constraint: the widening is restricted to the payloads the wrapper analyzer
+ * already identifies as shell. A heredoc body is not one, and applying these
+ * rules to the 915 `<<'EOF'` bodies in the same corpus matched six commands,
+ * every one embedded Python or TypeScript written to a file (#923).
  */
 
 /** The log keys whose value is a bash command string. */
@@ -58,10 +59,10 @@ interface MaskSpan {
 /**
  * Mask every sensitively-named value in a bash command string.
  *
- * Best-effort by design: a cold parser, a parse that throws, and a parse that
- * recovered from a syntax error all yield whatever the walk did resolve rather
- * than blanking the field, because the command text is the main reason the
- * review log is read. It never throws — the writer sits under the fail-closed
+ * Constraint: best-effort, and it never throws. A cold parser, a parse that
+ * throws, and a parse that recovered from a syntax error all yield whatever the
+ * walk did resolve rather than blanking the field, because the command text is
+ * the main reason the review log is read. The writer sits under the fail-closed
  * `tool_call` boundary, where a raised mask would cost the whole log line.
  */
 export function redactCommandSecrets(command: string): string {
@@ -84,8 +85,8 @@ export function redactCommandSecrets(command: string): string {
  * A payload is re-parsed from its **verbatim inner slice** rather than
  * `WordReader.text`'s shell value: the resolved text concatenates children and
  * expands `$HOME`, which destroys the offset correspondence this shift relies
- * on. Because the slice excludes the payload's quotes, no span recovered from it
- * can reach one, so the masked payload stays quoted as it was written.
+ * on. Constraint: the slice excludes the payload's quotes, so no span recovered
+ * from it can reach one, and the masked payload stays quoted as it was written.
  *
  * `parser` is the narrow {@link BashReparser} rather than the warmed parser's own
  * type, so the recursion structurally cannot `delete()` the process-wide parser
@@ -153,10 +154,9 @@ const MAX_PAYLOAD_DEPTH = 4;
  *
  * `"stitched"` — the program is assembled across quote boundaries
  * (`bash -c 'TOKEN='"$SECRET"`, one `concatenation` node), so no constant shift
- * exists and an offset into the program names nothing in the command. The
- * program still decides *whether* a secret is bound inside, so the whole
- * argument is masked when one is — coarser than a slice, and the alternative is
- * writing the secret.
+ * exists and an offset into the program names nothing in the command.
+ * Constraint: the whole argument is masked when the program binds a secret,
+ * because treating it as a slice reads the wrong bytes and writes the secret.
  */
 interface PayloadSource {
   readonly kind: "slice" | "stitched";
@@ -252,6 +252,7 @@ export function maskCommandFields<T>(details: T): T {
   return maskValue(details, false) as T;
 }
 
+/** Constraint: see constraints.md, "Both log stages descend into the same values". */
 function maskValue(value: unknown, bindsCommand: boolean): unknown {
   if (typeof value === "string") {
     return bindsCommand ? redactCommandSecrets(value) : value;

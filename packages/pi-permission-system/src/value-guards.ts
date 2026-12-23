@@ -13,6 +13,8 @@ export function toRecord(value: unknown): Record<string, unknown> {
  * object would change what a serializer downstream writes. Distinct from
  * {@link toRecord}, which reads a value as a record without asking how it was
  * built.
+ *
+ * Constraint: see constraints.md, "Both log stages descend into the same values".
  */
 export function isPlainRecord(
   value: unknown,
