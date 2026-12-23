@@ -213,7 +213,6 @@
           "pi-permission-system/authority",
           "pi-permission-system/config",
           "pi-permission-system/core",
-          "pi-permission-system/exposure",
           "pi-permission-system/session",
           "pi-permission-system/tool-input"
         ]

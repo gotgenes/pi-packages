@@ -42,7 +42,11 @@ export function describeSkillReadGate(
     return null;
   }
 
-  const payload = buildSkillPathAskPayload(matchedSkill, path, tcc.agentName);
+  const payload = buildSkillPathAskPayload(
+    matchedSkill.name,
+    path,
+    tcc.agentName,
+  );
 
   return {
     surface: "skill",

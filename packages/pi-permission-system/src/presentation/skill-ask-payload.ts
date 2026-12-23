@@ -1,4 +1,3 @@
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import type { PromptPayload } from "./prompt-payload";
 import { localRequester } from "./prompt-payload";
 
@@ -17,11 +16,11 @@ export function buildSkillAskPayload(
  * names — and the path is the evidence for why this read counts as reaching it.
  */
 export function buildSkillPathAskPayload(
-  skill: SkillPromptEntry,
+  skillName: string,
   readPath: string,
   agentName: string | null,
 ): PromptPayload {
-  return skillPayload("skill_read", skill.name, agentName, [
+  return skillPayload("skill_read", skillName, agentName, [
     { label: "read path", text: readPath, detail: null },
   ]);
 }

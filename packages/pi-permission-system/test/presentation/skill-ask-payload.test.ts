@@ -1,21 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import {
   buildSkillAskPayload,
   buildSkillPathAskPayload,
 } from "#src/presentation/skill-ask-payload";
-
-function skillEntry(name: string): SkillPromptEntry {
-  return {
-    name,
-    description: "A skill",
-    location: `/skills/${name}/SKILL.md`,
-    state: "ask",
-    origin: { layer: "config", scope: "global", file: "/global.json" },
-    normalizedLocation: `/skills/${name}/SKILL.md`,
-    normalizedBaseDir: `/skills/${name}`,
-  };
-}
 
 describe("buildSkillAskPayload", () => {
   test("makes the skill the decision-relevant value", () => {
@@ -49,7 +36,7 @@ describe("buildSkillAskPayload", () => {
 describe("buildSkillPathAskPayload", () => {
   test("keeps the skill as the value and the path as evidence", () => {
     const payload = buildSkillPathAskPayload(
-      skillEntry("librarian"),
+      "librarian",
       "/skills/librarian/SKILL.md",
       null,
     );
@@ -68,7 +55,7 @@ describe("buildSkillPathAskPayload", () => {
   test("names the requesting agent on the payload", () => {
     expect(
       buildSkillPathAskPayload(
-        skillEntry("librarian"),
+        "librarian",
         "/skills/librarian/SKILL.md",
         "my-agent",
       ).request.requester.agentName,
