@@ -28,7 +28,8 @@ It sits inside `extensions/`, but the bypass now excludes it, even when a `piInf
 
 Policy is resolved before the bypass.
 A deny from an `external_directory` or `external_directory_read` rule whose pattern names the path now blocks the read.
-A catch-all `"*"` deny, the universal `permission["*"]` fallback, and any `ask` still leave the bypass in place, so a deny-by-default policy keeps its skill and package reads.
+A catch-all `"*"` deny, the universal `permission["*"]` fallback, and any `ask` still leave the bypass in place, so the `external_directory` gate leaves infrastructure reads alone under a deny-by-default policy.
+Other gates still apply: a skill's files also answer to its [`skill` rule](../configuration.md#skill-surface).
 
 ## Before and after
 

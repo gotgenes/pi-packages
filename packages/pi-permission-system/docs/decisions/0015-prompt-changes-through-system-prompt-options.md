@@ -47,6 +47,9 @@ Pi documents this as the preferred path ("Prefer changing prompt sections, selec
 - Denied skills are judged on `systemPromptOptions.skills` itself, by name, never on the rendered prompt.
   The prompt a handler reads is rendered before that turn's tool changes, and Pi writes `<skills>` only when `read` or `bash` is selected, so on the turn either returns from a full denial that prompt lists no catalogue while the one Pi renders afterward does.
 - Skill entries for the path gate are still parsed from the rendered prompt, read before `skills` is narrowed, so they cover every catalogue the prompt lists, including one Pi did not render.
+  Note, 2026-12-23 ([#1218]): the entries are now `systemPromptOptions.skills`, also read before it is narrowed, followed by the ones parsed from the prompt.
+  Pi's list adds the skills it does not render and the turn whose prompt has no catalogue.
+  The entries carry no policy, denied skills included; the gate resolves each skill's rule at the call.
 
 The peer floor is Pi 1.0.0 ([#970]), so there is no string path left for older hosts.
 Both prompt layouts ADR 0014 handled, the ≤0.85 header shape and the 0.86 section shape, are deleted.
@@ -71,6 +74,8 @@ Both prompt layouts ADR 0014 handled, the ≤0.85 header shape and the 0.86 sect
   The options pass reaches only the catalogue Pi renders from `systemPromptOptions.skills`, so a skill an operator listed in their own `SYSTEM.md` or `--append-system-prompt` text stays visible.
   This follows [#919]/[#932]: this extension does not edit text it did not write.
   Exposure is not authorization; the skill `input` gate and the path gate's skill-entry match still enforce `deny`.
+  Note, 2026-12-23 ([#1218]): the second half was not true when written.
+  Denied skills were filtered out of the entries, so a `read` of a denied skill's files ran; it is blocked now.
 - **Not defended: another extension's explicit `selectedTools` edit.**
   Pi lets an explicit edit win over the live loadout, which could put back a tool this extension withheld.
   That was already true under ADR 0014, which changed only the prompt text; the `tool_call` gate still blocks the call. earendil-works/pi#9932 (open) reports the neighboring forced-prompt defect.
@@ -95,3 +100,4 @@ Both prompt layouts ADR 0014 handled, the ≤0.85 header shape and the 0.86 sect
 [#980]: https://github.com/gotgenes/pi-packages/issues/980
 [#999]: https://github.com/gotgenes/pi-packages/issues/999
 [#1009]: https://github.com/gotgenes/pi-packages/issues/1009
+[#1218]: https://github.com/gotgenes/pi-packages/issues/1218

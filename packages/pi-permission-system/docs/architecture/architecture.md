@@ -550,6 +550,10 @@ A restored tool is callable, and listed, on the turn it returns: from pi 1.0 `sy
 
 The gate pipeline (`src/handlers/gates/`) normalizes the input to `(surface, value)`, evaluates it against the composed ruleset, and acts on the result: `allow` proceeds, `deny` blocks, and `ask` elicits from the session's `Authorizer` — a persisted "session" decision appends a `Rule` to `sessionRules` so the next similar call is a cache hit.
 
+A skill passes through both phases.
+Phase 1 removes a denied skill from the catalogue Pi renders, and separately stores every skill's name and file, denied ones included, with no policy attached.
+Phase 2 asks `SkillFiles` (`src/path/skill-files.ts`) which of those skills a `read` path belongs to and resolves their rules at the call, so what the agent was shown never decides what it may read.
+
 Same `evaluate()`, same ruleset.
 The only surface-specific logic is input normalization (what `surface` and `value` to look up) and pattern suggestion (what glob to offer for "session" approval).
 
@@ -1071,6 +1075,7 @@ src/
 │   ├── pi-infrastructure-read.ts  `isPiInfrastructureRead`: whether a read inside Pi's own directories is allowed automatically
 │   ├── path-normalizer.ts         `PathNormalizer`: interprets raw paths for one session, with its platform and working directory built in
 │   ├── protected-paths.ts         `ProtectedPaths`: which protected root, if any, contains a path
+│   ├── skill-files.ts             `SkillFiles`: which skills a path belongs to
 │   ├── expand-home.ts             `expandHomePath`: expands a leading `~`, `$HOME`, or `${HOME}`
 │   ├── safe-system-paths.ts       The OS device files that need no external-directory check
 │   └── node-modules-discovery.ts  Finds the global `node_modules` directory
@@ -1144,7 +1149,7 @@ src/
 │   ├── tool-registry.ts            Reads Pi's tool registry and checks that a requested tool is registered
 │   ├── tool-surface-baseline.ts    `ToolSurfaceBaseline`: the session's tool surface before policy filters it
 │   ├── tool-surface-prompt.ts      Renders a subagent child's tools and rules as prompt section contents
-│   └── skill-prompt-sanitizer.ts   Filters skills by policy and matches a path to the skill it belongs to
+│   └── skill-prompt-sanitizer.ts   Lists the skills a prompt names and removes the ones policy denies
 ├── tool-input/           Tool-input domain: reading a tool's input and shaping it into a fact
 │   ├── tool-input-preview.ts              Text utilities and the prompt and log serializers for tool input
 │   ├── tool-input-prompt-formatters.ts    Prompt previews for the edit, write, and read tools

@@ -1005,6 +1005,39 @@ Skill name patterns use `*` and `?` wildcards (note: surface is `skill`, not `sk
 }
 ```
 
+A skill's rule decides both ways of loading it: a `/skill:<name>` invocation, and a `read` of one of its files.
+For a `read`, `deny` blocks, `ask` prompts, and `allow` leaves the call to the other gates.
+The rule is looked up when the call is made, so an edit applies to the next read.
+
+- A skill loaded from a `SKILL.md` covers that file and everything under its folder.
+  A skill nested inside another keeps its own rule.
+- A skill loaded from any other `.md` file covers that file alone, not the files beside it.
+- A skill with `disable-model-invocation: true` is covered, though pi does not list it to the model.
+- A symlinked skill is covered by its link and by its real path.
+  When a path belongs to two skills this way, the more restrictive rule decides.
+
+The universal `permission["*"]` applies where no `skill` rule matches, so `{ "*": "deny", "read": "allow" }` blocks reading skill files.
+Add `"skill": "allow"`, or an allow for the skills you use, to read them.
+
+The `skill` surface does not see other tools: `cat` in `bash`, or the `grep` tool, still reaches a denied skill's files.
+To close those too, deny the skill's folder and its contents on `path`:
+
+```jsonc
+{
+  "permission": {
+    "path": {
+      "*": "allow",
+      "~/.pi/agent/skills/librarian": "deny",
+      "~/.pi/agent/skills/librarian/*": "deny"
+    }
+  }
+}
+```
+
+This blocks a call that spells out the folder or a path in it.
+It does not block a search of a parent folder, a shell glob that expands to one of the files, or a path a command builds from its own variable (`d=...; cat "$d/SKILL.md"`).
+For a symlinked skill, write the same two rules for its real folder as well: a `path` rule on the link does not match a call that names the target.
+
 ### `path` Surface
 
 Cross-cutting gate that applies to **all** file access — built-in Pi tools (`read`, `write`, `edit`, `find`, `grep`, `ls`), bash commands, MCP calls (via `input.arguments.path`), and extension tools (via `input.path` or a registered access extractor).
@@ -1217,7 +1250,8 @@ Everything else under the agent config directory, such as `auth.json`, `models.j
 This package's own logs directory (`extensions/pi-permission-system/logs/`) is never auto-allowed, even when a `piInfrastructureReadPaths` entry covers it.
 
 A deny rule on `external_directory` or `external_directory_read` whose pattern names an infrastructure path outranks the auto-allow and blocks the read.
-A catch-all `"*"` deny and the universal `permission["*"]` fallback do not, so a deny-by-default policy keeps its skill and package reads.
+A catch-all `"*"` deny and the universal `permission["*"]` fallback do not, so this gate leaves infrastructure reads alone under a deny-by-default policy.
+The other gates still apply: a skill's files also answer to its [`skill` rule](#skill-surface).
 Rules are last-match-wins, so write the catch-all before the targeted deny.
 See [the migration guide](migration/0955-pi-infrastructure-read-narrowed.md) for the change from earlier releases.
 
@@ -1915,7 +1949,7 @@ Additional behaviors:
   The child's sections follow pi's own rules: a tool is listed only when pi supplied a one-line description for it, and the guideline bullets are the allowed tools' own contributions, then any rules another extension added to `systemPromptOptions.promptGuidelines`, around pi's built-in ones.
 - A subagent child running with `@gotgenes/pi-subagents` needs a release that drops the parent's `<tools>` and `<rules>` from the prompt the child inherits; with an older one, the child shows the parent's tool list as well as its own.
 - A denied skill is removed from the skills catalogue pi renders.
-  A skill listed in text pi did not render, such as your own `SYSTEM.md`, is not edited out; using it is still gated.
+  A skill listed in text pi did not render, such as your own `SYSTEM.md`, is not edited out; invoking it and reading its files are still gated (see [`skill` Surface](#skill-surface)).
 - The prompt options are recomputed on every turn but are stable across turns for a stable policy/agent, so the provider's prompt cache is preserved rather than rewritten each turn.
   A policy change is an intentional cache transition, as a mid-session agent switch already is.
 - Extension-provided tools like `task`, `mcp`, and third-party tools are handled by exact registered name; Pi's built-in MCP tools (`mcp__<server>__<tool>`) resolve on the `mcp` surface instead (see [Pi's built-in MCP tools](#pis-built-in-mcp-tools))

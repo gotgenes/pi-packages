@@ -165,7 +165,7 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
 - [#1211] — filed by the #1083 retrospective; out of scope for the roadmap (operator decision).
   Checking `cd` and redirect resolution against real bash guards the bash path walk, which no Phase 16 step touches; it is the check to land ahead of [#1181].
 - [#1218] and [#1219] — filed by #1217's implementation; out of scope for the roadmap (operator decision).
-  A `skill` deny that does not reach a `read` of the skill's files is a gap in the exposure pass, not a channel, and is worked next from the triage lane.
+  A `skill` deny that does not reach a `read` of the skill's files was a gap in the exposure pass, not a channel, and was worked from the triage lane.
   A forwarded request whose self-protection value is unrecognized can be auto-approved; it is a gap in what [#1121] landed, but latent, since every value that exists today is recognized.
 
 ### Deferred tidyings swept
