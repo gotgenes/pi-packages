@@ -14,6 +14,7 @@ No upstream identity is preserved: the package's commands share the `/permission
 
 `packages/pi-permission-system/docs/glossary.md` defines the package's vocabulary (surface, gate, chain, link, envelope, node, prompt versus turn, …); use its terms as defined there, and link an entry by its heading anchor rather than redefining it.
 `packages/pi-permission-system/docs/domain-model.md` walks through how those terms compose, from a rule to a decision, with a worked example; read it before naming a new concept.
+`packages/pi-permission-system/docs/architecture/constraints.md` holds the rules that need two or more modules to agree; a rule one module can break is a comment labelled `Constraint:` in its source, so read a file's labels before changing it.
 A new term of art earns an entry in the same change that introduces it.
 
 Read `docs/plans/` before making architectural changes.
@@ -57,7 +58,7 @@ Run `pnpm --silent fallow guard <file>` before adding a cross-directory import: 
   So a `path` allow cannot suppress an `external_directory: ask` prompt — allow outside-CWD directories on `external_directory`, not `path`.
 - `path` and `external_directory` each carry a **read/write axis** (ADR 0013 §3–§4), and the two directions are independent bits, not tiers — a `path_write` allow grants no read, a `path_read` deny floors no write.
   A bare family key is **load-time sugar**: `expandDirectionalSugar` (`src/policy/normalize.ts`), called once per scope inside `composeScopes` (`src/policy/scope-composition.ts`) before that scope's rules are normalized and placed, rewrites it into both directional members, sugar entries first and explicit directional entries appended after, whatever the file's key order.
-  The mechanism — the resolver's family fold, per-token effect proofs, per-pattern session grants, and their constraints — is ADR 0013 and `docs/architecture/architecture.md` (`normalize.ts`, `permission-resolver.ts`, `command-effects.ts`, `session-approval.ts` entries).
+  The mechanism — the resolver's family fold, per-token effect proofs, per-pattern session grants, and their constraints — is ADR 0013, `constraints.md` § No rule sits on a bare path family, and the `Constraint:` comments in `src/policy/normalize.ts`, `src/policy/permission-resolver.ts`, `src/access-intent/bash/command-effects.ts`, and `src/session/session-approval.ts`.
 - Wildcard matching must be explicit and tested — silent over-matching is a permission bypass.
 - A wrapper option grammar that unions BSD and GNU is verified by running both installed binaries over every option the grammar lists, long names included: BSD `env` has no long options and reads `--unset FOO` as `-u nset`, then runs `FOO`.
 - `*` already crosses directory boundaries; `**` is not a distinct globstar and compiles identically.
@@ -78,14 +79,14 @@ This package is the **sole authority** for tool access control.
 ### Event-based subagent integration
 
 `@gotgenes/pi-subagents` emits a child-execution lifecycle on `pi.events` (`subagents:child:*`); this package subscribes via `subscribeSubagentLifecycle` (`src/authority/subagent-lifecycle-events.ts`) and registers/unregisters child sessions in the `SubagentSessionRegistry` on `session-created` / `disposed` (pi-subagents [ADR-0002]).
-That subscription also drives `ChildNodeAudit` (`src/authority/child-node-audit.ts`) on the **optional** third channel `subagents:child:bound`; `docs/subagent-integration.md` § The optional `bound` channel is its spec, and the module's entry in `docs/architecture/architecture.md` carries its constraints.
+That subscription also drives `ChildNodeAudit` (`src/authority/child-node-audit.ts`) on the **optional** third channel `subagents:child:bound`; `docs/subagent-integration.md` § The optional `bound` channel is its spec, and the module's `Constraint:` comments carry the rest.
 The dependency direction is inverted — pi-subagents has zero knowledge of pi-permission-system.
 The `session-created` handler MUST stay synchronous: the core emits it on the same call stack right before `bindExtensions()`, and the event bus dispatches listeners synchronously, so a synchronous handler lands the registry entry before binding proceeds.
 The contract is named the **subagent adapter convention**, and `docs/subagent-integration.md` is its canonical spec (ADR 0012 decisions 5–6): cite that section rather than restating channel names, payload shapes, or the pre-bind ordering in another doc.
 An implementation owes only the announcement — the two events in-process, `PI_SUBAGENT_PARENT_SESSION` out-of-process — and `SUBAGENT_ENV_HINT_KEYS` is composed from `SUBAGENT_PARENT_SESSION_ENV_CANDIDATES` so naming a parent session is itself a detection hint, which is what makes that single obligation sufficient.
 Do not split the two lists back apart by adding a parent-session name to only one of them.
 
-Serving announcement, forwarding liveness, relay selection, and refusal rendering are `docs/subagent-integration.md` § When nobody answers and `docs/architecture/architecture.md` (the `serving-registry.ts`, `forwarding-liveness.ts`, `forwarding-manager.ts`, `authorizer-selection.ts`, and `agent-renderer.ts` entries); ADR 0011 §10 bounds what a forwarded refusal may disclose.
+Serving announcement, forwarding liveness, relay selection, and refusal rendering are `docs/subagent-integration.md` § When nobody answers, `constraints.md` § Forwarding, and the `Constraint:` comments in `src/authority/` (`serving-registry.ts`, `forwarding-liveness.ts`, `forwarding-manager.ts`, `authorizer-selection.ts`) and `src/presentation/agent-renderer.ts`; ADR 0011 §10 bounds what a forwarded refusal may disclose.
 
 **The `SubagentSessionRegistry` is process-global.**
 Access it via `getSubagentSessionRegistry()` (`src/authority/subagent-registry.ts`), backed by `globalThis` + `Symbol.for("@gotgenes/pi-permission-system:subagent-registry")`.
@@ -140,7 +141,7 @@ Do not add a log write path that bypasses `writeLine` in `src/logging/logging.ts
 A width cap is **not** redaction and must not be conflated with it: it narrows by length alone and never reads a value to decide what to shorten, and the two compose — a sensitive-keyed value is masked whole however long it was.
 
 Every terminal entry also carries a `decidedBy` provenance record (`Decider`, `src/authority/decider.ts`) naming what decided; it is stamped at the site that decides, never inferred — do not add a branch that infers one.
-The record's shape, where it is and is not carried, and the bounds that reach it are the `decider.ts` entry in `docs/architecture/architecture.md`.
+The record's shape, where it is and is not carried, and the bounds that reach it are the comments in `src/authority/decider.ts`.
 Redaction is **structural, never value-shape**: `isSensitiveName` (`src/logging/log-redaction.ts`) masks a value because of the name it is bound to; a provider-prefix/entropy list was measured and declined.
 The boundary to repeat verbatim in any doc or reply: a value bound to a sensitive name is masked — whether the name is a log key, a shell variable, or a request header field — and a secret with no name bound to it, such as one typed as a `grep` pattern, is not.
 Governing record: `docs/decisions/0010-permission-log-secret-exposure.md`.
@@ -194,17 +195,17 @@ The in-process implementation of `PermissionsService` is `LocalPermissionsServic
 It routes policy queries through the `PermissionResolver`, not `PermissionManager` directly: a path-shaped surface (`path` / `external_directory` / `read` / `write` / `edit` / `grep` / `find` / `ls`) query builds an `AccessPath` via `buildAccessIntentForSurface` and emits an `access-path` intent, so external queries match the lexical ∪ canonical set the gates do; the normalizer is fetched per call from the session (`getPathNormalizer()`), so the published service answers against the parent cwd.
 A `bash` query routes through `resolveBashAdvisoryCheck` (`src/service/bash-advisory-check.ts`), which decomposes a chained/nested command into its command-pattern units and resolves most-restrictive at parity with the gate (via the shared `resolveBashCommandCheck`), backed by a parser warmed at `before_agent_start`; in the pre-warm window it falls back to a whole-string match, so the advisory answer is never weaker than the gate.
 Service publication, both `permissions:ready` emits, and session teardown ordering are owned by `PermissionServiceLifecycle` (`src/service/service-lifecycle.ts`), and the `before_agent_start` routine by `SessionTurnPrep` (`src/handlers/session-turn-prep.ts`); route a change to publication timing or teardown order through them, not `index.ts`.
-Their entries in `docs/architecture/architecture.md` carry the wiring and the chain-role seam they read.
+Their `Constraint:` comments carry the wiring and the chain-role seam they read.
 Do not propose module-scoped singletons or Node.js module-cache sharing as a cross-extension communication mechanism — module isolation keeps them invisible to other extensions.
 
-The `path` and `external_directory` gates are path-aware for **all** tools, not just the six built-ins; the extractor registry and its in-process ancestor fallback are `docs/architecture/architecture.md` § Path-bearing tool normalization and its `inherited-registrations.ts` entry, with the walk itself in `ancestor-nodes.ts`.
+The `path` and `external_directory` gates are path-aware for **all** tools, not just the six built-ins; the extractor registry and its in-process ancestor fallback are `docs/architecture/architecture.md` § Path-bearing tool normalization and `src/authority/inherited-registrations.ts`, with the walk itself in `ancestor-nodes.ts`.
 Do **not** add the same fallback for `AuthorizerRegistry`, and do not add a `getAuthorizer` reader to `PermissionsService`: a link returns a verdict, so live authority stays converged at the adjudicating node (ADR 0007 §7), and a `fact-shaping inheritance stops at live authority` composition-root test fails if it is ever wired in.
 
 The live-authority layer is a Chain of Responsibility (ADR 0007, `docs/decisions/0007-model-judge-authorizer-chain-adr.md`): `composeAuthorizerChain(links, terminal, query)` (`src/authority/authorizer-chain.ts`) runs registered non-terminal `Authorizer` links (`allow | deny | defer`, plus `allow_units`, which narrows a bash chain's ask to the units it left) ahead of the context-selected `TerminalAuthorizer` (which cannot defer).
 The `AuthorizerRegistry` (`src/authority/authorizer-registry.ts`) mirrors `ToolAccessExtractorRegistry`: one instance in `index.ts`, its lookup threaded into `AuthorizerSelection` and its registrar exposed cross-extension via `PermissionsService.registerAuthorizer(name, authorize)`.
 **One chain per node** (ADR 0007 §7): an ask is adjudicated by the node whose terminal decides it, so a relaying subagent node (`adjudicatesLocally: false` on the `SelectedAuthority` that `selectAuthorizer` returns) resolves **no** links and records `authorizer_chain_delegated` instead — its terminal forwards, and the serving node runs its own chain over the same child-fixed facts.
 Do not "fix" a child's empty chain by making `AuthorizerRegistry` process-global: that double-adjudicates every deferring ask and lets a link short-circuit before the serving node sees the request.
-Per-ask chain resolution, the delegation envelope, and the query each link is handed are ADR 0007 and the `authorizer-selection.ts` / `delegation-envelope.ts` entries in `docs/architecture/architecture.md`.
+Per-ask chain resolution, the delegation envelope, and the query each link is handed are ADR 0007 and the `Constraint:` comments in `src/authority/authorizer-selection.ts` and `src/authority/delegation-envelope.ts`.
 
 ## Upstream assumptions
 
@@ -290,17 +291,17 @@ When investigating a reported bug:
 3. Instrument only after confirming the bug reproduces in isolation.
 4. When the bug involves path, filesystem, or platform semantics, check how `@earendil-works/pi-coding-agent` solves it first (local checkout or published source).
    Prefer Node `path` builtins (`path.relative`, `path.win32`/`path.posix`) over hand-rolled comparison; pi's containment idiom is `relative()` + a `..`/absolute-prefix check (case-insensitive on Windows).
-   The win32-vs-POSIX decision has a single home, `pathFlavorForPlatform` (`src/path/path-flavor.ts`); `index.ts` performs the one `process.platform` read and injects the resolved `PathFlavor`, and a lint guard blocks any other read inside `src/` — the `path-flavor.ts`, `path-normalizer.ts`, and `approval-pattern.ts` entries in `docs/architecture/architecture.md` carry the collaborator and its constraints.
+   The win32-vs-POSIX decision has a single home, `pathFlavorForPlatform` (`src/path/path-flavor.ts`); `index.ts` performs the one `process.platform` read and injects the resolved `PathFlavor`, and a lint guard blocks any other read inside `src/` — the `Constraint:` comments in `src/path/` (`path-flavor.ts`, `path-normalizer.ts`, `approval-pattern.ts`) carry the rest.
 5. A bypass claim is reproduced live and a gate change is priced against the review log: `docs/architecture/investigating-a-report.md`.
 
 The gate fails closed: every `tool_call` goes through `createFailClosedToolCall` (`src/handlers/tool-call-boundary.ts`), a thrown gate is blocked, an unparseable or partially parsed bash command floors to `ask`, and a wrapper unit floors to `ask` unless its inner command is a proven pure reader or every wrapper layer only modifies how that command runs (`time`/`timeout`/`nice`/`stdbuf`/`setsid`), while a `deny` on the command a wrapper runs (an inline shell's payload re-parsed command by command) denies the wrapper unit whatever its own rule says.
 A forwarded wrapper unit carries those executed commands child-fixed, so a serving node's `deny` on one denies it too; both sides read them through `firstExecutedCommandDeny` (`src/policy/executed-command-deny.ts`), and a change to which deny decides lands there once.
 Only a `deny` is read from that command: it looks past `sh -c`, which a fact that relieves an ask must never do.
 A forwarded asking unit a floor covers also names that floor, whatever rule the child asked on (`allowFloorOf` over `wrapperAllowOf`, `bash-command.ts`), so a serving `allow` is floored as the serving node's own gate floors it; a new wrapper exemption lands in `wrapperAllowOf` once, for the local floor and the forwarded one alike.
-The boundary, the salvage, the floors, and the enumerator's node-type sets are the `tool-call-boundary.ts`, `bash-command.ts`, `unresolved-salvage.ts`, `command-enumeration.ts`, `wrapper-analysis.ts`, and `redirect-analysis.ts` entries in `docs/architecture/architecture.md`; ADR 0009 and ADR 0013 §10–§11 govern them.
+The boundary, the salvage, the floors, and the enumerator's node-type sets are the `Constraint:` comments in `src/handlers/tool-call-boundary.ts`, `src/handlers/gates/bash-command.ts`, and `src/access-intent/bash/` (`unresolved-salvage.ts`, `command-enumeration.ts`, `wrapper-analysis.ts`, `redirect-analysis.ts`); ADR 0009 and ADR 0013 §10–§11 govern them.
 
 The bash enforcement stack is not limited to the native `bash` tool: the `shellTools` config maps a foreign tool name to `{ commandArgument, workdirArgument? }`, and `resolveShellInvocation` (`src/access-intent/tool-kind.ts`) is the single dispatch point that turns native `bash` *or* an aliased tool (e.g. `@howaboua/pi-codex-conversion`'s `exec_command`) into a `{ command, workdir }` shell invocation — every other tool yields `null`.
-The `tool-kind.ts` entry in `docs/architecture/architecture.md` carries how the aliased command is gated.
+The `Constraint:` comments there and in `src/handlers/gates/tool.ts` say how the aliased command is gated.
 
 ## Windows and Git Bash
 
@@ -308,7 +309,7 @@ Platform facts verified against Pi core source:
 
 - **Pi core executes every bash tool command through Git Bash on Windows** (`pi/packages/coding-agent/src/utils/shell.ts`): resolution order is custom `shellPath` → `%ProgramFiles%\Git\bin\bash.exe` → any `bash.exe` on PATH (MSYS2/Cygwin); there is no cmd/PowerShell branch.
   So bash tokens gated on a `win32` host carry POSIX/MSYS path semantics, while tool-input paths (`read`/`write`/`edit`) carry Node `fs` win32 semantics — the two surfaces have **different platforms** on the same host.
-  The token interpretation that follows from this — MSYS devices preserved, `/c/` mounts translated, other POSIX absolutes literal-only, the symmetric win32 match fold — is ADR 0003 (`docs/decisions/0003-git-bash-posix-path-semantics.md`) and the `msys-bash-tokens.ts`, `path-normalizer.ts`, and `wildcard-matcher.ts` entries in `docs/architecture/architecture.md`.
+  The token interpretation that follows from this — MSYS devices preserved, `/c/` mounts translated, other POSIX absolutes literal-only, the symmetric win32 match fold — is ADR 0003 (`docs/decisions/0003-git-bash-posix-path-semantics.md`) and the `Constraint:` comments in `src/access-intent/bash/msys-bash-tokens.ts`, `src/path/path-normalizer.ts`, and `src/policy/wildcard-matcher.ts`.
 
 ## Notes for Agents
 
@@ -317,7 +318,7 @@ Do not add a permission surface without also adding a policy field, schema entry
 When writing documentation that claims this extension lacks a feature, verify by searching `src/`, `docs/retro/`, and closed issues.
 
 The bash `external_directory` gate only sees tokens that `classifyTokenAsPathCandidate` accepts, the broader `path` surface sees what `classifyTokenAsRuleCandidate` accepts, a bare filename is promoted into both when the existence probe finds it on disk, and a redirect's literal first destination reaches both by its `redirect-destination` role whether or not it exists; token shape is judged **after** `$HOME`/`$PWD` expansion, whose vocabulary lives only in `access-intent/bash/shell-variable-expansion.ts` (`ShellVariables`, scanned once per program so a reassigned `HOME`/`PWD` is not resolved) — do not add a `$HOME` branch to a classifier.
-The classifiers, the probe, the option-value and statement-operand walkers, and their constraints are ADR 0009 (`docs/decisions/0009-bash-path-projection-completeness-contract.md`) and the `token-classification.ts`, `shell-variable-expansion.ts`, `token-collection.ts`, and `bash-path-resolver.ts` entries in `docs/architecture/architecture.md`.
+The classifiers, the probe, the option-value and statement-operand walkers, and their constraints are ADR 0009 (`docs/decisions/0009-bash-path-projection-completeness-contract.md`) and the `Constraint:` comments in `src/access-intent/bash/` (`token-classification.ts`, `shell-variable-expansion.ts`, `token-collection.ts`, `bash-path-resolver.ts`).
 
 A predicate whose `false` lets a bash word skip a guard ("cannot lead with `-`", "is one word") is derived from bash's expansion rules, not the parse tree's node shapes: a quoted `"$@"`, an indirect `"${!a}"`, and a nameref (`declare -n`) each split with nothing in their node to show it, and `~` follows the inherited `HOME`, or on bash 3.2 (Pi's macOS `/bin/bash`) one the command reassigns.
 
