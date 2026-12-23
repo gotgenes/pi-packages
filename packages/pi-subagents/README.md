@@ -515,11 +515,11 @@ A batteries-included alternative → upstream [`tintinweb/pi-subagents`](https:/
 
 ## Documentation
 
-| Document                                                       | Contents                                                                                                       |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [Configuration](./docs/configuration.md)                       | Default agent types, custom agent files and their frontmatter fields, and the `subagents.json` settings file   |
-| [Architecture](./docs/architecture/architecture.md)            | Design principles, domain decomposition, module dependency flow, Mermaid diagrams, and the improvement roadmap |
-| [Comparison with upstream](./docs/comparison-with-upstream.md) | Feature-by-feature comparison against the current upstream release                                             |
+| Document                                                       | Contents                                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Configuration](./docs/configuration.md)                       | Default agent types, custom agent files and their frontmatter fields, and the `subagents.json` settings file |
+| [Architecture](./docs/architecture/architecture.md)            | Design principles, domain decomposition, module dependency flow, and Mermaid diagrams                        |
+| [Comparison with upstream](./docs/comparison-with-upstream.md) | Feature-by-feature comparison against the current upstream release                                           |
 
 ## Architecture
 

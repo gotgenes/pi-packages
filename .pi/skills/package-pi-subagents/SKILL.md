@@ -67,7 +67,7 @@ The capture comes from this package's only `before_agent_start` handler: `getSys
 
 See `docs/architecture/architecture.md` for the full architecture document with Mermaid diagrams, domain model, and structural analysis.
 While an improvement phase is open, its roadmap is `docs/architecture/roadmap.md`.
-Refactoring history is preserved in `docs/architecture/history/` (one file per completed phase).
+Refactoring history is preserved in `docs/architecture/history/` (one file per completed phase, indexed by its `README.md`).
 
 ### Domain organization
 
@@ -106,7 +106,7 @@ Run `pnpm --silent fallow guard <file>` before adding a cross-directory import: 
 
 ### Architectural direction
 
-The target architecture is documented in `docs/architecture/architecture.md` under "Architecture direction", and its phase table under "Refactoring history" is the record of which phases have landed.
+The target architecture is documented in `docs/architecture/architecture.md` under "Architecture direction", and the phase table in `docs/architecture/history/README.md` is the record of which phases have landed.
 
 ## Display glyphs
 
@@ -186,7 +186,7 @@ The dependency is component-specific: `AssistantMessageComponent` alone does not
 
 When working in this package:
 
-1. New features and removals follow the phase plan in `docs/architecture/architecture.md`.
+1. New features and removals follow `docs/architecture/architecture.md` and, while an improvement phase is open, the plan in `docs/architecture/roadmap.md`.
    Document architectural decisions in `docs/decisions/`.
 
 [ADR-0003]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-subagents/docs/decisions/0003-publish-bundled-type-declarations.md

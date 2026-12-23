@@ -164,9 +164,8 @@ This is not a full-doc rewrite: mirror the tidy-first "only touch what the chang
 Without this pass, every phase close re-inflates the document and the read cost `/plan-improvements` Step 1 pays keeps climbing.
 
 1. No completion summary on archive — two tiers only.
-   An archived phase gets exactly two representations: the **"Refactoring history" table row** (title + history link) and the **`history/phase-N-*.md`** file that carries the full narrative.
-   Do **not** write a `## Phase N (complete)` / `## Improvement roadmap — Phase N (complete)` prose summary in `architecture.md`, and do **not** write a `### Phase N` prose paragraph under "Refactoring history".
-   Step 5.2 deletes the whole roadmap section outright — the table row is the only thing about the phase that stays in `architecture.md`.
+   An archived phase gets exactly two representations: the **row in `history/README.md`** (title + history link) and the **`history/phase-N-*.md`** file that carries the full narrative.
+   Write nothing about the phase in `architecture.md`: no completion summary, and no `### Phase N` paragraph.
 2. Strip provenance from touched module-tree entries.
    This is the shared architecture-doc convention in the `markdown-conventions` skill (`## Architecture docs`); hold every touched module-tree entry to it.
 3. Re-frame delivered `Target:`/pending prose.
@@ -175,46 +174,43 @@ Without this pass, every phase close re-inflates the document and the read cost 
 
 ## Step 5: Archive the phase
 
-Follow the package's **existing** convention — read `history/` and the document's "Refactoring history" section first, and match the established style (both packages now use an intro paragraph plus a per-phase table under "Refactoring history" — pi-subagents adds a structural-issues table).
-Do not impose a new format, and per Step 4 do **not** add a completion-summary paragraph or a `### Phase N (complete)` prose subsection — the table row plus the history file are the only two tiers.
+`roadmap.md` already has the shape of an archived phase file, so archiving is a move plus a link rebase; the wording stays as it is.
 
-1. Create `packages/$1/docs/architecture/history/phase-N-<slug>.md` (create the `history/` directory if the package does not have one yet) and move the **full** detailed roadmap — findings table, steps with outcomes, dependency diagram, and tracks — into it.
-   Move the prose verbatim, but **rebase link targets**: same-doc anchors become `../architecture.md#…`, and relative paths gain one `../` level (`../decisions/…` → `../../decisions/…`).
-   "Verbatim" applies to the words, not the paths — an un-rebased anchor dangles silently.
-   "Verbatim" governs the step *content and wording*, not the heading level: promoting a `##`-rooted roadmap into a standalone doc shifts every heading up one (`##` → `#` title, `###` → `##`, `#### ✅ [#N] Title` → `### ✅ [#N] Title`).
-   Matching the archived per-step *layout* (a numbered `1. ✅ **Title.**` list, `#### ✅ Step N:` headings, or `#### ✅ [#N]` headings) is **not** required — the live roadmap's own format may already differ from older history files, and preserving the live wording wins over reformatting it.
-   Before moving, verify every `[#N]` reference in the block has a matching `[#N]:` definition somewhere in `architecture.md`; a live roadmap can carry a reference whose definition was never added (it renders as literal `[#N]` text on GitHub) — add the missing definitions to the history file when you move the references.
-   Mechanics: author the history file fresh with the `Write` tool, then delete the roadmap from `architecture.md` with a scripted start/end-marker replacement (a small `python3` or `sed` block keyed on the section heading and the next `##` heading).
-   Do **not** attempt an `Edit` `oldText` match on the roadmap block — it is typically multiple KB and the match is impractical and error-prone.
-2. In `architecture.md`, **delete** the detailed roadmap section entirely — the `history/phase-N-*.md` file now carries it and the "Refactoring history" table row (Step 5.3) indexes it.
-   Do not leave a completion-summary paragraph behind.
-   Any abandoned / superseded / parked / not-planned issues live in the history file (and in the package's structural-issues table, if it keeps one), not in a summary paragraph.
-3. Update the "Refactoring history" table/section: mark Phase N **Complete**, link the new history file, and add it to any structural-refactoring-issues mapping table the package keeps.
-4. Update the intro/summary line that enumerates completed phases (e.g. "Phases 1–N complete").
-5. Use reference-style issue links (`[#N]` in the body, `[#N]:` definitions at the end of the file) per `markdown-conventions`, and verify every definition has a matching reference (MD053).
-   Removing the roadmap **orphans** any `[#N]:` definition that was referenced only inside the moved block — after the move, re-run the markdown lint and delete each now-orphaned definition from `architecture.md` (its references moved to history), while confirming the history file defines everything *it* now references.
-   `rumdl` flags these as `MD053` "unused link/image reference"; fix them before committing rather than in a follow-up round-trip.
+1. Before moving, confirm every `[#N]` reference in `roadmap.md` has a matching `[#N]:` definition, and add the missing ones.
+   `rumdl` reports an unused definition (MD053) but not a missing one, which renders as literal `[#N]` text on GitHub.
+
+2. Move the file, taking the slug from the phase title (the phase retro already uses it):
+
+   ```bash
+   git mv packages/$1/docs/architecture/roadmap.md packages/$1/docs/architecture/history/phase-N-<slug>.md
+   ```
+
+3. Rebase its relative links for the extra directory level.
+   A link up gains one `../`, a link to a sibling document gains `../`, and a link into `history/` loses that prefix:
+
+   ```bash
+   perl -pi -e 's{(\]\(|^\[[^\]]+\]: )\.\./}{$1../../}g; s{(\]\(|^\[[^\]]+\]: )(?:\./)?(?=[\w-]+\.md)}{$1../}g; s{(\]\(|^\[[^\]]+\]: )(?:\./)?history/}{$1}g' packages/$1/docs/architecture/history/phase-N-<slug>.md
+   ```
+
+4. Add the phase's row to the table in `packages/$1/docs/architecture/history/README.md`, and to its structural-refactoring-issues table if the package keeps one.
+   Abandoned, superseded, parked, and not-planned issues stay in the phase file and that second table.
 
 ## Step 6: Verify and commit
 
 1. Run `pnpm run lint` (or at least the markdown lint) to confirm the documents are clean — fix any `rumdl`/MD0xx findings.
-2. Confirm the move is loss-free with deterministic checks against the history file rather than eyeballing.
-   Do **not** hardcode `^### Step` — the step heading shape varies by `✅` prefix, by heading level on promotion, and by **identity scheme**: phases planned before issue identity carry an ordinal (`#### ✅ Step 15: Title ([#878])`) while later ones carry the issue (`#### ✅ [#878] Title`).
-   One regex covers both.
-   Detect the actual heading first (`grep -nE '^#+ .*(\bStep [0-9]|\[#[0-9]+\])' …`), then:
-   - a tolerant count — `grep -cE '^#+ .*(\bStep [0-9]|\[#[0-9]+\])' …/history/phase-N-<slug>.md` — equals the step count.
-     Read it as a **loss check** against the step count you already know from Step 1, not as an authority on what a step is: any heading carrying a `[#N]` matches (there are none besides steps in either live document today, but the regex does not know that).
-   - `grep -c '```mermaid' …` accounts for the dependency diagram (and any others moved).
-   - the tracks table and findings table are present.
-   - `architecture.md` no longer contains the phase's roadmap section at all — only its "Refactoring history" table row.
-     Confirm nothing was left behind: `grep -nE '^## (Improvement roadmap — Phase N|Phase N \(complete\))' architecture.md` returns nothing, and no step heading for the archived phase survives outside the history file (same dual regex).
-   - No dangling inbound anchor links: for any section heading this archive removed or renamed (the archived roadmap section, plus any Step 4 hygiene deletions), grep the package docs for links to its slug — `grep -rn '#<slug>' packages/$1/docs` (e.g. `#phase-N-complete`, `#improvement-roadmap-phase-N`) — and repoint each hit to the history file or the new anchor.
-     `rumdl` does **not** catch cross-file anchor breaks, so a sibling doc's `[label](./architecture.md#phase-N-complete)` renders fine in source but silently 404s on GitHub once the section is gone.
+   The move leaves unchanged documents cached as clean, so clear the cache first: `find .rumdl_cache -type f -delete`.
+2. Confirm the archive with deterministic checks rather than eyeballing:
+   - `grep -cE '^#{3,4} .*\[#[0-9]+\]' packages/$1/docs/architecture/history/phase-N-<slug>.md` equals the step count `./scripts/roadmap-check.mjs $1` printed in Step 2.
+   - `git diff -M HEAD --stat` shows the roadmap as a rename, with only its rebased links changed.
+   - `packages/$1/docs/architecture/roadmap.md` is gone, and `architecture.md` says nothing about the phase.
+   - Nothing still links to the old file or to a heading Step 4 removed: `grep -rnE 'roadmap\.md|#<slug>' packages/$1/docs --include='*.md'`.
+     A plan, retro, or archived phase that names `roadmap.md` in prose keeps its wording; repoint only a live link.
    - Also confirm the package skill (`.pi/skills/package-$1/SKILL.md`) — note any stale phase-scored numbers it carries (test counts, file/domain counts); flag them in the hand-off but do not necessarily fix them here.
 3. Once checks pass, commit and push automatically:
 
 ```bash
-git add packages/$1/docs/architecture/architecture.md packages/$1/docs/architecture/history/phase-N-<slug>.md
+git add packages/$1/docs/architecture/architecture.md packages/$1/docs/architecture/history/
+git status --short packages/$1/docs/architecture
 git commit -m "docs($1): archive Phase N to history"
 git push
 ```
