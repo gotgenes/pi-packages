@@ -46,7 +46,7 @@ Determine the next phase number N: one more than the last completed phase in the
 Then immediately call `set_session_name` with `$1 — Phase N Planning` so the session is labelled for the rest of the work.
 
 **Hard gate — the previous phase must be archived first.**
-If `packages/$1/docs/architecture/roadmap.md` exists, Phase N−1 is still open: stop and tell the user to run `/finish-phase $1` first, then resume `/plan-improvements $1`.
+If `packages/$1/docs/architecture/roadmap.md` exists, the phase it describes is still open: stop and tell the user to run `/finish-phase $1` first, then resume `/plan-improvements $1`.
 Archiving the prior phase — with its step-completion gate and doc reconciliation — is `/finish-phase`'s job; do not do it inline here.
 
 A declared direction for Phase N most often lives **not** in `architecture.md` but in the previous phase's history file — `history/phase-(N−1)-<slug>.md`, whose **Findings** section is where `/finish-phase` records the "leading Phase N candidate."

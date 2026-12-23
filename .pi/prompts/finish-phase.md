@@ -207,17 +207,22 @@ Without this pass, every phase close re-inflates the document and the read cost 
    - Nothing still links to the old file or to a heading Step 4 removed: `grep -rnE 'roadmap\.md|#<slug>' packages/$1/docs --include='*.md'`.
      A plan, retro, or archived phase that names `roadmap.md` in prose keeps its wording; repoint only a live link.
    - Also confirm the package skill (`.pi/skills/package-$1/SKILL.md`) — note any stale phase-scored numbers it carries (test counts, file/domain counts); flag them in the hand-off but do not necessarily fix them here.
-3. Once checks pass, commit and push automatically:
+3. Once checks pass, stage the archive and list what is left:
 
 ```bash
 git add packages/$1/docs/architecture
 git status --short packages/$1
+```
+
+Stage by path anything else that lists because Steps 3 and 4 changed it: the fallow snapshot, and any source comment a rule moved to.
+Then commit and push automatically:
+
+```bash
 git commit -m "docs($1): archive Phase N to history"
 git push
 ```
 
 Use the real phase number in the commit subject.
-Stage by path anything else `git status` lists that Steps 3 and 4 changed: the fallow snapshot, and any source comment a rule moved to.
 The archive commit does two things — archive **and** reconcile — so summarise the reconciliation in the body (metric refreshes, layout-tree additions, file-count corrections), since that is the more reviewable half.
 Do not put `Closes #N` / `Fixes #N` in the message — reference issues as `Refs #A, #Z` in the body if useful (these issues are already closed).
 
