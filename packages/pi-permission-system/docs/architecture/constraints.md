@@ -28,7 +28,7 @@ A value passed to a parameter typed mutable is outside this guard.
 `index.ts` registers the extension's launch flags by the names in `config/launch-flags.ts`, and `access-intent/bash/pi-launch.ts` recognizes an agent's relaxed `pi` launch from `RELAXING_LAUNCH_FLAGS` there.
 
 - **Without it:** a relaxing flag registered but not listed lets an agent start a relaxed `pi` without a human approving it.
-- **Enforced by:** `handlers/gates/self-protection.test.ts` > "asks on a relaxed launch inside an inline shell", for `--unrestricted`; nothing yet for a flag added later.
+- **Enforced by:** `composition-root.test.ts` > "denies an agent's launch of pi with any flag this extension registers", which covers a flag added later.
 
 ### Both permission merges agree on catch-alls
 
@@ -194,6 +194,7 @@ The gate runner's review-log entries for a resolved gate and the prompter's `wai
 ### Both log stages descend into the same values
 
 The review log's width cap (`capLogFieldWidths`) and both logs' command mask (`maskCommandFields`) each walk the whole detail record, and both ask `isPlainRecord` whether to descend into a value.
+The mask runs first and rebuilds each record it descends into, so the cap sees only plain objects.
 
 - **Without it:** one stage reaches a nested record the other skips, so a command there is written unmasked or unbounded.
-- **Enforced by:** nothing yet.
+- **Enforced by:** `logging.test.ts` > "masks a command in a nested record that has no prototype", for the mask.

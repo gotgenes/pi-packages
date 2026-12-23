@@ -60,6 +60,21 @@ describe("ProtectedPaths", () => {
       );
     });
 
+    it("protects the target of a root that became a symlink after construction", () => {
+      const agents = join(root, "repo", ".pi", "agents");
+      const paths = new ProtectedPaths(normalizer, [
+        { path: agents, kind: "agents" },
+      ]);
+      const moved = normalizer.forPath(join(root, "moved", "x.md"));
+      expect(paths.kindOf(moved)).toBeUndefined();
+
+      mkdirSync(join(root, "moved"));
+      rmSync(agents, { recursive: true });
+      symlinkSync(join(root, "moved"), agents);
+
+      expect(paths.kindOf(moved)).toBe("agents");
+    });
+
     it("does not protect a literal-only relative token", () => {
       // Rooted at the process's own directory, where Node's `relative` would
       // resolve the bare token if it were ever compared as a path.

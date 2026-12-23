@@ -4175,6 +4175,22 @@ describe("Pi infrastructure reads", () => {
     return result;
   }
 
+  it("gates a read through a symlink that leaves Pi's harness entries", async () => {
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "pi-perm-out-")));
+    writeFileSync(join(outside, "secret.txt"), "x");
+    mkdirSync(join(agentDir, "skills", "x"), { recursive: true });
+    const link = join(agentDir, "skills", "x", "notes.md");
+    symlinkSync(join(outside, "secret.txt"), link);
+
+    const result = await readOutcome(
+      { "*": "allow", external_directory_read: { "*": "deny" } },
+      link,
+    );
+
+    expect(result?.block).toBe(true);
+    rmSync(outside, { recursive: true, force: true });
+  });
+
   describe("under a targeted external_directory deny", () => {
     it("blocks a read the bypass would otherwise allow", async () => {
       const skill = join(agentDir, "git", "x", "SKILL.md");
@@ -4295,6 +4311,40 @@ describe("self-protection: only a human approves an agent's edit to policy", () 
     rmSync(cwd, { recursive: true, force: true });
   });
 
+  it("denies the same edits in a project that is not trusted", async () => {
+    writeGlobalConfig(allowAll);
+    const cwd = mkdtempSync(join(tmpdir(), "pi-perm-self-protection-cwd-"));
+    const pi = bootExtension(makeFakePi({ toolNames: ["bash", "edit"] }));
+    const ctx = makeBaseCtx(cwd, "untrusted-session", {
+      hasUI: false,
+      isProjectTrusted: false,
+    });
+    await fireSessionStart(pi, ctx);
+
+    expect(
+      await blocked(pi, ctx, "edit", {
+        path: join(cwd, ".pi", "agents", "reviewer.md"),
+      }),
+    ).toBe(true);
+    expect(
+      await blocked(pi, ctx, "edit", { path: join(cwd, "src", "x.ts") }),
+    ).toBe(false);
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it("denies an agent's launch of pi with any flag this extension registers", async () => {
+    const { pi, ctx, cwd } = await bootHeadless();
+
+    expect([...pi.flags.keys()]).not.toEqual([]);
+    for (const flag of pi.flags.keys()) {
+      expect(
+        await blocked(pi, ctx, "bash", { command: `pi --${flag} -p hi` }),
+      ).toBe(true);
+    }
+    expect(await blocked(pi, ctx, "bash", { command: "pi -p hi" })).toBe(false);
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
   it("is not answered by auto-approve, which still answers an ordinary ask", async () => {
     const { pi, ctx, cwd } = await bootHeadless({ "auto-approve": true });
 
@@ -4326,5 +4376,35 @@ describe("self-protection: only a human approves an agent's edit to policy", () 
       selfProtection: "policy-file",
     });
     rmSync(cwd, { recursive: true, force: true });
+  });
+});
+
+describe("a tool path through a link inside the working directory", () => {
+  it("is gated as external when the link leads out of it", async () => {
+    writeGlobalConfig({
+      permission: { "*": "allow", external_directory: { "*": "deny" } },
+    });
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), "pi-perm-link-cwd-")));
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), "pi-perm-out-")));
+    writeFileSync(join(outside, "x.txt"), "x");
+    writeFileSync(join(cwd, "own.txt"), "x");
+    symlinkSync(outside, join(cwd, "link"));
+    const pi = bootExtension(makeFakePi({ toolNames: ["read"] }));
+    const ctx = makeChildCtx(cwd, "link-session");
+    await fireSessionStart(pi, ctx);
+    const read = async (path: string): Promise<boolean> => {
+      const result = (await pi.fire(
+        "tool_call",
+        { toolName: "read", toolCallId: "tc-link", input: { path } },
+        ctx,
+      )) as { block?: true } | undefined;
+      return result?.block === true;
+    };
+
+    expect(await read(join(cwd, "link", "x.txt"))).toBe(true);
+    expect(await read(join(cwd, "own.txt"))).toBe(false);
+
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   });
 });

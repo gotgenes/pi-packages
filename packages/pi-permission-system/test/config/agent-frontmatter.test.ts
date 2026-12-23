@@ -1,5 +1,23 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getPackageDir } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { parseAgentFrontmatter } from "#src/config/agent-frontmatter";
+
+/** The `yaml` version a package's manifest asks for. */
+function yamlDependencyOf(packageDir: string): string | undefined {
+  const manifest = JSON.parse(
+    readFileSync(join(packageDir, "package.json"), "utf8"),
+  ) as { dependencies?: Record<string, string> };
+  return manifest.dependencies?.yaml;
+}
+
+it("parses with the exact yaml version Pi does, so both read one tree", () => {
+  const own = yamlDependencyOf(join(import.meta.dirname, "..", ".."));
+
+  expect(own).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(own).toBe(yamlDependencyOf(getPackageDir()));
+});
 
 describe("parseAgentFrontmatter", () => {
   describe("the frontmatter, read as YAML", () => {

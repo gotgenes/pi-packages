@@ -49,6 +49,20 @@ describe("ConfigFileReader", () => {
     });
   });
 
+  describe("a file edited while it is being read", () => {
+    it("is read again, so the edit is never cached as already seen", () => {
+      const path = fixture.file(dir, "config.json", "before");
+      const reader = new ConfigFileReader((raw) => {
+        // The save lands after the text was read and before the read returns.
+        if (raw === "before") advanceStamp(path, "after");
+        return { config: { debugLog: raw === "after" }, issues: [] };
+      });
+
+      expect(reader.read(path).config).toEqual({ debugLog: false });
+      expect(reader.read(path).config).toEqual({ debugLog: true });
+    });
+  });
+
   describe("an absent file", () => {
     it("reads as an empty config with no issues, stamped missing", () => {
       const reader = new ConfigFileReader();
