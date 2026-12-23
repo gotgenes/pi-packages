@@ -676,15 +676,15 @@ Release: independent
 
 Release: independent
 
-### [#1201] A config deny can be suspended for the session
+### [#1201] A config rule can be suspended for the session
 
-**Cause:** a config `deny` outranks the session layer, so the only way to lift one mid-session is to edit a policy file (ADR 0016 §7).
+**Cause:** a config `deny` outranks the session layer and a config `allow` never prompts, so the only way to set either aside mid-session is to edit a policy file (ADR 0016 §7).
 
 - **Smell:** Category C (the rules view shows config rules and has no action on them).
-- **Target:** `src/policy/rule.ts` (`evaluateWithSessionLayer`), the rules view under `src/session/`, the review log.
+- **Target:** `src/policy/scope-composition.ts` and `src/policy/permission-manager.ts` (a suspended rule is left out as the scopes compose), the rules view under `src/session/`, the review log.
 - **Hard dependency:** [#1103].
-- **Constraint:** a suspension names one deny, is held in memory, is never a session rule, and does not pre-empt a deny added mid-session.
-- **Outcome:** a config deny row in `/permission-system:rules` can be suspended and restored for this session, each logged with its before and after.
+- **Constraint:** a suspension names one rule by file, surface, pattern, and action, is held in memory, is never a session rule, and does not pre-empt a deny added mid-session.
+- **Outcome:** a config rule of any action in `/permission-system:rules` can be suspended and restored for this session, each logged with its before and after (widened from a `deny` at planning, operator decision); while one is suspended, each tool call logs the suspended rules that would have decided it.
 - **Commit type:** `feat:`.
 - **Impact 2 / Risk 3 / Priority 6.**
 
@@ -774,7 +774,7 @@ flowchart TD
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
     S1103["✅ #1103<br/>Rules view and namespace"]
-    S1201["#1201<br/>Suspend a config deny"]
+    S1201["#1201<br/>Suspend a config rule"]
     S1204["#1204<br/>Session grant names a session deny"]
     S1202["#1202<br/>Issued-grants list"]
     S1110["#1110<br/>Pattern placeholders"]
