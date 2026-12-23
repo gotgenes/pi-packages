@@ -82,9 +82,9 @@ function getContextSystemPrompt(ctx: ForwarderContext): string | undefined {
  */
 interface ForwardedRequestFacts {
   /**
-   * The requester's own permission request id, adopted as the forwarded
-   * request's id so one id runs from the child's gate to the serving node's
-   * decision instead of a third being minted here.
+   * Constraint: the requester's own permission request id is adopted as the
+   * forwarded request's id, so one id runs from the child's gate to the serving
+   * node's decision instead of a third being minted here.
    */
   requestId: string;
   /** The child's complete prompt payload, relayed for the serving node to render. */
@@ -111,12 +111,15 @@ export interface ParentAuthorizerDeps {
  * Deny because no authority ever ruled — the request was never delivered,
  * never answered, or answered unreadably.
  *
- * `confirmationUnavailable` is what keeps this out of the "User denied …"
- * message (#719): a user who was never asked denied nothing. `denialReason`
- * names which path gave up, and the gate renders it to the model.
+ * Constraint: every abandonment carries `confirmationUnavailable` and an
+ * `unavailable` decider, which keep its review entry and the agent's message
+ * out of the "User denied …" family (#719): a user who was never asked denied
+ * nothing. `denialReason` names which path gave up, and the gate renders it to
+ * the model.
  *
- * The provenance record reuses that same string rather than restating it, so
- * what the model is told and what the log attributes cannot drift (#726).
+ * Constraint: the provenance record reuses that same string rather than
+ * restating it, so what the model is told and what the log attributes cannot
+ * drift (#726).
  */
 function abandon(denialReason: string): PermissionPromptDecision {
   return {
@@ -132,9 +135,10 @@ function abandon(denialReason: string): PermissionPromptDecision {
  * Adopt the responder's answer, recording the hop it came through.
  *
  * The requester's own terminal entry has to answer two questions, and they are
- * different: *which session* answered, and *what within it* decided. Nesting
- * keeps both rather than flattening the responder's source into this node's
- * record, where it would read as a local decision (#726).
+ * different: *which session* answered, and *what within it* decided.
+ *
+ * Constraint: the responder's source is nested, never flattened into this
+ * node's record, where it would read as a local decision (#726).
  *
  * A responder that sent no usable source yields `decision: null` — the hop is
  * still a fact, and an older parent is not an error.
@@ -157,8 +161,9 @@ function relayDecision(
  * mint when that id could not safely name a file.
  *
  * At a relay hop the adopted id came from a request file on disk. The reader
- * already drops a request whose id fails the same rule; this check is where
- * the id is about to name a file, so it holds whatever produced the id.
+ * already drops a request whose id fails the same rule. Constraint: the id is
+ * checked again here, where it is about to name a file, so the check holds
+ * whatever produced the id.
  */
 function forwardableRequestId(requesterRequestId: string): string {
   return isFilenameSafeRequestId(requesterRequestId)
@@ -267,6 +272,7 @@ export class ParentAuthorizer implements TerminalAuthorizer {
       requesterSessionId,
       target.sessionId,
     );
+    // Constraint: see constraints.md, "A response is named after its request file".
     const requestPath = join(location.requestsDir, `${request.id}.json`);
     const responsePath = join(location.responsesDir, `${request.id}.json`);
 
@@ -315,6 +321,7 @@ export class ParentAuthorizer implements TerminalAuthorizer {
     // gate fixed the access facts; the edge stamps the requester identity it
     // alone knows (cwd + principal). The parent resolves against this intent
     // and never re-derives the match set (ADR 0008).
+    // Constraint: see constraints.md, "The requesting node fixes the facts".
     const accessIntent = facts.accessIntent
       ? {
           ...facts.accessIntent,
@@ -325,6 +332,7 @@ export class ParentAuthorizer implements TerminalAuthorizer {
           },
         }
       : undefined;
+    // Constraint: see constraints.md, "Forwarded fields are listed by name".
     return {
       id: requestId,
       createdAt: Date.now(),
@@ -443,8 +451,9 @@ export class ParentAuthorizer implements TerminalAuthorizer {
   /**
    * Drop this exchange's files and, if nothing else is pending, its directories.
    *
-   * Deleting the request is what makes an abandonment final: a request left
-   * behind would be answered by the parent long after the child gave up.
+   * Constraint: deleting the request is what makes an abandonment final. A
+   * request left behind would be answered by the parent long after the child
+   * gave up.
    */
   private discardRequest(
     location: PermissionForwardingLocation,

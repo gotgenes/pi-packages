@@ -40,11 +40,14 @@ export type PermissionPromptDecision = {
   /**
    * How wide a whole-session grant the human chose, when they chose one.
    *
-   * Orthogonal to `state` rather than a value of it: the two directions and
-   * the subagent/serving scope vary independently, and an unrecognized `state`
-   * is rejected outright by the forwarded-response reader, where an
-   * unrecognized field is merely dropped. Absent means `"proven"` — the
-   * direction the gate named, which is what every producer chose before #813.
+   * Constraint: orthogonal to `state` rather than a value of it. The two
+   * directions and the subagent/serving scope vary independently, and an
+   * unrecognized `state` is rejected outright by the forwarded-response reader,
+   * where an unrecognized field is merely dropped. Absent means `"proven"` —
+   * the direction the gate named, which is what every producer chose before
+   * #813.
+   *
+   * Constraint: see constraints.md, "An absent grant width means the proven direction".
    */
   sessionGrantWidth?: SessionGrantWidth;
   /**
@@ -55,14 +58,16 @@ export type PermissionPromptDecision = {
    *
    * Absent means the gate's own suggestion; empty means nothing. The two must
    * never be conflated: absence falls back to the wider grant.
+   *
+   * Constraint: see constraints.md, "An absent grant list means the gate's suggestion".
    */
   narrowedGrants?: readonly ApprovalGrant[];
   /**
    * What decided this request, stamped by the site that decided it.
    *
-   * Required: every decision names its decider, and the type is what
-   * guarantees it rather than a convention each producer has to remember — the
-   * same discipline `PromptPermissionDetails.payload` carries (#726).
+   * Constraint: required. Every decision names its decider, and the type is
+   * what guarantees it rather than a convention each producer has to remember —
+   * the same discipline `PromptPermissionDetails.payload` carries (#726).
    */
   decidedBy: Decider;
 };
@@ -93,7 +98,7 @@ export interface PromptSave {
  * What a presenter answers: a decision, or a save for the authorizer to carry
  * out.
  *
- * A save is private to this node's own prompt: neither the public
+ * Constraint: a save is private to this node's own prompt. Neither the public
  * `Authorizer` verdict nor the forwarding wire can carry one.
  */
 export type UnattributedChoice =
@@ -132,8 +137,9 @@ export interface PermissionDecisionUi {
 
 /**
  * The save step's rows, in display order: allow before deny, this project
- * before everywhere, and only the deny rows on a deny-only prompt. Shared by
- * the inline dialog and the `select` fallback, so the two list the same rows.
+ * before everywhere, and only the deny rows on a deny-only prompt. Constraint:
+ * shared by the inline dialog and the `select` fallback, so the two list the
+ * same rows.
  */
 export function saveRowsFor(
   scopes: readonly SaveScope[] | undefined,
@@ -263,10 +269,10 @@ export interface RequestPermissionOptions {
  * Ask through the host's `select`/`input` dialogs.
  *
  * `signal` reaches every dialog, and the host resolves a dismissed one
- * `undefined` — the same value a human cancel produces. The two are told apart
- * by the signal: an `undefined` while it is aborted answers `undefined` (the
- * prompt was dismissed, so no human ruled), and one while it is live keeps its
- * meaning as the human's cancel.
+ * `undefined` — the same value a human cancel produces. Constraint: the two are
+ * told apart by the signal. An `undefined` while it is aborted answers
+ * `undefined` (the prompt was dismissed, so no human ruled), and one while it
+ * is live keeps its meaning as the human's cancel.
  */
 export async function requestPermissionDecisionFromUi(
   ui: PermissionDecisionUi,

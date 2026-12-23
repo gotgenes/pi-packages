@@ -32,7 +32,7 @@ export interface SubagentDetectionDeps {
 }
 
 /**
- * Single owner of subagent detection.
+ * Constraint: the single owner of subagent detection.
  *
  * Constructed once in the composition root with the detection inputs
  * (`subagentSessionsDir`, `flavor`, `registry`) and shared across every

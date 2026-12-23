@@ -11,7 +11,7 @@
  * named a judge in config, did not get it, and the only trace was a line in a
  * JSONL file.
  *
- * The two halves of the alarm fire at different rates on purpose, for two
+ * Constraint: the two halves of the alarm fire at different rates, for two
  * different readers. The review entry is the auditor's durable record and must
  * be complete, so it is written for every skipped ask. The visible warning is
  * for the operator about to answer the prompt the link should have answered, so
@@ -51,8 +51,8 @@ export interface UnregisteredLinkAuditor {
  * this session's extensions, it failed to load, or it declined to register
  * because it has no configuration of its own (the shape
  * `@gotgenes/pi-permission-model-judge` uses to let an operator opt out
- * per project). The message names the likeliest and admits the others, rather
- * than accusing the operator of a contradiction it cannot prove.
+ * per project). Constraint: the message names the likeliest and admits the
+ * others, rather than accusing the operator of a contradiction it cannot prove.
  *
  * Every clause is a statement of what already happened. It deliberately does
  * not claim later asks will skip the link too: registration is honored any time

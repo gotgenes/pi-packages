@@ -6,19 +6,20 @@ import type {
 } from "#src/types";
 
 /**
- * What decided a permission request, recorded at the site that decided it.
+ * What decided a permission request.
  *
- * The decision paths are already distinct in the code — a session hit, an
- * auto-approval, an infrastructure read, a config rule, a chain link, a human
- * at a dialog, an unreachable authority — and each one knows what it is at the
- * moment it decides. This is that fact, carried to the record instead of being
- * discarded and re-guessed from an event name downstream.
+ * Constraint: this is stamped at the site that decides, never derived
+ * downstream from an event name or a `resolution` value. The decision paths are
+ * already distinct in the code — a session hit, an auto-approval, an
+ * infrastructure read, a config rule, a chain link, a human at a dialog, an
+ * unreachable authority — and each one knows what it is at the moment it
+ * decides.
  *
- * Every variant is **self-contained**: it repeats the detail that made it
- * decisive rather than leaning on a sibling log column. That duplicates
+ * Constraint: every variant is **self-contained**. It repeats the detail that
+ * made it decisive rather than leaning on a sibling log column. That duplicates
  * `surface` and the pattern on a local review line, and it is the only shape
- * that survives the forwarding hop, where the response file has no such
- * columns to lean on.
+ * that survives the forwarding hop, where the response file has no such columns
+ * to lean on.
  */
 
 /** Which human-facing surface the operator answered on. */
@@ -280,9 +281,10 @@ function narrowRule(candidate: Record<string, unknown>): Decider | undefined {
 }
 
 /**
- * Narrow a rule origin read off the wire. A string, the shape a serving node
- * older than the structured origin sends, is rejected with the rest of the
- * record: the requesting node then records the answer without its decider.
+ * Narrow a rule origin read off the wire. Constraint: a string, the shape a
+ * serving node older than the structured origin sends, is rejected with the
+ * rest of the record: the requesting node then records the answer without its
+ * decider.
  */
 function narrowRuleOrigin(value: unknown): RuleOrigin | undefined {
   const candidate = asObject(value);
@@ -347,10 +349,10 @@ function narrowSessionApproval(
 }
 
 /**
- * The inner decision is narrowed against a decremented budget, so a chain
- * deeper than {@link MAX_DECIDER_DEPTH} is rejected whole rather than
- * truncated — a truncated chain would silently attribute the decision to the
- * last frame that fit.
+ * Constraint: a chain deeper than {@link MAX_DECIDER_DEPTH} is rejected whole
+ * rather than truncated, which is why the inner decision is narrowed against a
+ * decremented budget — a truncated chain would silently attribute the decision
+ * to the last frame that fit.
  */
 function narrowForwarded(
   candidate: Record<string, unknown>,
@@ -384,9 +386,9 @@ const USER_DECISION_SURFACES = [
 const AUTHORIZER_VERDICTS = ["allow", "deny"] as const;
 
 /**
- * Every scope name, as a table that fails to compile when a scope is added to
- * or removed from {@link ScopeName}; `authority/` may not import a runtime
- * table from `policy/`, so the narrowing keeps its own.
+ * Every scope name. Constraint: kept as a table that fails to compile when a
+ * scope is added to or removed from {@link ScopeName}; `authority/` may not
+ * import a runtime table from `policy/`, so the narrowing keeps its own.
  */
 const SCOPE_NAMES = {
   global: true,

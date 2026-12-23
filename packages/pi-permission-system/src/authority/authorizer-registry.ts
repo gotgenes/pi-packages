@@ -53,10 +53,11 @@ export class AuthorizerRegistry
   /**
    * Register a link under `name`.
    *
-   * Throws if a link is already registered for that name — keeps resolution
-   * deterministic (a pi-permission-system package priority). Returns a disposer
-   * that removes the link; the disposer is identity-guarded so a stale call
-   * cannot evict a later registration.
+   * Constraint: throws if a link is already registered for that name, which
+   * keeps resolution deterministic (a pi-permission-system package priority).
+   *
+   * Returns a disposer that removes the link. Constraint: the disposer is
+   * identity-guarded, so a stale call cannot evict a later registration.
    */
   register(name: string, authorize: Authorizer["authorize"]): () => void {
     if (this.links.has(name)) {
@@ -84,8 +85,8 @@ export class AuthorizerRegistry
  * architecture consults a link where adjudication happens, so a link needs no
  * placement ceremony and cannot be registered "in the wrong node". On a
  * relaying node that makes the registration vacant by the system's own routing
- * decision, not by author error — so it is honored (a working disposer comes
- * back) and written to the review log beside the per-ask
+ * decision, not by author error. Constraint: it is honored (a working disposer
+ * comes back), never refused, and written to the review log beside the per-ask
  * `authorizer_chain_delegated`, where an operator already looks to find out
  * where adjudication went.
  *

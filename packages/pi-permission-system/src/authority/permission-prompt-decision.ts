@@ -19,11 +19,12 @@ import {
 /**
  * Pure decision model for the inline keybind permission dialog.
  *
- * The interaction logic — which hotkey produces which decision, double-press
- * arming, step transitions, and reason validation — lives here with no SDK or
- * TUI imports, so it is unit-testable directly. The `ctx.ui.custom` component
- * ({@link file://./permission-prompt-component.ts}) is a thin adapter that
- * forwards keystrokes to {@link reducePrompt} and renders the returned state.
+ * Constraint: the interaction logic — which hotkey produces which decision,
+ * double-press arming, step transitions, and reason validation — lives here
+ * with no SDK or TUI imports, so it is unit-testable directly. The
+ * `ctx.ui.custom` component ({@link file://./permission-prompt-component.ts})
+ * is a thin adapter that forwards keystrokes to {@link reducePrompt} and
+ * renders the returned state.
  */
 
 /** Which sub-view the dialog is showing. */
@@ -49,10 +50,10 @@ const OPTION_ORDER: readonly PromptAction[] = [
 /**
  * The decision step's options, in display order.
  *
- * A function of the config rather than an exported constant, so which options
- * an ask offers is decided in the model and the component renders whatever it
- * is handed — two copies of the roster would be two places to teach about a
- * conditional option.
+ * Constraint: which options an ask offers is decided here, and the component
+ * renders whatever it is handed — two copies of the roster would be two places
+ * to teach about a conditional option. That is why this is a function of the
+ * config rather than an exported constant.
  *
  * The width option is offered iff the ask supplied a label for it, so an ask
  * that proves no single direction is rendered and navigated exactly as before.
@@ -115,8 +116,9 @@ export interface PromptModelConfig {
   /**
    * The character bound to each decision.
    *
-   * What the dialog matches keystrokes against and what it renders, so an
-   * option's identity and the key that selects it are separate values.
+   * Constraint: an option's identity and the key that selects it are separate
+   * values. This is what the dialog matches keystrokes against and what it
+   * renders, so nothing may read a decision out of the character itself.
    */
   keys: DialogKeyBindings;
   /** Label shown beside the approve-for-session option. */
@@ -188,10 +190,13 @@ export interface PromptViewState {
    */
   grantWidth: SessionGrantWidth;
   /**
-   * The proposal as the human edited it, when that differs from the config's.
+   * The proposal as the human edited it.
    *
-   * Absent means unedited, which is also what a session choice must carry on
+   * Constraint: set only when it differs from the config's. Absent means
+   * unedited, which is also what a session choice must carry on
    * `narrowedGrants`: absence there means the gate's suggestion.
+   *
+   * Constraint: see constraints.md, "An absent grant list means the gate's suggestion".
    */
   editedProposal?: readonly ApprovalGrant[];
   /** Set only on the edit step. */

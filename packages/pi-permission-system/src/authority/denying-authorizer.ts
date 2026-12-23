@@ -8,9 +8,9 @@ const NO_AUTHORITY_REASON = "No live authority was reachable for this session";
  * Least-privilege Authorizer: no authority is reachable for this session
  * (no UI, not a subagent), so every ask is denied.
  *
- * The denial carries the `confirmationUnavailable` marker so the ask path can
- * distinguish "nobody could answer" from an interactive user denial when it
- * derives the review-entry and decision-event resolution.
+ * Constraint: the denial carries the `confirmationUnavailable` marker so the
+ * ask path can distinguish "nobody could answer" from an interactive user
+ * denial when it derives the review-entry resolution.
  */
 export class DenyingAuthorizer implements TerminalAuthorizer {
   authorize(): Promise<PermissionPromptDecision> {

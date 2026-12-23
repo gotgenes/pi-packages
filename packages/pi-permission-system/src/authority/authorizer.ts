@@ -70,7 +70,7 @@ export interface NamedAuthorizer extends Authorizer {
 
 /**
  * The terminal link: on `ask`, rules on a single request and is told the
- * decision. Structurally cannot defer — it always returns a full
+ * decision. Constraint: it cannot defer. It always returns a full
  * {@link PermissionPromptDecision}, which is the type-level enforcement of
  * ADR 0007's terminal-cannot-defer invariant.
  *
@@ -99,8 +99,8 @@ export interface SelectedAuthority {
   /** The terminal that decides this node's asks, or relays them upward. */
   readonly terminal: TerminalAuthorizer;
   /**
-   * False when the terminal relays the ask to a serving node
-   * (`ParentAuthorizer`): that node resolves the request against its own
+   * Constraint: false only when the terminal relays the ask to a serving node
+   * (`ParentAuthorizer`). That node resolves the request against its own
    * recorded authority and escalates it through *its* chain over the same
    * child-fixed facts (#635), so resolving links here would adjudicate one ask
    * twice.
@@ -123,8 +123,9 @@ export interface AuthorizerSelectionDeps {
   /**
    * The session's dialog queue, threaded into `LocalUserAuthorizer`.
    *
-   * Shared rather than owned by the terminal, because a terminal is rebuilt on
-   * every activation and a per-activation queue would serialize nothing (#965).
+   * Constraint: shared rather than owned by the terminal, because a terminal is
+   * rebuilt on every activation and a per-activation queue would serialize
+   * nothing (#965).
    */
   dialogs: AskDialogAdmission;
   /** Read live at prompt time; threaded into `LocalUserAuthorizer`. */
@@ -151,10 +152,10 @@ export interface AuthorizerSelectionDeps {
  * three-way local / relay / deny dispatch, and of the chain role that dispatch
  * implies.
  *
- * Evaluated on every session activation (`AuthorizerSelection.activate`), which
- * is what lets a node with a UI follow its declared parent's liveness: the
- * moment that parent stops serving, the next activation selects the local
- * dialog again.
+ * Constraint: evaluated on every session activation
+ * (`AuthorizerSelection.activate`), which is what lets a node with a UI follow
+ * its declared parent's liveness: the moment that parent stops serving, the
+ * next activation selects the local dialog again.
  */
 export function selectAuthorizer(
   ctx: ExtensionContext,
@@ -205,9 +206,9 @@ export function selectAuthorizer(
  * The session a node with a UI should relay to, or `null` when it should decide
  * for itself.
  *
- * A human is present here, so only a definite "yes" relays: a target nobody can
- * confirm is draining its inbox leaves the ask with the human who is already
- * watching. That is the opposite burden of proof from
+ * Constraint: a human is present here, so only a definite "yes" relays. A
+ * target nobody can confirm is draining its inbox leaves the ask with the human
+ * who is already watching. That is the opposite burden of proof from
  * `ParentAuthorizer.checkServingLiveness`, where an unjudgeable target waits
  * out the timeout because a headless child has no alternative.
  */

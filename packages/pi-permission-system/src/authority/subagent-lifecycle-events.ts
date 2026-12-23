@@ -16,11 +16,12 @@
  * packages must not depend on each other under jiti) and MUST match the
  * publisher in `@gotgenes/pi-subagents` (`src/lifecycle/child-lifecycle.ts`).
  *
- * The `session-created` handler MUST stay synchronous: the core emits it on the
- * same synchronous call stack immediately before `bindExtensions()`, and the
- * event bus dispatches listeners synchronously, so a synchronous handler lands
- * the registry entry before binding proceeds. Introducing an `await` before
- * `registry.register(...)` would break the pre-bind ordering.
+ * Constraint: the `session-created` handler must stay synchronous. The core
+ * emits it on the same synchronous call stack immediately before
+ * `bindExtensions()`, and the event bus dispatches listeners synchronously, so
+ * a synchronous handler lands the registry entry before binding proceeds.
+ * Introducing an `await` before `registry.register(...)` would break the
+ * pre-bind ordering.
  *
  * The `bound` handler carries no such requirement — nothing waits on it — but it
  * must not make the other two async either, since they share this module.
@@ -35,8 +36,9 @@ export const SUBAGENT_CHILD_SESSION_CREATED = "subagents:child:session-created";
 /**
  * Emitted by the core once the child's extensions have bound, after every child
  * `session_start` handler has run — the one moment a parent can observe what
- * those extensions installed. Optional: an implementation that never emits it
- * is still conformant, and simply forfeits the unguarded-child alarm.
+ * those extensions installed. Constraint: optional. An implementation that
+ * never emits it is still conformant, and simply forfeits the unguarded-child
+ * alarm.
  */
 export const SUBAGENT_CHILD_BOUND = "subagents:child:bound";
 

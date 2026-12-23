@@ -112,6 +112,8 @@ export interface ForwardedSessionApproval {
  *
  * Strings only — an `AccessPath` never crosses onto the wire
  * (`docs/decisions/0002-path-values-string-boundary.md`).
+ *
+ * Constraint: see constraints.md, "The requesting node fixes the facts".
  */
 export interface ForwardedAccessFacts {
   /** Gate surface: `"path"`, `"external_directory"`, `"bash"`, a tool name, or a skill name. */
@@ -157,6 +159,8 @@ export interface ForwardedAccessFacts {
    * node floors its own `allow` and session grants with it. Child-fixed:
    * only the requesting node knows its own policy files. Absence is the
    * permissive reading.
+   *
+   * Constraint: see constraints.md, "A self-protected ask stays marked".
    */
   selfProtection?: SelfProtection;
 }
@@ -180,6 +184,7 @@ export interface ForwardedAccessIntent extends ForwardedAccessFacts {
   };
 }
 
+/** Constraint: see constraints.md, "Forwarded fields are listed by name". */
 export type ForwardedPermissionRequest = {
   id: string;
   createdAt: number;
@@ -187,9 +192,9 @@ export type ForwardedPermissionRequest = {
   targetSessionId: string;
   requesterAgentName: string;
   /**
-   * The child's complete prompt payload (ADR 0011 §2), so the serving node
-   * renders the child's own facts under the *parent's* budget rather than
-   * relaying a sentence the child assembled under its own configuration.
+   * Constraint: the wire carries the child's complete prompt payload (ADR 0011
+   * §2), never a sentence the child assembled under its own configuration, so
+   * the serving node renders the child's own facts under the *parent's* budget.
    *
    * Optional for version-skew tolerance: an older child omits it, and the
    * serving node renders from the display fields it does carry (ADR 0011 §9).
@@ -290,10 +295,12 @@ export function normalizePermissionForwardingSessionId(
  * encoding would be a silent way for the two to disagree about which file
  * belongs to which session.
  *
+ * Constraint: see constraints.md, "Session-keyed paths share one encoding".
+ *
  * `encodeURIComponent` encodes every separator but leaves dots alone, so an id
  * made of dots alone (`.`, `..`) would name a relative segment and resolve
- * outside `sessions/`. Such an id has each dot escaped; no Pi session id is
- * all dots, so every real id encodes as before. Injective, since
+ * outside `sessions/`. Constraint: such an id has each dot escaped. No Pi
+ * session id is all dots, so every real id encodes as before. Injective, since
  * `encodeURIComponent` never emits `%2E` and encodes a literal `%` as `%25`.
  */
 export function encodeSessionIdForPath(sessionId: string): string {
@@ -341,6 +348,8 @@ export function createPermissionForwardingLocation(
  * requester may consult the serving-session registry to decide whether anyone
  * is draining its inbox. `"env"` means the target lives in another process,
  * where that signal is unavailable.
+ *
+ * Constraint: see constraints.md, "A forwarding target names the channel that judges it".
  */
 export type PermissionForwardingTargetSource = "registry" | "env";
 
@@ -353,9 +362,9 @@ export interface PermissionForwardingTarget {
 /**
  * The session this node relays its asks to, or `null` when it has none.
  *
- * Answers only "which *other* session", never "myself": a node that owns its
- * forwarding location has nothing to resolve, and a request filed into one's
- * own inbox is drained by no watcher.
+ * Constraint: this answers only "which *other* session", never "myself". A node
+ * that owns its forwarding location has nothing to resolve, and a request filed
+ * into one's own inbox is drained by no watcher.
  */
 export function resolvePermissionForwardingTarget(options: {
   isSubagent: boolean;

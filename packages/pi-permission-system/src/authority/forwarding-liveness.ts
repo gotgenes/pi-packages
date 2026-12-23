@@ -129,6 +129,8 @@ export interface ForwardingLivenessJudgeDeps {
  * The routing key is `PermissionForwardingTarget.source`, which the resolver
  * already produces — so "in-process" is decided once, where the target is
  * found, rather than re-derived here (#719).
+ *
+ * Constraint: see constraints.md, "A forwarding target names the channel that judges it".
  */
 export class ForwardingLivenessJudge implements TargetServingLookup {
   constructor(private readonly deps: ForwardingLivenessJudgeDeps) {}
@@ -163,8 +165,9 @@ export class ForwardingLivenessJudge implements TargetServingLookup {
 const SERVING_HEARTBEAT_DIRECTORY_NAME = "serving";
 
 /**
- * Where serving heartbeats live: beside the `sessions/` tree, never inside it.
+ * Where serving heartbeats live.
  *
+ * Constraint: beside the `sessions/` tree, never inside it.
  * A heartbeat under `sessions/<id>/` would make that session root permanently
  * non-empty, entangling liveness with the request/response cleanup whose
  * removal ordering already produced an ENOENT write loop (#398). Kept disjoint,
@@ -174,7 +177,11 @@ export function servingHeartbeatDir(forwardingDir: string): string {
   return join(forwardingDir, SERVING_HEARTBEAT_DIRECTORY_NAME);
 }
 
-/** The heartbeat record for `sessionId`, under {@link servingHeartbeatDir}. */
+/**
+ * The heartbeat record for `sessionId`, under {@link servingHeartbeatDir}.
+ *
+ * Constraint: see constraints.md, "Session-keyed paths share one encoding".
+ */
 export function servingHeartbeatPath(
   forwardingDir: string,
   sessionId: string,
@@ -205,9 +212,9 @@ export interface ServingHeartbeatStoreDeps {
  * and neither knows the other exists.
  *
  * `markServing` is idempotent by that seam's contract and internally throttled,
- * so the caller may announce on every poll tick. Nothing here throws: it runs
- * from a timer, and a filesystem failure must degrade to the pre-existing
- * timeout rather than break the poll loop.
+ * so the caller may announce on every poll tick. Constraint: nothing here
+ * throws. It runs from a timer, and a filesystem failure must degrade to the
+ * pre-existing timeout rather than break the poll loop.
  */
 export class ServingHeartbeatStore
   implements ServingAnnouncer, HeartbeatReader
@@ -306,13 +313,13 @@ export class ServingHeartbeatStore
    * Delete the records of processes that are provably gone, once per session.
    *
    * Without this the directory grows one record per session that was killed
-   * rather than shut down, forever. Bounded to a single directory read at the
-   * first announcement, and safe under pid reuse: a wrongly swept owner finds
-   * its record missing and republishes at its next poll tick, well inside the
-   * grace a forwarding child waits out.
+   * rather than shut down, forever. Constraint: bounded to a single directory
+   * read, at the first announcement. It is safe under pid reuse: a wrongly
+   * swept owner finds its record missing and republishes at its next poll tick,
+   * well inside the grace a forwarding child waits out.
    *
-   * Only a dead pid is proof. A record that is merely stale belongs to a
-   * process that still exists, and the reader already reports it as stale
+   * Constraint: only a dead pid is proof. A record that is merely stale belongs
+   * to a process that still exists, and the reader already reports it as stale
    * without anyone having to remove it.
    */
   private sweepDeadRecordsOnce(): void {
@@ -381,10 +388,11 @@ export class ServingHeartbeatStore
   /**
    * Whether the record on disk is recent enough, and still there, to leave alone.
    *
-   * The existence probe is a stat, not a write, so it costs no filesystem event;
-   * it is what lets a record removed underneath its owner reappear at the next
-   * poll tick rather than at the next refresh, which can be longer than the
-   * grace a forwarding child waits out.
+   * Constraint: the throttle holds only while the record still exists. The
+   * probe is a stat, not a write, so it costs no filesystem event; it is what
+   * lets a record removed underneath its owner reappear at the next poll tick
+   * rather than at the next refresh, which can be longer than the grace a
+   * forwarding child waits out.
    */
   private isThrottled(sessionId: string, at: number): boolean {
     return (

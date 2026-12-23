@@ -70,15 +70,16 @@ export interface LocalUserAuthorizerDeps {
  *
  * Emits the `permissions:ui_prompt` broadcast (moved here from
  * `PermissionPrompter`'s `ctx.hasUI` arm) before showing the dialog, so
- * observers know a decision is imminent. This is the single emit site: a
- * forwarded ask carries its provenance on `details.forwarding`, which this
- * class renders (populated `forwarding` context + "(Subagent)" title) so the
- * broadcast stays non-degraded (#292) without a second emission path.
+ * observers know a decision is imminent. Constraint: this is the single emit
+ * site. A forwarded ask carries its provenance on `details.forwarding`, which
+ * this class renders (populated `forwarding` context + "(Subagent)" title) so
+ * the broadcast stays non-degraded (#292) without a second emission path.
  *
- * Every ask goes through the session's `AskDialogAdmission`, because the host
- * holds one inline dialog slot: a second presentation mounts over the first and
- * strands its promise (#965). A save's summary and a prompt re-shown after a
- * failed save run inside the same admission, so no other ask mounts between.
+ * Constraint: every ask goes through the session's `AskDialogAdmission`,
+ * because the host holds one inline dialog slot: a second presentation mounts
+ * over the first and strands its promise (#965). A save's summary and a prompt
+ * re-shown after a failed save run inside the same admission, so no other ask
+ * mounts between.
  */
 export class LocalUserAuthorizer implements TerminalAuthorizer {
   constructor(private readonly deps: LocalUserAuthorizerDeps) {}
@@ -95,11 +96,13 @@ export class LocalUserAuthorizer implements TerminalAuthorizer {
   /**
    * Announce the imminent prompt, then show it.
    *
-   * Both live inside the queued region: `permissions:ui_prompt` is documented
-   * as firing immediately before the user-facing UI is invoked, so an emit at
-   * admission would alert a notification consumer for a dialog that is still
-   * minutes of deliberation away. It is emitted once per ask: a prompt re-shown
-   * after a failed save is the same prompt, answered by one decision.
+   * Constraint: both live inside the queued region. `permissions:ui_prompt` is
+   * documented as firing immediately before the user-facing UI is invoked, so
+   * an emit at admission would alert a notification consumer for a dialog that
+   * is still minutes of deliberation away.
+   *
+   * Constraint: it is emitted once per ask. A prompt re-shown after a failed
+   * save is the same prompt, answered by one decision.
    */
   private present(
     details: PromptPermissionDetails,
@@ -146,7 +149,8 @@ class LocalAsk {
         mode: this.deps.mode,
         ui: this.deps.ui,
         ...preferences,
-        // The terminal was told when the prompt first opened.
+        // Constraint: a prompt shown again rings no terminal notification,
+        // since the terminal was told when the prompt first opened.
         promptNotifications:
           followUp === undefined ? preferences.promptNotifications : [],
         notice: describePromptNotice(
@@ -167,15 +171,19 @@ class LocalAsk {
   /**
    * Carry out a save: preview it, confirm it when a summary is due, write it,
    * and decide the ask the way the rule decides it. A save that does not land
-   * shows the prompt again with why; after a deny save, only denying remains.
+   * shows the prompt again with why.
+   *
+   * Constraint: after a failed deny save, only denying remains, so an ask the
+   * human tried to deny cannot be approved from the prompt shown again.
    */
   private async save(
     save: PromptSave,
     decidedBy: Decider,
     followUp: FollowUp | undefined,
   ): Promise<PermissionPromptDecision> {
-    // The dialog offers no save row on a forwarded ask; a save choice that
-    // arrives anyway is refused here, before anything is read or written.
+    // Constraint: a forwarded ask is never saved (ADR 0016 §4). The dialog
+    // offers no save row on one; a save choice that arrives anyway is refused
+    // here, before anything is read or written.
     if (this.details.forwarding) {
       return this.retry(save, FORWARDED_SAVE_BANNER);
     }
@@ -191,8 +199,8 @@ class LocalAsk {
         ruleSaveFailureBanner(preview.file, preview.issues.join("; ")),
       );
     }
-    // A global save always shows its summary, since it applies everywhere;
-    // a project summary is the operator's to turn off.
+    // Constraint: a global save always shows its summary, since it applies
+    // everywhere; a project summary is the operator's to turn off.
     const summarize =
       save.scope === "global" ||
       this.deps.getPromptPreferences().projectSaveSummary;
@@ -216,8 +224,8 @@ class LocalAsk {
         restriction: followUp?.restriction,
       });
     }
-    // A human answering after the session let go of this ask decides nothing,
-    // so nothing is written on their late answer.
+    // Constraint: nothing is written once the session has let go of this ask. A
+    // human answering after that decides nothing.
     if (this.released.aborted) {
       return releasedDecision("The ask was released before the save.");
     }
@@ -259,11 +267,14 @@ class LocalAsk {
 /**
  * The answer an ask gets when the session released it before a human ruled.
  *
- * Mirrors `ParentAuthorizer`'s abandonment: `confirmationUnavailable` keeps it
- * out of the "User denied" family, since a user who was never asked denied
- * nothing (#719), and the agent-facing reason and the provenance record reuse
- * one string so what the model is told and what the log attributes cannot
- * drift (#726).
+ * Constraint: the decider is `unavailable`, never the `unanswered` one an
+ * expired prompt window stamps. Mirroring `ParentAuthorizer`'s abandonment, it
+ * and `confirmationUnavailable` keep the answer out of the "User denied"
+ * family, since a user who was never asked denied nothing (#719).
+ *
+ * Constraint: the agent-facing reason and the provenance record reuse one
+ * string, so what the model is told and what the log attributes cannot drift
+ * (#726).
  */
 function releasedDecision(reason: string): PermissionPromptDecision {
   return {
@@ -276,13 +287,17 @@ function releasedDecision(reason: string): PermissionPromptDecision {
 }
 
 /**
- * The dialog options this ask offers, composed from four independent groups.
+ * The dialog options this ask offers, composed from independent groups.
  *
- * The label names what the session grant covers: the proven direction and
- * target for a directional path ask, else a gate-supplied label, else the
- * target alone for a path ask that proves no direction. An ask whose grants
- * all prove the same direction additionally offers the both-directions width
- * (#813). A label built here from the grants names the config denies each
+ * Constraint: this is the one place that decides which options an ask is given.
+ *
+ * Constraint: no path ask offers a session option without naming what the grant
+ * covers. The label is the proven direction and target for a directional path
+ * ask, else a gate-supplied label, else the target alone for a path ask that
+ * proves no direction.
+ *
+ * An ask whose grants all prove the same direction additionally offers the
+ * both-directions width (#813). A label built here from the grants names the config denies each
  * width's grant would cover; a gate-supplied label already names its own. A
  * forwarded ask additionally offers the scope choice (subagent vs whole
  * session). An ask with a suggestion offers its grants for editing, and a

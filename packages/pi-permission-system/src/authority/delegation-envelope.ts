@@ -8,28 +8,31 @@
  * into an `allow`.
  *
  * The excluded set is the whole `path` surface **family** plus the
- * `external_directory` family. Membership is tested on the family a surface
- * belongs to, so a directional member (`path_write`) is excluded by
- * construction and a later capability suffix joins its family for free (ADR
- * 0013, decision 4). That is a name-resolution rule, not a scope freeze: it
- * says how a family name resolves to members, and leaves *which* families are
- * excluded independently relaxable (#620).
+ * `external_directory` family. Constraint: membership is tested on the family a
+ * surface belongs to, never the literal name, so a directional member
+ * (`path_write`) is excluded by construction and a later capability suffix
+ * joins its family for free (ADR 0013, decision 4). That is a name-resolution
+ * rule, not a scope freeze: it says how a family name resolves to members, and
+ * leaves *which* families are excluded independently relaxable (#620).
  *
- * One exception is granted per ask, never per family: a link's `allow` on an
- * `external_directory`-family ask passes when the ask carries the
- * nothing-on-disk license its gate computed (ADR 0007, amendment 8). The
- * `path` family takes no license. Each allow honored this way writes an
- * `authorizer_allow_licensed` review record naming the link and the license,
- * so the fact that licensed it is auditable where the decision was taken.
+ * Constraint: the one exception is granted per ask, never per family. A link's
+ * `allow` on an `external_directory`-family ask passes when the ask carries the
+ * nothing-on-disk license its gate computed (ADR 0007, amendment 8).
+ * Constraint: the `path` family takes no license. Each allow honored this way
+ * writes an `authorizer_allow_licensed` review record naming the link and the
+ * license, so the fact that licensed it is auditable where the decision was
+ * taken.
  *
  * A finer secret-shaped-`path` exclusion (letting a link allow a non-secret
  * path) is deferred to the allow-capable slice that needs it (#620).
  *
- * A self-protected ask (ADR 0016 §9) is capped whatever its surface, and
- * ahead of any license: only a human may approve an agent's change to policy,
- * so no fact a gate computes, and no trust an operator lends a link, reaches
- * it. Each allow refused this way writes an `authorizer_allow_refused` record
- * naming the link and the protection.
+ * Constraint: a self-protected ask (ADR 0016 §9) is capped whatever its
+ * surface, and ahead of any license. Only a human may approve an agent's change
+ * to policy, so no fact a gate computes, and no trust an operator lends a link,
+ * reaches it. Each allow refused this way writes an `authorizer_allow_refused`
+ * record naming the link and the protection.
+ *
+ * Constraint: see constraints.md, "A self-protected ask stays marked".
  */
 
 import { surfaceFamilyOf } from "#src/access-intent/path-surfaces";
@@ -81,8 +84,8 @@ export function encloseInDelegationEnvelope(
 }
 
 /**
- * Whether a verdict grants anything: a whole `allow`, or a partial
- * `allow_units`, which the checkpoint caps alike (ADR 0007 §9).
+ * Whether a verdict grants anything. Constraint: a partial `allow_units` counts
+ * as a whole `allow` does, so the checkpoint caps them alike (ADR 0007 §9).
  */
 function isGrant(verdict: AuthorizerVerdict): boolean {
   return verdict.kind === "allow" || verdict.kind === "allow_units";
@@ -91,8 +94,8 @@ function isGrant(verdict: AuthorizerVerdict): boolean {
 /**
  * Whether the ask's surface is excluded from link grants. Reads the
  * gate-authoritative `accessIntent.surface`, falling back to the display
- * `surface`. Fail-safe: an ask whose surface cannot be determined is treated as
- * excluded (more prompting, never less: ADR 0007 invariant 2).
+ * `surface`. Constraint: an ask whose surface cannot be determined is treated
+ * as excluded (more prompting, never less: ADR 0007 invariant 2).
  */
 function isExcludedSurface(details: PromptPermissionDetails): boolean {
   const surface = details.accessIntent?.surface ?? details.surface ?? undefined;
@@ -105,9 +108,9 @@ function isExcludedSurface(details: PromptPermissionDetails): boolean {
 /**
  * The license covering an excluded-surface allow, or `null`. Only an
  * `external_directory`-family ask whose gate-computed access facts carry the
- * nothing-on-disk license qualifies; the display surface never licenses
- * anything, since the license and the surface it covers must come from the
- * same gate.
+ * nothing-on-disk license qualifies. Constraint: the display surface never
+ * licenses anything, since the license and the surface it covers must come from
+ * the same gate.
  */
 function licenseFor(
   details: PromptPermissionDetails,

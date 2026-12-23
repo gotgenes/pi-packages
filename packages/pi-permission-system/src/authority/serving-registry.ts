@@ -1,9 +1,9 @@
 /**
  * serving-registry.ts — Which sessions are draining a forwarded-permission inbox.
  *
- * A session with a UI that is not itself a subagent polls its own
- * `<forwardingDir>/sessions/<id>/requests/` directory (see `ForwardingManager`)
- * and answers whatever a child forwards to it. Nothing else in the process can
+ * A session with a UI, or one whose auto-approve serves without a UI, polls its
+ * own `<forwardingDir>/sessions/<id>/requests/` directory (see
+ * `ForwardingManager`) and answers whatever a child forwards to it. Nothing else in the process can
  * observe that, so a child whose parent is *not* polling has no way to tell
  * "a human is being asked" from "nobody is home", and waits out the full
  * forwarding timeout before denying (#719).

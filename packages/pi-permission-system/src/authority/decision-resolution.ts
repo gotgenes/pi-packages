@@ -24,12 +24,15 @@ export interface DecisionOutcome {
  * link's verdict, and a serving session's own policy, as the operator's answer
  * (#772).
  *
- * `outcome` supplies what the decider does not record: whether the request was
- * allowed, and whether the human scoped their grant to the session. A
- * `{ kind: "user" }` record names the surface answered on, never the scope.
+ * Constraint: see constraints.md, "A decider becomes a resolution in one place".
  *
- * The switch is exhaustive with no `default`, so a new `Decider` variant
- * is a compile error here rather than a silent `user_approved`.
+ * Constraint: `outcome` supplies only what the decider does not record: whether
+ * the request was allowed, and whether the human scoped their grant to the
+ * session. A `{ kind: "user" }` record names the surface answered on, never the
+ * scope.
+ *
+ * Constraint: the switch is exhaustive with no `default`, so a new `Decider`
+ * variant is a compile error here rather than a silent `user_approved`.
  */
 export function resolutionFor(
   decidedBy: Decider,

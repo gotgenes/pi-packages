@@ -30,11 +30,15 @@ export interface TransientFsRetryRecord {
 /**
  * Run `operation`, retrying while a transient filesystem lock rejects it.
  *
- * Returns how it went, so the caller can record a recovery without this module
- * having to know anything about logging. An error outside the transient set is
+ * Constraint: this module stays logger-free. It returns how it went, so the
+ * caller can record a recovery. An error outside the transient set is
  * rethrown immediately with no sleep, keeping a permanent `ENOTDIR`/`ENOENT`
  * exactly as fast as it is today; an exhausted budget rethrows the last error,
  * so every caller's existing `catch` keeps working unchanged.
+ *
+ * Constraint: the retry is never abandoned because the destination exists, as
+ * `graceful-fs`'s win32 rename patch abandons its own. The heartbeat record and
+ * the response file are legitimate overwrites (#914).
  */
 export function retryOnTransientFsError(
   operation: () => void,
@@ -67,7 +71,7 @@ export function retryOnTransientFsError(
 /**
  * Three retries, 60 ms of blocking at worst.
  *
- * Sized against the two windows it has to fit inside: well under one
+ * Constraint: it has to fit inside two windows: well under one
  * `PERMISSION_FORWARDING_POLL_INTERVAL_MS` tick, so a retrying heartbeat write
  * cannot push the serving node's timer into the next tick, and far under the
  * grace a forwarding child waits out, so a parent retrying its own writes can
@@ -78,10 +82,10 @@ const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [10, 20, 30];
 /**
  * The errno values a transient lock produces on an otherwise-valid operation.
  *
- * This set is the platform gate: `process.platform` is unreadable in `src/`,
- * and a POSIX host that produces one of these on a rename is in the same
- * situation a Windows host is — worth one more attempt, and no worse off for
- * it.
+ * Constraint: this set is the platform gate. `process.platform` is unreadable
+ * in `src/`, and a POSIX host that produces one of these on a rename is in the
+ * same situation a Windows host is — worth one more attempt, and no worse off
+ * for it.
  */
 const TRANSIENT_FS_ERROR_CODES: ReadonlySet<string> = new Set([
   "EPERM",

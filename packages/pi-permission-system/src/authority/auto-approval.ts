@@ -61,9 +61,9 @@ const STATUS_KEY = EXTENSION_ID;
  * One session's auto-approve state (ADR 0016 §5): which scopes are on, and
  * what turned each on.
  *
- * In memory only, and built inside the extension factory, so a session switch
- * (which re-invokes the factory) starts it empty; nothing here is ever read
- * from or written to a file.
+ * Constraint: in memory only, and built inside the extension factory, so a
+ * session switch (which re-invokes the factory) starts it empty; nothing here
+ * is ever read from or written to a file.
  */
 export class AutoApproval
   implements AutoApproveGrants, AutoApproveLifecycle, SessionAutoApproveToggle

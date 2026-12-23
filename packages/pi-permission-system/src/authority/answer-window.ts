@@ -3,16 +3,20 @@ import type { PermissionPromptDecision } from "./permission-dialog";
 /**
  * How long a shown permission prompt waits for a human before it denies.
  *
- * Opened when a prompt is presented — never when its ask is admitted, so an
- * ask queued behind another dialog gets its own full window — and closed when
- * a human answers. A human who starts answering engages it, which stops the
- * clock without settling anything: the window bounds an unattended prompt and
- * never cuts off someone mid-answer. If neither happens first, the window aborts its signal,
- * which dismisses the prompt, and the window itself is what decided: it stamps
- * the `unanswered` decider rather than leaving the caller to infer one.
+ * Constraint: opened when a prompt is presented, never when its ask is
+ * admitted, so an ask queued behind another dialog gets its own full window.
+ * It is closed when a human answers.
  *
- * The timer is `unref`ed, so a window still open when the session ends never
- * holds the process alive.
+ * Constraint: a human who starts answering engages it, which stops the clock
+ * without settling anything: the window bounds an unattended prompt and never
+ * cuts off someone mid-answer.
+ *
+ * If neither happens first, the window aborts its signal, which dismisses the
+ * prompt, and the window itself is what decided: it stamps the `unanswered`
+ * decider rather than leaving the caller to infer one.
+ *
+ * Constraint: the timer is `unref`ed, so a window still open when the session
+ * ends never holds the process alive.
  */
 export class AnswerWindow {
   private timer: NodeJS.Timeout | undefined;
@@ -60,10 +64,11 @@ export class AnswerWindow {
   /**
    * The decision for a prompt this window dismissed.
    *
-   * `confirmationUnavailable` holds because no human ruled. A null window
-   * cannot have dismissed anything, so asking it is a caller defect, and the
-   * throw fails the ask closed at the gate boundary rather than inventing a
-   * decider.
+   * `confirmationUnavailable` holds because no human ruled.
+   *
+   * Constraint: a null window throws. It cannot have dismissed anything, so
+   * asking it is a caller defect, and the throw fails the ask closed at the
+   * gate boundary rather than inventing a decider.
    */
   expiredDecision(): PermissionPromptDecision {
     if (this.timeoutMs === undefined) {

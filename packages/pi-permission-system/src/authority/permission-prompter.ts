@@ -23,6 +23,8 @@ export type PermissionReviewSource = "tool_call" | "skill_input" | "skill_read";
  * Absent means "proven" everywhere else this value travels, but the review log
  * is read rather than consumed, so a session-granting entry states its width
  * explicitly instead of leaving the reader to know the default (#813).
+ *
+ * Constraint: see constraints.md, "An absent grant width means the proven direction".
  */
 function recordedGrantWidth(
   decision: PermissionPromptDecision,
@@ -80,9 +82,9 @@ export interface PromptPermissionDetails {
   sessionLabel?: string;
   /**
    * The config denies each session width's grant would cover, for the labels
-   * the dialog builds from the grants. Local only: a forwarded request does not
-   * carry it, so a serving node labels the grants as it would without it.
-   * Absent when nothing is covered.
+   * the dialog builds from the grants. Constraint: local only. Neither the
+   * review log nor a forwarded request carries it, so a serving node labels the
+   * grants as it would without it. Absent when nothing is covered.
    */
   coveredDenies?: CoveredDeniesByWidth;
   /** Explicit display-surface override (a forwarded ask carries the child's original). */
@@ -179,8 +181,11 @@ export class PermissionPrompter implements PermissionPrompterApi {
   // ── Private helpers ──────────────────────────────────────────────────────
 
   /**
-   * The `waiting` entry carries no `decidedBy` — nothing has decided yet, and
-   * a `null` there would read as "decided by nobody" rather than "not yet".
+   * Constraint: the `waiting` entry carries no `decidedBy` — nothing has
+   * decided yet, and a `null` there would read as "decided by nobody" rather
+   * than "not yet".
+   *
+   * Constraint: see constraints.md, "Every ask entry states its facts one way".
    */
   private writeReviewEntry(
     event: string,

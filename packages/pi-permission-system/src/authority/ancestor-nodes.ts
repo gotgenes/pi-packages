@@ -46,14 +46,16 @@ export class AncestorNodes<TNode> {
    * The walk is transitive rather than one hop, so in a nested spawn a
    * grandchild reaches past its own parent.
    *
-   * A hop that published nothing is stepped over rather than ending the walk —
-   * the registry still names that node's own parent — and each hop is resolved
-   * through the locator per call, never cached, so a torn-down node simply
-   * stops answering.
+   * Constraint: a hop that published nothing is stepped over rather than ending
+   * the walk, since the registry still names that node's own parent.
+   *
+   * Constraint: each hop is resolved through the locator per call, never
+   * cached, so a torn-down node simply stops answering.
    */
   findFirst<T>(pick: (node: TNode) => T | undefined): T | undefined {
     let sessionId = this.node.currentSessionId();
-    // A malformed chain must not hang a tool call; a node is consulted once.
+    // Constraint: a node is consulted once, since a malformed chain must not
+    // hang a tool call.
     const visited = new Set<string>();
 
     while (sessionId !== null && !visited.has(sessionId)) {

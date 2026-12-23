@@ -76,9 +76,9 @@ const SCOPE_ORDER: readonly UnrestrictedScopeKind[] = ["own", "spawned"];
  * One node's unrestricted state (ADR 0016 §6): which scopes are on, and what
  * turned each on.
  *
- * In memory only, and built inside the extension factory, so a session switch
- * (which re-invokes the factory) starts it empty; nothing here is ever read
- * from or written to a file.
+ * Constraint: in memory only, and built inside the extension factory, so a
+ * session switch (which re-invokes the factory) starts it empty; nothing here
+ * is ever read from or written to a file.
  */
 export class UnrestrictedMode
   implements
@@ -125,8 +125,8 @@ export class UnrestrictedMode
   }
 
   /**
-   * Withdraw this mode's publication whether or not a context remains, and
-   * take the indicator down when one does.
+   * Constraint: this mode's publication is withdrawn whether or not a context
+   * remains; the indicator is taken down when one does.
    */
   end(ctx: UnrestrictedStatusSink | null): void {
     this.withdraw();
@@ -177,8 +177,8 @@ export class UnrestrictedMode
   /**
    * The grant for this node's tool calls, or `null` when the mode does not
    * cover them: this node's own scope first, then the nearest in-process
-   * ancestor whose `spawned` scope is on. Read live, in this node and in each
-   * ancestor, so a toggle applies to the next check.
+   * ancestor whose `spawned` scope is on. Constraint: read live, in this node
+   * and in each ancestor, so a toggle applies to the next check.
    *
    * This node's own `spawned` scope covers descendants only: its own calls are
    * not spawned.

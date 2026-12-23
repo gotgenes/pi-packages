@@ -22,10 +22,10 @@
  * - It is monotone. Without an extractor the gate does not run at all, so
  *   resolving one can only add a check, and the four path layers compose
  *   most-restrictive-wins — an inherited extractor can never loosen a decision.
- * - It carries no authority. Live authority converges at the adjudicating node
- *   (ADR 0007 §7), so there is deliberately **no** equivalent for the authorizer
- *   registry: a link returns a verdict, and inheriting one would run authority
- *   an operator's own `excludedExtensionPackages` removed.
+ * - It carries no authority. Constraint: there is **no** equivalent for the
+ *   authorizer registry, because live authority converges at the adjudicating
+ *   node (ADR 0007 §7): a link returns a verdict, and inheriting one would run
+ *   authority an operator's own `excludedExtensionPackages` removed.
  *
  * In-process only, by construction: an out-of-process child shares no
  * `globalThis`, so it reaches no ancestor service, and an extractor is a
@@ -50,8 +50,9 @@ import type { AncestorNodes } from "./ancestor-nodes";
 /**
  * An extractor lookup that falls back to this node's ancestors.
  *
- * The local registry always wins, so a child that registers its own extractor
- * for a tool keeps it, and the fallback is consulted only on a miss.
+ * Constraint: the local registry always wins, here and in the formatter lookup
+ * below, so a child that registers its own extractor for a tool keeps it, and
+ * the fallback is consulted only on a miss.
  */
 export class InheritingToolAccessExtractorLookup
   implements ToolAccessExtractorLookup

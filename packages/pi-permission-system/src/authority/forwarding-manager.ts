@@ -26,8 +26,9 @@ export interface ForwardingManagerDeps {
   logger: DebugReviewLogger;
   /**
    * Whether something on this node answers a forwarded ask without a human:
-   * auto-approve covering forwarded asks (ADR 0016 §5). Read on every `start`,
-   * so turning it off stops a headless node serving at its next turn event.
+   * auto-approve covering forwarded asks (ADR 0016 §5). Constraint: read on
+   * every `start`, so turning it off stops a headless node serving at its next
+   * turn event.
    */
   servesWithoutUI: () => boolean;
 }
@@ -48,11 +49,16 @@ export interface ForwardingManagerDeps {
  *
  * Serving eligibility is `hasUI`, or a node that answers forwarded asks without
  * a human (auto-approve covering them): either way someone here can answer, so
- * it drains its own inbox. It deliberately does **not** ask
- * whether this process looks like a subagent — a spawner may export a
- * parent-session marker from its own root process so the children it later
- * launches inherit it, which made the root withdraw serving and fail every
- * forwarded ask closed (#907).
+ * it drains its own inbox.
+ *
+ * Constraint: eligibility does **not** ask whether this process looks like a
+ * subagent — a spawner may export a parent-session marker from its own root
+ * process so the children it later launches inherit it, which made the root
+ * withdraw serving and fail every forwarded ask closed (#907).
+ *
+ * Constraint: eligibility does not read `AdjudicationRole` either.
+ * `PermissionSession.activate` starts forwarding before it updates the
+ * authorizer selection, so the role read here would be the last activation's.
  */
 export class ForwardingManager {
   private timer: NodeJS.Timeout | null = null;
@@ -80,11 +86,12 @@ export class ForwardingManager {
       return;
     }
     this.timer = setInterval(() => {
-      // Ahead of the processing guard: a session whose human is deliberating at
-      // a forwarded dialog holds `processInbox` open for as long as they take,
-      // and it is serving throughout. Refreshing behind the guard would let its
-      // announcement decay exactly when it is most demonstrably alive, and
-      // every other forwarding child would give up on it.
+      // Constraint: this stays ahead of the processing guard. A session whose
+      // human is deliberating at a forwarded dialog holds `processInbox` open
+      // for as long as they take, and it is serving throughout. Refreshing
+      // behind the guard would let its announcement decay exactly when it is
+      // most demonstrably alive, and every other forwarding child would give up
+      // on it.
       this.refreshServing();
       if (!this.context || this.processing) {
         return;
@@ -116,6 +123,10 @@ export class ForwardingManager {
    * `before_agent_start`, `input`, and `tool_call` — the announcement must not
    * cost a log line per turn. Also a no-op for an unreachable id: a record
    * under the `"unknown"` sentinel names a session no child can target.
+   *
+   * Constraint: the old record is withdrawn before the new one is marked.
+   * Marking the new id alone would leave two live heartbeats, and a child
+   * holding the old id would wait on an inbox nobody drains.
    */
   private announceServing(sessionId: string): void {
     const served = normalizePermissionForwardingSessionId(sessionId);
@@ -133,15 +144,17 @@ export class ForwardingManager {
   /**
    * Re-announce the served session, keeping a decayable channel current.
    *
-   * The id is re-resolved from the live context rather than trusted from
-   * `start`, because a session id can change in place without a turn event and
-   * `ForwardedRequestServer.processInbox` reads the live one on every tick. An
-   * announcement pinned to the id captured at `start` therefore drifts away
+   * Constraint: the id is re-resolved from the live context rather than trusted
+   * from `start`, because a session id can change in place without a turn event
+   * and `ForwardedRequestServer.processInbox` reads the live one on every tick.
+   * An announcement pinned to the id captured at `start` therefore drifts away
    * from the inbox actually being drained, stranding children on both sides of
-   * the change (#907). A change is rare and diagnosis-worthy, so it is
-   * delegated to {@link announceServing} and logged; the unchanged case never
-   * reaches it and stays silent, since four review entries a second would drown
-   * the log the announcement exists to make readable.
+   * the change (#907).
+   *
+   * Constraint: only a change is logged. It is rare and diagnosis-worthy, so it
+   * is delegated to {@link announceServing}; the unchanged case never reaches
+   * it and stays silent, since four review entries a second would drown the log
+   * the announcement exists to make readable.
    */
   private refreshServing(): void {
     if (this.servingSessionId === null || this.context === null) {

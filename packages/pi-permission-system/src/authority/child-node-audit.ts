@@ -14,7 +14,7 @@
  * child finished binding its extensions. A child that has published nothing by
  * then has no node.
  *
- * The two halves of the alarm fire at different rates on purpose. The review
+ * Constraint: the two halves of the alarm fire at different rates. The review
  * entry is the durable record and must be complete, so it is written for every
  * affected child. The visible warning is capped at one per parent session: the
  * cause is a single line of configuration, and a parent that fans out ten
@@ -63,11 +63,11 @@ export interface BoundChildAuditor {
 /**
  * Audits each child that finishes binding, and alarms on one with no node.
  *
- * The warn-once latch is a plain field with no re-arm hook, because the
- * extension factory is re-invoked per session generation — a `/new`, `/resume`,
- * `/fork`, or `/import` switch builds a fresh audit. A `session_start` with
- * `reason: "reload"` reuses this instance and deliberately does not re-warn:
- * the operator has already been told.
+ * Constraint: the warn-once latch is a plain field with no re-arm hook, and
+ * none may be added, because the extension factory is re-invoked per session
+ * generation — a `/new`, `/resume`, `/fork`, or `/import` switch builds a fresh
+ * audit. A `session_start` with `reason: "reload"` reuses this instance and
+ * deliberately does not re-warn: the operator has already been told.
  */
 export class ChildNodeAudit implements BoundChildAuditor {
   private warned = false;

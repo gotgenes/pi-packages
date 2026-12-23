@@ -103,10 +103,10 @@ export interface PromptPreferences {
  * The single entry the `LocalUserAuthorizer` calls; keeps the mode dispatch in
  * one place so the fallback and the inline component never both render.
  *
- * It is therefore also the one place that knows which surface the human
- * answered on, so it is where the decision is attributed to that surface
- * (#726). Having the dialog model and the fallback each name themselves would
- * be two sites that must agree with this branch.
+ * Constraint: it is also the one place a decision is attributed to the surface
+ * the human answered on (#726), because it is the one place that knows which
+ * surface that was. Having the dialog model and the fallback each name
+ * themselves would be two sites that must agree with this branch.
  *
  * It also opens the prompt's {@link AnswerWindow} as the prompt is shown. A
  * surface the window dismissed answers `undefined`, and the window, which is
@@ -133,7 +133,8 @@ export async function requestPermissionDecision(
 /**
  * One human-facing surface: how to ask on it, and the name it answers under.
  *
- * `ask` answers `undefined` only when the window dismissed the prompt.
+ * Constraint: `ask` answers `undefined` only when the window dismissed the
+ * prompt, since the dispatcher reads `undefined` as the window's own decision.
  */
 interface DecisionSurface {
   via: UserDecisionSurface;
@@ -256,8 +257,10 @@ export function presentInlinePermissionPrompt(
         },
         { once: true },
       );
-      // The factory runs once, as the dialog mounts, which is the moment the
-      // human is being asked; a re-render does not come back through here.
+      // Constraint: the terminal notification is written here, once per
+      // presented prompt. The factory runs once, as the dialog mounts, which is
+      // the moment the human is being asked; a re-render does not come back
+      // through here.
       const notification = renderPromptNotification(
         view.promptNotifications,
         view.notice,
@@ -281,7 +284,9 @@ export function presentInlinePermissionPrompt(
     },
     // Pi 1.5.0+ reports `blocked` (OSC 7501) while the dialog is shown and
     // restores the previous status when it closes; older Pi ignores the field.
-    // The title names no command, path, or target.
+    // Constraint: the message is the title, which names no command, path, or
+    // target, since the status leaves the dialog for whatever reads the
+    // terminal.
     { overlay: false, blocked: { kind: "permission", message: title } },
   );
 }
@@ -437,7 +442,7 @@ class PermissionPromptComponent implements Component {
   }
 
   /**
-   * A fresh editor per visit to a text field.
+   * Constraint: a fresh editor per visit to a text field.
    *
    * The framework editor carries an undo stack and a kill ring, so reusing one
    * instance would let text the operator backed out of be restored into a
@@ -530,6 +535,9 @@ class PermissionPromptComponent implements Component {
 
   handleInput(data: string): void {
     this.engageClock();
+    // Constraint: a keystroke belongs to the text field while one is open, so
+    // the tool-expansion action is matched only on a step without one. Matching
+    // it first would steal a character the human is typing.
     if (this.editor !== undefined) {
       this.handleEditorInput(this.editor, data);
       return;

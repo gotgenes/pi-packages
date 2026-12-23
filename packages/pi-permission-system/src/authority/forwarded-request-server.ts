@@ -55,6 +55,7 @@ export interface InboxProcessor {
  * session's composed ruleset, agent-scoped to the requester
  * (`principal.agentName`, ADR 0008 §3) — the child-fixed `matchValues` are
  * used as-is, never re-derived through this session's `PathNormalizer`/cwd.
+ * Constraint: see constraints.md, "The requesting node fixes the facts".
  *
  * The answer honors the child's floor: a serving `allow` rule does not answer
  * a command this node's own gate would floor. A bash chain is judged on every
@@ -144,14 +145,17 @@ function buildForwardedAskDetails(
  * Project the wire intent down to the child-fixed access facts an `Authorizer`
  * may see.
  *
- * Field-by-field rather than a spread, because this is a disclosure boundary:
- * `requesterCwd` and `principal` are requester identity for the serving node's
- * own resolution (ADR 0008 §3) and stay off the ask details. A link that needs
- * requester identity reads `details.forwarding`. `ForwardedAccessIntent`
- * extends `ForwardedAccessFacts`, so a spread would type-check while widening
- * disclosure at runtime. The explicit return type catches a new *required*
- * field on `ForwardedAccessFacts`; an optional one compiles when omitted, so
- * each optional fact needs its own projection test.
+ * Constraint: field-by-field, never a spread, because this is a disclosure
+ * boundary. `requesterCwd` and `principal` are requester identity for the
+ * serving node's own resolution (ADR 0008 §3) and stay off the ask details. A
+ * link that needs requester identity reads `details.forwarding`.
+ * `ForwardedAccessIntent` extends `ForwardedAccessFacts`, so a spread would
+ * type-check while widening disclosure at runtime. The explicit return type
+ * catches a new *required* field on `ForwardedAccessFacts`; an optional one
+ * compiles when omitted, so each optional fact needs its own projection test.
+ *
+ * Constraint: see constraints.md, "Forwarded fields are listed by name".
+ * Constraint: see constraints.md, "A self-protected ask stays marked".
  */
 function toAccessFacts(intent: ForwardedAccessIntent): ForwardedAccessFacts {
   return {
@@ -174,15 +178,19 @@ function toAccessFacts(intent: ForwardedAccessIntent): ForwardedAccessFacts {
 /**
  * Build the terminal `permissions:decision` for an ask this session served.
  *
- * Rendered from the same {@link PromptPermissionDetails} the `ui_prompt`
- * broadcast was built from, so prompt and decision carry one projection by
- * construction rather than by convention — which is what makes them joinable
- * beyond the shared request id.
+ * Constraint: rendered from the same {@link PromptPermissionDetails} the
+ * `ui_prompt` broadcast was built from, so prompt and decision carry one
+ * projection by construction rather than by convention — which is what makes
+ * them joinable beyond the shared request id.
  *
  * `origin` and `matchedPattern` are `null` by construction: an escalated
- * request is one recorded authority did *not* decide, so no rule won. The
- * decider stays off the bus, which discloses request facts and verdicts only
- * (ADR 0011 §6, #726).
+ * request is one recorded authority did *not* decide, so no rule won.
+ *
+ * Constraint: the decider stays off the bus, which discloses request facts and
+ * verdicts only (ADR 0011 §6, #726); the runtime mode's `setter` is the one
+ * fact of it the event carries.
+ *
+ * Constraint: see constraints.md, "A decider becomes a resolution in one place".
  */
 function buildServedDecisionEvent(
   details: PromptPermissionDetails,
@@ -354,8 +362,12 @@ export class ForwardedRequestServer implements InboxProcessor {
    * re-forwards and resolves as recorded authority). Every other decision
    * passes through unchanged (`approved_for_session` → the child records).
    *
-   * The translation rewrites the grant's *scope*, never its decider: the human
-   * who chose the wider scope is still the one who decided (#726).
+   * Constraint: the translation rewrites the grant's *scope*, never its
+   * decider. The human who chose the wider scope is still the one who decided
+   * (#726).
+   *
+   * Constraint: see constraints.md, "An absent grant list means the gate's suggestion".
+   * Constraint: see constraints.md, "An absent grant width means the proven direction".
    */
   private applyGrantScope(
     request: ForwardedPermissionRequest,
@@ -398,9 +410,11 @@ export class ForwardedRequestServer implements InboxProcessor {
     currentSessionId: string,
     decision: PermissionPromptDecision,
   ): void {
-    // Named after the drained request file, a single directory entry, so no
-    // value read off the wire chooses where this session writes. A requester
-    // names its request file after the id it polls for, so the two agree.
+    // Constraint: named after the drained request file, a single directory
+    // entry, never the request's `id`, so no value read off the wire chooses
+    // where this session writes. A requester names its request file after the
+    // id it polls for, so the two agree.
+    // Constraint: see constraints.md, "A response is named after its request file".
     const responsePath = join(location.responsesDir, basename(requestPath));
     this.logger.review(
       decision.approved
@@ -425,8 +439,9 @@ export class ForwardedRequestServer implements InboxProcessor {
         denialReason: decision.denialReason,
         responderSessionId: currentSessionId,
         respondedAt: Date.now(),
-        // Carried onto the wire so the requester can name what decided inside
-        // this session, not merely that this session answered (#726).
+        // Constraint: the decider is carried onto the wire, so the requester
+        // can name what decided inside this session, not merely that this
+        // session answered (#726).
         decidedBy: decision.decidedBy,
         // The child records a subagent-scoped grant itself, so the width the
         // human chose has to reach it (#813), and so do the grants of an ask
@@ -457,8 +472,11 @@ export class ForwardedRequestServer implements InboxProcessor {
    * recorded authority first (a request carrying an `accessIntent` — the
    * child-fixed facts, ADR 0008 §2 — resolves against the serving node's
    * composed ruleset — `allow` auto-approves, `deny` auto-denies), then
-   * escalate `ask` (or a request missing `accessIntent`, the version-skew
-   * floor, ADR 0008 §4) to the selected `Authorizer`.
+   * escalate `ask` to the selected `Authorizer`.
+   *
+   * Constraint: a request missing `accessIntent` escalates too, the
+   * version-skew floor (ADR 0008 §4). Without the child's facts there is
+   * nothing for recorded authority to judge.
    */
   private async resolveDecision(
     request: ForwardedPermissionRequest,
@@ -485,17 +503,19 @@ export class ForwardedRequestServer implements InboxProcessor {
           : "forwarded_permission.auto_denied",
         { ...logDetails, decidedBy },
       );
-      // A deny-with-reason rule's text is the operator's own explanation, and
-      // the requesting session relays it to its agent — so it travels with the
-      // verdict rather than stopping at the node that holds the config (#844).
+      // Constraint: a deny-with-reason rule's text travels with the verdict
+      // rather than stopping at the node that holds the config (#844). It is
+      // the operator's own explanation, and the requesting session relays it to
+      // its agent.
       return approved
         ? { approved: true, state: "approved", decidedBy }
         : { ...createDeniedPermissionDecision(check.reason), decidedBy };
     }
 
-    // A floor that clamped this node's `allow` is why an ask that rule would
-    // once have answered reached a human instead, so the entry says so; an ask
-    // this node's own rule raised names none, whatever floor the child sent.
+    // Constraint: the entry names a floor only when it clamped this node's
+    // `allow`, which is why an ask that rule would once have answered reached a
+    // human instead; an ask this node's own rule raised names none, whatever
+    // floor the child sent.
     // A self-protected ask names what it protects, which is why no rule here
     // answered it.
     const floor = check?.floor;
@@ -507,17 +527,21 @@ export class ForwardedRequestServer implements InboxProcessor {
     });
     const details = buildForwardedAskDetails(request);
     const decision = await this.escalateAsk(details);
-    // Announced before the grant-scope translation and before the response is
-    // written: the ask this session broadcast is over once someone here has
-    // answered it, whatever becomes of the file the child polls for (#610).
+    // Constraint: every escalated ask is announced, and only an escalated one.
+    // An answer from recorded authority opened no prompt, so it has none to
+    // clear. Announced before the grant-scope translation and before the
+    // response is written: the ask this session broadcast is over once someone
+    // here has answered it, whatever becomes of the file the child polls for
+    // (#610).
     this.broadcaster.emitDecision(buildServedDecisionEvent(details, decision));
     return decision;
   }
 
   /**
-   * Escalate a forwarded ask to the serving session's selected `Authorizer`,
-   * failing closed instead of throwing: an escalation that breaks is nobody's
-   * denial, so the node records itself as the decider.
+   * Escalate a forwarded ask to the serving session's selected `Authorizer`.
+   *
+   * Constraint: this fails closed instead of throwing. An escalation that
+   * breaks is nobody's denial, so the node records itself as the decider.
    *
    * Separate from {@link resolveDecision} so the ask's details outlive the
    * call — every record of the served ask is a render over that one object.

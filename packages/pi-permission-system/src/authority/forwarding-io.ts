@@ -42,6 +42,8 @@ import {
  * reading: absence means "the requester's own suggestion", which is the wider
  * grant the narrowing removed. So a list that cannot be read is read as empty,
  * and the decision still reaches the requester.
+ *
+ * Constraint: see constraints.md, "An absent grant list means the gate's suggestion".
  */
 function asNarrowedGrants(value: unknown): ApprovalGrant[] {
   const parsed = z.array(approvalGrantSchema).safeParse(value);
@@ -293,14 +295,19 @@ export function writeJsonFileAtomic(
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
 
   try {
-    // `rename` preserves the temp file's mode, so setting it here is enough —
-    // a response overwriting an existing file also comes through a fresh temp.
-    // The temp write is deliberately outside the retry: its failure shape is a
-    // write-denied directory, which no number of attempts resolves.
+    // Constraint: the temp file is written owner-only. `rename` preserves its
+    // mode, so setting it here is enough — a response overwriting an existing
+    // file also comes through a fresh temp.
+    //
+    // Constraint: the temp write stays outside the retry. Its failure shape is
+    // a write-denied directory, which no number of attempts resolves.
     writeFileSync(tempPath, JSON.stringify(value), {
       encoding: "utf-8",
       mode: OWNER_ONLY_FILE_MODE,
     });
+    // Constraint: only the `rename` lands the file, and it is retried rather
+    // than replaced by a write onto the destination path, which would let a
+    // reader observe a partial record.
     recordFsRetry(
       logger,
       "rename",
@@ -318,10 +325,10 @@ export function writeJsonFileAtomic(
 /**
  * Record a filesystem operation that only succeeded after retrying.
  *
- * Debug-only: a recovered write decided nothing, so it does not belong in the
- * permission-decision record — but `attempts` and `code` are the whole
- * diagnosis when a host keeps losing writes, and `debugLog` is exactly the
- * switch a user reaching for that diagnosis turns on.
+ * Constraint: debug-only. A recovered write decided nothing, so it does not
+ * belong in the permission-decision record — but `attempts` and `code` are the
+ * whole diagnosis when a host keeps losing writes, and `debugLog` is exactly
+ * the switch a user reaching for that diagnosis turns on.
  */
 function recordFsRetry(
   logger: DebugReviewLogger | null,
@@ -366,6 +373,11 @@ export function readForwardedPermissionRequest(
   }
 }
 
+/**
+ * Read a response file, rebuilding it from the fields listed here.
+ *
+ * Constraint: see constraints.md, "Forwarded fields are listed by name".
+ */
 export function readForwardedPermissionResponse(
   logger: DebugReviewLogger | null,
   filePath: string,
@@ -399,12 +411,13 @@ export function readForwardedPermissionResponse(
         typeof parsed.respondedAt === "number"
           ? parsed.respondedAt
           : Date.now(),
-      // Tolerant like the request's `accessIntent`: an unusable provenance
-      // record is dropped, but the decision itself still has to reach the
-      // requester, so it never rejects the response.
+      // Constraint: an unusable provenance record is dropped, never rejecting
+      // the response, since the decision itself still has to reach the
+      // requester.
       decidedBy: asDecider(parsed.decidedBy),
       // Tolerant for the same reason, and least-privilege when it fires: a
       // dropped width records the grant on the surface the gate proved.
+      // Constraint: see constraints.md, "An absent grant width means the proven direction".
       sessionGrantWidth: isSessionGrantWidth(parsed.sessionGrantWidth)
         ? parsed.sessionGrantWidth
         : undefined,

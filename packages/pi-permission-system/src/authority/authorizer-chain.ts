@@ -66,6 +66,8 @@ export function composeAuthorizerChain(
  * Name, on a session-scoped answer to a narrowed ask, the grants that answer
  * covers: the narrowed ask's own, or none when it offers none. Never left
  * absent, because absence means the gate's suggestion for the whole ask.
+ *
+ * Constraint: see constraints.md, "An absent grant list means the gate's suggestion".
  */
 function withNarrowedGrants(
   decision: PermissionPromptDecision,
@@ -99,9 +101,9 @@ type ChainStep =
  * Map a link's verdict to the chain's next step: a decisive verdict decides,
  * and `defer` continues with the same ask.
  *
- * The deciding link is named on the decision, not merely counted among the
- * consulted set the selection already records: a link ahead of it that
- * deferred decided nothing and must not be credited (#726).
+ * Constraint: the deciding link is named on the decision, not merely counted
+ * among the consulted set the selection already records. A link ahead of it
+ * that deferred decided nothing and must not be credited (#726).
  */
 function stepFromVerdict(
   name: string,
@@ -125,9 +127,9 @@ function stepFromVerdict(
     case "defer":
       return { kind: "continue", details };
   }
-  // A link is another extension's code, so a verdict this version does not
-  // know (a newer kind, or a malformed value) reaches here at run time; it
-  // decides nothing, which is the fail-safe reading (ADR 0007 invariant 2).
+  // Constraint: a verdict this version does not know decides nothing, which is
+  // the fail-safe reading (ADR 0007 invariant 2). A link is another extension's
+  // code, so a newer kind, or a malformed value, reaches here at run time.
   return { kind: "continue", details };
 }
 
@@ -149,8 +151,8 @@ function linkAllowed(name: string): PermissionPromptDecision {
  * The step a partial allow takes: allow the call once no unit is left, continue
  * with the narrowed ask otherwise, and defer when it named no asking unit.
  *
- * Every narrowing is recorded where it is taken, since the decision for the
- * call names only whoever decided the last of it.
+ * Constraint: every narrowing is recorded where it is taken, since the decision
+ * for the call names only whoever decided the last of it.
  */
 function stepFromPartialAllow(
   name: string,

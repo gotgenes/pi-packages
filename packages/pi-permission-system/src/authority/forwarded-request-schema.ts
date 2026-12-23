@@ -9,13 +9,15 @@ import type { ForwardedPermissionRequest } from "./permission-forwarding";
 /**
  * The forwarded-request wire, read tolerantly (ADR 0008 §4).
  *
- * A request missing a field every version writes is rejected. Every optional
- * field is dropped alone when it is malformed, so an older or newer peer's
- * request is still served from the fields it does carry — except where
+ * A request missing a field every version writes is rejected. Constraint: every
+ * optional field is dropped alone when it is malformed, so an older or newer
+ * peer's request is still served from the fields it does carry — except where
  * dropping one field would read as a wider fact than the peer stated, which
  * drops the whole access intent instead (see each field below). Unknown keys
  * are stripped at every level, so a field added to the wire without being
  * added here never reaches the serving node.
+ *
+ * Constraint: see constraints.md, "Forwarded fields are listed by name".
  */
 
 /** Valid self-protection values. */
@@ -41,10 +43,12 @@ export const approvalGrantSchema = z.object({
 /**
  * The commands a wrapper unit runs, nested at most `levels` lists deep.
  *
- * Built level by level rather than recursively, so the reader accepts exactly
- * the depth the child's enumerator can produce ({@link MAX_UNWRAP_DEPTH}
- * nested re-parses) and a forged deeper nesting fails instead of recursing.
- * Every present list is non-empty, as `spellings` is.
+ * Constraint: built level by level rather than recursively, so a forged nesting
+ * deeper than the child's enumerator can produce ({@link MAX_UNWRAP_DEPTH}
+ * nested re-parses) fails instead of recursing. Every present list is
+ * non-empty, as `spellings` is.
+ *
+ * Constraint: see constraints.md, "Executed-command depth is one bound".
  */
 function executedCommandsSchema(
   levels: number,
@@ -85,11 +89,12 @@ const askingUnitSchema = z.object({
 /**
  * The child-fixed access intent.
  *
- * A malformed `floor` or `askingUnits` fails the whole intent rather than
- * dropping alone: "no floor" and "no units" are each wider readings than what
- * the child sent, and a dropped intent escalates instead. An unrecognized
- * `delegationLicense` drops only itself, since its absence is the restrictive
- * reading.
+ * Constraint: a malformed `floor` or `askingUnits` fails the whole intent
+ * rather than dropping alone. "No floor" and "no units" are each wider readings
+ * than what the child sent, and a dropped intent escalates instead.
+ *
+ * Constraint: an unrecognized `delegationLicense` drops only itself, since its
+ * absence is the restrictive reading.
  */
 const forwardedAccessIntentSchema = z
   .object({
@@ -100,8 +105,9 @@ const forwardedAccessIntentSchema = z
     // Empty is malformed: a child stamps the list only when it holds a unit.
     askingUnits: z.array(askingUnitSchema).min(1).optional(),
     delegationLicense: z.literal("nothing-on-disk").optional().catch(undefined),
-    // No `.catch`: an unrecognized protection fails the whole intent, since
-    // "not protected" is the wider reading.
+    // Constraint: no `.catch` here. An unrecognized protection fails the whole
+    // intent, since "not protected" is the wider reading.
+    // Constraint: see constraints.md, "A self-protected ask stays marked".
     selfProtection: z.enum(SELF_PROTECTIONS).optional(),
     requesterCwd: z.string(),
     principal: z.object({ sessionId: z.string(), agentName: z.string() }),
@@ -117,8 +123,8 @@ const forwardedAccessIntentSchema = z
  */
 export const forwardedPermissionRequestSchema = z
   .object({
-    // The id names the requester's response file at a relay hop, so one that
-    // could name a path outside the inbox drops the request.
+    // Constraint: an id that could name a path outside the inbox drops the
+    // request, because at a relay hop the id names the requester's own files.
     id: z
       .string()
       .refine(isFilenameSafeRequestId, "not a filename-safe request id"),
@@ -143,11 +149,10 @@ export const forwardedPermissionRequestSchema = z
   ) satisfies z.ZodType<ForwardedPermissionRequest>;
 
 /**
- * Drop every `undefined`-valued key.
- *
- * A caught malformed field comes back as a present key holding `undefined`,
- * where an absent one comes back absent; this makes the two read the same, so
- * a consumer checking for a key's presence cannot tell them apart.
+ * Constraint: every `undefined`-valued key is dropped, from the intent and from
+ * the request. A caught malformed field comes back as a present key holding
+ * `undefined`, where an absent one comes back absent; this makes the two read
+ * the same, so a consumer checking for a key's presence cannot tell them apart.
  */
 function withoutUndefinedKeys<T extends object>(value: T): T {
   return Object.fromEntries(

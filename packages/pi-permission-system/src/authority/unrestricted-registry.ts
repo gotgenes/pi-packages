@@ -4,9 +4,9 @@
  *
  * An in-process subagent inherits its parent's `spawned` scope live: the parent
  * publishes its mode object here, and a child walks its parent links to the
- * first ancestor whose entry covers `spawned`. The entry is the one mode fact
- * ADR 0016 §6 admits across a node boundary; it moves no registration and no
- * live authority.
+ * first ancestor whose entry covers `spawned`. Constraint: the entry is the one
+ * mode fact ADR 0016 §6 admits across a node boundary; it moves no registration
+ * and no live authority.
  *
  * Stored on `globalThis` (via `Symbol.for()`) for the same reason the subagent
  * registry is: each session's `ResourceLoader` creates its own jiti instance,
@@ -48,8 +48,8 @@ export class UnrestrictedSessionRegistry implements UnrestrictedPublication {
   }
 
   /**
-   * Remove `sessionId`'s entry only while it is still `entry`, so a superseded
-   * `/reload` generation's shutdown cannot evict its successor.
+   * Constraint: removes `sessionId`'s entry only while it is still `entry`, so
+   * a superseded `/reload` generation's shutdown cannot evict its successor.
    */
   withdraw(sessionId: string, entry: SpawnedCoverage): void {
     if (this.entries.get(sessionId) === entry) {

@@ -26,25 +26,29 @@ export type NarrowedAsk =
 /**
  * Narrow a bash chain's ask to the asking units not named in `units`.
  *
- * Units are named by command text, so every unit with that text is decided:
- * identical text is an identical command. A name the ask does not list is
- * ignored, so a caller can never decide a unit the ask never asked about.
+ * Constraint: units are matched by command text, so every unit with that text
+ * is decided: identical text is an identical command.
+ *
+ * Constraint: a name the ask does not list is ignored, so a caller can never
+ * decide a unit the ask never asked about.
  *
  * The narrowed details describe the ask the gate would have raised had the
  * decided units never asked: the first unit left is the value, its own rule
  * the matched rule, and the session option grants, per unit left, the pattern
- * the gate chose for it, read from the unit's covered denies.
- * Every field is rewritten only where the original carried it, so a forwarded
- * ask stays forwarded-shaped. Pure over data, so it serves a local ask and one
- * a serving node rebuilt from the wire alike.
+ * the gate chose for it, read from the unit's covered denies. Pure over data,
+ * so it serves a local ask and one a serving node rebuilt from the wire alike.
+ *
+ * Constraint: every field is rewritten only where the original carried it, so a
+ * forwarded ask stays forwarded-shaped.
  */
 export function narrowAsk(
   details: PromptPermissionDetails,
   units: readonly string[],
 ): NarrowedAsk {
-  // Asking units describe a bash chain, and only on the bash surface do they
-  // name what the ask is about; a malformed or forged request that carries
-  // them on another surface is not narrowed.
+  // Constraint: only an ask on the bash surface is narrowed. Asking units
+  // describe a bash chain, and only there do they name what the ask is about; a
+  // malformed or forged request that carries them on another surface is not
+  // narrowed.
   if (details.accessIntent?.surface !== "bash") return { kind: "unchanged" };
   const asking = details.accessIntent.askingUnits ?? [];
   const named = new Set(units);
@@ -102,11 +106,13 @@ function narrowedSessionOption(
   // Narrowing may run on a serving node, which does not hold the child's rules,
   // so each unit left keeps the pattern the gate chose from its child-fixed
   // covered denies: the exact command where its arity pattern covered one.
+  // Constraint: see constraints.md, "The requesting node fixes the facts".
   const suggestion = suggestBashChainSessionPatterns(remaining);
-  // Narrowing only ever shrinks the session option: it grants only patterns the
-  // original offered, so an ask that offered none gains none, and a pattern a
-  // unit's facts yield that was offered for no unit (a requester that predates
-  // them, or a forged one) leaves the narrowed ask with no session option.
+  // Constraint: narrowing only ever shrinks the session option. It grants only
+  // patterns the original offered, so an ask that offered none gains none, and
+  // a pattern a unit's facts yield that was offered for no unit (a requester
+  // that predates them, or a forged one) leaves the narrowed ask with no
+  // session option.
   const offered = offeredApproval?.grants ?? [];
   const grantable =
     suggestion.patterns.length > 0 &&
@@ -130,10 +136,10 @@ function narrowedSessionOption(
  * The access facts of the narrowed ask: the head unit is the value, and each
  * unit still asking keeps its own floor.
  *
- * The chain-level floor is left out rather than recomputed: it names a floor
- * that raised the ask, and a unit's floor is the one its `allow` takes, which
- * may have raised nothing. Nothing reads it while units are listed, and a
- * narrowed ask always lists at least one.
+ * Constraint: the chain-level floor is left out rather than recomputed. It
+ * names a floor that raised the ask, and a unit's floor is the one its `allow`
+ * takes, which may have raised nothing. Nothing reads it while units are
+ * listed, and a narrowed ask always lists at least one.
  */
 function narrowedAccessFacts(
   facts: ForwardedAccessFacts,
