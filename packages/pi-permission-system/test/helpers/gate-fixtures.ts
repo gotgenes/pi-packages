@@ -12,7 +12,6 @@ import {
 } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { ProtectedRoot } from "#src/config/extension-paths";
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import { resolveBashCommandCheck } from "#src/handlers/gates/bash-command";
 import type { GateDescriptor } from "#src/handlers/gates/descriptor";
 import { GateRunner } from "#src/handlers/gates/runner";
@@ -23,6 +22,7 @@ import type { DecisionReporter } from "#src/logging/decision-reporter";
 import { pathFlavorForPlatform } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
+import type { SkillLocation } from "#src/path/skill-files";
 import {
   type DenyCoverage,
   PermissionResolver,
@@ -327,7 +327,7 @@ export function makeGateCheckResult(
  */
 export function makeGateInputs(
   overrides: {
-    getActiveSkillEntries?: () => SkillPromptEntry[];
+    getActiveSkillEntries?: () => readonly SkillLocation[];
     getInfrastructureReadScope?: () => InfrastructureReadScope;
     getToolPreviewLimits?: () => ToolPreviewFormatterOptions;
     getPathNormalizer?: () => PathNormalizer;
@@ -339,7 +339,7 @@ export function makeGateInputs(
   return {
     getActiveSkillEntries:
       overrides.getActiveSkillEntries ??
-      vi.fn<() => SkillPromptEntry[]>(() => []),
+      vi.fn<() => readonly SkillLocation[]>(() => []),
     getInfrastructureReadScope:
       overrides.getInfrastructureReadScope ??
       vi.fn<() => InfrastructureReadScope>(() => ({

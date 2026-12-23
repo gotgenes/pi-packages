@@ -26,7 +26,11 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
+import {
+  createEventBus,
+  formatSkillsForPrompt,
+  loadSkills,
+} from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { unregisteredLinkMessage } from "#src/authority/authorizer-chain-audit";
 import { childNodeAbsentMessage } from "#src/authority/child-node-audit";
@@ -4253,6 +4257,96 @@ describe("Pi infrastructure reads", () => {
         expect(result?.block).toBeUndefined();
       },
     );
+  });
+});
+
+describe("a skill rule decides each read of the skill's files", () => {
+  let cwd: string;
+
+  beforeEach(() => {
+    cwd = realpathSync(mkdtempSync(join(tmpdir(), "pi-perm-skill-cwd-")));
+  });
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  function writeFile(file: string, content: string): string {
+    const path = join(cwd, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content, "utf8");
+    return path;
+  }
+
+  function writeSkill(file: string, name: string): string {
+    return writeFile(
+      file,
+      `---\nname: ${name}\ndescription: The ${name} skill.\n---\n`,
+    );
+  }
+
+  /** Start a prompt whose skills are the ones Pi loads from the project. */
+  async function startPrompt(permission: Record<string, unknown>) {
+    writeGlobalConfig({ permission });
+    const prompts: string[] = [];
+    const { ctx } = makeUiCtx(cwd, prompts);
+    const pi = bootExtension(makeFakePi({ toolNames: ["read"] }));
+    await fireSessionStart(pi, ctx);
+    const { skills } = loadSkills({
+      cwd,
+      agentDir,
+      skillPaths: [cwd],
+      includeDefaults: false,
+    });
+    await pi.fire(
+      "before_agent_start",
+      {
+        systemPrompt: `You are an assistant.${formatSkillsForPrompt(skills)}`,
+        systemPromptOptions: makePromptOptions({ cwd, skills }),
+      },
+      ctx,
+    );
+    const read = async (path: string) =>
+      (await pi.fire(
+        "tool_call",
+        { toolName: "read", toolCallId: "tc-skill-read", input: { path } },
+        ctx,
+      )) as { block?: true; reason?: string };
+    return { read, prompts };
+  }
+
+  function editPolicy(permission: Record<string, unknown>): void {
+    advanceStamp(
+      getGlobalConfigPath(agentDir),
+      JSON.stringify({ ...DEFAULT_EXTENSION_CONFIG, permission }),
+    );
+  }
+
+  describe("as the rule stands when the call is made", () => {
+    it("blocks the next read after an allow is edited to a deny", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const { read } = await startPrompt({ "*": "allow" });
+      expect((await read(skill)).block).toBeUndefined();
+
+      editPolicy({ "*": "allow", skill: { librarian: "deny" } });
+
+      expect((await read(skill)).block).toBe(true);
+    });
+
+    it("stops prompting after an ask is edited to an allow", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const { read, prompts } = await startPrompt({
+        "*": "allow",
+        skill: { librarian: "ask" },
+      });
+      await read(skill);
+      expect(prompts).toHaveLength(1);
+
+      editPolicy({ "*": "allow" });
+
+      expect((await read(skill)).block).toBeUndefined();
+      expect(prompts).toHaveLength(1);
+    });
   });
 });
 

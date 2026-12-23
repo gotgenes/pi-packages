@@ -7,10 +7,10 @@ import {
 import type { DeclaredCommandEffects } from "#src/config/command-effects-config";
 import type { ShellToolsConfig } from "#src/config/config-schema";
 import type { ProtectedRoot } from "#src/config/extension-paths";
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import type { PathNormalizer } from "#src/path/path-normalizer";
 import type { InfrastructureReadScope } from "#src/path/pi-infrastructure-read";
 import { ProtectedPaths } from "#src/path/protected-paths";
+import type { SkillLocation } from "#src/path/skill-files";
 import type {
   DenyCoverage,
   ScopedPermissionResolver,
@@ -45,8 +45,8 @@ import type { GateOutcome, ToolCallContext } from "./types";
  * added here is a compile error until the session provides it.
  */
 export interface ToolCallGateInputs {
-  /** Active skill prompt entries for the skill-read gate. */
-  getActiveSkillEntries(): SkillPromptEntry[];
+  /** The skills whose files the skill-read gate covers. */
+  getActiveSkillEntries(): readonly SkillLocation[];
   /** Where infrastructure reads are auto-allowed (static + config-derived). */
   getInfrastructureReadScope(): InfrastructureReadScope;
   /** Resolved tool-preview formatter options from the current config. */
@@ -140,7 +140,7 @@ export class ToolCallGatePipeline {
 
     const gateProducers: Array<() => GateResult | Promise<GateResult>> = [
       () =>
-        describeSkillReadGate(tcc, normalizer, () =>
+        describeSkillReadGate(tcc, this.resolver, normalizer, () =>
           this.inputs.getActiveSkillEntries(),
         ),
       () =>

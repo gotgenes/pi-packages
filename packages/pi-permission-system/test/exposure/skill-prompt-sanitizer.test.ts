@@ -103,53 +103,7 @@ describe("visibleSkillPromptEntries", () => {
     const input = availableSkillsSection("alpha", "beta");
     const manager = makeManager("allow", { beta: "ask" });
     const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => [e.name, e.state])).toEqual([
-      ["alpha", "allow"],
-      ["beta", "ask"],
-    ]);
-  });
-
-  test("carries the origin of the rule each skill resolved to", () => {
-    const input = availableSkillsSection("alpha", "beta");
-    const manager: SkillPermissionChecker = {
-      checkPermission: (_surface, input) => ({
-        toolName: "skill",
-        state: "allow",
-        source: "skill",
-        origin:
-          (input as { name: string }).name === "beta"
-            ? ({
-                layer: "config",
-                scope: "project",
-                file: "/project.json",
-              } as const)
-            : ({
-                layer: "config",
-                scope: "global",
-                file: "/global.json",
-              } as const),
-      }),
-    };
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => [e.name, e.origin])).toEqual([
-      ["alpha", { layer: "config", scope: "global", file: "/global.json" }],
-      ["beta", { layer: "config", scope: "project", file: "/project.json" }],
-    ]);
-  });
-
-  test("carries the floor that rewrote the rule a skill resolved to", () => {
-    const input = availableSkillsSection("alpha");
-    const manager: SkillPermissionChecker = {
-      checkPermission: () => ({
-        toolName: "skill",
-        state: "ask",
-        source: "skill",
-        origin: { layer: "config", scope: "global", file: "/global.json" },
-        ruleFloor: "fail-closed",
-      }),
-    };
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.ruleFloor)).toEqual(["fail-closed"]);
+    expect(entries.map((e) => e.name)).toEqual(["alpha", "beta"]);
   });
 
   test("classifies every catalogue in the prompt", () => {
@@ -184,18 +138,6 @@ describe("visibleSkillPromptEntries", () => {
       { name: "librarian" },
       "my-agent",
     );
-  });
-
-  test("caches permission result: checkPermission called once per unique skill name", () => {
-    // Same skill appears in two separate sections.
-    const input = [
-      availableSkillsSection("librarian"),
-      availableSkillsSection("librarian"),
-    ].join("\n");
-    const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, null);
-    // Should only be called once despite appearing twice.
-    expect(manager.checkPermission).toHaveBeenCalledTimes(1);
   });
 
   test("carries each skill's location as its file path", () => {

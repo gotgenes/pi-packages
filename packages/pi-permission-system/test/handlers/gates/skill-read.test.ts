@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import { describeSkillReadGate } from "#src/handlers/gates/skill-read";
 import type { ToolCallContext } from "#src/handlers/gates/types";
 import { posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
+import type { SkillLocation } from "#src/path/skill-files";
+import { makeResolver } from "#test/helpers/gate-fixtures";
+import { makeCheckResult } from "#test/helpers/handler-fixtures";
 
 // All test tccs use cwd "/test/project"; one normalizer serves every call.
 const normalizer = new PathNormalizer(posixPathFlavor, "/test/project");
@@ -17,16 +19,8 @@ vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
-function makeSkillEntry(
-  overrides: Partial<SkillPromptEntry> = {},
-): SkillPromptEntry {
-  return {
-    name: "librarian",
-    filePath: "/skills/librarian/SKILL.md",
-    state: "ask",
-    origin: { layer: "config", scope: "global", file: "/global.json" },
-    ...overrides,
-  };
+function makeSkill(name = "librarian"): SkillLocation {
+  return { name, filePath: "/skills/librarian/SKILL.md" };
 }
 
 function makeTcc(overrides: Partial<ToolCallContext> = {}): ToolCallContext {
@@ -40,15 +34,22 @@ function makeTcc(overrides: Partial<ToolCallContext> = {}): ToolCallContext {
   };
 }
 
-/** Describe a call against the given stored entries; both default to a match. */
+/** Describe a call against the given skills; they default to a match on `ask`. */
 function describeRead({
   tcc = {},
-  entries = [makeSkillEntry()],
+  skills = [makeSkill()],
+  resolver = makeResolver(makeCheckResult({ state: "ask" })),
 }: {
   tcc?: Partial<ToolCallContext>;
-  entries?: SkillPromptEntry[];
+  skills?: SkillLocation[];
+  resolver?: ReturnType<typeof makeResolver>;
 } = {}) {
-  return describeSkillReadGate(makeTcc(tcc), normalizer, () => entries);
+  return describeSkillReadGate(
+    makeTcc(tcc),
+    resolver,
+    normalizer,
+    () => skills,
+  );
 }
 
 // ── tests ──────────────────────────────────────────────────────────────────
@@ -59,8 +60,8 @@ describe("describeSkillReadGate", () => {
     expect(result).toBeNull();
   });
 
-  it("returns null when no active skill entries", () => {
-    const result = describeRead({ entries: [] });
+  it("returns null when no skills are known", () => {
+    const result = describeRead({ skills: [] });
     expect(result).toBeNull();
   });
 
@@ -76,71 +77,58 @@ describe("describeSkillReadGate", () => {
     expect(result).toBeNull();
   });
 
-  it("returns GateDescriptor with preResolved.state matching skill entry state (ask)", () => {
-    const result = describeRead({
-      entries: [makeSkillEntry({ state: "ask" })],
+  it("asks for no rule when the path belongs to no skill", () => {
+    const resolver = makeResolver(makeCheckResult({ state: "deny" }));
+    describeRead({
+      tcc: { input: { path: "/test/project/src/index.ts" } },
+      resolver,
     });
-    expect(result).not.toBeNull();
-    const desc = result!;
-    expect(desc.preResolved).toEqual({
-      state: "ask",
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-    });
+    expect(resolver.resolve).not.toHaveBeenCalled();
   });
 
-  it("returns GateDescriptor with preResolved.state matching skill entry state (allow)", () => {
-    const result = describeRead({
-      entries: [makeSkillEntry({ state: "allow" })],
-    });
-    expect(result).not.toBeNull();
-    const desc = result!;
-    expect(desc.preResolved).toEqual({
-      state: "allow",
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-    });
-  });
-
-  it("returns GateDescriptor with preResolved.state matching skill entry state (deny)", () => {
-    const result = describeRead({
-      entries: [makeSkillEntry({ state: "deny" })],
-    });
-    expect(result).not.toBeNull();
-    const desc = result!;
-    expect(desc.preResolved).toEqual({
-      state: "deny",
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-    });
-  });
-
-  it("carries the floor that rewrote the rule the skill entry resolved to", () => {
-    const result = describeRead({
-      entries: [makeSkillEntry({ state: "ask", ruleFloor: "fail-closed" })],
-    });
-    expect(result?.preResolved).toEqual({
-      state: "ask",
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-      ruleFloor: "fail-closed",
-    });
-  });
-
-  it("carries the origin of the rule the skill entry resolved to", () => {
-    const result = describeRead({
-      entries: [
-        makeSkillEntry({
-          state: "ask",
-          origin: { layer: "config", scope: "project", file: "/project.json" },
-        }),
+  it("resolves the skill's rule for the requesting agent", () => {
+    const resolver = makeResolver(makeCheckResult());
+    describeRead({ tcc: { agentName: "worker" }, resolver });
+    expect(resolver.resolve.mock.calls).toEqual([
+      [
+        {
+          kind: "tool",
+          surface: "skill",
+          input: { name: "librarian" },
+          agentName: "worker",
+        },
       ],
-    });
-    expect(result?.preResolved).toEqual({
-      state: "ask",
-      origin: { layer: "config", scope: "project", file: "/project.json" },
-    });
+    ]);
   });
+
+  it.each(["allow", "ask", "deny"] as const)(
+    "carries the whole check the rule resolved to (%s)",
+    (state) => {
+      const check = makeCheckResult({
+        state,
+        toolName: "skill",
+        matchedPattern: "libr*",
+        reason: "Use the docs instead.",
+        origin: { layer: "config", scope: "project", file: "/project.json" },
+        ruleFloor: "fail-closed",
+      });
+      expect(describeRead({ resolver: makeResolver(check) })?.preCheck).toEqual(
+        {
+          state,
+          toolName: "skill",
+          source: "tool",
+          matchedPattern: "libr*",
+          reason: "Use the docs instead.",
+          origin: { layer: "config", scope: "project", file: "/project.json" },
+          ruleFloor: "fail-closed",
+        },
+      );
+    },
+  );
 
   it("decision surface is 'skill' and decision value is the skill name", () => {
     const result = describeRead({
-      entries: [makeSkillEntry({ name: "my-skill" })],
+      skills: [makeSkill("my-skill")],
     })!;
     expect(result.decision.surface).toBe("skill");
     expect(result.decision.value).toBe("my-skill");
@@ -148,7 +136,7 @@ describe("describeSkillReadGate", () => {
 
   it("carries the skill name as single-value access facts on promptDetails", () => {
     const result = describeRead({
-      entries: [makeSkillEntry({ name: "my-skill" })],
+      skills: [makeSkill("my-skill")],
     })!;
     expect(result.promptDetails.accessIntent).toEqual({
       surface: "skill",
@@ -159,7 +147,7 @@ describe("describeSkillReadGate", () => {
 
   it("emits a skill_read payload keeping the skill as the decision value", () => {
     const result = describeRead({
-      entries: [makeSkillEntry({ name: "my-skill" })],
+      skills: [makeSkill("my-skill")],
     })!;
 
     expect(result.payload.kind).toBe("skill_read");
@@ -168,7 +156,7 @@ describe("describeSkillReadGate", () => {
 
   it("payload contains the skill name and the path it was reached through", () => {
     const result = describeRead({
-      entries: [makeSkillEntry({ name: "librarian" })],
+      skills: [makeSkill("librarian")],
     })!;
     expect(result.payload.kind).toBe("skill_read");
     expect(result.payload.request.value).toBe("librarian");
@@ -185,7 +173,7 @@ describe("describeSkillReadGate", () => {
   it("promptDetails includes skill_read source and skillName", () => {
     const result = describeRead({
       tcc: { agentName: "test-agent", toolCallId: "tc-42" },
-      entries: [makeSkillEntry({ name: "my-skill" })],
+      skills: [makeSkill("my-skill")],
     })!;
     expect(result.promptDetails).toMatchObject({
       source: "skill_read",
@@ -199,7 +187,7 @@ describe("describeSkillReadGate", () => {
   it("logContext includes skill_read source and skillName", () => {
     const result = describeRead({
       tcc: { agentName: "agent-1" },
-      entries: [makeSkillEntry({ name: "librarian" })],
+      skills: [makeSkill("librarian")],
     })!;
     expect(result.logContext).toMatchObject({
       source: "skill_read",

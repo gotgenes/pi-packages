@@ -18,8 +18,8 @@ vi.mock("#src/session/active-agent", () => ({
 // ── Test helpers ───────────────────────────────────────────────────────────
 
 import type { DEFAULT_EXTENSION_CONFIG as DEFAULT_EXTENSION_CONFIG_VALUE } from "#src/config/extension-config";
-import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
 import { win32PathFlavor } from "#src/path/path-flavor";
+import type { SkillLocation } from "#src/path/skill-files";
 import type { PermissionSession } from "#src/session/permission-session";
 import { SessionApproval } from "#src/session/session-approval";
 import { resolveToolPreviewLimits } from "#src/tool-input/tool-preview-formatter";
@@ -34,17 +34,8 @@ import {
 const createSession = makeRealSession;
 const makePermissionManager = makeFakePermissionManager;
 
-function makeSkillEntry(
-  name: string,
-  overrides: Partial<SkillPromptEntry> = {},
-): SkillPromptEntry {
-  return {
-    name,
-    filePath: `/${name}/SKILL.md`,
-    state: "allow",
-    origin: { layer: "config", scope: "global", file: "/global.json" },
-    ...overrides,
-  };
+function makeSkillEntry(name: string): SkillLocation {
+  return { name, filePath: `/${name}/SKILL.md` };
 }
 
 /** Every tool these tests use stays registered for the whole session. */

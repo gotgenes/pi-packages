@@ -153,7 +153,10 @@ describe("ToolCallGatePipeline", () => {
       const { runner } = makeGateRunner();
       const pipeline = new ToolCallGatePipeline(resolver, inputs);
 
-      await pipeline.evaluate(makeTcc({ toolName: "read", input: {} }), runner);
+      await pipeline.evaluate(
+        makeTcc({ toolName: "read", input: { path: "notes.md" } }),
+        runner,
+      );
 
       expect(getActiveSkillEntries).toHaveBeenCalled();
     });

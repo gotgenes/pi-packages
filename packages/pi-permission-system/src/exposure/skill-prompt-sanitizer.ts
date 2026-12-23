@@ -1,5 +1,5 @@
 import type { SkillLocation } from "#src/path/skill-files";
-import type { PermissionCheckResult, PermissionState } from "#src/types";
+import type { PermissionCheckResult } from "#src/types";
 
 /**
  * Narrow interface for the raw (no-session-rules) permission checker used by
@@ -24,14 +24,6 @@ type ParsedSkillPromptEntry = {
   name: string;
   description: string;
   location: string;
-};
-
-export type SkillPromptEntry = SkillLocation & {
-  state: PermissionState;
-  /** The rule origin of the rule the skill resolved to. */
-  origin: PermissionCheckResult["origin"];
-  /** Set when the fail-closed floor rewrote that rule. */
-  ruleFloor?: PermissionCheckResult["ruleFloor"];
 };
 
 export type SkillPromptSection = {
@@ -109,47 +101,6 @@ export function parseAllSkillPromptSections(
   return sections;
 }
 
-/** What a skill resolved to: the action and the origin of the rule that set it. */
-type SkillPermission = Pick<
-  PermissionCheckResult,
-  "state" | "origin" | "ruleFloor"
->;
-
-function resolveSkillPermission(
-  skillName: string,
-  permissionManager: SkillPermissionChecker,
-  agentName: string | null,
-  cache: Map<string, SkillPermission>,
-): SkillPermission {
-  const cached = cache.get(skillName);
-  if (cached) {
-    return cached;
-  }
-
-  const { state, origin, ruleFloor } = permissionManager.checkPermission(
-    "skill",
-    { name: skillName },
-    agentName ?? undefined,
-  );
-  const permission: SkillPermission =
-    ruleFloor === undefined ? { state, origin } : { state, origin, ruleFloor };
-  cache.set(skillName, permission);
-  return permission;
-}
-
-function createResolvedSkillEntry(
-  entry: ParsedSkillPromptEntry,
-  { state, origin, ruleFloor }: SkillPermission,
-): SkillPromptEntry {
-  return {
-    name: entry.name,
-    filePath: entry.location,
-    state,
-    origin,
-    ...(ruleFloor === undefined ? {} : { ruleFloor }),
-  };
-}
-
 /**
  * The skills listed in the prompt's `<available_skills>` catalogues that
  * policy does not deny, in catalogue order: what skill path matching may
@@ -159,22 +110,11 @@ export function visibleSkillPromptEntries(
   prompt: string,
   permissionManager: SkillPermissionChecker,
   agentName: string | null,
-): SkillPromptEntry[] {
-  const permissionCache = new Map<string, SkillPermission>();
-  return parseAllSkillPromptSections(prompt)
+): SkillLocation[] {
+  const listed = parseAllSkillPromptSections(prompt)
     .flatMap((section) => section.entries)
-    .map((entry) =>
-      createResolvedSkillEntry(
-        entry,
-        resolveSkillPermission(
-          entry.name,
-          permissionManager,
-          agentName,
-          permissionCache,
-        ),
-      ),
-    )
-    .filter((entry) => entry.state !== "deny");
+    .map(({ name, location }) => ({ name, filePath: location }));
+  return withoutDeniedSkills(listed, permissionManager, agentName);
 }
 
 /**
@@ -188,14 +128,12 @@ export function withoutDeniedSkills<T extends { readonly name: string }>(
   permissionManager: SkillPermissionChecker,
   agentName: string | null,
 ): T[] {
-  const permissionCache = new Map<string, SkillPermission>();
   return skills.filter(
-    (skill) =>
-      resolveSkillPermission(
-        skill.name,
-        permissionManager,
-        agentName,
-        permissionCache,
+    ({ name }) =>
+      permissionManager.checkPermission(
+        "skill",
+        { name },
+        agentName ?? undefined,
       ).state !== "deny",
   );
 }

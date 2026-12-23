@@ -136,8 +136,6 @@ describe("handleToolCall — skill-read gate", () => {
     const skillEntry = {
       name: "librarian",
       filePath: "/skills/librarian/SKILL.md",
-      state: "deny" as const,
-      origin: { layer: "config", scope: "global", file: "/global.json" },
     };
     return makeHandler({
       session: {
