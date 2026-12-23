@@ -284,6 +284,10 @@ The operator's requirement: an agent can change a rule when asked, and the human
 - An agent's bash launch of `pi` with `--auto-approve` or `--unrestricted` becomes an `ask`, since it starts a relaxed process outside the session's own reach.
 - All four are best-effort: a write or launch from inside an interpreter is not projected (ADR 0009).
 
+Note, 2026-12-23: a parent directory of a protected root (`rm -rf .pi`, `mv .pi /tmp`) is not a target, by operator decision.
+Over this repository's history (943 session files, 72,480 parsed bash calls), protecting parents would have added 255 prompts, mostly `cd <repo>`, `git -C <repo>`, and `pnpm exec … .`; the rule as shipped would have asked on 110 bash calls.
+A write inside an inline-shell or `eval` payload is not projected either, as an interpreter's is not; a relaxed `pi` launch inside an inline shell is still caught.
+
 ### 10. Agent frontmatter `commandEffects` stays closed
 
 ADR 0013 §7 left this to [#799].

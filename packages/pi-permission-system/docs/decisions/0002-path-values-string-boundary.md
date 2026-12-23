@@ -54,6 +54,11 @@ Collapsing the boundary would then require an explicit, reviewed lint exception 
 
 This decision is non-breaking: no runtime behavior changes, no public type changes, no config changes.
 
+Note, 2026-12-23: the resolver is no longer the only producer of `path-values`, nor the only caller of `matchValues()`.
+A forwarded request builds a `path-values` intent from the match values the child fixed (`buildResolvedIntentFromMatchValues`), and a service query on `mcp` builds one from the target it names (`buildAccessIntentForSurface`).
+`accessFactsFromPath`, which fixes the values a forwarded request carries, and the bash path resolver also call `matchValues()`.
+The boundary itself is unchanged: the resolver is still the only place an `access-path` intent becomes `path-values`, gates never emit `path-values`, and the manager never imports `AccessPath`.
+
 ## Consequences
 
 - The manager stays a string-matching leaf with a single responsibility — evaluate `(surface, string[])` against a ruleset — and no path semantics.

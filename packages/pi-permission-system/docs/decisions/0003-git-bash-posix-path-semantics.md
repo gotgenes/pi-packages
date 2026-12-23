@@ -36,6 +36,9 @@ The bash token pipeline classifies each POSIX-shaped absolute token (`msys-bash-
 
 Tool-input paths (`read`/`write`/`edit`) keep native win32 semantics: Node's `fs` genuinely resolves `/dev/null` to `C:\dev\null` on Windows, so prompting for a tool-input `/dev/null` is correct (least privilege).
 
+Note, 2026-12-23: `/dev/null` is the canonical device token on win32 because MSYS does not recognize `NUL`.
+An unrewritten `> NUL` would create a literal file of that name, which is why Pi core rewrites it.
+
 ### Rejected alternatives
 
 - **`cygpath` shell-outs / MSYS environment detection.**

@@ -163,6 +163,9 @@ A component is never told the terminal height, so the row budget is a default th
 They are soft-deprecated: the fields stay optional in the schema and their values are ignored, and a config that sets either receives a deprecation notice through the existing config-issue channel.
 They are not removed, because strict validation rejects an unknown field fail-closed and an upgrade must not empty an operator's policy.
 
+Note, 2026-12-23: an unanswered prompt that reaches `promptTimeoutMs` closes the host's dialog slot through Pi's `done`, so a dialog another extension mounted over ours is cleared with it.
+This is accepted: a late human answer to our prompt clears that slot the same way, and Pi declined to arbitrate the slot globally (earendil-works/pi#7007).
+
 ### 6. The four renderers
 
 One payload, four renderers, each with its own budget and its own configuration.

@@ -338,6 +338,8 @@ A path reaches the `path` and `external_directory` surfaces when it appears as:
   A `case` *pattern* is not one: it is matched against the subject string rather than naming a path.
 - A **plain `$HOME` / `${HOME}` / `$PWD` / `${PWD}` reference**, resolved at token collection before classification ([#694]), unless the program rebinds the name ([#995]).
   `$HOME/x` is therefore gated exactly as `~/x` and as the literal absolute spelling, independent of whether the target exists; `$PWD/x` is gated exactly as `./x`.
+  Note, 2026-12-23: a `~` token keeps its typed spelling in prompts and logs, because it is classified by shape and never needed expanding at collection.
+  A `$HOME` token displays expanded, which is what makes the prompt agree with the session-approval pattern, always derived from the expanded `AccessPath.value()`.
 - Any of the above resolved against the **effective working directory** after current-shell `cd` folding, for a target that is literal or spells the home directory, and for a bare `cd` ([#1083]); any other `cd` renders the base unknown and keeps tokens literal-only ([#393]).
 
 These guarantees are **positional-invariant**: they hold for a command's own operands wherever that command appears.
