@@ -18,6 +18,7 @@ describe("relaxedPiLaunch", () => {
     it.each([
       ["the bare flag", "pi --auto-approve -p hi"],
       ["the other flag", "pi --unrestricted"],
+      ["a flag behind other arguments", "pi -p hi --auto-approve"],
       [
         "an = form, which Pi reads as the flag whatever its value",
         "pi --unrestricted=1",

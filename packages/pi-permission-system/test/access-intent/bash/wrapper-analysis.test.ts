@@ -324,6 +324,8 @@ describe("executedUnitOf", () => {
       ["sudo -ne cat", "a cluster carrying e edits"],
       ["sudo --ed cat", "an abbreviation of --edit edits"],
       ["sudo -Z cat", "an unlisted option refuses"],
+      ["sudo -r cat rm x", "-r takes an SELinux role, so cat is its value"],
+      ["sudo -t cat rm x", "-t takes an SELinux type, so cat is its value"],
     ])("returns null for %s (%s)", (unit) => {
       expect(executedUnit(unit)).toBeNull();
     });

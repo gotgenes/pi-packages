@@ -276,6 +276,13 @@ describe("collectCommandTokens — pattern-first commands", () => {
       ]);
     });
 
+    it.each(["grep -e $X /etc/passwd", "grep -e ${X} /etc/passwd"])(
+      "collects the file operand after a computed pattern flag: %s",
+      async (command) => {
+        expect(await tokensOf(command)).toEqual(["/etc/passwd"]);
+      },
+    );
+
     it("collects the file operand past a command-substitution argument", async () => {
       expect(await tokensOf("grep -A $(echo 3) pattern /etc/passwd")).toEqual([
         "/etc/passwd",

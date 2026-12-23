@@ -75,6 +75,16 @@ describe("buildToolAskPayload", () => {
       });
     });
 
+    test("carries a long command whole, so a render that shortens it still has the rest to show", () => {
+      const command = `echo ${"a".repeat(5000)} && rm -rf /tmp/x`;
+      const payload = buildPayload({
+        check: toolResult("bash", { command }),
+        surface: "bash",
+      });
+
+      expect(payload.request.value).toBe(command);
+    });
+
     test("carries the command unmasked, because the approver must see what runs", () => {
       // The log masks a value bound to a sensitive name; the prompt never does.
       // Masking here would blind the person being asked to authorize the call

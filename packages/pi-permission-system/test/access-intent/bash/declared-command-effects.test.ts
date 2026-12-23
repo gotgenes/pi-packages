@@ -121,6 +121,15 @@ describe("proveDeclaredEffect", () => {
       ).toEqual(DECLARED_READ);
     });
 
+    it.each(["logx", "lo", "LOG"])(
+      "does not descend for %s, which only resembles a declared subcommand",
+      (word) => {
+        expect(
+          proveDeclaredEffect(GIT_READERS, "git", literalArgWords(word, "~/x")),
+        ).toEqual(UNPROVEN);
+      },
+    );
+
     it("descends two levels", () => {
       expect(
         proveDeclaredEffect(
