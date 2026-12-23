@@ -24,8 +24,8 @@ export interface DecisionSummaryWriter {
 /**
  * In-process, per-session decision counters.
  *
- * The boundary produces exactly one terminal decision per tool call, so
- * `toolCalls` must always equal `allowed + blocked + errors`. `writeSummary`
+ * Constraint: the boundary produces exactly one terminal decision per tool
+ * call, so `toolCalls` must always equal `allowed + blocked + errors`. `writeSummary`
  * emits the counters on `session_shutdown` and flags any mismatch as a cheap
  * structural self-check — a mismatch means a code path re-opened a silent
  * (never-recorded) exit.

@@ -36,14 +36,15 @@ export interface ReadyAnnouncer {
  *   node's gates and chain read. Then it announces both facts a consumer needs
  *   — the session id and the chain role — on the ready channel, and re-arms the
  *   latch so the turn about to start announces once more.
- * - `announceReady` is that second announcement: it fires at most once per
- *   activation cycle, so `permissions:ready` reaches a consumer whose own
- *   `session_start` ran after this node's (ADR 0012 decision 3). The channel's
- *   contract is therefore "at least once per session, and may repeat" —
- *   handlers must be idempotent.
- * - `teardown` runs all session-scoped subscription cleanups in order, then
- *   unpublishes this node's entry. The unpublish is identity-scoped, so a
- *   superseded `/reload` generation cannot evict the fresh one.
+ * - `announceReady` is that second announcement. Constraint: it fires at most
+ *   once per activation cycle, so `permissions:ready` reaches a consumer whose
+ *   own `session_start` ran after this node's (ADR 0012 decision 3). The
+ *   channel's contract is therefore "at least once per session, and may repeat"
+ *   — handlers must be idempotent.
+ * - Constraint: `teardown` runs all session-scoped subscription cleanups in
+ *   order, then unpublishes this node's entry. The unpublish is
+ *   identity-scoped, so a superseded `/reload` generation cannot evict the
+ *   fresh one.
  */
 export class PermissionServiceLifecycle
   implements ServiceLifecycle, ReadyAnnouncer, NodeIdentity
@@ -73,8 +74,9 @@ export class PermissionServiceLifecycle
   }
 
   activate(ctx: ExtensionContext): void {
-    // Re-arm: a new session generation gets its own post-session_start
-    // announcement, so a consumer that loaded after this node still hears one.
+    // Constraint: re-arm here: a new session generation gets its own
+    // post-session_start announcement, so a consumer that loaded after this
+    // node still hears one.
     this.announced = false;
     const sessionId = readSessionId(ctx);
     if (sessionId !== null) {
@@ -103,9 +105,13 @@ export class PermissionServiceLifecycle
   }
 
   /**
-   * The one place a ready payload is built, so the `session_start` emission and
-   * the latch emission cannot drift in shape: both read the node's facts from
-   * the context they are handed.
+   * Constraint: the one place a ready payload is built, so the `session_start`
+   * emission and the latch emission cannot drift in shape: both read the node's
+   * facts from the context they are handed.
+   *
+   * Constraint: the chain role is read live through {@link AdjudicationRole} on
+   * each emission, never cached from an earlier one, because the role can
+   * change between activations of one session.
    */
   private emitReady(ctx: ExtensionContext): void {
     emitReadyEvent(this.events, {

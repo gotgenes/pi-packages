@@ -9,7 +9,7 @@ import type { PromptPayload } from "./prompt-payload";
  * `toolInputPreview` are written by the gates; restating them under a second
  * name would grow the log rather than sharpen it.
  *
- * Evidence and annotations are deliberately absent.
+ * Constraint: evidence and annotations are deliberately absent.
  * `docs/decisions/0010-permission-log-secret-exposure.md` bounds what the logs
  * accumulate, and evidence is exactly the unbounded part — the point of this
  * render is that the log's growth is a decision, not a side effect of how a
@@ -17,6 +17,8 @@ import type { PromptPayload } from "./prompt-payload";
  *
  * A fact the ask does not carry is omitted rather than written as `null`, so a
  * line states what was true rather than enumerating what was not.
+ *
+ * Constraint: see constraints.md, "Every ask entry states its facts one way".
  */
 export function renderReviewLogFacts(
   payload: PromptPayload,

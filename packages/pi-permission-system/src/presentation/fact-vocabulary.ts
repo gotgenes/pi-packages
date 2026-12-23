@@ -12,9 +12,9 @@ import {
  * Which element an ask flags, what that element is called, and how a nested
  * execution context reads are all answers a render needs and none of them is
  * a payload fact — the payload carries `value`, `kind`, and `commandContext`,
- * and this module is where they acquire a name. It lives apart from any one
- * renderer so the dialog, the agent-facing text, and the review log cannot
- * disagree about what a given ask is flagging.
+ * and this module is where they acquire a name. Constraint: it lives apart from
+ * any one renderer so the dialog and the agent-facing text cannot disagree
+ * about what a given ask is flagging.
  */
 
 /**
@@ -23,8 +23,8 @@ import {
  * The decision-relevant value for every shape but one: a bash ask that escaped
  * the working directory flags the paths it referenced, not the command that
  * referenced them — the command is the context, and the paths are what the
- * operator is ruling on. A bash chain also flags every other unit still
- * asking, since the answer covers each of them.
+ * operator is ruling on. Constraint: a bash chain also flags every other unit
+ * still asking, since the answer covers each of them.
  */
 export function flaggedElements(payload: PromptPayload): readonly string[] {
   if (payload.kind === "bash_external_directory") {
@@ -93,8 +93,8 @@ function forwardedValueLabel(surface: string): string {
  *
  * Names the deciding path unless the value line already does — a bash `path`
  * ask's value *is* its deciding token — so the line states only what is new.
- * For an unproven effect it names the key that would prove one, generically:
- * the deciding path does not know which command produced it.
+ * Constraint: for an unproven effect it names the key that would prove one,
+ * generically: the deciding path does not know which command produced it.
  */
 export function describeDecidingPath(
   payload: PromptPayload,
@@ -107,6 +107,11 @@ export function describeDecidingPath(
     : `${decidingPath.path}: ${clause}`;
 }
 
+/**
+ * Constraint: one clause per `EffectSource` and no `default`, so a new source
+ * is a compile error here rather than an ask that does not say why it landed on
+ * its direction.
+ */
 function provenanceClause({ effect, effectSource }: DecidingPath): string {
   switch (effectSource) {
     case "syntax":

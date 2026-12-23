@@ -2,8 +2,8 @@
  * JSON serialization that survives the values a permission log actually
  * carries: `Error` instances, `bigint`s, and object graphs with cycles.
  *
- * Lives apart from the JSONL writer because both the log path and the
- * permission-prompt path serialize tool input, and only one of them redacts.
+ * Constraint: lives apart from the JSONL writer because both the log path and
+ * the permission-prompt path serialize tool input, and only one of them redacts.
  */
 
 /**

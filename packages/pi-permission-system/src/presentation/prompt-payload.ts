@@ -4,10 +4,10 @@ import type { BashCommandContext } from "#src/types";
 /**
  * The complete, structured description of a permission ask (ADR 0011 §2).
  *
- * A gate emits one of these instead of a sentence. It is complete by contract:
- * it never truncates and never decides what a human will see. Every consumer is
- * a renderer over it, eliding under its own budget — so elision is a property
- * of a render, never of the payload.
+ * A gate emits one of these instead of a sentence. Constraint: it is complete
+ * by contract: it never truncates and never decides what a human will see.
+ * Every consumer is a renderer over it, eliding under its own budget — so
+ * elision is a property of a render, never of the payload.
  */
 export interface PromptPayload {
   readonly kind: PromptPayloadKind;
@@ -83,8 +83,9 @@ export interface PromptRequestFacts {
   readonly executedUnit: string | null;
   /**
    * For a bash path-surface ask, the path that decided it and what established
-   * the direction it was resolved on. `null` for every other ask — a tool's
-   * direction comes from its identity, which the `tool` fact already states.
+   * the direction it was resolved on. Constraint: `null` for every other ask —
+   * a tool's direction comes from its identity, which the `tool` fact already
+   * states.
    */
   readonly decidingPath: DecidingPath | null;
   /**
@@ -207,13 +208,15 @@ function isEffectSource(value: string): value is EffectSource {
 /**
  * Narrow an unknown value to a {@link PromptPayload}, or `undefined`.
  *
- * Lives beside its type so a new request fact updates the guard next door
- * rather than in a distant reader, following `isPermissionDecisionState`'s
- * precedent.
+ * Constraint: this lives beside its type so a new request fact updates the
+ * guard next door rather than in a distant reader, following
+ * `isPermissionDecisionState`'s precedent.
  *
- * All-or-nothing: any malformed field yields `undefined` rather than a
- * half-payload, so a consumer renders its own degraded view instead of
+ * Constraint: all-or-nothing: any malformed field yields `undefined` rather
+ * than a half-payload, so a consumer renders its own degraded view instead of
  * presenting corrupt facts (ADR 0011 §9).
+ *
+ * Constraint: see constraints.md, "Forwarded fields are listed by name".
  */
 export function asPromptPayload(value: unknown): PromptPayload | undefined {
   const candidate = asObject(value);
@@ -237,8 +240,10 @@ function asPromptRequestFacts(value: unknown): PromptRequestFacts | undefined {
     candidate.commandContext,
     BASH_COMMAND_CONTEXTS,
   );
-  // Absent from a request a node built before the fact existed, which states
-  // no spelling rather than a malformed one.
+  // Constraint: a fact added after the wire shipped reads as `null` when it is
+  // absent, or as absent where the fact is optional. A request a node built
+  // before the fact existed states none rather than a malformed one, and
+  // rejecting it would cost an older child's ask its whole payload.
   const matchedSpelling = candidate.matchedSpelling ?? null;
   // Absent from a request a node built before the fact existed.
   const decidingPath =

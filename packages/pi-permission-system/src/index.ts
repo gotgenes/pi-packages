@@ -96,9 +96,10 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   });
   // The single process.platform read for the whole extension, resolved once
   // into the path-language flavor that every consumer shares (the session's
-  // PathNormalizer, rule evaluation, and subagent detection). Interior modules
-  // must not read process.platform (enforced by the eslint guard scoped to
-  // src/) and never re-derive the win32 flavor — they receive this product.
+  // PathNormalizer, rule evaluation, and subagent detection). Constraint:
+  // interior modules must not read process.platform (enforced by the eslint
+  // guard scoped to src/) and never re-derive the win32 flavor — they receive
+  // this product.
   const hostFlavor = pathFlavorForPlatform(process.platform);
   const sessionRules = new SessionRules();
   const subagentRegistry = getSubagentSessionRegistry();
@@ -129,8 +130,8 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // eslint-disable-next-line prefer-const -- forward-declared let; `const` requires an initializer
   let session: PermissionSession;
 
-  // One reader for the extension settings and the policy, so both derive from
-  // one parse of each config file. Built here, per factory run, so a session
+  // Constraint: one reader for the extension settings and the policy, so both
+  // derive from one parse of each config file. Built here, per factory run, so a session
   // switch starts with an empty cache.
   const configFiles = new ConfigFileReader();
 
@@ -152,6 +153,8 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     policyPaths: permissionManager,
     logger,
     coreCommandWords: PURE_READER_CORE,
+    // Constraint: see constraints.md, "No declaration describes a wrapper
+    // command".
     wrapperCommandWords: WRAPPER_COMMAND_NAMES,
   });
 
@@ -165,6 +168,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // `--auto-approve` sets auto-approve for this process only; a child process
   // does not inherit it (ADR 0016 §5). Pi fills a flag's value after this
   // factory returns, so the session start reads it, not this body.
+  // Constraint: see constraints.md, "Every launch flag comes from one list".
   pi.registerFlag(AUTO_APPROVE_FLAG, {
     type: "boolean",
     description:

@@ -24,9 +24,9 @@ export interface PermissionEventBus {
  * Emitted at `session_start` after the emitting node published its service, and
  * again at that node's first `before_agent_start` (ADR 0012 decision 3).
  *
- * Fires at least once per session and may repeat, so a handler must be
- * idempotent — registering on every emission hits the duplicate-registration
- * throw.
+ * Constraint: this fires at least once per session and may repeat, so a handler
+ * must be idempotent — registering on every emission hits the
+ * duplicate-registration throw.
  */
 export const PERMISSIONS_READY_CHANNEL = "permissions:ready";
 
@@ -42,9 +42,9 @@ export const PERMISSIONS_DECISION_CHANNEL = "permissions:decision";
  * Payload emitted on `permissions:ready`: plain facts about the node that
  * emitted it (ADR 0012 decision 2).
  *
- * The bus announces; the locator provides. The payload carries data a consumer
- * can log, serialize, and replay — never a live capability — so the service
- * itself is fetched with `getPermissionsService(sessionId)`.
+ * Constraint: the bus announces; the locator provides. The payload carries data
+ * a consumer can log, serialize, and replay — never a live capability — so the
+ * service itself is fetched with `getPermissionsService(sessionId)`.
  *
  * There is no `protocolVersion` — the published types plus package semver
  * define the broadcast contract.
@@ -116,12 +116,12 @@ export interface PermissionUiPromptEvent {
    *
    * Nested rather than flattened so the event and the payload share one shape:
    * a fact added to `PromptRequestFacts` reaches the bus without a second
-   * hand-maintained declaration. Carries no evidence and no annotations — the
-   * bus is the narrowest renderer (ADR 0011 §6), observable by any loaded
-   * extension without the operator having named it.
+   * hand-maintained declaration. Constraint: it carries no evidence and no
+   * annotations — the bus is the narrowest renderer (ADR 0011 §6), observable
+   * by any loaded extension without the operator having named it.
    *
-   * `request.surface` is the *gate* surface the rule fired on; the top-level
-   * `surface` is the display projection. Both are here on purpose.
+   * Constraint: `request.surface` is the *gate* surface the rule fired on; the
+   * top-level `surface` is the display projection. Both are here on purpose.
    */
   request: PromptRequestFacts;
   /** Forwarding context, or null for a direct prompt. */

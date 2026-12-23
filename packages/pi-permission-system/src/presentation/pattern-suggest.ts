@@ -37,8 +37,9 @@ export interface SessionApprovalSuggestion {
  * - Unknown command: first token + space wildcard (`mytool *`).
  * - Recognized wrapper: its words, then the inner command's arity prefix,
  *   then a space wildcard (`sudo -u root nohup mytool *`).
- * - Wrapper whose inner command cannot be proven: the exact command, with no
- *   wildcard (`watch mytool x`).
+ * - Constraint: a wrapper whose inner command cannot be proven yields the exact
+ *   command, with no wildcard (`watch mytool x`), since a wildcard there would
+ *   grant commands the human was never shown.
  */
 export function suggestBashPattern(command: string): string {
   const stripped = exactBashCommand(command);
@@ -74,10 +75,10 @@ const BASH_BLANKS = /[ \t\n]+/;
 /**
  * The wrapper words kept literally, then the inner command's arity prefix.
  *
- * The wildcard always follows a space, even when the arity prefix covers every
- * token, so approving `nohup mytool` never approves `nohup mytool-other`; the
- * matcher treats a trailing space and wildcard as optional, so the bare
- * command is still covered.
+ * Constraint: the wildcard always follows a space, even when the arity prefix
+ * covers every token, so approving `nohup mytool` never approves
+ * `nohup mytool-other`; the matcher treats a trailing space and wildcard as
+ * optional, so the bare command is still covered.
  */
 function wrappedPattern(
   tokens: readonly string[],
@@ -229,10 +230,10 @@ export function buildPathAccessSessionLabel(
  * option restates what is being granted session-wide — every grant, not the
  * first of them (the residual #810 deferred here).
  *
- * The surface is named as the grants' shared **family**, never a directional
- * member: these labels are built before the dialog runs, so a direction here
- * could contradict a width the human chooses inside it. Grants that share no
- * family name no surface at all.
+ * Constraint: the surface is named as the grants' shared **family**, never a
+ * directional member: these labels are built before the dialog runs, so a
+ * direction here could contradict a width the human chooses inside it. Grants
+ * that share no family name no surface at all.
  */
 export function buildForwardedScopeLabels(
   agentName: string | null,
@@ -339,11 +340,11 @@ export interface SessionPatternsSuggestion {
  * Build the suggestion for a path surface from patterns the caller already
  * derived through its `PathNormalizer` (#655).
  *
- * The derivation belongs to the normalizer, which owns the session's
- * `PathFlavor`; this module labels the result and must not re-interpret the
- * separators it is handed. The label names the approval's target
- * ({@link grantTargets}), so a directory's pair reads as its contents glob,
- * and the config denies the caller found its directory grant would cover.
+ * Constraint: the derivation belongs to the normalizer, which owns the
+ * session's `PathFlavor`; this module labels the result and must not
+ * re-interpret the separators it is handed. The label names the approval's
+ * target ({@link grantTargets}), so a directory's pair reads as its contents
+ * glob, and the config denies the caller found its directory grant would cover.
  */
 export function suggestPathSessionPattern(
   surface: string,
@@ -379,10 +380,10 @@ export const NO_COVERED_DENIES: CoveredDenies = () => [];
  * Suggest a bash session approval that says when it would cover a config deny
  * (ADR 0016 §7).
  *
- * The arity pattern ({@link suggestBashPattern}) is probed first; when it
- * covers a deny, the grant becomes the exact command and the label names the
- * deny, so a wider grant is never offered as though it reached the denied
- * command. The deny still outranks the grant either way.
+ * Constraint: the arity pattern ({@link suggestBashPattern}) is probed first;
+ * when it covers a deny, the grant becomes the exact command and the label
+ * names the deny, so a wider grant is never offered as though it reached the
+ * denied command. The deny still outranks the grant either way.
  */
 export function suggestBashSessionPattern(
   command: string,
@@ -407,16 +408,21 @@ export interface BashSessionUnit {
 /**
  * Build the suggestion for a bash chain whose units each still ask: one pattern
  * per unit, so approving the chain for the session covers what the prompt named
- * and nothing else. Each unit arrives with the config denies its arity pattern
- * would cover already decided ({@link bashCoveredDenies}), and its pattern is
- * chosen as {@link suggestBashSessionPattern} chooses it, so only a unit with
- * covered denies falls back to its exact command.
+ * and nothing else. Each unit's pattern is chosen as
+ * {@link suggestBashSessionPattern} chooses it, so only a unit with covered
+ * denies falls back to its exact command.
  *
- * Patterns two units share are recorded once, before the label is built, so a
- * chain whose units all suggest one pattern reads exactly as a single unit's
- * option does. A unit that suggests nothing (a comment-only line) is dropped.
- * Not routed through {@link grantTargets}, whose directory fold is path
- * semantics.
+ * Constraint: each unit arrives with the config denies its arity pattern would
+ * cover already decided ({@link bashCoveredDenies}), never as a lookup to run
+ * here, so a narrowed ask can pass the facts its units carry.
+ *
+ * Constraint: patterns two units share are recorded once, before the label is
+ * built, so a chain whose units all suggest one pattern reads exactly as a
+ * single unit's option does. A unit that suggests nothing (a comment-only line)
+ * is dropped.
+ *
+ * Constraint: not routed through {@link grantTargets}, whose directory fold is
+ * path semantics.
  */
 export function suggestBashChainSessionPatterns(
   units: readonly BashSessionUnit[],

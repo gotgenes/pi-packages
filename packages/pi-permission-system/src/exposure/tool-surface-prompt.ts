@@ -28,15 +28,16 @@ export interface ToolSurfaceInputs {
    * `systemPromptOptions.promptGuidelines`: the bullets other extensions add
    * to Pi's rules after the tools' own.
    *
-   * Only a bullet no registered tool contributes is carried, so a denied
-   * tool's bullet cannot return by this route.
+   * Constraint: only a bullet no registered tool contributes is carried, so a
+   * denied tool's bullet cannot return by this route.
    */
   readonly promptGuidelines: readonly string[];
 }
 
 /**
  * This session's tool surface as the contents of Pi's `tools` and `rules`
- * prompt sections, untagged: Pi wraps each `sections` entry in its own tags.
+ * prompt sections. Constraint: they are untagged, because Pi wraps each
+ * `sections` entry in its own tags.
  */
 export interface ToolSurfaceSections {
   /** `- name: snippet` lines; absent when no allowed tool has a snippet. */
@@ -55,8 +56,8 @@ const UNIVERSAL_GUIDELINES: readonly string[] = [
  * Render this session's tool surface as section contents, for a node that
  * states it through `systemPromptOptions.sections`.
  *
- * The `tools` section is omitted when no allowed tool has a snippet, as Pi
- * lists a tool only when it has one.
+ * Constraint: the `tools` section is omitted when no allowed tool has a
+ * snippet, as Pi lists a tool only when it has one.
  */
 export function renderToolSurfaceSections(
   inputs: ToolSurfaceInputs,
@@ -69,8 +70,9 @@ export function renderToolSurfaceSections(
 /**
  * One bullet per allowed tool that has a snippet.
  *
- * Pi lists a tool only when the caller supplied a one-line snippet for it, so
- * a tool without one is left unlisted here too rather than rendered bare.
+ * Constraint: Pi lists a tool only when the caller supplied a one-line snippet
+ * for it, so a tool without one is left unlisted here too rather than rendered
+ * bare.
  */
 function toolBullets(inputs: ToolSurfaceInputs): string[] {
   return inputs.allowedTools
@@ -82,10 +84,10 @@ function toolBullets(inputs: ToolSurfaceInputs): string[] {
 /**
  * The guideline bullets for the allowed set.
  *
- * Mirrors `buildSystemPrompt`'s assembly: its conditional file-exploration
- * bullet first, then each allowed tool's own contributions, then the bullets
- * other extensions added, then its two unconditional bullets — de-duplicated
- * in first-seen order, as Pi does.
+ * Constraint: this mirrors `buildSystemPrompt`'s assembly: its conditional
+ * file-exploration bullet first, then each allowed tool's own contributions,
+ * then the bullets other extensions added, then its two unconditional bullets —
+ * de-duplicated in first-seen order, as Pi does.
  */
 function ruleBullets(inputs: ToolSurfaceInputs): string[] {
   const bullets: string[] = [];

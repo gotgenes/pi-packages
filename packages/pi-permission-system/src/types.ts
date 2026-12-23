@@ -34,6 +34,8 @@ export type {
  * `ConfigFileReader` caches, so a write through it fails to compile. A
  * read-only object still assigns to a mutable type of the same shape; only an
  * array refuses at that boundary.
+ *
+ * Constraint: see constraints.md, "Every view of a parsed config is read-only".
  */
 export type DeepReadonly<T> = T extends readonly (infer E)[]
   ? readonly DeepReadonly<E>[]
@@ -46,7 +48,12 @@ export type DeepReadonly<T> = T extends readonly (infer E)[]
  * Holds only the flat permission map — all policy is expressed there.
  */
 export interface ScopeConfig {
-  /** The scope file's block, shared by reference with the cached parse. */
+  /**
+   * The scope file's block, shared by reference with the cached parse.
+   *
+   * Constraint: see constraints.md, "Every view of a parsed config is
+   * read-only".
+   */
   readonly permission?: DeepReadonly<FlatPermissionConfig>;
   /**
    * True when the scope's config file was present but failed to load or
@@ -75,6 +82,8 @@ export interface ScopeConfig {
  *
  * A named reason rather than a boolean, so the review log states what was
  * protected.
+ *
+ * Constraint: see constraints.md, "A self-protected ask stays marked".
  */
 export type SelfProtection =
   | "policy-file"
@@ -183,7 +192,8 @@ export interface AskingBashUnit {
   command: string;
   /**
    * The rule this unit resolved `ask` on, including a floor's sentinel.
-   * Display-only: the serving node judges the unit against its own rules.
+   * Constraint: display-only. The serving node judges the unit against its own
+   * rules.
    */
   matchedPattern?: string;
   /**
@@ -237,6 +247,8 @@ export interface ExecutedBashCommand {
  * allowed. A session rule may hold `ask` or `deny` too, edited in the rules
  * view, so a session-sourced check is a grant only when it allows; every site
  * that lets a grant skip a floor or a prompt asks this, not `source` alone.
+ *
+ * Constraint: see constraints.md, "Only an allowing session rule is a grant".
  */
 export function isSessionGrant(check: PermissionCheckResult): boolean {
   return check.source === "session" && check.state === "allow";

@@ -27,9 +27,10 @@ export type NoticeRequestFacts = Pick<
  * What a prompt notification says: which session is waiting, and what is
  * being asked and by whom.
  *
- * Labels only. The request's value (the command, path, MCP target, or skill)
- * never appears: the OS notification history is a store this package does not
- * control, outside the owner-only logs and their key-name masking.
+ * Constraint: labels only. The request's value (the command, path, MCP target,
+ * or skill), its matched rule, and its executed unit never appear: the OS
+ * notification history is a store this package does not control, outside the
+ * owner-only logs and their key-name masking.
  */
 export function describePromptNotice(
   dialogTitle: string,
@@ -63,8 +64,8 @@ function askSubject(request: NoticeRequestFacts): string {
  * The bytes that ask a terminal for attention as a permission dialog opens.
  *
  * One sequence per configured channel, in configured order; an empty list
- * renders nothing. Every field is stripped of control characters, so it cannot
- * end a sequence early or start another one.
+ * renders nothing. Constraint: every field is stripped of control characters,
+ * so it cannot end a sequence early or start another one.
  */
 export function renderPromptNotification(
   channels: readonly PromptNotificationChannel[],
@@ -92,7 +93,10 @@ function renderChannel(
   }
 }
 
-/** `;` separates OSC 777's fields, so one inside a field would split it. */
+/**
+ * Constraint: `;` separates OSC 777's fields, so one inside a field would split
+ * it and is replaced.
+ */
 function osc777Field(text: string): string {
   return text.replaceAll(";", ":");
 }

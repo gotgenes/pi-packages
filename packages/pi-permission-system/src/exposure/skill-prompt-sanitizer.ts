@@ -164,7 +164,7 @@ function createResolvedSkillEntry(
 /**
  * The skills listed in the prompt's `<available_skills>` catalogues that
  * policy does not deny, in catalogue order: what skill path matching may
- * treat as a skill's files. Edits no prompt text.
+ * treat as a skill's files. Constraint: this edits no prompt text.
  */
 export function visibleSkillPromptEntries(
   prompt: string,

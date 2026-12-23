@@ -17,9 +17,10 @@ export function buildForwardedAskPayload(
   request: ForwardedPermissionRequest,
 ): PromptPayload {
   // The child built its payload with `localRequester` — `forwarded: false`,
-  // `sessionId: null`. The serving node is the only party that knows the ask
-  // arrived over the wire, and the request's own provenance is authoritative
-  // (#292); everything else is the child's fact and passes through untouched.
+  // `sessionId: null`. Constraint: the requester is re-stamped here, because
+  // the serving node is the only party that knows the ask arrived over the
+  // wire, and the request's own provenance is authoritative (#292). Constraint:
+  // everything else is the child's fact and passes through untouched.
   const requester: PromptRequester = {
     agentName: request.requesterAgentName,
     forwarded: true,
@@ -60,9 +61,9 @@ function degradedForwardedPayload(
       executedUnit: null,
       decidingPath: null,
     },
-    // Nothing to carry: the wire no longer relays a sentence, and inventing
-    // evidence the child never sent is exactly the fiction the bounded
-    // renderers would then have to trust.
+    // Constraint: nothing to carry: the wire no longer relays a sentence, and
+    // inventing evidence the child never sent is exactly the fiction the
+    // bounded renderers would then have to trust.
     evidence: [],
     annotations: [],
   };

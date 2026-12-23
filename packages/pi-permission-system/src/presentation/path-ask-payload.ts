@@ -29,8 +29,8 @@ interface PathAskFacts {
   matchedPattern?: string;
   /**
    * The surface that decided — a directional member when the tool's identity
-   * proved a direction, the bare family otherwise. Distinct from the payload
-   * `kind`, which stays coarse so renderer dispatch is untouched.
+   * proved a direction, the bare family otherwise. Constraint: distinct from
+   * the payload `kind`, which stays coarse so renderer dispatch is untouched.
    */
   surface: string;
 }
@@ -161,7 +161,8 @@ function pathPayload(
 
 /**
  * The blame a bash path gate stamps: the deciding path and what established
- * its direction, flattened once so no gate spells the attribution's shape.
+ * its direction. Constraint: it is flattened once, here, so no gate spells the
+ * attribution's shape.
  */
 function decidingPathFact(path: string, effect: TokenEffect): DecidingPath {
   return { path, effect: effect.effect, effectSource: effect.source };
@@ -183,8 +184,8 @@ function workingDirectoryEvidence(cwd: string): PromptEvidence {
 }
 
 /**
- * One escaping path. The canonical alias rides as the entry's `detail` so a
- * render cannot separate a path from what it resolves to.
+ * One escaping path. Constraint: the canonical alias rides as the entry's
+ * `detail`, never as a second entry, so a row budget that drops one drops both.
  */
 function externalPathEvidence({
   path,

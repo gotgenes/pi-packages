@@ -41,10 +41,10 @@ interface PathNormalizerProvider {
  *
  * Constructed once in the composition root and backed by the single shared
  * `PermissionResolver` and `PermissionSession` that the gates also use — so
- * service queries and gate-path decisions see the same state. Path-shaped
- * surface queries route through the resolver as an `access-path` intent, so
- * they match the lexical aliases ∪ canonical (symlink-resolved) set the gates
- * do (#503); non-path surfaces stay on the `tool` intent.
+ * service queries and gate-path decisions see the same state. Constraint:
+ * path-shaped surface queries route through the resolver as an `access-path`
+ * intent, so they match the lexical aliases ∪ canonical (symlink-resolved) set
+ * the gates do (#503); non-path surfaces stay on the `tool` intent.
  */
 export class LocalPermissionsService implements PermissionsService {
   constructor(
@@ -62,10 +62,10 @@ export class LocalPermissionsService implements PermissionsService {
     value?: string,
     agentName?: string,
   ): ReturnType<PermissionsService["checkPermission"]> {
-    // Bash decomposes at gate parity: a chained/nested command is split into
-    // its command-pattern units and resolved most-restrictive, matching what
-    // the enforcement gate enforces (#309). A cold parser falls back to the
-    // whole-string match inside resolveBashAdvisoryCheck.
+    // Constraint: bash decomposes at gate parity: a chained/nested command is
+    // split into its command-pattern units and resolved most-restrictive,
+    // matching what the enforcement gate enforces (#309). A cold parser falls
+    // back to the whole-string match inside resolveBashAdvisoryCheck.
     if (surface === "bash") {
       return resolveBashAdvisoryCheck(
         value ?? "",

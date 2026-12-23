@@ -49,9 +49,9 @@ export function createPermissionSystemLogger(
    * carries the same payload as the review stream, so a mask that skipped it
    * would only move the exposure rather than close it.
    *
-   * `maxFieldWidth` bounds every string the line carries; it is supplied for
-   * the review stream and withheld for the debug stream, which is opt-in and
-   * exists to be read in full. Capping happens before key-name redaction, which
+   * `maxFieldWidth` bounds every string the line carries. Constraint: it is
+   * supplied for the review stream and withheld for the debug stream, which is
+   * opt-in and exists to be read in full. Capping happens before key-name redaction, which
    * masks by name and so still masks a sensitive value whole.
    */
   const prepareLogLine = (

@@ -1,10 +1,10 @@
 /**
  * Centralized construction for `permissions:ui_prompt` payloads.
  *
- * The single builder `buildUiPrompt` handles both direct and forwarded asks, so
- * the public contract's shape — including the normalized `surface`/`value`
- * projection and the `forwarding` context — lives in exactly one place and
- * cannot drift by source.
+ * Constraint: the single builder `buildUiPrompt` handles both direct and
+ * forwarded asks, so the public contract's shape — including the normalized
+ * `surface`/`value` projection and the `forwarding` context — lives in exactly
+ * one place and cannot drift by source.
  *
  * This module is a leaf: it owns narrow input types that each call site's
  * domain object satisfies structurally, so it imports nothing from the

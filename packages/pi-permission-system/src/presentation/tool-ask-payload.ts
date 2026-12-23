@@ -61,11 +61,12 @@ export function buildToolAskPayload(facts: ToolAskFacts): PromptPayload {
  * The payload of a bash chain's ask narrowed to the units still asking, in
  * chain order, after some were decided.
  *
- * When the value's unit is still the first one left, every fact about it
- * stands and only the other units shrink. Otherwise the first unit left becomes
- * the value with its own rule; the facts only the gate's winner carried (its
- * spelling, wrapper, and context) are not known for it, so they read `null`.
- * The evidence is kept whole: the full command is what will run.
+ * Constraint: when the value's unit is still the first one left, every fact
+ * about it stands and only the other units shrink. Constraint: otherwise the
+ * first unit left becomes the value with its own rule; the facts only the
+ * gate's winner carried (its spelling, wrapper, and context) are not known for
+ * it, so they read `null`. The evidence is kept whole: the full command is what
+ * will run.
  */
 export function narrowBashAskPayload(
   payload: PromptPayload,
@@ -130,9 +131,9 @@ function otherAskingUnitsFact(
 /**
  * The asking commands beside the one `value` names.
  *
- * Only the first command matching the value is removed, so a repeated command
- * (`echo a; echo a`) is still listed once. Absent when the value is the only
- * asking unit.
+ * Constraint: only the first command matching the value is removed, so a
+ * repeated command (`echo a; echo a`) is still listed once. Absent when the
+ * value is the only asking unit.
  */
 function otherAskingUnits(
   commands: readonly string[],

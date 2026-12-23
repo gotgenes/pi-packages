@@ -27,13 +27,14 @@ type ToolExposurePolicy = (toolName: string) => boolean;
  * Filtering writes its result back through `setActive`, so reading the active
  * set again next turn returns the *filtered* set. Applying policy to that makes
  * the surface monotonically shrink and leaves a tool stranded once its rule is
- * relaxed (#873). This baseline is the stable input policy is applied to
- * instead: `exposed = baseline ∩ policy`, recomputed every turn.
+ * relaxed (#873). Constraint: this baseline is the stable input policy is
+ * applied to instead: `exposed = baseline ∩ policy`, recomputed every turn.
  *
- * The baseline only ever grows from tools observed **active**, never from the
- * whole registry, so a tool pi deliberately left inactive is never activated
- * (#385). A tool that stops being active without this extension withholding it
- * — another extension deactivating it — leaves the baseline with it.
+ * Constraint: the baseline only ever grows from tools observed **active**,
+ * never from the whole registry, so a tool pi deliberately left inactive is
+ * never activated (#385). Constraint: a tool that stops being active without
+ * this extension withholding it — another extension deactivating it — leaves
+ * the baseline with it.
  */
 export class ToolSurfaceBaseline {
   private baseline: readonly string[] = [];
@@ -67,12 +68,14 @@ export class ToolSurfaceBaseline {
    * Reconstruct the pre-filter surface: the tools still active, plus the ones
    * only this extension's own filtering removed, plus anything newly active.
    *
-   * A withheld tool that has left the registry is forgotten rather than kept as
-   * a restoration candidate, so re-registering it inactive cannot activate it.
-   * The registry is consulted for withheld tools only — an active tool is real
-   * by definition — and an active tool is adopted whatever the registry says,
-   * so a registry that reports nothing can cost restoration candidates but
-   * never removes a tool pi has active.
+   * Constraint: a withheld tool that has left the registry is forgotten rather
+   * than kept as a restoration candidate, so re-registering it inactive cannot
+   * activate it.
+   *
+   * Constraint: the registry is consulted for withheld tools only — an active
+   * tool is real by definition — and an active tool is adopted whatever the
+   * registry says, so a registry that reports nothing can cost restoration
+   * candidates but never removes a tool pi has active.
    */
   private rebuild(observation: ToolSurfaceObservation): readonly string[] {
     const active = new Set(observation.active);

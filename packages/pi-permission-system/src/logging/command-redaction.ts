@@ -39,7 +39,12 @@ import { isSensitiveName, REDACTED_PLACEHOLDER } from "./log-redaction";
  * every one embedded Python or TypeScript written to a file (#923).
  */
 
-/** The log keys whose value is a bash command string. */
+/**
+ * The log keys whose value is a bash command string.
+ *
+ * Constraint: every key that holds a command belongs here, because the command
+ * is written with its assignments intact.
+ */
 export const COMMAND_BEARING_LOG_KEYS: ReadonlySet<string> = new Set([
   "command",
   "executedUnit",
@@ -138,8 +143,8 @@ const WORDS = new WordReader(ShellVariables.UNREBOUND);
 /**
  * How many payload layers to descend.
  *
- * A payload is a strict sub-span of its own command, so the recursion terminates
- * regardless; the bound is what makes its cost statable, and it matches the
+ * Constraint: the descent is bounded. A payload is a strict sub-span of its own
+ * command, so the recursion terminates regardless; the bound is what makes its cost statable, and it matches the
  * unwrap depth `wrapper-analysis.ts` already applies to nested wrappers.
  */
 const MAX_PAYLOAD_DEPTH = 4;

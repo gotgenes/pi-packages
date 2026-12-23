@@ -104,8 +104,10 @@ export class ToolPreviewFormatter {
   /**
    * Format any tool input for display in a permission ask-prompt.
    *
-   * Dispatches to the appropriate pure formatter for known tools
-   * and falls back to inline JSON for everything else.
+   * Constraint: a registered custom formatter is consulted before the built-in
+   * dispatch, so an extension can replace a built-in tool's preview; only when
+   * it declines does this dispatch to the pure formatter for a known tool, or
+   * fall back to inline JSON for everything else.
    */
   formatToolInputForPrompt(toolName: string, input: unknown): string {
     const inputRecord = toRecord(input);

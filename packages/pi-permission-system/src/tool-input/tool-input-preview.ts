@@ -32,9 +32,9 @@ export function serializeToolInputPreview(input: unknown): string {
 /**
  * Serialize tool input for the review log, masking sensitive-keyed values.
  *
- * The log path needs its own entry point because the input is flattened to a
- * string here — by the time it reaches the JSONL writer its keys are gone, so
- * that boundary's redaction pass can no longer see them.
+ * Constraint: the log path needs its own entry point because the input is
+ * flattened to a string here — by the time it reaches the JSONL writer its keys
+ * are gone, so that boundary's redaction pass can no longer see them.
  */
 export function serializeRedactedToolInputPreview(input: unknown): string {
   return normalizeSerializedPreview(redactedJsonStringify(input));

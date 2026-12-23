@@ -279,10 +279,10 @@ function sessionServices(): Map<string, PermissionsService> {
  * Publish `service` as the service of the node whose session is `sessionId`
  * (ADR 0012 decision 2 — node-locality).
  *
- * Every node publishes under its own key, including an in-process subagent
- * child, so there is nothing to clobber: a child's sibling extension registers
- * an extractor, formatter, or chain link into the registry the child's own
- * gates and chain read.
+ * Constraint: every node publishes under its own key, including an in-process
+ * subagent child, so there is nothing to clobber: a child's sibling extension
+ * registers an extractor, formatter, or chain link into the registry the
+ * child's own gates and chain read.
  */
 export function publishPermissionsService(
   sessionId: string,

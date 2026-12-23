@@ -13,8 +13,8 @@ export function buildSkillAskPayload(
 /**
  * A read that reaches a skill through one of its files.
  *
- * The skill is the decision-relevant value — it is what the policy names — and
- * the path is the evidence for why this read counts as reaching it.
+ * Constraint: the skill is the decision-relevant value — it is what the policy
+ * names — and the path is the evidence for why this read counts as reaching it.
  */
 export function buildSkillPathAskPayload(
   skill: SkillPromptEntry,
