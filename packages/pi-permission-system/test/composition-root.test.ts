@@ -4278,10 +4278,10 @@ describe("a skill rule decides each read of the skill's files", () => {
     return path;
   }
 
-  function writeSkill(file: string, name: string): string {
+  function writeSkill(file: string, name: string, frontmatter = ""): string {
     return writeFile(
       file,
-      `---\nname: ${name}\ndescription: The ${name} skill.\n---\n`,
+      `---\nname: ${name}\ndescription: The ${name} skill.\n${frontmatter}---\n`,
     );
   }
 
@@ -4380,6 +4380,37 @@ describe("a skill rule decides each read of the skill's files", () => {
       );
 
       expect((await read(skill)).block).toBeUndefined();
+    });
+  });
+
+  describe("for a skill hidden from the model", () => {
+    function writeHiddenSkill(): string {
+      return writeSkill(
+        "skills/manual/SKILL.md",
+        "manual",
+        "disable-model-invocation: true\n",
+      );
+    }
+
+    it("blocks under a deny", async () => {
+      const skill = writeHiddenSkill();
+      const { read } = await startPrompt({
+        "*": "allow",
+        skill: { manual: "deny" },
+      });
+
+      expect((await read(skill)).block).toBe(true);
+    });
+
+    it("prompts under an ask", async () => {
+      const skill = writeHiddenSkill();
+      const { read, prompts } = await startPrompt({
+        "*": "allow",
+        skill: { manual: "ask" },
+      });
+
+      expect((await read(skill)).block).toBeUndefined();
+      expect(prompts).toHaveLength(1);
     });
   });
 

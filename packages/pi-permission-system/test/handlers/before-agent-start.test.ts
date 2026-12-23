@@ -353,19 +353,55 @@ describe("AgentPrepHandler.handle", () => {
       ]);
     });
 
-    it("stores a denied skill for path matching, so its rule can block a read", async () => {
-      const { handler, permissionManager, session } = makeSetup();
-      denySkill(permissionManager, "secret");
+    describe("stored for path matching", () => {
+      it("keeps a denied skill it removes from the prompt options", async () => {
+        const { handler, permissionManager, session } = makeSetup();
+        denySkill(permissionManager, "secret");
+        // No catalogue in the rendered prompt, as on the turn `read` returns
+        // from a full denial.
+        const event = makeEvent("You are an assistant.", {
+          skills: [makeSkill("secret"), makeSkill("open")],
+        });
 
-      await handler.handle(
-        skillEvent([makeSkill("secret"), makeSkill("open")]),
-        makeCtx(),
-      );
+        await handler.handle(event, makeCtx());
 
-      expect(session.getActiveSkillEntries().map((s) => s.name)).toEqual([
-        "secret",
-        "open",
-      ]);
+        expect(event.systemPromptOptions.skills.map((s) => s.name)).toEqual([
+          "open",
+        ]);
+        expect(session.getActiveSkillEntries().map((s) => s.name)).toEqual([
+          "secret",
+          "open",
+        ]);
+      });
+
+      it("keeps a skill Pi does not list in the prompt", async () => {
+        const { handler, session } = makeSetup();
+
+        await handler.handle(
+          skillEvent([
+            makeSkill("manual-only", { disableModelInvocation: true }),
+          ]),
+          makeCtx(),
+        );
+
+        expect(session.getActiveSkillEntries().map((s) => s.name)).toEqual([
+          "manual-only",
+        ]);
+      });
+
+      it("keeps a denied skill only an operator's own text names", async () => {
+        const { handler, permissionManager, session } = makeSetup();
+        denySkill(permissionManager, "secret");
+
+        await handler.handle(
+          makeEvent(formatSkillsForPrompt([makeSkill("secret")])),
+          makeCtx(),
+        );
+
+        expect(session.getActiveSkillEntries()).toEqual([
+          { name: "secret", filePath: "/skills/secret/SKILL.md" },
+        ]);
+      });
     });
   });
 
@@ -402,7 +438,12 @@ describe("AgentPrepHandler.handle", () => {
       expect(toolRegistry.getActive()).toEqual([]);
       expect(
         session.getActiveSkillEntries().map((entry) => entry.filePath),
-      ).toEqual([skills[0].filePath]);
+      ).toEqual(
+        // Pi's own list and the rendered catalogue each contribute the skill.
+        withOptions
+          ? ["/skills/open/SKILL.md", "/skills/open/SKILL.md"]
+          : ["/skills/open/SKILL.md"],
+      );
       expect(result).toEqual({});
     },
   );

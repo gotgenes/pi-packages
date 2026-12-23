@@ -158,10 +158,17 @@ export class AgentPrepHandler {
       options.sections.rules = sections.rules;
     }
 
-    // Constraint: no policy is applied here. The skill-read gate asks each
-    // skill's rule at the call, and a denied skill dropped now is one it could
-    // never block.
-    this.session.setActiveSkillEntries(listedSkills(systemPrompt));
+    // Pi's own list carries the skills it does not render, and every skill on
+    // a turn whose prompt has no catalogue; the prompt adds the ones only an
+    // operator's own text names.
+    //
+    // Constraint: stored before the denied ones are removed below. The
+    // skill-read gate asks each skill's rule at the call, and a denied skill
+    // dropped here is one it could never block.
+    this.session.setActiveSkillEntries([
+      ...(options?.skills ?? []),
+      ...listedSkills(systemPrompt),
+    ]);
     if (!options) return {};
 
     // Constraint: denials are judged on the list Pi renders `<skills>` from,
