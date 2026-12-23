@@ -127,8 +127,7 @@ Check in both directions:
 - Architecture docs (`packages/*/docs/architecture/`) — if module structure changed, are layout listings or diagrams updated?
   A module-tree entry is one line saying what the file is for; a rule added there belongs in a `Constraint:` comment in the module's source, or in the package's `constraints.md` when it spans modules.
   When the change edits code under a `Constraint:` comment, does the rule still hold, and does the `constraints.md` entry it names still match?
-- Roadmap status (`packages/*/docs/architecture/`) — if the issue completes a roadmap step, do **both** the step heading and its Mermaid diagram node carry `✅` (a `Landed:` line alone is not enough)?
-  The phase status row flips only when every step is done — verify it against the actual step count.
+- Roadmap status (`packages/*/docs/architecture/roadmap.md`) — if the issue completes a roadmap step, do **both** the step heading and its Mermaid diagram node carry `✅` (a `Landed:` line alone is not enough)?
 
 #### Reverse — does existing content need condensing or removal?
 

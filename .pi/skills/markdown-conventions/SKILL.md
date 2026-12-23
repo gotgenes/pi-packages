@@ -173,7 +173,8 @@ Omit it when all lenses find nothing notable.
 ## Architecture docs
 
 Every package's `docs/architecture/architecture.md` module-tree entries describe **current behavior** — what each module is now.
-Cite an issue in a module-tree entry **only** when the ref encodes an active constraint (a lint-guarded boundary, an ADR string boundary, a structural invariant); all other provenance belongs in git log and `docs/architecture/history/`, never in the tree (the "relocated #559, dissolved #505, renamed #510…" trail).
+Cite no issue in a module-tree entry: provenance belongs in git log and `docs/architecture/history/` (the "relocated #559, dissolved #505, renamed #510…" trail).
+An issue that encodes an active constraint is cited where the constraint lives, per the table below.
 `/finish-phase`'s bounded doc-hygiene step holds each phase's touched module-tree entries to this standard.
 
 A tree entry is one line that says what the file is for; `pi-permission-system`'s are held to 160 characters.

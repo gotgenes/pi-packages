@@ -210,13 +210,14 @@ Without this pass, every phase close re-inflates the document and the read cost 
 3. Once checks pass, commit and push automatically:
 
 ```bash
-git add packages/$1/docs/architecture/architecture.md packages/$1/docs/architecture/history/
-git status --short packages/$1/docs/architecture
+git add packages/$1/docs/architecture
+git status --short packages/$1
 git commit -m "docs($1): archive Phase N to history"
 git push
 ```
 
-Use the real phase number and slug in the commit subject and `git add` paths.
+Use the real phase number in the commit subject.
+Stage by path anything else `git status` lists that Steps 3 and 4 changed: the fallow snapshot, and any source comment a rule moved to.
 The archive commit does two things — archive **and** reconcile — so summarise the reconciliation in the body (metric refreshes, layout-tree additions, file-count corrections), since that is the more reviewable half.
 Do not put `Closes #N` / `Fixes #N` in the message — reference issues as `Refs #A, #Z` in the body if useful (these issues are already closed).
 

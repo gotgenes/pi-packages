@@ -42,7 +42,8 @@ Note:
 - Complexity hotspots
 - Churn hotspots
 
-Determine the next phase number N (last completed phase + 1), then immediately call `set_session_name` with `$1 — Phase N Planning` so the session is labelled for the rest of the work.
+Determine the next phase number N: one more than the last completed phase in the table of `packages/$1/docs/architecture/history/README.md`, or 1 when the package has no such file.
+Then immediately call `set_session_name` with `$1 — Phase N Planning` so the session is labelled for the rest of the work.
 
 **Hard gate — the previous phase must be archived first.**
 If `packages/$1/docs/architecture/roadmap.md` exists, Phase N−1 is still open: stop and tell the user to run `/finish-phase $1` first, then resume `/plan-improvements $1`.

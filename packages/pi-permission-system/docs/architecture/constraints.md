@@ -135,7 +135,7 @@ One known difference remains: an exempt wrapper's `allow` is decided locally by 
 The request schema accepts executed commands nested exactly as deep as the enumerator produces them, both reading `MAX_UNWRAP_DEPTH`.
 
 - **Without it:** a deeply wrapped command's whole access intent is dropped, so the serving node's rules, denies included, are never applied to it.
-- **Enforced by:** `forwarding-io.test.ts` > "round-trips the commands a wrapper unit runs, nested as deep as the child enumerates them".
+- **Enforced by:** `forwarding-io.test.ts` > "round-trips the commands a wrapper unit runs, nested as deep as the child enumerates them", for the schema; nothing yet for the enumerator.
 
 ### A forwarding target names the channel that judges it
 
