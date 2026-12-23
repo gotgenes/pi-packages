@@ -7,7 +7,7 @@ import type { SubagentDetector } from "#src/authority/subagent-detection";
 import type { UnrestrictedCoverage } from "#src/authority/unrestricted-mode";
 import type { PolicyIssueReporting } from "#src/config/policy-issue-reporter";
 import {
-  visibleSkillPromptEntries,
+  listedSkills,
   withoutDeniedSkills,
 } from "#src/exposure/skill-prompt-sanitizer";
 import {
@@ -158,11 +158,10 @@ export class AgentPrepHandler {
       options.sections.rules = sections.rules;
     }
 
-    // Path-match entries come from every catalogue the rendered prompt lists,
-    // read before the skill list is narrowed.
-    this.session.setActiveSkillEntries(
-      visibleSkillPromptEntries(systemPrompt, this.resolver, agentName),
-    );
+    // Constraint: no policy is applied here. The skill-read gate asks each
+    // skill's rule at the call, and a denied skill dropped now is one it could
+    // never block.
+    this.session.setActiveSkillEntries(listedSkills(systemPrompt));
     if (!options) return {};
 
     // Constraint: denials are judged on the list Pi renders `<skills>` from,

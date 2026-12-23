@@ -1,28 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  listedSkills,
   parseAllSkillPromptSections,
   type SkillPermissionChecker,
-  visibleSkillPromptEntries,
   withoutDeniedSkills,
 } from "#src/exposure/skill-prompt-sanitizer";
-import { posixPathFlavor } from "#src/path/path-flavor";
-import { PathNormalizer } from "#src/path/path-normalizer";
-import { SkillFiles } from "#src/path/skill-files";
-import type { ScopedPermissionManager } from "#src/policy/permission-manager";
 import type { PermissionCheckResult } from "#src/types";
-import { createManager } from "#test/helpers/manager-harness";
-
-/**
- * Adapt a real `PermissionManager` to the raw `SkillPermissionChecker`
- * contract, mirroring how `PermissionResolver.checkPermission` delegates to
- * `manager.check` with a tool intent (#478).
- */
-function asChecker(manager: ScopedPermissionManager): SkillPermissionChecker {
-  return {
-    checkPermission: (surface, input, agentName) =>
-      manager.check({ kind: "tool", surface, input, agentName }),
-  };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -71,81 +54,20 @@ function availableSkillsSection(...names: string[]): string {
   ].join("\n");
 }
 
-// ── visibleSkillPromptEntries ──────────────────────────────────────────────
+// ── listedSkills ───────────────────────────────────────────────────────────
 
-describe("visibleSkillPromptEntries", () => {
-  test("returns nothing and checks nothing when no skills section is present", () => {
-    const manager = makeManager("deny");
-    const entries = visibleSkillPromptEntries(
-      "You are a helpful assistant.",
-      manager,
-      null,
-    );
-    expect(entries).toEqual([]);
-    expect(manager.checkPermission).not.toHaveBeenCalled();
+describe("listedSkills", () => {
+  test("lists nothing for a prompt with no catalogue", () => {
+    expect(listedSkills("You are a helpful assistant.")).toEqual([]);
   });
 
-  test("keeps all skills visible when all are allowed", () => {
-    const input = availableSkillsSection("librarian", "ask-user");
-    const manager = makeManager("allow");
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.name)).toEqual(["librarian", "ask-user"]);
-  });
+  test("lists the skills of every catalogue, in order, with their files", () => {
+    const prompt = `${availableSkillsSection("alpha", "beta")}\nIdentity\n${availableSkillsSection("gamma")}`;
 
-  test("keeps a denied skill out of the visible entries", () => {
-    const input = availableSkillsSection("alpha", "beta");
-    const manager = makeManager("allow", { beta: "deny" });
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.name)).toEqual(["alpha"]);
-  });
-
-  test("keeps an ask-state skill visible", () => {
-    const input = availableSkillsSection("alpha", "beta");
-    const manager = makeManager("allow", { beta: "ask" });
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.name)).toEqual(["alpha", "beta"]);
-  });
-
-  test("classifies every catalogue in the prompt", () => {
-    const input = `${availableSkillsSection("alpha")}\n${availableSkillsSection("beta")}`;
-    const manager = makeManager("allow", { beta: "deny" });
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.name)).toEqual(["alpha"]);
-  });
-
-  test("delegates permission check to permissionManager for each skill", () => {
-    const input = availableSkillsSection("alpha", "beta");
-    const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, null);
-    expect(manager.checkPermission).toHaveBeenCalledWith(
-      "skill",
-      { name: "alpha" },
-      undefined,
-    );
-    expect(manager.checkPermission).toHaveBeenCalledWith(
-      "skill",
-      { name: "beta" },
-      undefined,
-    );
-  });
-
-  test("passes agentName to permissionManager", () => {
-    const input = availableSkillsSection("librarian");
-    const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, "my-agent");
-    expect(manager.checkPermission).toHaveBeenCalledWith(
-      "skill",
-      { name: "librarian" },
-      "my-agent",
-    );
-  });
-
-  test("carries each skill's location as its file path", () => {
-    const input = availableSkillsSection("librarian");
-    const manager = makeManager("allow");
-    const entries = visibleSkillPromptEntries(input, manager, null);
-    expect(entries.map((e) => e.filePath)).toEqual([
-      "/skills/librarian/SKILL.md",
+    expect(listedSkills(prompt)).toEqual([
+      { name: "alpha", filePath: "/skills/alpha/SKILL.md" },
+      { name: "beta", filePath: "/skills/beta/SKILL.md" },
+      { name: "gamma", filePath: "/skills/gamma/SKILL.md" },
     ]);
   });
 });
@@ -212,90 +134,4 @@ test("parseAllSkillPromptSections finds every available_skills block", () => {
   expect(sections.length).toBe(2);
   expect(sections[0].entries[0]?.name).toBe("skill-one");
   expect(sections[1].entries[0]?.name).toBe("skill-two");
-});
-
-test("REGRESSION: visibleSkillPromptEntries excludes a denied skill from every available_skills block", () => {
-  const { manager, cleanup } = createManager({
-    permission: {
-      "*": "ask",
-      skill: { "denied-skill": "deny" },
-    },
-  });
-
-  try {
-    const prompt = [
-      "System prompt start",
-      "<available_skills>",
-      "  <skill>",
-      "    <name>visible-skill</name>",
-      "    <description>Allowed skill</description>",
-      "    <location>/skills/visible/index.ts</location>",
-      "  </skill>",
-      "  <skill>",
-      "    <name>denied-skill</name>",
-      "    <description>Denied in first block</description>",
-      "    <location>/skills/blocked/one.ts</location>",
-      "  </skill>",
-      "</available_skills>",
-      "Agent identity section",
-      "<available_skills>",
-      "  <skill>",
-      "    <name>denied-skill</name>",
-      "    <description>Denied in second block</description>",
-      "    <location>/skills/blocked/two.ts</location>",
-      "  </skill>",
-      "</available_skills>",
-      "System prompt end",
-    ].join("\n");
-
-    const entries = visibleSkillPromptEntries(prompt, asChecker(manager), null);
-
-    expect(entries.map((entry) => entry.name)).toEqual(["visible-skill"]);
-  } finally {
-    cleanup();
-  }
-});
-
-test("REGRESSION: visibleSkillPromptEntries keeps only visible skills available for path matching", () => {
-  const { manager, cleanup } = createManager({
-    permission: {
-      "*": "ask",
-      skill: { "blocked-skill": "deny" },
-    },
-  });
-
-  try {
-    const prompt = [
-      "System prompt start",
-      "<available_skills>",
-      "  <skill>",
-      "    <name>blocked-skill</name>",
-      "    <description>Blocked skill</description>",
-      "    <location>@./skills/blocked/SKILL.md</location>",
-      "  </skill>",
-      "</available_skills>",
-      "Middle section",
-      "<available_skills>",
-      "  <skill>",
-      "    <name>visible-skill</name>",
-      "    <description>Visible skill</description>",
-      "    <location>@./skills/visible/SKILL.md</location>",
-      "  </skill>",
-      "</available_skills>",
-      "System prompt end",
-    ].join("\n");
-
-    const entries = visibleSkillPromptEntries(prompt, asChecker(manager), null);
-    const cwdNormalizer = new PathNormalizer(posixPathFlavor, "/cwd");
-    const skillFiles = new SkillFiles(cwdNormalizer, entries);
-
-    expect(
-      skillFiles.ownersOf(cwdNormalizer.forPath("./skills/visible/file.ts")),
-    ).toEqual(["visible-skill"]);
-    expect(
-      skillFiles.ownersOf(cwdNormalizer.forPath("./skills/blocked/file.ts")),
-    ).toEqual([]);
-  } finally {
-    cleanup();
-  }
 });

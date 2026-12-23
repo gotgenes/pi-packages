@@ -353,27 +353,29 @@ describe("AgentPrepHandler.handle", () => {
       ]);
     });
 
-    it("stores only the visible skills for path matching", async () => {
+    it("stores a denied skill for path matching, so its rule can block a read", async () => {
       const { handler, permissionManager, session } = makeSetup();
       denySkill(permissionManager, "secret");
-      const spy = vi.spyOn(session, "setActiveSkillEntries");
 
       await handler.handle(
         skillEvent([makeSkill("secret"), makeSkill("open")]),
         makeCtx(),
       );
 
-      expect(spy.mock.calls.at(-1)?.[0].map((entry) => entry.name)).toEqual([
+      expect(session.getActiveSkillEntries().map((s) => s.name)).toEqual([
+        "secret",
         "open",
       ]);
     });
   });
 
-  it("stores resolved skill entries on the session", async () => {
+  it("forgets the last prompt's skills when a prompt has none", async () => {
     const { handler, session } = makeSetup();
-    const spy = vi.spyOn(session, "setActiveSkillEntries");
+    await handler.handle(skillEvent([makeSkill("open")]), makeCtx());
+
     await handler.handle(makeEvent(), makeCtx());
-    expect(spy).toHaveBeenCalledWith(expect.any(Array));
+
+    expect(session.getActiveSkillEntries()).toEqual([]);
   });
 
   it.each([true, false])(

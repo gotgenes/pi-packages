@@ -4286,11 +4286,14 @@ describe("a skill rule decides each read of the skill's files", () => {
   }
 
   /** Start a prompt whose skills are the ones Pi loads from the project. */
-  async function startPrompt(permission: Record<string, unknown>) {
+  async function startPrompt(
+    permission: Record<string, unknown>,
+    flagValues: Record<string, boolean> = {},
+  ) {
     writeGlobalConfig({ permission });
     const prompts: string[] = [];
     const { ctx } = makeUiCtx(cwd, prompts);
-    const pi = bootExtension(makeFakePi({ toolNames: ["read"] }));
+    const pi = bootExtension(makeFakePi({ toolNames: ["read"], flagValues }));
     await fireSessionStart(pi, ctx);
     const { skills } = loadSkills({
       cwd,
@@ -4321,6 +4324,64 @@ describe("a skill rule decides each read of the skill's files", () => {
       JSON.stringify({ ...DEFAULT_EXTENSION_CONFIG, permission }),
     );
   }
+
+  describe("a deny", () => {
+    it("blocks the skill's file and the files beside it, giving the rule's reason", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const notes = writeFile("skills/librarian/references/notes.md", "x");
+      const { read } = await startPrompt({
+        "*": "allow",
+        skill: {
+          librarian: { action: "deny", reason: "Use the docs instead." },
+        },
+      });
+
+      const results = [await read(skill), await read(notes)];
+
+      expect(results.map((result) => result.block)).toEqual([true, true]);
+      expect(results[0].reason).toContain("Use the docs instead.");
+    });
+
+    it("leaves the files beside a single-file skill readable", async () => {
+      const skill = writeSkill("single.md", "single");
+      const source = writeFile("src/index.ts", "x");
+      const { read } = await startPrompt({
+        "*": "allow",
+        skill: { single: "deny" },
+      });
+
+      expect((await read(skill)).block).toBe(true);
+      expect((await read(source)).block).toBeUndefined();
+    });
+
+    it("counts when it comes from the universal rule", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const { read } = await startPrompt({ "*": "deny", read: "allow" });
+
+      expect((await read(skill)).block).toBe(true);
+    });
+
+    it("gives way to a skill allow over the universal rule", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const { read } = await startPrompt({
+        "*": "deny",
+        read: "allow",
+        skill: "allow",
+      });
+
+      expect((await read(skill)).block).toBeUndefined();
+    });
+
+    it("is overridden by unrestricted mode", async () => {
+      const skill = writeSkill("skills/librarian/SKILL.md", "librarian");
+      const { read } = await startPrompt(
+        { "*": "allow", skill: { librarian: "deny" } },
+        { unrestricted: true },
+      );
+
+      expect((await read(skill)).block).toBeUndefined();
+    });
+  });
 
   describe("as the rule stands when the call is made", () => {
     it("blocks the next read after an allow is edited to a deny", async () => {

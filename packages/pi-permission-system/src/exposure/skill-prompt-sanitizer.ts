@@ -102,19 +102,14 @@ export function parseAllSkillPromptSections(
 }
 
 /**
- * The skills listed in the prompt's `<available_skills>` catalogues that
- * policy does not deny, in catalogue order: what skill path matching may
- * treat as a skill's files. Constraint: this edits no prompt text.
+ * The skills the prompt's `<available_skills>` catalogues list, in catalogue
+ * order, whatever policy says of them: a denied skill's files are the ones a
+ * read must be checked against.
  */
-export function visibleSkillPromptEntries(
-  prompt: string,
-  permissionManager: SkillPermissionChecker,
-  agentName: string | null,
-): SkillLocation[] {
-  const listed = parseAllSkillPromptSections(prompt)
+export function listedSkills(prompt: string): SkillLocation[] {
+  return parseAllSkillPromptSections(prompt)
     .flatMap((section) => section.entries)
     .map(({ name, location }) => ({ name, filePath: location }));
-  return withoutDeniedSkills(listed, permissionManager, agentName);
 }
 
 /**
