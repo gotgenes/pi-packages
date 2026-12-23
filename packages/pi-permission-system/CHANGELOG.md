@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [58.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v57.0.0...pi-permission-system-v58.0.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** a rule on a single-file skill no longer covers the folder around it ([37dc06d](https://github.com/gotgenes/pi-packages/commit/37dc06dbc9d78064c98690159c93384951d9f27c))
+* **pi-permission-system:** a skill rule edited mid-run decides the next read of the skill's files ([b1e1952](https://github.com/gotgenes/pi-packages/commit/b1e19522103215fa62732e4b07a7b171810885af))
+* **pi-permission-system:** **breaking:** a skill deny blocks reading the skill's files ([71df925](https://github.com/gotgenes/pi-packages/commit/71df92563451536c7f2f9316b353d714cc3cae60)), closes [#1218](https://github.com/gotgenes/pi-packages/issues/1218)
+* **pi-permission-system:** **breaking:** a skill rule covers skills hidden from the model ([b57e3f5](https://github.com/gotgenes/pi-packages/commit/b57e3f5bd5a3fa37199c4500cf5378543573647d)), closes [#1218](https://github.com/gotgenes/pi-packages/issues/1218)
+* **pi-permission-system:** **breaking:** a skill rule covers a symlinked skill read by its real path ([4d8dd4c](https://github.com/gotgenes/pi-packages/commit/4d8dd4cce27f35d5db72f573f73e241a167ab2f8)), closes [#1218](https://github.com/gotgenes/pi-packages/issues/1218)
+
+### Documentation
+
+* account for every module-tree constraint ([#1217](https://github.com/gotgenes/pi-packages/issues/1217)) ([9082eb7](https://github.com/gotgenes/pi-packages/commit/9082eb7b1c81d9b2074287aaa1c5cc2a18ee4fa3))
+* **pi-permission-system:** say what a skill rule covers ([9b4c7d3](https://github.com/gotgenes/pi-packages/commit/9b4c7d3f9da911df46c3dfde2e685ee77546d01b))
+
 ## [57.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v56.0.1...pi-permission-system-v57.0.0) (2026-12-22)
 
 
