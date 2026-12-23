@@ -138,32 +138,46 @@ The skill exits at its first step when no phase is open, and recording a disposi
 
 1. Run the full suite: `pnpm run test`.
    Must be all green.
+
 2. Run the type check: the `typecheck` tool with no `package`.
    Must succeed — Vitest does not typecheck.
+
 3. Run the linter **from the repo root**: `pnpm run lint`.
    If it fails, run `pnpm exec biome check --write .` to auto-fix, then re-check.
    Fix all failures — including pre-existing ones unrelated to the current change.
    Commit any fixup as part of the most recent feat commit (amend) only if you haven't pushed; otherwise as a `style:` commit.
    The fixup must NOT land in a `docs:` commit.
+
 4. Run the fallow dead-code gate **from the repo root**: `pnpm fallow dead-code`.
    Running from a package subdirectory detects fewer entry points than CI, producing false positives that become stale suppressions in CI.
    If it exits non-zero, load the `fallow` skill and fix the findings — prefer declaring a real contract (`implements`) or removing dead exports over suppressing; suppress only verified false positives.
    Commit fixes as part of the most recent feat commit (amend) if not yet pushed; otherwise as a `fix:` commit.
    If the plan names a quantitative target (a complexity/CRAP score, a clone count, a refactoring-target drop-off), load the `fallow` skill to find the right verification subcommand — confirm a file left the targets list with `fallow health --targets --format json` (an empty `targets` array), not by grepping the human-readable output.
+
 5. Check for unstaged lockfile changes: `git diff --name-only pnpm-lock.yaml pnpm-workspace.yaml`.
    `pnpm install` can touch `pnpm-workspace.yaml` too (a `minimumReleaseAgeExclude` entry when a dependency is bumped to a freshly-published version).
    If modified, stage and commit it as part of the most recent feat commit (amend if not yet pushed) or as a separate `fix:` commit.
+
 6. Cross-check the plan's "Module-Level Changes" table against actually-changed files.
    If a listed file was not touched, update it now or note the deviation.
+
 7. If `packages/<PKG>/docs/architecture/` exists, check whether the changes affect the module structure or data-flow descriptions and update them.
    If the issue completes a roadmap step, prefix `✅` on both the step heading and its Mermaid diagram node in `packages/<PKG>/docs/architecture/roadmap.md` — a `Landed:` detail line is not a substitute for the `✅`.
    Confirm both landed before committing: `grep -cE '✅.*#<N>\b' packages/<PKG>/docs/architecture/roadmap.md` must report 2 — no lint gate sees a missing `✅`.
    Key it on the issue number, not the step's ordinal: the heading and the node both carry `#<N>` whether the phase identifies its steps by ordinal or by issue.
+
 8. Commit doc updates as `docs: <summary>`.
-9. Preview the changelog: `git log --format='%s' <plan-commit>..HEAD | grep -E '^(feat|fix)'`.
-   Every surviving line must name a user-observable outcome, not an internal seam.
-   A seam-named line is either a mistyped commit (retype to `refactor:`) or a correct `fix:`/`feat:` with a mechanism-named subject (reword to the symptom).
+
+9. Preview the changelog, which lists `docs:` and `chore:` commits as well as `feat:` and `fix:`:
+
+   ```bash
+   git log --format='%h %s' <plan-commit>..HEAD -- packages ':(exclude,glob)packages/*/docs/*/**' | grep -E '^\S+ (feat|fix|perf|revert|docs|chore)'
+   ```
+
+   Every line must name a user-observable outcome, not an internal seam; each one cuts a release.
+   A seam-named line is either a mistyped commit (retype to `refactor:`) or a correct `fix:`/`feat:`/`docs:` with a mechanism-named subject (reword to the symptom).
    Fix either now, while nothing is pushed.
+
 10. **Do not edit `CHANGELOG.md`** — the release workflow owns it and will generate entries from your Conventional Commit messages on the next release.
 
 ## Pre-completion review

@@ -13,6 +13,7 @@ description: |
 Use Conventional Commits.
 Type a commit by what a user can observe once it lands, not by what it adds to the tree.
 A module no code imports yet is `refactor:` however new it is; the commit that wires it up carries the `feat:`/`fix:`.
+A comment-only edit under a package's `src/` is `refactor:`, never part of a `docs:` commit: `docs:` cuts a patch release.
 For a breaking change, place the `!` **after** the scope: `fix(pkg)!:` / `feat(pkg)!:` — never `fix!(pkg):`, which the grammar rejects, so the commit is dropped and the major bump skipped.
 The `!` carries the major bump even on a type that is otherwise skipped from the changelog, such as `refactor(pkg)!:` — `protect_breaking_commits` in `cliff.toml` is what preserves that; do not remove it.
 When a `prek` hook fails to **install** (a network error building the hook env — e.g. `uv` fetching `setuptools`, not a lint/grammar failure), it blocks the commit without having run any check.

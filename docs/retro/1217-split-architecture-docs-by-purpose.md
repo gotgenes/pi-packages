@@ -63,3 +63,64 @@ Tests grew by 17 in `pi-permission-system` (7,758 to 7,775) and 15 at the repo r
 - Pre-completion reviewer: WARN, twice, with no blocking failures.
   Round 1 found seven documentation and lint-guard gaps, all addressed; round 2 confirmed five and asked for two more edits.
   Those two landed in "docs: stage every archive edit before the phase-close commit (#1217)", which has not been reviewed.
+
+## Stage: Final Retrospective (2026-12-23T04:16:20Z)
+
+### Session summary
+
+Issue #1217 was filed and planned in one session, then implemented, reviewed twice, shipped, and reviewed here in a second.
+`architecture.md` is down to the intended design and a one-line-per-file tree, and the 115 labelled passages it held are in source comments, `constraints.md`, or a ledger row saying why not.
+The operator went on to this stage without asking for a release, which was the agent's recommendation.
+
+### Observations
+
+#### What went well
+
+- Each batch agent supplied a killing mutation for every test it said enforced a rule.
+  The main session ran all 551 in throwaway copies of the package, in under six minutes, instead of trusting 551 claims made from reading.
+  549 held, and the two that did not became "nothing yet".
+- Checking prose against code, rule by rule, found defects no test or user had reported: #1218 and #1219.
+  Both sat behind a sentence in the module tree that said the opposite.
+- The code-token digest settled "comments only" across 194 files for every batch, and the reviewer reached the same answer by its own method.
+
+#### What caused friction
+
+- `rule-unloaded` — two `docs:` commits carried a file inside a package's release scope: a comment in `src/presentation/dialog-renderer.ts` ("docs: account for every module-tree constraint") and a table cell in the `pi-subagents` README ("docs: index completed phases in history/README.md").
+  The rule that `docs:` cuts a patch is in `ship.md`, `retro.md`, and the `releasing` skill, none of which `/tdd-plan` loads, and its changelog preview greps only `^(feat|fix)`, so it printed neither.
+  The plan had also said nothing would release while listing that README edit.
+  Impact: both packages now have a patch pending with nothing in it for a user, found only after the push, and the operator got an extra release question.
+- `slip` (self-identified) — a commit was sent in the same message as the formatter it depended on, and the hooks rejected it on the half-formatted files.
+  Earlier retros record the same shape with `cp` and `Edit` (`packages/pi-subagents/docs/retro/0912-record-resume-refusal.md`, `packages/pi-permission-system/docs/retro/0609-redirect-target-by-role.md`).
+  Impact: one repeated commit.
+- `rule-ignored` (mechanism fired) — six bash calls were denied for a package path bound to a variable, a `cd` into a package, or text that only looked like one of those, two of the six in this stage.
+  Impact: six repeated calls, no rework.
+- `rule-ignored` (mechanism fired) — `ask_user` was blocked for a message whose briefing was only in reasoning.
+  Impact: the three questions went out as text instead, and were answered in one line.
+- `judgment` — the archive recipe was dry-run on a copy of `roadmap.md` while the original stayed in place, so the package README's link to it never broke.
+  The reviewer found the lint failure by running the recipe as written.
+  Impact: part of a second review round.
+- `judgment` — the plan predicted `tdd-plan.md` and `build-plan.md` unchanged because their roadmap lines name a directory.
+  Their `✅` check named an unspecified `<arch-doc>`, which the move left pointing at the wrong file.
+  Impact: part of the same review round.
+- `judgment` — whole ledgers and roadmap greps were printed into the main session, at up to 50 KB a call, when counts and samples were enough.
+  Impact: added friction but no rework.
+
+#### What the operator steered
+
+- `steer:choice`: "Find a better location for this script..", denying a scratch script under `~/.cache/issue-1217/`.
+  Its reach was left unstated, and no earlier `steer:choice` records it.
+
+All three gate answers ("1A, 2A, 3A") took the recommendation, so none is a `steer:choice`.
+
+### Diagnostic details
+
+- **Model-performance correlation** — the main session, all five batch agents, and both reviews ran on `anthropic/claude-opus-5-6`.
+  The batches needed it: they had to judge whether a comment and a tree entry said the same thing, and they reported 22 contradictions.
+- **Feedback-loop gap analysis** — lint, typecheck, and tests ran during the steps.
+  What ran too late was `./scripts/release/next-version.sh`, first run after the push.
+
+### Changes made
+
+1. `.pi/skills/git-workflow/SKILL.md`: a comment-only edit under a package's `src/` is `refactor:`, never part of a `docs:` commit.
+2. `.pi/prompts/tdd-plan.md`: the changelog preview lists every commit type that releases, scoped to the files that ship.
+3. `.pi/prompts/retro.md`: dropped the rationale the `git-workflow` skill now carries.
