@@ -256,7 +256,9 @@ function coreFacts(payload: PromptPayload): Fact[] {
  * The decision evidence, in payload order.
  *
  * An entry's `detail` rides its own line rather than becoming a second entry,
- * so an elision can never show a path while dropping what it resolves to.
+ * so the row budget drops a path and what it resolves to together. The field
+ * width can still cut the end of that line, and a tool ask's `resolves to` is an
+ * entry of its own; either cut is marked, and the complete view shows both.
  */
 function evidenceFacts(payload: PromptPayload): Fact[] {
   return payload.evidence.map((entry) => ({
