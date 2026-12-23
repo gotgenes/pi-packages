@@ -1,6 +1,6 @@
 import type { SkillPromptEntry } from "#src/exposure/skill-prompt-sanitizer";
-import { findSkillPathMatch } from "#src/exposure/skill-prompt-sanitizer";
 import type { PathNormalizer } from "#src/path/path-normalizer";
+import { SkillFiles } from "#src/path/skill-files";
 import { buildSkillPathAskPayload } from "#src/presentation/skill-ask-payload";
 import { toRecord } from "#src/value-guards";
 import type { GateDescriptor } from "./descriptor";
@@ -31,12 +31,10 @@ export function describeSkillReadGate(
     return null;
   }
 
-  const normalizedReadPath = normalizer.comparableValue(path);
-  const matchedSkill = findSkillPathMatch(
-    normalizedReadPath,
-    activeSkillEntries,
-    normalizer,
+  const [owner] = new SkillFiles(normalizer, activeSkillEntries).ownersOf(
+    normalizer.forPath(path),
   );
+  const matchedSkill = activeSkillEntries.find(({ name }) => name === owner);
 
   if (!matchedSkill) {
     return null;

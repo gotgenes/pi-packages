@@ -40,12 +40,9 @@ function makeSkillEntry(
 ): SkillPromptEntry {
   return {
     name,
-    description: `${name} skill`,
-    location: `/${name}/SKILL.md`,
+    filePath: `/${name}/SKILL.md`,
     state: "allow",
     origin: { layer: "config", scope: "global", file: "/global.json" },
-    normalizedLocation: `/${name}/SKILL.md`,
-    normalizedBaseDir: `/${name}`,
     ...overrides,
   };
 }

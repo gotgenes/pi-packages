@@ -3,7 +3,6 @@ import { AccessPath } from "#src/access-intent/access-path";
 import {
   canonicalNormalizePathForComparison,
   cwdRelativePolicyValues,
-  normalizePathForComparison,
   normalizePathPolicyLiteral,
 } from "#src/access-intent/path-normalization";
 import { classifyToolKind } from "#src/access-intent/tool-kind";
@@ -250,15 +249,6 @@ export class PathNormalizer {
       this.canonicalCwd,
       this.flavor,
     );
-  }
-
-  /**
-   * Lexical (not symlink-resolved) comparison value, resolved against the baked
-   * cwd. Mirrors the as-typed absolute form used for skill-prompt matching;
-   * touches no filesystem, unlike {@link forPath}'s canonical alias.
-   */
-  comparableValue(pathValue: string): string {
-    return normalizePathForComparison(pathValue, this.cwd, this.flavor);
   }
 
   /**

@@ -161,12 +161,7 @@ export class AgentPrepHandler {
     // Path-match entries come from every catalogue the rendered prompt lists,
     // read before the skill list is narrowed.
     this.session.setActiveSkillEntries(
-      visibleSkillPromptEntries(
-        systemPrompt,
-        this.resolver,
-        agentName,
-        this.session.getPathNormalizer(),
-      ),
+      visibleSkillPromptEntries(systemPrompt, this.resolver, agentName),
     );
     if (!options) return {};
 

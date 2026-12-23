@@ -135,12 +135,9 @@ describe("handleToolCall — skill-read gate", () => {
   function makeDeniedSkillHandler() {
     const skillEntry = {
       name: "librarian",
-      description: "Research skills",
-      location: "/skills/librarian/SKILL.md",
+      filePath: "/skills/librarian/SKILL.md",
       state: "deny" as const,
       origin: { layer: "config", scope: "global", file: "/global.json" },
-      normalizedLocation: "/skills/librarian/SKILL.md",
-      normalizedBaseDir: "/skills/librarian",
     };
     return makeHandler({
       session: {

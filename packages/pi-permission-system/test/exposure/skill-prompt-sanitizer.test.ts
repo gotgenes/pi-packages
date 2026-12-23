@@ -1,7 +1,5 @@
-import { resolve } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
-  findSkillPathMatch,
   parseAllSkillPromptSections,
   type SkillPermissionChecker,
   visibleSkillPromptEntries,
@@ -9,6 +7,7 @@ import {
 } from "#src/exposure/skill-prompt-sanitizer";
 import { posixPathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
+import { SkillFiles } from "#src/path/skill-files";
 import type { ScopedPermissionManager } from "#src/policy/permission-manager";
 import type { PermissionCheckResult } from "#src/types";
 import { createManager } from "#test/helpers/manager-harness";
@@ -30,13 +29,6 @@ afterEach(() => {
 });
 
 // ── Helpers ────────────────────────────────────────────────────────────────
-
-const CWD = "/projects/my-app";
-
-// `findSkillPathMatch` only uses the normalizer's platform (it compares two
-// already-absolute paths via `isWithinDirectory`), so this CWD-baked instance
-// serves every call regardless of the entries' cwd.
-const normalizer = new PathNormalizer(posixPathFlavor, CWD);
 
 function makeManager(
   defaultState: "allow" | "deny" | "ask" = "allow",
@@ -88,7 +80,6 @@ describe("visibleSkillPromptEntries", () => {
       "You are a helpful assistant.",
       manager,
       null,
-      normalizer,
     );
     expect(entries).toEqual([]);
     expect(manager.checkPermission).not.toHaveBeenCalled();
@@ -97,21 +88,21 @@ describe("visibleSkillPromptEntries", () => {
   test("keeps all skills visible when all are allowed", () => {
     const input = availableSkillsSection("librarian", "ask-user");
     const manager = makeManager("allow");
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => e.name)).toEqual(["librarian", "ask-user"]);
   });
 
   test("keeps a denied skill out of the visible entries", () => {
     const input = availableSkillsSection("alpha", "beta");
     const manager = makeManager("allow", { beta: "deny" });
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => e.name)).toEqual(["alpha"]);
   });
 
   test("keeps an ask-state skill visible", () => {
     const input = availableSkillsSection("alpha", "beta");
     const manager = makeManager("allow", { beta: "ask" });
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => [e.name, e.state])).toEqual([
       ["alpha", "allow"],
       ["beta", "ask"],
@@ -139,7 +130,7 @@ describe("visibleSkillPromptEntries", () => {
               } as const),
       }),
     };
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => [e.name, e.origin])).toEqual([
       ["alpha", { layer: "config", scope: "global", file: "/global.json" }],
       ["beta", { layer: "config", scope: "project", file: "/project.json" }],
@@ -157,21 +148,21 @@ describe("visibleSkillPromptEntries", () => {
         ruleFloor: "fail-closed",
       }),
     };
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => e.ruleFloor)).toEqual(["fail-closed"]);
   });
 
   test("classifies every catalogue in the prompt", () => {
     const input = `${availableSkillsSection("alpha")}\n${availableSkillsSection("beta")}`;
     const manager = makeManager("allow", { beta: "deny" });
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
+    const entries = visibleSkillPromptEntries(input, manager, null);
     expect(entries.map((e) => e.name)).toEqual(["alpha"]);
   });
 
   test("delegates permission check to permissionManager for each skill", () => {
     const input = availableSkillsSection("alpha", "beta");
     const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, null, normalizer);
+    visibleSkillPromptEntries(input, manager, null);
     expect(manager.checkPermission).toHaveBeenCalledWith(
       "skill",
       { name: "alpha" },
@@ -187,7 +178,7 @@ describe("visibleSkillPromptEntries", () => {
   test("passes agentName to permissionManager", () => {
     const input = availableSkillsSection("librarian");
     const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, "my-agent", normalizer);
+    visibleSkillPromptEntries(input, manager, "my-agent");
     expect(manager.checkPermission).toHaveBeenCalledWith(
       "skill",
       { name: "librarian" },
@@ -202,22 +193,22 @@ describe("visibleSkillPromptEntries", () => {
       availableSkillsSection("librarian"),
     ].join("\n");
     const manager = makeManager("allow");
-    visibleSkillPromptEntries(input, manager, null, normalizer);
+    visibleSkillPromptEntries(input, manager, null);
     // Should only be called once despite appearing twice.
     expect(manager.checkPermission).toHaveBeenCalledTimes(1);
   });
 
-  test("resolves entry normalizedLocation relative to cwd", () => {
-    const location = "/skills/librarian/SKILL.md";
+  test("carries each skill's location as its file path", () => {
     const input = availableSkillsSection("librarian");
     const manager = makeManager("allow");
-    const entries = visibleSkillPromptEntries(input, manager, null, normalizer);
-    expect(entries[0].normalizedLocation).toBe(location);
-    expect(entries[0].normalizedBaseDir).toBe("/skills/librarian");
+    const entries = visibleSkillPromptEntries(input, manager, null);
+    expect(entries.map((e) => e.filePath)).toEqual([
+      "/skills/librarian/SKILL.md",
+    ]);
   });
 });
 
-// ── findSkillPathMatch ──────────────────────────────────────────────────────
+// ── withoutDeniedSkills ─────────────────────────────────────────────────────
 
 describe("withoutDeniedSkills", () => {
   test("drops a denied skill and keeps the rest in order", () => {
@@ -246,121 +237,6 @@ describe("withoutDeniedSkills", () => {
       { name: "librarian" },
       "my-agent",
     );
-  });
-});
-
-describe("findSkillPathMatch", () => {
-  const entries = [
-    {
-      name: "librarian",
-      description: "desc",
-      location: "/skills/librarian/SKILL.md",
-      state: "allow" as const,
-      origin: {
-        layer: "config",
-        scope: "global",
-        file: "/global.json",
-      } as const,
-      normalizedLocation: "/skills/librarian/SKILL.md",
-      normalizedBaseDir: "/skills/librarian",
-    },
-    {
-      name: "ask-user",
-      description: "desc",
-      location: "/skills/ask-user/SKILL.md",
-      state: "allow" as const,
-      origin: {
-        layer: "config",
-        scope: "global",
-        file: "/global.json",
-      } as const,
-      normalizedLocation: "/skills/ask-user/SKILL.md",
-      normalizedBaseDir: "/skills/ask-user",
-    },
-  ];
-
-  test("returns null for empty normalized path", () => {
-    expect(findSkillPathMatch("", entries, normalizer)).toBeNull();
-  });
-
-  test("returns null for empty entries array", () => {
-    expect(
-      findSkillPathMatch("/skills/librarian/SKILL.md", [], normalizer),
-    ).toBeNull();
-  });
-
-  test("matches exact location path", () => {
-    const match = findSkillPathMatch(
-      "/skills/librarian/SKILL.md",
-      entries,
-      normalizer,
-    );
-    expect(match?.name).toBe("librarian");
-  });
-
-  test("matches path within skill base directory", () => {
-    const match = findSkillPathMatch(
-      "/skills/librarian/extra/helper.md",
-      entries,
-      normalizer,
-    );
-    expect(match?.name).toBe("librarian");
-  });
-
-  test("returns null for path not within any skill directory", () => {
-    const match = findSkillPathMatch(
-      "/other/path/file.md",
-      entries,
-      normalizer,
-    );
-    expect(match).toBeNull();
-  });
-
-  test("returns null for sibling path that shares a prefix", () => {
-    // "/skills/librarian-extra" should not match "/skills/librarian"
-    const match = findSkillPathMatch(
-      "/skills/librarian-extra/SKILL.md",
-      entries,
-      normalizer,
-    );
-    expect(match).toBeNull();
-  });
-
-  test("prefers longer matching base directory (most specific skill wins)", () => {
-    const nestedEntries = [
-      {
-        name: "parent",
-        description: "desc",
-        location: "/skills/parent/SKILL.md",
-        state: "allow" as const,
-        origin: {
-          layer: "config",
-          scope: "global",
-          file: "/global.json",
-        } as const,
-        normalizedLocation: "/skills/parent/SKILL.md",
-        normalizedBaseDir: "/skills/parent",
-      },
-      {
-        name: "child",
-        description: "desc",
-        location: "/skills/parent/child/SKILL.md",
-        state: "allow" as const,
-        origin: {
-          layer: "config",
-          scope: "global",
-          file: "/global.json",
-        } as const,
-        normalizedLocation: "/skills/parent/child/SKILL.md",
-        normalizedBaseDir: "/skills/parent/child",
-      },
-    ];
-    const match = findSkillPathMatch(
-      "/skills/parent/child/helper.md",
-      nestedEntries,
-      normalizer,
-    );
-    expect(match?.name).toBe("child");
   });
 });
 
@@ -430,12 +306,7 @@ test("REGRESSION: visibleSkillPromptEntries excludes a denied skill from every a
       "System prompt end",
     ].join("\n");
 
-    const entries = visibleSkillPromptEntries(
-      prompt,
-      asChecker(manager),
-      null,
-      new PathNormalizer(posixPathFlavor, "/cwd"),
-    );
+    const entries = visibleSkillPromptEntries(prompt, asChecker(manager), null);
 
     expect(entries.map((entry) => entry.name)).toEqual(["visible-skill"]);
   } finally {
@@ -472,27 +343,16 @@ test("REGRESSION: visibleSkillPromptEntries keeps only visible skills available 
       "System prompt end",
     ].join("\n");
 
-    const entries = visibleSkillPromptEntries(
-      prompt,
-      asChecker(manager),
-      null,
-      new PathNormalizer(posixPathFlavor, "/cwd"),
-    );
-    const visiblePath = resolve("/cwd", "./skills/visible/file.ts");
-    const blockedPath = resolve("/cwd", "./skills/blocked/file.ts");
-    const matchedVisibleSkill = findSkillPathMatch(
-      process.platform === "win32" ? visiblePath.toLowerCase() : visiblePath,
-      entries,
-      normalizer,
-    );
-    const matchedBlockedSkill = findSkillPathMatch(
-      process.platform === "win32" ? blockedPath.toLowerCase() : blockedPath,
-      entries,
-      normalizer,
-    );
+    const entries = visibleSkillPromptEntries(prompt, asChecker(manager), null);
+    const cwdNormalizer = new PathNormalizer(posixPathFlavor, "/cwd");
+    const skillFiles = new SkillFiles(cwdNormalizer, entries);
 
-    expect(matchedVisibleSkill?.name).toBe("visible-skill");
-    expect(matchedBlockedSkill).toBe(null);
+    expect(
+      skillFiles.ownersOf(cwdNormalizer.forPath("./skills/visible/file.ts")),
+    ).toEqual(["visible-skill"]);
+    expect(
+      skillFiles.ownersOf(cwdNormalizer.forPath("./skills/blocked/file.ts")),
+    ).toEqual([]);
   } finally {
     cleanup();
   }

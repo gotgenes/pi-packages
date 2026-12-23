@@ -145,13 +145,6 @@ describe("PathNormalizer", () => {
       });
     });
 
-    test("comparableValue returns the lexical absolute form (no FS)", () => {
-      expect(normalizer.comparableValue("src/foo.ts")).toBe(
-        "/projects/my-app/src/foo.ts",
-      );
-      expect(normalizer.comparableValue("/etc/hosts")).toBe("/etc/hosts");
-    });
-
     test("forBashToken delegates to forPath on posix", () => {
       const ap = normalizer.forBashToken("src/foo.ts");
       expect(ap.value()).toBe("/projects/my-app/src/foo.ts");
@@ -241,12 +234,6 @@ describe("PathNormalizer", () => {
       expect(
         normalizer.isBoundaryOutsideWorkingDirectory(outside.boundaryValue()),
       ).toBe(true);
-    });
-
-    test("comparableValue case-folds the lexical absolute form", () => {
-      expect(normalizer.comparableValue("src\\foo.ts")).toBe(
-        "c:\\projects\\app\\src\\foo.ts",
-      );
     });
 
     test("forBashToken preserves a POSIX device path as a safe device", () => {

@@ -1,6 +1,4 @@
-import { dirname } from "node:path";
-
-import type { PathNormalizer } from "#src/path/path-normalizer";
+import type { SkillLocation } from "#src/path/skill-files";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 
 /**
@@ -28,17 +26,12 @@ type ParsedSkillPromptEntry = {
   location: string;
 };
 
-export type SkillPromptEntry = {
-  name: string;
-  description: string;
-  location: string;
+export type SkillPromptEntry = SkillLocation & {
   state: PermissionState;
   /** The rule origin of the rule the skill resolved to. */
   origin: PermissionCheckResult["origin"];
   /** Set when the fail-closed floor rewrote that rule. */
   ruleFloor?: PermissionCheckResult["ruleFloor"];
-  normalizedLocation: string;
-  normalizedBaseDir: string;
 };
 
 export type SkillPromptSection = {
@@ -147,17 +140,13 @@ function resolveSkillPermission(
 function createResolvedSkillEntry(
   entry: ParsedSkillPromptEntry,
   { state, origin, ruleFloor }: SkillPermission,
-  normalizer: PathNormalizer,
 ): SkillPromptEntry {
   return {
     name: entry.name,
-    description: entry.description,
-    location: entry.location,
+    filePath: entry.location,
     state,
     origin,
     ...(ruleFloor === undefined ? {} : { ruleFloor }),
-    normalizedLocation: normalizer.comparableValue(entry.location),
-    normalizedBaseDir: normalizer.comparableValue(dirname(entry.location)),
   };
 }
 
@@ -170,7 +159,6 @@ export function visibleSkillPromptEntries(
   prompt: string,
   permissionManager: SkillPermissionChecker,
   agentName: string | null,
-  normalizer: PathNormalizer,
 ): SkillPromptEntry[] {
   const permissionCache = new Map<string, SkillPermission>();
   return parseAllSkillPromptSections(prompt)
@@ -184,7 +172,6 @@ export function visibleSkillPromptEntries(
           agentName,
           permissionCache,
         ),
-        normalizer,
       ),
     )
     .filter((entry) => entry.state !== "deny");
@@ -211,42 +198,4 @@ export function withoutDeniedSkills<T extends { readonly name: string }>(
         permissionCache,
       ).state !== "deny",
   );
-}
-
-export function findSkillPathMatch(
-  normalizedPath: string,
-  entries: readonly SkillPromptEntry[],
-  normalizer: PathNormalizer,
-): SkillPromptEntry | null {
-  if (!normalizedPath || entries.length === 0) {
-    return null;
-  }
-
-  for (const entry of entries) {
-    if (
-      entry.normalizedLocation &&
-      normalizedPath === entry.normalizedLocation
-    ) {
-      return entry;
-    }
-  }
-
-  let bestMatch: SkillPromptEntry | null = null;
-  for (const entry of entries) {
-    if (
-      !entry.normalizedBaseDir ||
-      !normalizer.isWithinDirectory(normalizedPath, entry.normalizedBaseDir)
-    ) {
-      continue;
-    }
-
-    if (
-      !bestMatch ||
-      entry.normalizedBaseDir.length > bestMatch.normalizedBaseDir.length
-    ) {
-      bestMatch = entry;
-    }
-  }
-
-  return bestMatch;
 }

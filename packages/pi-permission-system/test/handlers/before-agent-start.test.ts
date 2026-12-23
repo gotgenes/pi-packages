@@ -399,7 +399,7 @@ describe("AgentPrepHandler.handle", () => {
       expect(session.resolveAgentName(ctx)).toBe("worker");
       expect(toolRegistry.getActive()).toEqual([]);
       expect(
-        session.getActiveSkillEntries().map((entry) => entry.location),
+        session.getActiveSkillEntries().map((entry) => entry.filePath),
       ).toEqual([skills[0].filePath]);
       expect(result).toEqual({});
     },

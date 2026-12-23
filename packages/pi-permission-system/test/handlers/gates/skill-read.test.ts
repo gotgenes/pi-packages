@@ -22,12 +22,9 @@ function makeSkillEntry(
 ): SkillPromptEntry {
   return {
     name: "librarian",
-    description: "Research skills",
-    location: "/skills/librarian/SKILL.md",
+    filePath: "/skills/librarian/SKILL.md",
     state: "ask",
     origin: { layer: "config", scope: "global", file: "/global.json" },
-    normalizedLocation: "/skills/librarian/SKILL.md",
-    normalizedBaseDir: "/skills/librarian",
     ...overrides,
   };
 }
