@@ -76,12 +76,16 @@ In a JavaScript or TypeScript file it checks only the comments, so a string lite
 Its `--fix` decodes each escape that spells a visible character and reports the rest for a hand repair.
 Run it directly with `node scripts/lint/unicode-escapes.mjs [--fix] [paths...]`; with no paths it scans every tracked markdown and code file.
 
+The module-tree check rejects an entry over 160 characters in the tree under `## Module structure` in `packages/pi-permission-system/docs/architecture/architecture.md`.
+An entry says what a file is for; a rule belongs in a `Constraint:` comment in the module's source, or in `constraints.md` beside that document when it spans modules.
+It runs in `pnpm run lint` only, and directly with `node scripts/lint/module-tree.mjs`; there is no `--fix`, because shortening an entry means deciding where its text goes.
+
 ### Commands
 
 ```bash
 pnpm run check    # typecheck all packages
 pnpm run test     # test all packages
-pnpm run lint     # biome + eslint + rumdl + invisible characters + unicode escapes
+pnpm run lint     # biome + eslint + rumdl + invisible characters + unicode escapes + module tree
 pnpm run lint:fix # auto-fix lint issues
 ```
 

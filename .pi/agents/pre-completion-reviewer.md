@@ -125,6 +125,8 @@ Check in both directions:
 - READMEs — check the root `README.md` and any package `README.md` files that describe affected modules.
   When a change removes or renames a slash command or user-facing feature, grep the package `README.md` for the command/feature name — a README documents commands, not module filenames, so a module-name match misses it.
 - Architecture docs (`packages/*/docs/architecture/`) — if module structure changed, are layout listings or diagrams updated?
+  A module-tree entry is one line saying what the file is for; a rule added there belongs in a `Constraint:` comment in the module's source, or in the package's `constraints.md` when it spans modules.
+  When the change edits code under a `Constraint:` comment, does the rule still hold, and does the `constraints.md` entry it names still match?
 - Roadmap status (`packages/*/docs/architecture/`) — if the issue completes a roadmap step, do **both** the step heading and its Mermaid diagram node carry `✅` (a `Landed:` line alone is not enough)?
   The phase status row flips only when every step is done — verify it against the actual step count.
 

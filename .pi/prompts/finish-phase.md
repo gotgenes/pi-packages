@@ -166,8 +166,9 @@ Without this pass, every phase close re-inflates the document and the read cost 
 1. No completion summary on archive — two tiers only.
    An archived phase gets exactly two representations: the **row in `history/README.md`** (title + history link) and the **`history/phase-N-*.md`** file that carries the full narrative.
    Write nothing about the phase in `architecture.md`: no completion summary, and no `### Phase N` paragraph.
-2. Strip provenance from touched module-tree entries.
-   This is the shared architecture-doc convention in the `markdown-conventions` skill (`## Architecture docs`); hold every touched module-tree entry to it.
+2. Hold every touched module-tree entry to the convention in the `markdown-conventions` skill (`## Architecture docs`): one line saying what the file is for, with no provenance.
+   Move a rule you find there to a `Constraint:` comment in the module's source, or to the package's `constraints.md` when it spans modules.
+   Check that each `constraints.md` entry the phase touched still names a test that exists.
 3. Re-frame delivered `Target:`/pending prose.
    Where the phase's delivered outcomes have made a `**Target:**` or otherwise-pending passage current state, re-frame it as current — but only for prose the phase actually delivered against.
    Leave genuinely-open targets (later-phase directions the phase did not deliver) as targets.
