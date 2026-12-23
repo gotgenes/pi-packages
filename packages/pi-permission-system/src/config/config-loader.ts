@@ -32,6 +32,8 @@ export type { ShellToolsConfig, UnifiedPermissionConfig };
 /**
  * A validated config as the loader hands it out: read-only all the way down,
  * since `ConfigFileReader` shares one parse among every reader of a file.
+ *
+ * Constraint: see constraints.md, "Every view of a parsed config is read-only".
  */
 export type ReadonlyUnifiedConfig = DeepReadonly<UnifiedPermissionConfig>;
 
@@ -48,6 +50,10 @@ export interface StampedConfigLoad extends UnifiedConfigLoadResult {
 /**
  * Where config files are read from, each parsed once per stamp, so every view
  * of one file derives from the same parse.
+ *
+ * Constraint: declared here, beside its first consumer, rather than with
+ * `ConfigFileReader`, so the reader imports this module and this module never
+ * imports the reader.
  */
 export interface ConfigFileSource {
   read(path: string): StampedConfigLoad;
@@ -138,10 +144,11 @@ function consumeString(input: string, start: number): ScanSegment {
  * Validate raw parsed JSON against the config schema (the single source of
  * truth in `config-schema.ts`).
  *
- * On success the typed config is returned. On failure the whole scope config is
- * rejected — fail-closed: an empty config contributes no rules, so missing
- * surfaces fall through to the universal `ask` default rather than `allow` —
- * and every schema violation is reported as a clear, actionable issue.
+ * On success the typed config is returned. Constraint: on failure the whole
+ * scope config is rejected — fail-closed: an empty config contributes no rules,
+ * so missing surfaces fall through to the universal `ask` default rather than
+ * `allow` — and every schema violation is reported as a clear, actionable
+ * issue.
  */
 export function validateUnifiedConfig(
   parsed: unknown,
@@ -205,9 +212,9 @@ const OVERRIDE_WINS_KEYS = [
  * - `shellTools` is shallow-merged by tool name.
  * - `permission` is merged by `mergeFlatPermissions` for the bash-ungated
  *   warning; the policy itself is composed per scope by the permission manager.
- * - `commandEffects` is not merged here: its scope is load provenance the
- *   review log reports, so `loadAndMergeConfigs` folds it per layer with the
- *   scope stamped (`MergedConfigResult.declaredCommandEffects`).
+ * - Constraint: `commandEffects` is not merged here. Its scope is load
+ *   provenance the review log reports, so `loadAndMergeConfigs` folds it per
+ *   layer with the scope stamped (`MergedConfigResult.declaredCommandEffects`).
  */
 export function mergeUnifiedConfigs(
   base: ReadonlyUnifiedConfig,
@@ -299,15 +306,15 @@ const LEGACY_FILES_GUIDE =
  * `config.local.json`. Each `commandEffects` block is folded with its scope
  * stamped into `MergedConfigResult.declaredCommandEffects`.
  *
- * The legacy policy files (`pi-permissions.jsonc` in the agent directory and
- * in `<cwd>/.pi/agent/`) are never read: each one present raises a notice
- * saying so and where its settings belong.
+ * Constraint: the legacy policy files (`pi-permissions.jsonc` in the agent
+ * directory and in `<cwd>/.pi/agent/`) are never read: each one present raises
+ * a notice saying so and where its settings belong.
  *
- * When `options.includeProjectScope` is `false`, the project scope is skipped
- * entirely — neither project file nor the project legacy file is read or
- * noticed. This gates project-local config on project trust: an untrusted
- * repository cannot loosen the operator's global policy (#644). It defaults to
- * `true`, preserving the trusted / caller-agnostic path.
+ * Constraint: when `options.includeProjectScope` is `false`, the project scope
+ * is skipped entirely — neither project file nor the project legacy file is
+ * read or noticed. This gates project-local config on project trust: an
+ * untrusted repository cannot loosen the operator's global policy (#644). It
+ * defaults to `true`, preserving the trusted / caller-agnostic path.
  */
 export function loadAndMergeConfigs(
   files: ConfigFileSource,
@@ -331,8 +338,8 @@ export function loadAndMergeConfigs(
     allIssues.push(legacyFileNotice(legacy.project, newProjectPath));
   }
 
-  // Lowest precedence first, each machine-local file after its scope's
-  // config.json; an untrusted project contributes nothing.
+  // Constraint: lowest precedence first, each machine-local file after its
+  // scope's config.json; an untrusted project contributes nothing.
   const projectFiles: readonly ScopedConfigFile[] = [
     { scope: "project", path: newProjectPath },
     { scope: "project-local", path: getProjectLocalConfigPath(cwd) },
@@ -547,9 +554,9 @@ export function loadUnifiedConfig(path: string): UnifiedConfigLoadResult {
 }
 
 /**
- * Load a file whose text `parse` turns into a config: an absent file is an
- * empty config with no issues, an unreadable one a single read failure, and
- * `parse` is called only with text that was read.
+ * Load a file whose text `parse` turns into a config. Constraint: an absent
+ * file is an empty config with no issues, an unreadable one a single read
+ * failure, and `parse` is called only with text that was read.
  */
 export function loadConfigFile(
   path: string,
@@ -570,8 +577,8 @@ export function loadConfigFile(
 
 /**
  * Parse and validate a config file's text, as {@link loadUnifiedConfig} does
- * for a file. A reader and a writer of the same file share this, so they
- * agree on which files are invalid.
+ * for a file. Constraint: a reader and a writer of the same file share this, so
+ * they agree on which files are invalid.
  */
 export function parseUnifiedConfigText(raw: string): UnifiedConfigLoadResult {
   let parsed: unknown;

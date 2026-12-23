@@ -46,16 +46,16 @@ import {
  * A trivially-empty command (an empty, whitespace-only, or comment-only line)
  * has genuinely nothing to gate, so the whole `command` is resolved as before.
  *
- * When the *primary* parse matched nothing, the whole command string is the
- * only surface an explicit `deny` can reach, so it is resolved first and a
- * `deny` covering it denies outright rather than being masked into an
- * approvable prompt (#712). With no units at all the result also fails closed
- * to a synthetic `ask`, so a permissive top-level `*` cannot silently allow an
- * unparseable command (e.g. `cd /repo && git push` riding a top-level allow on
- * the empty-parse path) — #452. A command whose units are *all* salvaged
- * (#875) takes the same whole-string check, because its primary parse matched
- * nothing either; only the synthetic `ask` is skipped, since the recovered
- * units now carry the verdict.
+ * Constraint: when the *primary* parse matched nothing, the whole command
+ * string is the only surface an explicit `deny` can reach, so it is resolved
+ * first and a `deny` covering it denies outright rather than being masked into
+ * an approvable prompt (#712). Constraint: with no units at all the result also
+ * fails closed to a synthetic `ask`, so a permissive top-level `*` cannot
+ * silently allow an unparseable command (e.g. `cd /repo && git push` riding a
+ * top-level allow on the empty-parse path) — #452. A command whose units are
+ * *all* salvaged (#875) takes the same whole-string check, because its primary
+ * parse matched nothing either; only the synthetic `ask` is skipped, since the
+ * recovered units now carry the verdict.
  *
  * A *partial* parse failure is the other half of that clause: the units the
  * recovery produced are enumerated normally, and any one the enumerator marked
@@ -101,10 +101,12 @@ export function resolveBashCommandCheck(
     // The primary parse matched nothing, so the whole command string is the
     // only surface an explicit `deny` can reach (#452, #712) — a rule naming
     // the command in context (`"* rm -rf *"`) matches the string and not the
-    // fragment. This runs whether or not the salvage went on to recover units
-    // from the wreckage: `> f <<'M' 2>&1 | rm -rf /tmp/x` has zero primary
-    // units and one salvaged one, and keying the check on the combined list
-    // would silently drop a `deny` the pre-salvage gate reached (#875).
+    // fragment. Constraint: this keys on the primary parse, never on
+    // `commands.length === 0`, so it runs whether or not the salvage went on to
+    // recover units from the wreckage: `> f <<'M' 2>&1 | rm -rf /tmp/x` has
+    // zero primary units and one salvaged one, and keying the check on the
+    // combined list would silently drop a `deny` the pre-salvage gate reached
+    // (#875).
     const whole = resolveOnBashSurface(command, [], agentName, resolver);
     if (whole.state === "deny") {
       return whole;
@@ -143,9 +145,9 @@ export function resolveBashCommandCheck(
  * (`check.command`).
  *
  * The two travel together because a site can replace `check.command`, and the
- * spellings describe one text only: a site that changes the command decides
- * its spellings in the same expression, so they can never ride beside a text
- * they do not spell.
+ * spellings describe one text only. Constraint: a site that changes the command
+ * decides its spellings in the same expression, so they can never ride beside a
+ * text they do not spell.
  *
  * The commands the unit runs ride beside them, empty for a unit that runs
  * none: they are what the unit's text runs, and still run under any command a
@@ -165,18 +167,18 @@ interface ResolvedUnit {
 /**
  * List on an asking winner every unit of the chain the gate left asking.
  *
- * The winner names one command, but a forwarded ask's answer approves the
- * whole tool call, so the serving node has to judge every unit the child could
- * not resolve (#1030), in the spellings the child matched it in, which only
- * the child's parse can produce (#1019). A wrapper unit also carries the
- * commands it runs, which only the child's parse can produce either, so a
- * serving deny on one of them denies the unit (#1176). A unit the child's
- * rules or the session allowed stays home.
+ * Constraint: the winner names one command, but a forwarded ask's answer
+ * approves the whole tool call, so the serving node has to judge every unit the
+ * child could not resolve (#1030), in the spellings the child matched it in,
+ * which only the child's parse can produce (#1019). A wrapper unit also carries
+ * the commands it runs, which only the child's parse can produce either, so a
+ * serving deny on one of them denies the unit (#1176). A unit the child's rules
+ * or the session allowed stays home.
  *
- * Each unit names the floor its `allow` takes, whatever rule the child asked
- * on: the serving node's own rule may allow what the child's asked about, and
- * without the floor that `allow` would approve a wrapper or a partly parsed
- * command the serving node's own gate floors.
+ * Constraint: each unit names the floor its `allow` takes, whatever rule the
+ * child asked on. The serving node's own rule may allow what the child's asked
+ * about, and without the floor that `allow` would approve a wrapper or a partly
+ * parsed command the serving node's own gate floors.
  */
 function withAskingUnits(
   winner: PermissionCheckResult,
@@ -200,14 +202,14 @@ function withAskingUnits(
 }
 
 /**
- * Carry onto an asking winner the floor another asking unit of the chain
- * raised.
+ * Constraint: carry onto an asking winner the floor another asking unit of the
+ * chain raised.
  *
  * The winner is the first of the most restrictive units, so in
  * `git push x && sudo rm y` a `git push *: ask` rule wins the tie and the
- * wrapper's floor would otherwise go unrecorded. A forwarded ask is judged on
- * the winner's value alone, so the floor has to ride the result for the
- * serving node to keep it (#1029).
+ * wrapper's floor would otherwise go unrecorded. A forwarded ask that lists no
+ * units is judged on the winner's value alone, so the floor has to ride the
+ * result for the serving node to keep it (#1029).
  */
 function withChainFloor(
   winner: PermissionCheckResult,
@@ -226,6 +228,8 @@ function withChainFloor(
  *
  * Paired with the unit's spellings: a plain unit and a wrapper unit both keep
  * the unit's own text as `command`, so its spellings still apply.
+ *
+ * Constraint: see constraints.md, "Both nodes judge a bash unit alike".
  */
 function resolveCommandUnit(
   cmd: BashCommand,
@@ -260,11 +264,11 @@ function resolveCommandUnit(
  * The commands a wrapper unit runs, as the enumerator gave them
  * (`executedCommandUnits`), in the shape `firstExecutedCommandDeny` reads.
  *
- * A deny among them overrides the wrapper's own `allow` or `ask` and a session
- * grant alike: a config deny outranks the session layer, and the commands
- * resolve through that same rule. Only the facts a deny reads are kept, and an
- * empty list is left out rather than carried, so a node states only what it
- * has.
+ * Constraint: a deny among them overrides the wrapper's own `allow` or `ask`
+ * and a session grant alike. A config deny outranks the session layer, and the
+ * commands resolve through that same rule. Only the facts a deny reads are
+ * kept, and an empty list is left out rather than carried, so a node states
+ * only what it has.
  */
 function executedCommandsOf(cmd: BashCommand): ExecutedBashCommand[] {
   return (cmd.executedCommandUnits ?? []).map((unit) => {
@@ -300,24 +304,25 @@ function tagWithUnitFacts(
  *
  * Three properties carry the safety argument.
  *
- * The result names the **whole** command, not the unit: the reason for the ask
- * is that part of the command was not understood, and a partial parse can drop
- * a command from enumeration entirely, so naming the fragment that did parse
- * withholds exactly what the user needs to judge it. `command` is also the
- * session-approval pattern, and a fragment there would grant more than the
- * prompt showed.
+ * Constraint: the result names the **whole** command, not the unit. The reason
+ * for the ask is that part of the command was not understood, and a partial
+ * parse can drop a command from enumeration entirely, so naming the fragment
+ * that did parse withholds exactly what the user needs to judge it. `command`
+ * is also the session-approval pattern, and a fragment there would grant more
+ * than the prompt showed.
  *
- * Only an `allow` is floored, so an explicit `deny` or `ask` on the unit
- * decides instead — and a wrapper unit already floored to `ask` keeps its own,
- * more specific sentinel.
+ * Constraint: only an `allow` is floored, so an explicit `deny` or `ask` on the
+ * unit decides instead — and a wrapper unit already floored to `ask` keeps its
+ * own, more specific sentinel.
  *
- * A session grant is never floored: the user approved this exact command, and
- * an `ask` carrying it would tie with a sibling unit's real ask and could
- * approve the whole chain through `GateRunner`'s session fast path (#1033).
+ * Constraint: a session grant is never floored here, because the user already
+ * approved this exact command (#1033).
+ * Constraint: see constraints.md, "Only an allowing session rule is a grant".
  *
- * Naming the whole command drops the unit's spellings: they spell the unit's
- * text, and no unit owns the whole command line. It keeps the commands the unit
- * runs, which still run under the whole command and are read only for a deny.
+ * Constraint: naming the whole command drops the unit's spellings. They spell
+ * the unit's text, and no unit owns the whole command line. Constraint: it
+ * keeps the commands the unit runs, which still run under the whole command and
+ * are read only for a deny.
  */
 function floorUnparsedUnit(
   cmd: BashCommand,
@@ -345,9 +350,9 @@ function floorUnparsedUnit(
  * parse alone: a covered wrapper's floor, else the unresolved-subtree floor
  * for a unit the parse could not resolve, else none.
  *
- * Equal to the floor the gate raises whenever it raises one, since both read
- * {@link wrapperAllowOf} and `parseUnresolved`; it differs only in being
- * named for a unit whose own rule did not allow.
+ * Constraint: equal to the floor the gate raises whenever it raises one, since
+ * both read {@link wrapperAllowOf} and `parseUnresolved`; it differs only in
+ * being named for a unit whose own rule did not allow.
  */
 function allowFloorOf(cmd: BashCommand): string | undefined {
   const wrapper = wrapperAllowOf(cmd);
@@ -358,6 +363,11 @@ function allowFloorOf(cmd: BashCommand): string | undefined {
 /**
  * Clamp a resolved check up to a synthetic `ask` naming the floor that raised
  * it.
+ *
+ * Constraint: `floor` is set wherever a sentinel is, here and in the
+ * empty-parse result of {@link resolveBashCommandCheck}. It is the child-fixed
+ * fact a forwarded ask carries, and the empty parse lists no asking units, so
+ * there it is all a serving node has to clamp its own `allow` with (#1029).
  *
  * Never handed a session grant: both floors leave one unfloored. Drops
  * `matchedSpelling`: it names what the replaced rule matched, and beside the
@@ -379,8 +389,8 @@ function floorToAsk(
 /**
  * Resolve a wrapper unit whose own text resolved to `allow`, or return `base`
  * unchanged for any other unit: an ordinary command, a wrapper whose own rule
- * denied or asked, and a session grant, which the user gave for this exact
- * command.
+ * denied or asked, and a session grant. Constraint: the wrapper floor never
+ * floors a session grant, which the user gave for this exact command.
  *
  * A wrapper hides or indirects the command that should be gated, so its `allow`
  * is clamped up to a synthetic `ask` naming the kind that caused it — unless
@@ -391,10 +401,13 @@ function floorToAsk(
  * command and runs nothing so (`"no-command"`, a bare `env`) has no inner
  * command to resolve, so its own rule, already in `base`, decides.
  *
- * Only an `allow` is resolved here, which is what makes the exemption unable to
- * weaken anything: an explicit `deny` or `ask` on the wrapper is returned as it
- * stands, and no inner rule is read for relief. A deny on the command the
- * wrapper runs is decided before this function, by `firstExecutedCommandDeny`.
+ * Constraint: only an `allow` is resolved here, which is what makes the
+ * exemption unable to weaken anything: an explicit `deny` or `ask` on the
+ * wrapper is returned as it stands, and no inner rule is read for relief. A
+ * deny on the command the wrapper runs is decided before this function, by
+ * `firstExecutedCommandDeny`.
+ *
+ * Constraint: see constraints.md, "Only an allowing session rule is a grant".
  */
 function resolveWrapperUnit(
   cmd: BashCommand,
@@ -412,10 +425,11 @@ function resolveWrapperUnit(
     case "own-rule":
       return { ...base, floorExemption: "no-command" };
     case "inner-rule":
-      // The inner command's rule decides, but the unit is still what runs: the
-      // prompt, the decision value, and the session-approval suggestion all
-      // read `command`, and naming a fragment of the command line there would
-      // offer a grant that does not cover what the user is looking at.
+      // Constraint: the inner command's rule decides, but `command` keeps the
+      // wrapper's text, because the unit is still what runs. The prompt, the
+      // decision value, and the session-approval suggestion all read `command`,
+      // and naming a fragment of the command line there would offer a grant
+      // that does not cover what the user is looking at.
       return {
         ...resolveOnBashSurface(
           wrapper.inner,

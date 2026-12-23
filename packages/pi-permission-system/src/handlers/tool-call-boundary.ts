@@ -18,12 +18,13 @@ export interface DecisionTracer {
 }
 
 /**
- * The only `tool_call` handler the SDK sees.
+ * Constraint: the only `tool_call` handler the SDK sees.
  *
- * Guarantees fail-closed: it owns the `try/catch → block` and is the sole place
- * an internal {@link GateOutcome} is translated to the SDK result shape, so
- * "we didn't decide" can never silently mean "allow."
+ * Constraint: it is the sole place an internal {@link GateOutcome} is
+ * translated to the SDK result shape, so "we didn't decide" can never silently
+ * mean "allow."
  *
+ * Constraint: it owns the `try/catch → block`, which guarantees fail-closed.
  * The SDK's `emitToolCall` (`@earendil-works/pi-coding-agent`
  * `dist/core/extensions/runner.js`) awaits the registered handler with **no**
  * try/catch — unlike `emitUserBash` directly below it, which catches and
@@ -61,13 +62,15 @@ export function createFailClosedToolCall(
 }
 
 /**
- * Record a gate error without ever throwing.
+ * Record a gate error.
  *
- * The block below this must be reached: the SDK does not catch a throwing
- * handler, so an exception escaping the recording work would leave the command
- * ungated. The request id is minted here rather than borrowed — the throw may
- * have come from anywhere in the pipeline, so no gate's id is available — and
- * shared by both records, so the terminal broadcast joins the review entry.
+ * Constraint: it never throws. The caller's block must be reached: the SDK does
+ * not catch a throwing handler, so an exception escaping the recording work
+ * would leave the command ungated.
+ *
+ * Constraint: the request id is minted here rather than borrowed — the throw
+ * may have come from anywhere in the pipeline, so no gate's id is available —
+ * and shared by both records, so the terminal broadcast joins the review entry.
  *
  * The broadcast carries what the raw event yields and nothing inferred: no
  * rule won, and the boundary holds no session, so `origin`, `matchedPattern`,

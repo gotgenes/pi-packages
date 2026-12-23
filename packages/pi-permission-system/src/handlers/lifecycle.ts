@@ -78,14 +78,15 @@ export class SessionLifecycleHandler {
     ctx: ExtensionContext,
   ): Promise<void> {
     const projectTrusted = ctx.isProjectTrusted();
-    // Before the reset: activation starts forwarding, and a headless node
-    // serves only while its auto-approve answers forwarded asks.
+    // Constraint: applied before the reset. Activation starts forwarding, and a
+    // headless node serves only while its auto-approve answers forwarded asks.
     this.autoApprove.applyLaunchFlag(ctx);
     this.unrestricted.start(ctx);
-    // Reset first among the session steps: it activates the session, binding the context that
-    // `PermissionSession.notify` — and therefore `logger.warn` — delivers
-    // through. A refresh before activation has no UI to report into, which is
-    // how a config warning present at session start went unseen (#933).
+    // Constraint: reset first among the session steps. It activates the
+    // session, binding the context that `PermissionSession.notify` — and
+    // therefore `logger.warn` — delivers through. A refresh before activation
+    // has no UI to report into, which is how a config warning present at
+    // session start went unseen (#933).
     this.session.resetForNewSession(ctx, projectTrusted);
     this.session.refreshConfig(ctx, projectTrusted);
     this.session.logResolvedConfigPaths();
@@ -153,11 +154,13 @@ export class SessionLifecycleHandler {
     if (ctx) {
       this.autoApprove.clearStatus(ctx);
     }
-    // Outside the guard: ending the mode must not depend on a context.
+    // Constraint: outside the guard. Ending the mode must not depend on a
+    // context, or its registry entry outlives the session.
     this.unrestricted.end(ctx);
     this.audit.writeSummary(this.logger);
-    // Ahead of the session shutdown that stops forwarding: a drain awaiting a
-    // forwarded ask can only write its response file once that ask is settled.
+    // Constraint: ahead of the session shutdown that stops forwarding. A drain
+    // awaiting a forwarded ask can only write its response file once that ask
+    // is settled.
     this.dialogs.releaseAll(SESSION_ENDED_REASON);
     this.session.shutdown();
     this.serviceLifecycle.teardown();

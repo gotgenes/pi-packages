@@ -74,8 +74,8 @@ function deriveSuggestionValue(
 /**
  * The surface a tool call is gated on.
  *
- * A shell invocation (native `bash` or an aliased shell tool) is gated on the
- * `bash` surface, and a Pi MCP tool on the `mcp` surface — their session rule,
+ * Constraint: a shell invocation (native `bash` or an aliased shell tool) is
+ * gated on the `bash` surface, and a Pi MCP tool on the `mcp` surface — their session rule,
  * decision value, and suggestion are shaped by that surface — while the
  * invoked tool name is preserved in the prompt and review log so a user sees
  * which tool actually ran (#574).
@@ -124,10 +124,10 @@ function optionFromPatterns(
 /**
  * The session option for a gate whose value is not a path.
  *
- * A bash chain with several units still asking grants one pattern per unit:
- * the answer covers every one of them, so the grant has to as well, rather
- * than only the unit the prompt's value names. Each unit's covered denies are
- * already stamped on the check ({@link withCoveredDenies}).
+ * Constraint: a bash chain with several units still asking grants one pattern
+ * per unit. The answer covers every one of them, so the grant has to as well,
+ * rather than only the unit the prompt's value names. Each unit's covered
+ * denies are already stamped on the check ({@link withCoveredDenies}).
  */
 function valueSessionOption(
   toolName: string,
@@ -222,8 +222,9 @@ export function describeToolGate(
     PATH_BEARING_TOOLS,
   );
 
-  // The chain's session option and the units a narrowing reads share one
-  // stamping of each asking unit's covered denies.
+  // Constraint: the chain's session option and the units a narrowing reads
+  // share one stamping of each asking unit's covered denies, so a narrowing
+  // reads the choice this gate offered.
   const stamped = withCoveredDenies(check, coveredDenies);
 
   // The session approval and label for the "for this session" option.
@@ -315,10 +316,10 @@ function withCoveredDenies(
  * every other decision, so a line states what was true rather than enumerating
  * what was not.
  *
- * It rides the gate's `logContext` rather than the prompt payload because an
- * exempt unit's usual outcome is that no prompt happens at all. A bash path
- * ask's blame is the opposite case — it explains a prompt — so it is a payload
- * fact instead.
+ * Constraint: it rides the gate's `logContext` rather than the prompt payload,
+ * because an exempt unit's usual outcome is that no prompt happens at all. A
+ * bash path ask's blame is the opposite case — it explains a prompt — so it is
+ * a payload fact instead.
  */
 function floorExemptionFact(
   check: PermissionCheckResult,

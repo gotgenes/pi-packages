@@ -32,7 +32,11 @@ export function getProjectLocalConfigPath(cwd: string): string {
   return getLocalConfigPathBeside(getProjectConfigPath(cwd));
 }
 
-/** The machine-local file that sits beside a scope's `config.json`. */
+/**
+ * The machine-local file that sits beside a scope's `config.json`. Constraint:
+ * every caller gets the filename here, so no scope's local file can sit
+ * anywhere but beside its `config.json`.
+ */
 export function getLocalConfigPathBeside(configPath: string): string {
   return join(dirname(configPath), LOCAL_CONFIG_FILENAME);
 }

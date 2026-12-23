@@ -13,15 +13,15 @@
  * that clamp unexplained; this is driven there and on every
  * `before_agent_start`, so the operator hears about it on the next turn.
  *
- * The notices are agent-scoped, so the agent name is an argument rather than
- * something this reads for itself: `AgentPrepHandler` resolves it from the
- * `<active_agent>` prompt tag — the only name a pi-subagents child has — after
- * turn prep runs, and hands it here.
+ * Constraint: the notices are agent-scoped, so the agent name is an argument
+ * rather than something this reads for itself: `AgentPrepHandler` resolves it
+ * from the `<active_agent>` prompt tag — the only name a pi-subagents child has
+ * — after turn prep runs, and hands it here.
  *
- * The latch is `ConfigIssueReporter`'s: per notice, delivered as one joined
- * message per report, and *replaced* each report rather than added to — so a
- * file fixed and broken again, or an agent switched away from and back into
- * with a broken scope, is announced again.
+ * Constraint: the latch is `ConfigIssueReporter`'s: per notice, delivered as
+ * one joined message per report, and *replaced* each report rather than added
+ * to — so a file fixed and broken again, or an agent switched away from and
+ * back into with a broken scope, is announced again.
  */
 
 import type { ConfigIssueWarner } from "./config-issue-reporter";

@@ -21,15 +21,16 @@ import type { ToolCallContext } from "./types";
  * `path`-rule filter, accepting dot-files and relative paths). Each candidate
  * pairs the raw token with cd-aware policy values and the effect its position
  * proved; the gate evaluates those values against the narrowest `path`-family
- * surface that effect names and returns the most restrictive result, while
- * prompts, logs, and session approvals use the raw token.
+ * surface that effect names and returns the most restrictive result. Prompts
+ * and logs show the raw token; a session approval is derived from the resolved
+ * path.
  *
  * A proven read resolves on `path_read`, a proven write on `path_write`, and
  * an unproven token on the bare family, whose two members the resolver folds
- * most-restrictive (ADR 0013 §10). The deciding token's surface is the one the
- * descriptor, the payload, the access facts, the decision, and the session
- * approval all carry — a session grant is never wider than what the gate
- * proved.
+ * most-restrictive (ADR 0013 §10). Constraint: the deciding token's surface is
+ * the one the descriptor, the payload, the access facts, the decision, and the
+ * session approval all carry — a session grant is never wider than what the
+ * gate proved.
  *
  * Returns `null` when the gate does not apply (not a shell invocation, no
  * command, no tokens extracted, or all tokens evaluate to `allow`).
@@ -82,6 +83,8 @@ export function describeBashPathGate(
       continue;
     }
 
+    // Constraint: see constraints.md, "Only an allowing session rule is a
+    // grant".
     if (!isSessionGrant(check)) {
       allSessionCovered = false;
     }
@@ -132,9 +135,9 @@ export function describeBashPathGate(
   // All tokens evaluate to allow — no restriction.
   if (!worstCheck || !worstToken || !worstEntry) return null;
 
-  // The grant is derived from the lexical absolute form (the cd-aware resolved
-  // path), so it matches the values a later call produces. For an unknown base
-  // (`forLiteral`) `value()` is the raw token.
+  // Constraint: the grant is derived from the lexical absolute form (the
+  // cd-aware resolved path), so it matches the values a later call produces.
+  // For an unknown base (`forLiteral`) `value()` is the raw token.
   const surface = worstEntry.surface;
   const { approval, coveredDenies } = suggester.suggest([
     { surface, path: worstEntry.path },

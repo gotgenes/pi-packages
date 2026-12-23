@@ -53,10 +53,11 @@ export function describeExternalDirectoryGate(
   );
   if (!externalDirectoryPath) return null;
 
-  // The boundary decision and the infrastructure-read containment check use
-  // the canonical, symlink-resolved path; pattern matching uses the typed and
-  // resolved aliases (#418). A built-in tool's path is the file Pi's resolver
-  // opens, so a `file://` spelling of an outside file is judged outside.
+  // Constraint: the boundary decision and the infrastructure-read containment
+  // check use the canonical, symlink-resolved path; pattern matching uses the
+  // typed and resolved aliases (#418). Constraint: a built-in tool's path is
+  // the file Pi's resolver opens, so a `file://` spelling of an outside file is
+  // judged outside.
   const accessPath = normalizer.forToolPath(
     tcc.toolName,
     externalDirectoryPath,
@@ -71,8 +72,9 @@ export function describeExternalDirectoryGate(
   // proves; the bare family name folds both directions (ADR 0013 §10).
   const surface = capabilitySurfaceForTool("external_directory", tcc.toolName);
 
-  // Resolved before the infrastructure bypass so a rule can be weighed against
-  // it; the runner consumes this preCheck and skips its own resolve.
+  // Constraint: resolved before the infrastructure bypass, so a deny whose
+  // pattern names the path outranks it; the runner consumes this preCheck and
+  // skips its own resolve.
   const preCheck = resolveExternalDirectoryPolicy(
     accessPath,
     resolver,
@@ -152,9 +154,9 @@ export function describeExternalDirectoryGate(
 /**
  * True for a deny from a rule naming this path: not the family's catch-all
  * (`"*"`, or `"**"`, which compiles identically), and not the universal
- * fallback (no matched pattern). Only such a deny
- * outranks the Pi infrastructure read bypass, so a deny-by-default policy keeps
- * its skill and package reads.
+ * fallback (no matched pattern). Constraint: only such a deny outranks the Pi
+ * infrastructure read bypass, so a deny-by-default policy keeps its skill and
+ * package reads.
  */
 function isTargetedDeny(check: PermissionCheckResult): boolean {
   return (

@@ -42,6 +42,8 @@ export interface PermissionSystemExtensionConfig {
 /**
  * The runtime config as the store hands it out: read-only all the way down,
  * since its nested values are the config parse every reader of a file shares.
+ *
+ * Constraint: see constraints.md, "Every view of a parsed config is read-only".
  */
 export type ReadonlyExtensionConfig =
   DeepReadonly<PermissionSystemExtensionConfig>;
@@ -53,7 +55,11 @@ export const DEFAULT_EXTENSION_CONFIG: PermissionSystemExtensionConfig = {
   projectSaveSummary: true,
 };
 
-/** The boolean runtime knobs the `/permission-system:settings` modal edits, in display order. */
+/**
+ * The boolean runtime knobs the `/permission-system:settings` modal edits, in
+ * display order. Constraint: this is the one ordered list of them, which the
+ * modal's rows and `show` summary and `ConfigStore.save` each iterate.
+ */
 export const RUNTIME_KNOB_KEYS = [
   "permissionReviewLog",
   "debugLog",

@@ -25,15 +25,15 @@ export interface PathSessionSuggestion {
  * Suggests the session grant for the paths a gate asked about, deny-aware
  * (ADR 0016 §7).
  *
- * Every path-family gate asks this one collaborator, so a grant's derivation
- * has one home: the patterns come from the normalizer, which owns the
- * session's `PathFlavor` (#655), and each is recorded on the surface its own
- * request proved (#810).
+ * Constraint: every path-family gate asks this one collaborator, so a grant's
+ * derivation has one home. The patterns come from the normalizer, which owns
+ * the session's `PathFlavor` (#655). Constraint: each is recorded on the
+ * surface its own request proved (#810).
  *
- * A path whose directory grant would cover a config deny on its surface is
- * granted exactly instead, and the deny is reported so the label can name it.
- * The deny outranks the session layer either way; this only keeps the offered
- * grant from claiming a reach it does not have. Without `denyCoverage`
+ * Constraint: a path whose directory grant would cover a config deny on its
+ * surface is granted exactly instead, and the deny is reported so the label can
+ * name it. The deny outranks the session layer either way; this only keeps the
+ * offered grant from claiming a reach it does not have. Without `denyCoverage`
  * nothing is reported covered.
  */
 export class PathSessionSuggester {
@@ -108,8 +108,8 @@ export class PathSessionSuggester {
 }
 
 /**
- * The covered denies as a prompt-details fact: absent when no width covers
- * any, so an ask with nothing to name keeps its exact shape.
+ * The covered denies as a prompt-details fact. Constraint: absent when no width
+ * covers any, so an ask with nothing to name keeps its exact shape.
  */
 export function coveredDeniesFact(coveredDenies: CoveredDeniesByWidth): {
   coveredDenies?: CoveredDeniesByWidth;

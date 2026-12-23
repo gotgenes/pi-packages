@@ -141,6 +141,9 @@ export function deriveDecisionValue(
  *
  * The result and the resolution are both read off the decider and the outcome
  * here, so the two fields of one event cannot disagree.
+ *
+ * Constraint: see constraints.md, "A decider becomes a resolution in one
+ * place".
  */
 export function buildDecisionEvent(
   decision: { surface: string; value: string },

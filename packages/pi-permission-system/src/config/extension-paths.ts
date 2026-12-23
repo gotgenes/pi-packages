@@ -44,9 +44,10 @@ export interface ExtensionPaths {
    */
   readonly piInfrastructureDirs: readonly string[];
   /**
-   * Directories never auto-allowed as infrastructure reads, even inside one of
-   * `piInfrastructureDirs` or a configured `piInfrastructureReadPaths` entry:
-   * this package's own logs directory, whose entries hold tool input.
+   * Constraint: these directories are never auto-allowed as infrastructure
+   * reads, even inside one of `piInfrastructureDirs` or a configured
+   * `piInfrastructureReadPaths` entry: this package's own logs directory, whose
+   * entries hold tool input.
    */
   readonly piInfrastructureExcludedDirs: readonly string[];
   /**
@@ -62,8 +63,9 @@ export interface ExtensionPaths {
  * The entries under `agentDir` that Pi's harness reads: its resource roots
  * (`skills`, `prompts`, `themes`, `extensions`, the system-prompt files, the
  * global `AGENTS.md`), its package install roots (`npm`, `git`), settings, and
- * subagent definitions. Everything else there (`auth.json`, `sessions/`,
- * `mcp-oauth/`, and the like) stays behind the `external_directory` gate.
+ * subagent definitions. Constraint: these entries only, never `agentDir`
+ * itself. Everything else there (`auth.json`, `sessions/`, `mcp-oauth/`, and
+ * the like) stays behind the `external_directory` gate.
  */
 const AGENT_DIR_INFRASTRUCTURE_ENTRIES = [
   "agents",
@@ -95,10 +97,11 @@ interface ExtensionPathOptions {
    * directory roots there instead of under `agentDir`, so moving the store out
    * of the agent directory takes the serving heartbeat with it.
    *
-   * Only the environment value, never `--session-dir` or `settings.sessionDir`:
-   * a parent and its out-of-process child rendezvous in this directory, and an
-   * inherited variable is the one source both are guaranteed to share. A
-   * relative value passes through unchanged, as it does for Pi's own store.
+   * Constraint: only the environment value, never `--session-dir` or
+   * `settings.sessionDir`. A parent and its out-of-process child rendezvous in
+   * this directory, and an inherited variable is the one source both are
+   * guaranteed to share. A relative value passes through unchanged, as it does
+   * for Pi's own store.
    */
   readonly sessionDir?: string;
 }
@@ -145,8 +148,8 @@ export function computeExtensionPaths(
 /**
  * The self-protected roots under a working directory: the project
  * `config.json` and `config.local.json`, and the project agents directory.
- * Protected whether or not the project is trusted, since an untrusted
- * project's files are read the moment trust is granted.
+ * Constraint: protected whether or not the project is trusted, since an
+ * untrusted project's files are read the moment trust is granted.
  */
 export function projectSelfProtectedRoots(
   cwd: string,

@@ -33,11 +33,11 @@ interface BashExternalDirectoryGateOptions {
  * Returns a `GateDescriptor` with multi-pattern sessionApproval for uncovered paths.
  *
  * Each path is resolved on the narrowest `external_directory`-family surface
- * its own attributed effect names, and the session approval records one grant
- * per uncovered path at that same surface (#810) — so an ask mixing a proven
- * read with a proven write grants each path only its own direction, never both
- * on both. Two paths sharing a directory derive the same glob and so grant
- * both directions there, which is what the prompt showed.
+ * its own attributed effect names. Constraint: the session approval records one
+ * grant per uncovered path at that same surface (#810) — so an ask mixing a
+ * proven read with a proven write grants each path only its own direction,
+ * never both on both. Two paths sharing a directory derive the same glob and so
+ * grant both directions there, which is what the prompt showed.
  *
  * The shell command (native `bash` or an aliased shell tool) is read from the
  * injected `BashProgram`, which owns the source text it was parsed from, so
@@ -75,14 +75,17 @@ export function describeBashExternalDirectoryGate(
   const uncoveredPaths = uncoveredEntries.map(({ path }) => path.value());
 
   if (uncoveredPaths.length === 0) {
-    // No session grant decided any path: policy alone allowed the command.
+    // Constraint: no review entry unless a session grant decided at least one
+    // path. Here policy alone allowed the command, and a policy allow writes no
+    // entry in any gate.
     if (sessionCovered.length === 0) return null;
     return {
       action: "allow",
       // A whole-command bypass covers every session-granted path at once, and
       // each may have matched a different session pattern -- so the surface is
-      // one value and the pattern is not. The entry's `externalPaths` lists the
-      // paths a grant covered, never the ones policy allowed.
+      // one value and the pattern is not. Constraint: the entry's
+      // `externalPaths` lists the paths a grant covered, never the ones policy
+      // allowed.
       decidedBy: {
         kind: "session_approval",
         surface: "external_directory",
@@ -119,9 +122,9 @@ export function describeBashExternalDirectoryGate(
 
   const surface = worstEntry.surface;
   const { approval, coveredDenies } = suggester.suggest(uncoveredEntries);
-  // A token the parse could not read as bash will (`/@(etc)` read as `/@`, a
-  // backslash-newline splitting a word) licenses nothing, since a license
-  // relieves an ask.
+  // Constraint: a token the parse could not read as bash will (`/@(etc)` read
+  // as `/@`, a backslash-newline splitting a word) licenses nothing, since a
+  // license relieves an ask.
   const licensed =
     bashProgram.readsVerbatim() &&
     namesNothingOnDisk(uncoveredEntries, normalizer);
@@ -171,10 +174,11 @@ export function describeBashExternalDirectoryGate(
 
 /**
  * Whether every uncovered path earns the nothing-on-disk delegation license
- * (ADR 0007, amendment 8): located (spelled verbatim as the absolute path it
- * names), not a proven write, and naming nothing on disk below the filesystem
- * root. One path that fails withholds it from the whole ask, since a link's
- * verdict covers the whole command.
+ * (ADR 0007, amendment 8). Constraint: a path earns it only when it is located
+ * (spelled verbatim as the absolute path it names), is not a proven write, and
+ * names nothing on disk below the filesystem root. Constraint: one path that
+ * fails withholds it from the whole ask, since a link's verdict covers the
+ * whole command.
  */
 function namesNothingOnDisk(
   entries: readonly UncoveredExternalPath[],

@@ -17,7 +17,12 @@ import {
 /** Where a rule saved from the prompt goes: this project, or everywhere. */
 export type SaveScope = "project" | "global";
 
-/** A human's choice at the prompt to save rules (ADR 0016 §4). */
+/**
+ * A human's choice at the prompt to save rules (ADR 0016 §4).
+ *
+ * Constraint: `rules` is its own shape rather than a session grant's, since
+ * `config/` may not import `session/`.
+ */
 export interface RuleSave {
   readonly scope: SaveScope;
   readonly action: "allow" | "deny";
@@ -56,11 +61,17 @@ export type RuleSaveOutcome =
 
 /** What a local prompt may save, and the saving itself (ADR 0016 §4). */
 export interface RuleSaving {
-  /** Where a save may go now: global always; project only in a trusted project. */
+  /**
+   * Where a save may go now. Constraint: global always; project only in a
+   * trusted project.
+   */
   destinations(): readonly SaveScope[];
   /** The file a save would write, and each rule's action there today. */
   preview(save: RuleSave): RuleSavePreview;
-  /** Write the rules; re-checks trust and writes one review-log record. */
+  /**
+   * Write the rules. Constraint: it writes one review-log record whatever the
+   * outcome.
+   */
   save(save: RuleSave, requestId: string): RuleSaveOutcome;
 }
 
@@ -76,9 +87,10 @@ export interface RuleSaverDeps {
 const UNTRUSTED = "This project is no longer trusted; nothing was saved.";
 
 /**
- * Saves the rules a human chose at this node's own prompt into a scope's
- * machine-local `config.local.json`; a `config.json` is never written (ADR
- * 0016 §4). A project save needs a trusted project, read again at the save.
+ * Saves the rules a human chose at this node's own prompt. Constraint: they go
+ * into a scope's machine-local `config.local.json`; a `config.json` is never
+ * written (ADR 0016 §4). Constraint: a project save needs a trusted project,
+ * read again at the save.
  */
 export class RuleSaver implements RuleSaving {
   constructor(private readonly deps: RuleSaverDeps) {}
@@ -167,6 +179,14 @@ export class RuleSaver implements RuleSaving {
     return scope === "global" || this.deps.isProjectTrusted();
   }
 
+  /**
+   * The file a scope's save writes, and the root it must resolve inside.
+   *
+   * Constraint: a project save's root is the working directory, so a `.pi` that
+   * resolves outside the repository is refused. Constraint: a global save's
+   * root is the global config directory itself, so an operator's linked agent
+   * directory keeps working.
+   */
   private targetOf(scope: SaveScope): ConfigWriteTarget {
     const { agentDir, cwd } = this.deps;
     return scope === "global"

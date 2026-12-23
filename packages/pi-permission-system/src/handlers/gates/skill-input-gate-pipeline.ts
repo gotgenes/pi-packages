@@ -46,9 +46,9 @@ export interface GateNotifier {
  * `PermissionGateHandler`, mirroring `ToolCallGatePipeline` for the `input`
  * path.
  *
- * `evaluate` warns only after the runner has blocked a denied skill: the
- * runner decides whether a check's deny holds, so a warning issued before it
- * runs could announce a block that never happened.
+ * Constraint: `evaluate` warns only after the runner has blocked a denied
+ * skill. The runner decides whether a check's deny holds, so a warning issued
+ * before it runs could announce a block that never happened.
  */
 export class SkillInputGatePipeline {
   constructor(private readonly inputs: SkillInputGateInputs) {}

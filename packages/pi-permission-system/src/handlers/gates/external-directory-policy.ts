@@ -104,6 +104,8 @@ export function selectUncoveredExternalPaths(
         ...(unlocated ? { unlocated } : {}),
       });
     } else if (isSessionGrant(check)) {
+      // Constraint: see constraints.md, "Only an allowing session rule is a
+      // grant".
       sessionCovered.push(path);
     }
   }

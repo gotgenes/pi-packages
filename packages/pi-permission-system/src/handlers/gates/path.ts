@@ -53,10 +53,10 @@ export function describePathGate(
   // resolver folds over both directional members (ADR 0013 §10).
   const surface = capabilitySurfaceForTool("path", tcc.toolName);
 
-  // Emit an access-path intent so the resolver matches the lexical aliases
-  // *and* the canonical (symlink-resolved) form, the same set
-  // `external_directory` matches (#418, #486). A built-in tool's path is the
-  // file Pi's resolver opens, not the spelling the model typed.
+  // Constraint: emit an access-path intent, so the resolver matches the lexical
+  // aliases *and* the canonical (symlink-resolved) form, the same set
+  // `external_directory` matches (#418, #486). Constraint: a built-in tool's
+  // path is the file Pi's resolver opens, not the spelling the model typed.
   const accessPath = normalizer.forToolPath(tcc.toolName, filePath);
   const check = resolver.resolve({
     kind: "access-path",

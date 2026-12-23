@@ -8,8 +8,9 @@ import { z } from "zod";
  * 2. The published JSON Schema (`schemas/permissions.schema.json`), derived by
  *    `buildPermissionsJsonSchema()` and regenerated via `pnpm run gen:schema`.
  *
- * Edit the schemas here — never the generated JSON by hand. A parity test
- * (`config-schema.test.ts`) fails if the committed JSON drifts from this source.
+ * Constraint: edit the schemas here — never the generated JSON by hand. A
+ * parity test (`config-schema.test.ts`) fails if the committed JSON drifts from
+ * this source.
  */
 
 /** Canonical hosted location of the generated JSON Schema (monorepo raw path). */
@@ -17,9 +18,10 @@ export const PERMISSIONS_SCHEMA_URL =
   "https://raw.githubusercontent.com/gotgenes/pi-packages/main/packages/pi-permission-system/schemas/permissions.schema.json";
 
 /**
- * The most entries any config array accepts. zod checks `.max()` before it
- * walks the elements, so an oversized array costs one issue rather than one per
- * entry (CVE-2023-54404); an unbounded array has no such guard.
+ * The most entries any config array accepts. Constraint: every array here
+ * chains `.max()` with it. zod checks `.max()` before it walks the elements, so
+ * an oversized array costs one issue rather than one per entry
+ * (CVE-2023-54404); an unbounded array has no such guard.
  */
 const MAX_CONFIG_ARRAY_ITEMS = 1000;
 
@@ -89,9 +91,10 @@ const surfaceValueSchema = z.union([
  * The legal spellings of a directional surface key (ADR 0013 §3).
  *
  * This is the loader's allowlist — {@link rejectUnusableSurfaceKeys} rejects a
- * key shaped like a directional surface that is not one of these — and the
- * schema documents exactly these four as named properties. Nothing structural
- * holds the two halves together, so a test in `config-schema.test.ts` does.
+ * key shaped like a directional surface that is not one of these. Constraint:
+ * the schema documents exactly these four as named properties. Nothing
+ * structural holds the two halves together, so a test in
+ * `config-schema.test.ts` does.
  */
 const DIRECTIONAL_SURFACE_KEYS = [
   "path_read",
@@ -103,10 +106,11 @@ const DIRECTIONAL_SURFACE_KEYS = [
 /**
  * One documented, optional property for a well-known permission surface.
  *
- * A named property is what an editor completes and hovers; the enclosing
- * object's `.catchall(...)` is what keeps every other tool name valid. Each
- * surface's prose lives here rather than on the object, so a reader gets the
- * key under their cursor and not all nine of its neighbours.
+ * A named property is what an editor completes and hovers. Constraint: the
+ * enclosing object keeps its `.catchall(...)`, which is what keeps every other
+ * tool name valid. Each surface's prose lives here rather than on the object,
+ * so a reader gets the key under their cursor and not all nine of its
+ * neighbours.
  */
 function surfaceProperty(meta: {
   description: string;
@@ -117,8 +121,8 @@ function surfaceProperty(meta: {
 
 const permissionSchema = z
   .object({
-    // A single action, never a pattern map: the fallback answers a check no
-    // rule matched, so it has no pattern to match against.
+    // Constraint: a single action, never a pattern map. The fallback answers a
+    // check no rule matched, so it has no pattern to match against.
     "*": permissionStateSchema.optional().meta({
       description:
         "Universal fallback — the action used when no surface-specific rule matches. A single action, not a pattern map. Omitted, it defaults to ask.",
@@ -215,17 +219,17 @@ const permissionSchema = z
 /**
  * Reject the two surface-key spellings that would otherwise sit inert.
  *
- * Neither check serializes into the JSON Schema, so an editor will not flag
- * them; the loader will, fail-closed, with the offending key named.
+ * Constraint: neither check serializes into the JSON Schema, so an editor will
+ * not flag them; the loader will, fail-closed, with the offending key named.
  *
- * 1. A key shaped like a directional surface but misspelled
+ * 1. Constraint: a key shaped like a directional surface but misspelled
  *    (`path_wrote`, `external_directory_reed`). A typo in a *grant* fails safe
  *    — the rule never fires and the user just gets more prompts — but a typo
  *    in a *restriction* fails **open**: `path_wrote: {"*": "deny"}` enforces
  *    nothing at all. The false-positive population is an extension tool
  *    literally named `path_*` or `external_directory_*`.
- * 2. An empty key, which `.catchall()` no longer rejects on its own the way
- *    the record form's `propertyNames: {minLength: 1}` did.
+ * 2. Constraint: an empty key, which `.catchall()` no longer rejects on its own
+ *    the way the record form's `propertyNames: {minLength: 1}` did.
  */
 function rejectUnusableSurfaceKeys(
   permission: Record<string, unknown>,

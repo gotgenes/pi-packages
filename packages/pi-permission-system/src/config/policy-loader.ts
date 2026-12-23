@@ -77,9 +77,9 @@ export type ResolvedPolicyPaths = readonly ResolvedScopePath[];
  * One config scope's contribution to an agent's policy.
  *
  * `file` is the policy file the scope is read from, present or not. A scope
- * with no location (no project is configured, no agent is running) has no
- * file and, by construction, holds nothing, so a scope holding rules always
- * names the file they came from.
+ * with no location (no project is configured, no agent is running) has no file.
+ * Constraint: such a scope holds nothing, by construction, so a scope holding
+ * rules always names the file they came from.
  */
 export type PolicyScope = {
   readonly name: ScopeName;
@@ -98,6 +98,10 @@ type EmptyScopeConfig = { readonly [K in keyof ScopeConfig]?: undefined };
 
 /**
  * Abstraction over file I/O for loading permission policy from disk.
+ *
+ * Constraint: `policy/` never reads a file itself; what it composes comes
+ * through here.
+ *
  * Implementations handle caching, path resolution, and marking a rejected
  * scope `invalid`.  `PermissionManager` depends on this interface so that
  * merge + evaluation logic can be tested with an in-memory stub.
@@ -168,7 +172,13 @@ export interface PolicyLoaderOptions {
  * mtime-based caching.
  */
 export class FilePolicyLoader implements PolicyLoader {
-  /** Every scope source, lowest precedence first. */
+  /**
+   * Every scope source, lowest precedence first.
+   *
+   * Constraint: the scopes, the cache stamp, and the resolved-paths report all
+   * map over this one array, so a scope added here cannot be left out of any of
+   * them.
+   */
   private readonly scopeSources: readonly ScopeSource[];
   private readonly globalMcpConfigPath: string;
   private readonly projectMcpConfigPath: string | null;
@@ -182,8 +192,9 @@ export class FilePolicyLoader implements PolicyLoader {
     const configFiles = options.configFiles ?? new ConfigFileReader();
     const globalPath = options.globalConfigPath ?? defaultGlobalConfigPath();
     const projectPath = options.projectGlobalConfigPath ?? null;
-    // A config file's issues are `ConfigStore`'s to report: it reads the
-    // same parse, so carrying them here would report each twice (#953).
+    // Constraint: a config file's issues are `ConfigStore`'s to report. It
+    // reads the same parse, so carrying them here would report each twice
+    // (#953).
     const configScope = (
       name: ScopeName,
       path: string | null,
@@ -196,9 +207,10 @@ export class FilePolicyLoader implements PolicyLoader {
         reader: configFiles,
         issuesReportedElsewhere: true,
       });
-    // Each agent scope gets its own reader: a definition file is parsed for
-    // its frontmatter, never into the config-file parse `ConfigStore` shares.
-    // Nothing else reads an agent file, so its scope carries its issues.
+    // Constraint: each agent scope gets its own reader. A definition file is
+    // parsed for its frontmatter, never into the config-file parse
+    // `ConfigStore` shares. Constraint: its scope carries its issues, since
+    // nothing else reads an agent file.
     const agentScope = (name: ScopeName, dir: string | null): ScopeSource =>
       new ScopeSource({
         name,
@@ -207,6 +219,7 @@ export class FilePolicyLoader implements PolicyLoader {
         reader: new ConfigFileReader(parseAgentFrontmatter),
         issuesReportedElsewhere: false,
       });
+    // Constraint: every scope but the global `config.json` floors when invalid.
     // Global is the lowest precedence, so nothing more permissive is
     // inherited beneath it: an invalid global file does not floor. Each
     // machine-local file sits beside its scope's `config.json`, read after it.
@@ -326,9 +339,9 @@ interface ScopeSourceOptions {
 
 /**
  * One config scope: the file its locator names, read through its reader with
- * caching. A file that is present but rejected (unreadable, unparseable, or
- * schema-rejected) marks the scope `invalid`; an absent file, or no file at
- * all, is a plain empty scope.
+ * caching. Constraint: a file that is present but rejected (unreadable,
+ * unparseable, or schema-rejected) marks the scope `invalid`; an absent file,
+ * or no file at all, is a plain empty scope.
  */
 class ScopeSource {
   private readonly name: ScopeName;
@@ -357,8 +370,8 @@ class ScopeSource {
   }
 
   private load(file: string): ScopeConfig {
-    // Keyed on the stamp the reader parsed at, so the two caches cannot
-    // disagree about which version of the file this is.
+    // Constraint: keyed on the stamp the reader parsed at, so the two caches
+    // cannot disagree about which version of the file this is.
     const { stamp, config, issues } = this.reader.read(file);
     const cached = this.cache.get(file);
     if (cached?.stamp === stamp) {

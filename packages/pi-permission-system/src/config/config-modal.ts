@@ -16,8 +16,11 @@ import {
 
 /**
  * This session's auto-approve, as the modal drives it: on means this session's
- * own asks and every forwarded ask, off means none. In memory only; the modal
- * never writes it to a file (ADR 0016 §5).
+ * own asks and every forwarded ask, off means none. Constraint: in memory only;
+ * the modal never writes it to a file (ADR 0016 §5).
+ *
+ * Constraint: declared here for `AutoApproval` to implement, since `config/`
+ * may not import `authority/`.
  */
 export interface SessionAutoApproveToggle {
   isActive(): boolean;
@@ -196,9 +199,9 @@ async function openSettingsModal(
 
 /**
  * Carry out one modal toggle: this session's auto-approve stays in memory, and
- * a knob is saved to the global `config.local.json`, alone. The store's current
- * config is merged, so saving the other knobs from it would copy a trusted
- * project's values into the global file.
+ * a knob is saved to the global `config.local.json`. Constraint: the knob is
+ * saved alone. The store's current config is merged, so saving the other knobs
+ * from it would copy a trusted project's values into the global file.
  */
 function applyChange(
   controller: PermissionSystemConfigController,

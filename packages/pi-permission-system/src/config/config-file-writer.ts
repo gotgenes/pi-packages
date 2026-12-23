@@ -66,7 +66,7 @@ export type ConfigWriteResult =
 /**
  * Read a config file back from disk after a write (ADR 0016 §4 point 6).
  *
- * Uncached on purpose: `ConfigFileReader` caches by mtime stamp, and a write
+ * Constraint: uncached. `ConfigFileReader` caches by mtime stamp, and a write
  * landing on the stamp it last saw would hand back the pre-write parse.
  */
 export type ConfigReadBack = (path: string) => UnifiedConfigLoadResult;
@@ -82,9 +82,9 @@ export type ConfigReadBack = (path: string) => UnifiedConfigLoadResult;
  * and a comment on the `{` line ends up trailing the last inserted key.
  *
  * A file that exists but fails to read, parse, or validate is refused rather
- * than overwritten, and so is an edit whose result would not validate or
- * would not read back as exactly the original plus `values`. An absent file
- * is created. A written file that does not read back clean through
+ * than overwritten. Constraint: an edit whose result would not validate or
+ * would not read back as exactly the original plus `values` is refused too. An
+ * absent file is created. A written file that does not read back clean through
  * `readBack` is put back as it was.
  */
 export function writeConfigValues(
@@ -124,11 +124,12 @@ export type ConfigRulePreviewResult =
  * Write each rule as the last entry of its surface map in the config file at
  * `target`, leaving every other key as it is (ADR 0016 §4).
  *
- * A key the file already holds is removed and re-added, so the saved rule is
- * last in its map and last-match-wins gives it the final say in that file; a
- * surface written as one action (`"bash": "ask"`) is first expanded to the
- * map it means (`{ "*": "ask" }`). A repeated rule is written once. The same
- * refusals, read-back, and restore as {@link writeConfigValues} apply.
+ * Constraint: a key the file already holds is removed and re-added, so the
+ * saved rule is last in its map and last-match-wins gives it the final say in
+ * that file; a surface written as one action (`"bash": "ask"`) is first
+ * expanded to the map it means (`{ "*": "ask" }`). A repeated rule is written
+ * once. The same refusals, read-back, and restore as {@link writeConfigValues}
+ * apply.
  */
 export function writeConfigRules(
   target: ConfigWriteTarget,
@@ -180,10 +181,10 @@ interface ConfigEdit {
 }
 
 /**
- * The one write pipeline every config edit goes through (ADR 0016 §4): refuse
- * a destination that is a link or resolves outside its root; refuse a file
- * that fails to read, parse, or validate; apply the edit to its text; validate
- * and verify the result; replace the file atomically.
+ * Constraint: the one write pipeline every config edit goes through (ADR 0016
+ * §4): refuse a destination that is a link or resolves outside its root; refuse
+ * a file that fails to read, parse, or validate; apply the edit to its text;
+ * validate and verify the result; replace the file atomically.
  */
 function writeEdit(
   target: ConfigWriteTarget,
@@ -228,8 +229,9 @@ type WritableFile =
   | { kind: "refused"; issues: readonly string[] };
 
 /**
- * Read the file at `target` for editing: refuse a misplaced destination, and
- * a file that exists but fails to read, parse, or validate.
+ * Read the file at `target` for editing, refusing a misplaced destination.
+ * Constraint: a file that exists but fails to read, parse, or validate is
+ * refused rather than overwritten.
  */
 function readWritable(target: ConfigWriteTarget): WritableFile {
   const misplaced = destinationProblem(target);
@@ -253,8 +255,8 @@ function readWritable(target: ConfigWriteTarget): WritableFile {
 }
 
 /**
- * Put `path` back as it was before a write that did not read back: the
- * original text, or no file at all when the write created it.
+ * Constraint: put `path` back as it was before a write that did not read back:
+ * the original text, or no file at all when the write created it.
  */
 function restore(
   path: string,
@@ -286,12 +288,12 @@ function restore(
 /**
  * Why `target` may not be written, or `undefined` when it may.
  *
- * A link at the path itself is refused because the atomic rename would
- * replace the link with a regular file, leaving the file it points to as it
- * was. A directory that resolves outside the root is refused because it would
- * carry the write somewhere the target's owner never named. Both sides are
- * resolved, so a root reached through a link (`/var` → `/private/var`) still
- * contains its own files.
+ * Constraint: a link at the path itself is refused, because the atomic rename
+ * would replace the link with a regular file, leaving the file it points to as
+ * it was. Constraint: a directory that resolves outside the root is refused,
+ * because it would carry the write somewhere the target's owner never named.
+ * Constraint: both sides are resolved, so a root reached through a link (`/var`
+ * → `/private/var`) still contains its own files.
  */
 function destinationProblem({
   path,
@@ -408,8 +410,8 @@ function patternKeysIn(text: string, surface: string): readonly string[] {
 
 /**
  * Whether `after` is `before` with `rules` applied, and each surface's saved
- * rules are the last keys of its map, in save order. Key order is checked
- * separately because deep equality ignores it.
+ * rules are the last keys of its map, in save order. Constraint: key order is
+ * checked separately, because deep equality ignores it.
  */
 function rulesLandedLast(
   before: UnifiedConfigLoadResult["config"],
@@ -469,9 +471,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Replace `path` atomically with an owner-only file: write a uniquely named
- * temporary file created exclusively, flush it to disk, then rename it over
- * the target, so a reader sees the old file or the new one and never a part.
+ * Replace `path` with `content`. Constraint: the replacement is atomic. Write a
+ * uniquely named temporary file created exclusively, flush it to disk, then
+ * rename it over the target, so a reader sees the old file or the new one and
+ * never a part. Constraint: the new file is owner-only, whatever mode the
+ * replaced one had.
  */
 function replaceFile(
   path: string,

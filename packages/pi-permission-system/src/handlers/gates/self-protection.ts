@@ -82,22 +82,33 @@ const PROTECTION_EVIDENCE: Record<SelfProtection, string> = {
  *
  * An agent's write to this extension's policy files, an agent definition
  * directory, or the forwarding tree, and its bash launch of `pi` with a
- * relaxing flag, become an ask only a human may approve. Each target is
- * resolved as the gate that owns its surface would resolve it, then floored by
- * {@link floorToHumanOnlyAsk}: a `deny` stands and anything else, a session
- * grant included, asks. The most restrictive target decides.
+ * relaxing flag, become an ask only a human may approve. Constraint: each
+ * target is resolved as the gate that owns its surface would resolve it, then
+ * floored by {@link floorToHumanOnlyAsk}: a `deny` stands and anything else, a
+ * session grant included, asks. Constraint: the most restrictive target
+ * decides.
  *
- * A target is a non-shell tool's path unless the tool proves a read, or, for a
- * shell, each path token whose effect is not a proven read and each unit
- * (inside a wrapper's executed commands too) that launches `pi` relaxed. A
- * parent directory of a protected root is not a target, nor is a write from
- * inside an interpreter (ADR 0009).
+ * Constraint: a target is a non-shell tool's path unless the tool proves a
+ * read, or, for a shell, each path token whose effect is not a proven read and
+ * each unit that launches `pi` relaxed.
  *
- * The descriptor carries no session approval, so the prompt offers no saved
- * rule and a "for this session" answer approves only the one call, recording
- * nothing: every protected write asks. Its access
- * facts carry `selfProtection`, which the delegation envelope, the auto-approve
- * terminal, and a serving node each read to refuse it.
+ * Constraint: a parent directory of a protected root is not a target. Making it
+ * one measured at 255 extra prompts over this repository's history.
+ *
+ * Constraint: neither a write from inside an interpreter nor one inside an
+ * inline-shell or `eval` payload is projected (ADR 0009), so neither is a
+ * target.
+ *
+ * Constraint: the descriptor carries no session approval, so the prompt offers
+ * no saved rule and a "for this session" answer approves only the one call,
+ * recording nothing: every protected write asks.
+ *
+ * Constraint: its access facts carry `selfProtection`, which the delegation
+ * envelope, the auto-approve terminal, and a serving node each read to refuse
+ * it.
+ *
+ * Constraint: see constraints.md, "Both nodes share one self-protection floor".
+ * Constraint: see constraints.md, "A self-protected ask stays marked".
  *
  * Returns `null` when the call reaches no protected target.
  */
@@ -208,7 +219,11 @@ function shellTargets(
   return [...paths, ...launches];
 }
 
-/** Every unit that launches `pi` relaxed, inside wrappers' executed commands too. */
+/**
+ * Every unit that launches `pi` relaxed. Constraint: units inside wrappers'
+ * executed commands count too, or `sh -c 'pi --unrestricted'` escapes this
+ * gate.
+ */
 function relaxedLaunchUnits(units: readonly BashCommand[]): BashCommand[] {
   return units.flatMap((unit) => [
     ...(unit.relaxedPiLaunch ? [unit] : []),

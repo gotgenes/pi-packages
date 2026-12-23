@@ -45,6 +45,10 @@ export class PermissionGateHandler {
     private readonly runner: GateRunner,
   ) {}
 
+  /**
+   * Constraint: a tool's exposure is not its authorization. Every call is
+   * evaluated here, whether or not the exposure pass withheld its tool.
+   */
   async handleToolCall(
     event: unknown,
     ctx: ExtensionContext,

@@ -24,6 +24,8 @@ export function fileStamp(path: string): string {
  * from one parse. The cached result is shared by reference and typed
  * read-only all the way down, so a write into it fails to compile.
  *
+ * Constraint: see constraints.md, "Every view of a parsed config is read-only".
+ *
  * A reader parses a config file's JSON unless it is given another parser, as
  * an agent scope's reader is for a definition file's frontmatter.
  */
@@ -37,7 +39,8 @@ export class ConfigFileReader implements ConfigFileSource {
   ) {}
 
   read(path: string): StampedConfigLoad {
-    // Stamped before reading: an edit landing mid-read is read again next time.
+    // Constraint: stamped before reading, so an edit landing mid-read is read
+    // again next time.
     const stamp = fileStamp(path);
     const cached = this.cache.get(path);
     if (cached?.stamp === stamp) return cached;

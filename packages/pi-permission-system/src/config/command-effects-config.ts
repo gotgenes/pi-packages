@@ -18,7 +18,11 @@ export type DeclarationScope =
   | "project"
   | "project-local";
 
-/** One declared command, stamped with the scope that declared it. */
+/**
+ * One declared command, stamped with the scope that declared it.
+ *
+ * Constraint: see constraints.md, "Every view of a parsed config is read-only".
+ */
 export interface DeclaredCommandEffect {
   readonly scope: DeclarationScope;
   /** The config file's entry, shared by reference with the cached parse. */
@@ -29,9 +33,10 @@ export interface DeclaredCommandEffect {
  * Every declared command after the scopes are merged, keyed by the command's
  * bare basename.
  *
- * The scope is load provenance rather than a config value: the review log's
- * blame names it, so a surprising allow is auditable to the file that granted
- * it (ADR 0013 §7, "provenance is logged").
+ * Constraint: the scope is load provenance rather than a config value, so it is
+ * held beside the runtime config and never on it. The review log's blame names
+ * it, so a surprising allow is auditable to the file that granted it (ADR 0013
+ * §7, "provenance is logged").
  */
 export type DeclaredCommandEffects = Readonly<
   Record<string, DeclaredCommandEffect>
@@ -44,10 +49,10 @@ export const NO_DECLARED_COMMAND_EFFECTS: DeclaredCommandEffects = {};
  * Overlay one config layer's `commandEffects` onto the declarations so far,
  * stamping each entry with `scope`.
  *
- * Shallow by command key, on the `shellTools` precedent: a later layer's entry
- * replaces a colliding command whole, and never drops a command only an
- * earlier layer declares (a dropped declaration is a silent change in what
- * asks). An absent layer contributes nothing.
+ * Constraint: shallow by command key, on the `shellTools` precedent. A later
+ * layer's entry replaces a colliding command whole, and never drops a command
+ * only an earlier layer declares (a dropped declaration is a silent change in
+ * what asks). An absent layer contributes nothing.
  */
 export function foldDeclaredCommandEffects(
   base: DeclaredCommandEffects,
@@ -70,8 +75,8 @@ export function foldDeclaredCommandEffects(
  *
  * The core answers first and its answer stands, retraction included (ADR 0013
  * §7), so a declaration keyed by a core word is never read. Saying so at load
- * keeps it from being a silent no-op. `coreWords` is injected because this
- * layer may not import the bash analysis that owns the roster.
+ * keeps it from being a silent no-op. Constraint: `coreWords` is injected
+ * because this layer may not import the bash analysis that owns the roster.
  *
  * Pure, following `detectPermissiveBashFallback`: the caller owns pushing the
  * message onto the issue list.
@@ -98,6 +103,8 @@ export function detectShadowedCommandEffects(
  * never reads it (ADR 0013 §11), and saying so at load keeps that from being
  * a silent no-op. `wrapperWords` is injected for the same reason `coreWords`
  * is.
+ *
+ * Constraint: see constraints.md, "No declaration describes a wrapper command".
  */
 export function detectWrapperCommandEffects(
   declared: DeclaredCommandEffects,

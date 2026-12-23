@@ -96,8 +96,9 @@ export class ConfigStore
 {
   private config: ReadonlyExtensionConfig;
   private configIssues: readonly string[] = [];
-  // Held beside the runtime config rather than on it: `refresh()` rebuilds the
-  // config through `normalizePermissionSystemConfig`, which would drop it.
+  // Constraint: held beside the runtime config rather than on it. `refresh()`
+  // rebuilds the config through `normalizePermissionSystemConfig`, which would
+  // drop it.
   private declared: DeclaredCommandEffects = NO_DECLARED_COMMAND_EFFECTS;
   // Where the last refresh pointed the store, and the files that load read at
   // the stamps it read them; empty until the first refresh.
@@ -109,9 +110,10 @@ export class ConfigStore
   }
 
   /**
-   * Return the current extension config, reloaded first when a config file
-   * the last load read has changed since, so an edit is in effect at the
-   * next read (ADR 0016 K7), as the rules' per-check stamp already is.
+   * Return the current extension config. Constraint: every read reloads first
+   * when a config file the last load read has changed since, so an edit is in
+   * effect at the next read (ADR 0016 K7), as the rules' per-check stamp
+   * already is.
    */
   current(): ReadonlyExtensionConfig {
     this.ensureFresh();
@@ -153,15 +155,15 @@ export class ConfigStore
    * untrusted repository's runtime config (`authorizerChain`,
    * `permissionReviewLog`, …) cannot loosen the operator's global config (#644).
    *
-   * Takes no `ExtensionContext` on purpose: a load that holds one acquires UI
+   * Constraint: takes no `ExtensionContext`. A load that holds one acquires UI
    * side effects it cannot honor when there is no session yet, which is how a
    * config warning came to be recorded as delivered without being shown
    * (#933). `ConfigIssueReporter` tells the operator; this reads files and
    * answers questions about them.
    *
-   * Always loads, even over unchanged files, so a legacy-file notice and a
-   * trust change are seen at least once per prompt; between refreshes the
-   * reads follow the files' stamps.
+   * Constraint: always loads, even over unchanged files, so a legacy-file
+   * notice and a trust change are seen at least once per prompt; between
+   * refreshes the reads follow the files' stamps.
    */
   refresh(cwd: string | undefined, projectTrusted: boolean): void {
     this.target = { cwd, projectTrusted };
@@ -181,8 +183,8 @@ export class ConfigStore
   /**
    * Load the config for `target` and take it as current.
    *
-   * Every field is assigned before the `config.loaded` debug write: the
-   * logger reads `current()` back while it writes, and must find the store
+   * Constraint: every field is assigned before the `config.loaded` debug write.
+   * The logger reads `current()` back while it writes, and must find the store
    * fresh rather than load again.
    */
   private derive({ cwd, projectTrusted }: LoadTarget): void {
@@ -215,11 +217,12 @@ export class ConfigStore
   }
 
   /**
-   * Save the given runtime knobs to the global `config.local.json`, and no
-   * others; a `config.json` is never machine-written (ADR 0016 §4), and
-   * a knob another scope set is never copied there. The write changes the
-   * file's stamp, so the next read reloads the config from it: a knob a
-   * trusted project also sets keeps the project's value.
+   * Save the given runtime knobs to the global `config.local.json`. Constraint:
+   * a `config.json` is never machine-written (ADR 0016 §4). Constraint: only
+   * the knobs given are written, so a knob another scope set is never copied
+   * there. The write changes the file's stamp, so the next read reloads the
+   * config from it: a knob a trusted project also sets keeps the project's
+   * value.
    *
    * Returns whether the file was written; a failure has already been
    * reported to the operator through `ctx`.
@@ -229,16 +232,17 @@ export class ConfigStore
     ctx: ExtensionCommandContext,
   ): boolean {
     const path = getGlobalLocalConfigPath(this.deps.agentDir);
-    // An `undefined` value would delete its key from the file.
+    // Constraint: skip an absent knob. An `undefined` value would delete its
+    // key from the file.
     const written: Partial<RuntimeKnobValues> = {};
     for (const key of RUNTIME_KNOB_KEYS) {
       const value = knobs[key];
       if (value !== undefined) written[key] = value;
     }
 
-    // The root is the file's own directory: the operator owns everything under
-    // the agent directory, links included, so only a link at the file itself
-    // (which the write would replace) is refused.
+    // Constraint: the root is the file's own directory. The operator owns
+    // everything under the agent directory, links included, so only a link at
+    // the file itself (which the write would replace) is refused.
     const result = writeConfigValues(
       { path, root: getGlobalConfigDir(this.deps.agentDir) },
       written,

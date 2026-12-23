@@ -106,8 +106,8 @@ export class ToolCallGatePipeline {
   ): Promise<GateOutcome> {
     // Resolve the shell invocation once: native `bash` and any tool recorded in
     // `shellTools` both yield a command (+ optional workdir); every other tool
-    // yields null (#574). The three bash gates then share the single BashProgram
-    // parsed from that command instead of each re-parsing (#308).
+    // yields null (#574). Constraint: the bash gates share the single
+    // BashProgram parsed from that command instead of each re-parsing (#308).
     const shell = resolveShellInvocation(
       tcc.toolName,
       tcc.input,
@@ -192,16 +192,20 @@ export class ToolCallGatePipeline {
         ),
     ];
 
-    // Produce every gate before running any of them, so an unconditional deny
-    // on a later gate is known before an earlier one suspends the call on an
-    // `ask` nobody's answer could change (#899). Producing is side-effect-free
-    // — all logging and event emission happens inside `runner.run` — and the
-    // loop below already produced every gate on any call it did not block.
+    // Constraint: produce every gate before running any of them, and run an
+    // unconditional deny first, so a deny on a later gate is known before an
+    // earlier one suspends the call on an `ask` nobody's answer could change
+    // (#899). Constraint: producing is side-effect-free — all logging and event
+    // emission happens inside `runner.run` — and the loop below already
+    // produced every gate on any call it did not block.
     const gates: GateResult[] = [];
     for (const produce of gateProducers) {
       gates.push(await produce());
     }
 
+    // Constraint: stop at the first block. A pre-empted call then records the
+    // denial alone, and a gate whose answer had no consequence emits no
+    // `permissions:decision` event.
     for (const gate of orderDenyFirst(gates)) {
       const outcome = await runner.run(gate, tcc.agentName);
       if (outcome.action === "block") {
@@ -218,6 +222,10 @@ export class ToolCallGatePipeline {
    * `access-path` intent (so the per-tool surface matches lexical ∪ canonical,
    * #502); every other tool (and a path-bearing tool with no path) keeps the
    * raw `tool` intent the manager normalizes.
+   *
+   * Constraint: a path-bearing tool's path is built with `forToolPath`, so a
+   * per-tool rule is matched against the file Pi opens rather than the spelling
+   * the model typed.
    *
    * Returns the resolved path alongside the check, already paired with the
    * session scope approving it grants and the config denies a directory scope

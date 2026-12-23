@@ -25,10 +25,10 @@ export type PromptAction =
 /**
  * The actions added after users had remapped the five decisions.
  *
- * Each yields its default character to an override of one of the five, or of
- * the other yielding action, and is then left unbound (reached with ↑/↓), so
- * no remap made before these actions existed is refused on upgrade, and no
- * remap binds two rows to one character.
+ * Constraint: each yields its default character to an override of one of the
+ * five, or of the other yielding action, and is then left unbound (reached with
+ * ↑/↓), so no remap made before these actions existed is refused on upgrade,
+ * and no remap binds two rows to one character.
  */
 const YIELDING_ACTIONS = ["editPattern", "saveRule"] as const;
 
@@ -89,9 +89,9 @@ const DIGITS = "0123456789";
  * `+` separates a modifier from its key in a key identifier, and pi-tui below
  * 1.2.0, which the `>=1.0.0` peer range still admits, splits `"+"` into two
  * empty halves, so the binding matches nothing there.
- * A parity test in `test/config/dialog-keys.test.ts` derives this roster from
- * pi-tui's exported `Key` constant and fails if the two drift; keeping the
- * literal here is what lets this module stay free of SDK imports.
+ * Constraint: this module imports nothing from the SDK, so the roster is a
+ * literal. A parity test in `test/config/dialog-keys.test.ts` derives it from
+ * pi-tui's exported `Key` constant and fails if the two drift.
  */
 const SYMBOLS = "`-=[]\\;',./!@#$%^&*()_|~{}:<>?";
 
@@ -122,10 +122,10 @@ export const RESERVED_DIALOG_KEYS: readonly string[] = ["j", "k"];
 /**
  * The bindings a config asks for, reconciled against the defaults.
  *
- * Tolerant by design: an unusable, reserved, or colliding override is refused
- * and its decision keeps the shipped letter, so a mistyped hotkey costs the
- * user their remap and nothing else. The refusals come back as sentences for
- * the caller to surface; the permission policy never sees them.
+ * Constraint: tolerant by design. An unusable, reserved, or colliding override
+ * is refused and its decision keeps the shipped letter, so a mistyped hotkey
+ * costs the user their remap and nothing else. The refusals come back as
+ * sentences for the caller to surface; the permission policy never sees them.
  */
 export function resolveDialogKeys(
   config: DialogKeysConfig,
@@ -156,11 +156,12 @@ export function resolveDialogKeys(
     accepted.set(action, value);
   }
 
-  // Dropping an override restores its default, and that default can collide
-  // with an override that survived the previous look — so this settles rather
-  // than checks once. Each round drops at least one override and there are at
-  // most seven, and the all-defaults state it terminates at is collision-free.
-  // A yielding action's default never contests (see `YIELDING_ACTIONS`).
+  // Constraint: this settles rather than checks once. Dropping an override
+  // restores its default, and that default can collide with an override that
+  // survived the previous look. Each round drops at least one override and
+  // there are at most seven, and the all-defaults state it terminates at is
+  // collision-free. A yielding action's default never contests (see
+  // `YIELDING_ACTIONS`).
   for (let round = ACTION_ORDER.length; round > 0; round--) {
     const contested = contestedCharacters(accepted);
     if (contested.size === 0) break;

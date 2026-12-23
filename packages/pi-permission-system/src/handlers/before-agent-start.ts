@@ -43,9 +43,10 @@ interface BeforeAgentStartPayload {
 /**
  * Pure helper: returns true when the tool should be exposed to the agent.
  *
- * A tool is withheld only when *every* value under its surface resolves to
- * `deny`, so a blanket `bash: deny` hides the tool entirely while a partially
- * permissive `bash: {"*": "deny", "git *": "ask"}` keeps it reachable (#815).
+ * Constraint: a tool is withheld only when *every* value under its surface
+ * resolves to `deny`, so a blanket `bash: deny` hides the tool entirely while a
+ * partially permissive `bash: {"*": "deny", "git *": "ask"}` keeps it reachable
+ * (#815).
  */
 export function shouldExposeTool(
   toolName: string,
@@ -58,12 +59,13 @@ export function shouldExposeTool(
 /**
  * Handles the `before_agent_start` event: tool filtering + prompt sanitization.
  *
- * When provided, prompt changes are stated through `event.systemPromptOptions`,
- * never as a returned `systemPrompt`: a returned prompt is frozen for the run,
- * so the sections an extension later in the chain adds (Pi's own
- * `<mcp_servers>` among them) would never reach the provider (#999).
- * Without those options, only tool filtering and skill path resolution run;
- * there is no mutable section or skill catalogue to narrow.
+ * Constraint: this handler never returns a `systemPrompt`, whether or not
+ * `event.systemPromptOptions` is provided; when it is, prompt changes are
+ * stated through it. A returned prompt is frozen for the run, so the sections
+ * an extension later in the chain adds (Pi's own `<mcp_servers>` among them)
+ * would never reach the provider (#999). Without those options, only tool
+ * filtering and skill path resolution run; there is no mutable section or skill
+ * catalogue to narrow.
  *
  * Narrowing the active set is enough for a prompt Pi wrote: Pi renders its
  * `<tools>` and `<rules>` from the reconciled active set. A subagent child's
@@ -87,9 +89,10 @@ export function shouldExposeTool(
  * - `unrestricted` — whether unrestricted mode covers this node, in which case
  *   nothing is withheld for being denied: the gates allow every call
  *
- * The active set is recomputed from the session's pre-filter tool surface
- * every turn, so relaxing a rule restores the tool it had withheld (#873), and
- * turning unrestricted mode off withholds it again at the next prompt.
+ * Constraint: the active set is recomputed from the session's pre-filter tool
+ * surface every turn, so relaxing a rule restores the tool it had withheld
+ * (#873), and turning unrestricted mode off withholds it again at the next
+ * prompt.
  */
 export class AgentPrepHandler {
   constructor(
@@ -116,10 +119,11 @@ export class AgentPrepHandler {
         ? event.systemPrompt
         : event.systemPrompt.join("\n");
     const agentName = this.session.resolveAgentName(ctx, systemPrompt);
-    // Policy is re-read by mtime, so this turn may compose a clamp the file
-    // just caused; say so for the agent this turn runs as.
+    // Constraint: report on every turn, not only at session start. Policy is
+    // re-read by mtime, so this turn may compose a clamp the file just caused;
+    // say so for the agent this turn runs as.
     this.policyIssues.report(agentName ?? undefined);
-    // Read once per prompt, so the tools and the skills agree.
+    // Constraint: read once per prompt, so the tools and the skills agree.
     const unrestricted = this.unrestricted.covers();
     const registered = readRegisteredTools(this.toolRegistry.getAll());
     const surface = this.session.resolveExposedTools(
@@ -166,9 +170,10 @@ export class AgentPrepHandler {
     );
     if (!options) return {};
 
-    // Denials are judged on the list Pi renders `<skills>` from, not on the
-    // rendered prompt: that prompt predates this turn's tool changes, and on
-    // the turn `read`/`bash` return from a full denial it lists no catalogue.
+    // Constraint: denials are judged on the list Pi renders `<skills>` from,
+    // not on the rendered prompt. That prompt predates this turn's tool
+    // changes, and on the turn `read`/`bash` return from a full denial it lists
+    // no catalogue.
     if (!unrestricted) {
       options.skills = withoutDeniedSkills(
         options.skills,
@@ -182,10 +187,11 @@ export class AgentPrepHandler {
   /**
    * Whether this node states its own tool surface through `sections`.
    *
-   * Only a subagent child does: its prompt is always a custom one, under which
-   * Pi writes no tool list or rules, and its inherited identity carries none
-   * either. A root needs none — Pi renders its own from the narrowed active
-   * set, or, under an operator's custom prompt, deliberately writes none.
+   * Constraint: only a subagent child does. Its prompt is always a custom one,
+   * under which Pi writes no tool list or rules, and its inherited identity
+   * carries none either. A root needs none — Pi renders its own from the
+   * narrowed active set, or, under an operator's custom prompt, deliberately
+   * writes none.
    */
   private isSubagentUnderCustomPrompt(
     event: BeforeAgentStartPayload,

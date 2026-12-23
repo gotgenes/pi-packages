@@ -70,8 +70,8 @@ export class GateRunner {
    * Execute a gate: null → allow; bypass → log/emit side effects then allow;
    * descriptor → full check→log→emit→approve cycle.
    *
-   * The request id is minted here, before the branch, so a request that never
-   * prompts is identified exactly as one that does.
+   * Constraint: the request id is minted here, before the branch, so a request
+   * that never prompts is identified exactly as one that does.
    */
   async run(gate: GateResult, agentName: string | null): Promise<GateOutcome> {
     if (!gate) {
@@ -97,8 +97,8 @@ export class GateRunner {
   // ── Private helpers ──────────────────────────────────────────────────────
 
   /**
-   * The one place a decision event acquires its request id, so no emit path
-   * can be added that forgets it.
+   * Constraint: the one place a decision event acquires its request id, so no
+   * emit path can be added that forgets it.
    */
   private emitDecision(requestId: string, facts: DecisionEventFacts): void {
     this.reporter.emitDecision({ requestId, ...facts });
@@ -131,6 +131,8 @@ export class GateRunner {
       requestId,
       logContext: {
         ...descriptor.logContext,
+        // Constraint: see constraints.md, "Every ask entry states its facts one
+        // way".
         ...renderReviewLogFacts(descriptor.payload),
         agentName,
         requestId,
@@ -138,22 +140,24 @@ export class GateRunner {
       },
     };
 
-    // Each resolution below states its own decider. The provenance is built
-    // at the branch that decides rather than merged into `logContext`: that
+    // Each resolution below states its own decider. Constraint: the provenance
+    // is built at the branch that decides, never merged into `logContext`. That
     // context holds what every resolution of this gate shares, and who decided
     // is by definition not shared (#726).
 
-    // 2. Session-hit fast path: only a session grant (a session-sourced
-    // allow) rides it. A session rule edited to ask or deny, or a grant
-    // something clamped, takes the gate below like any other check.
+    // 2. Session-hit fast path. Constraint: only a session grant (a
+    // session-sourced allow) rides it. A session rule edited to ask or deny, or
+    // a grant something clamped, takes the gate below like any other check.
+    // Constraint: see constraints.md, "Only an allowing session rule is a
+    // grant".
     if (isSessionGrant(check)) {
       return this.allowFromSessionGrant(gate);
     }
 
     // 3. Unrestricted mode: a check that resolved deny or ask is allowed when
-    // the mode covers this node, before any escalation. An allowed check is
-    // left to the rule or grant that allowed it, so the mode is recorded as
-    // the decider only where it changed the outcome.
+    // the mode covers this node, before any escalation. Constraint: an allowed
+    // check is left to the rule or grant that allowed it, so the mode is
+    // recorded as the decider only where it changed the outcome.
     const unrestricted =
       check.state === "allow" ? null : this.unrestricted.grantFor();
     if (unrestricted !== null) {
@@ -223,8 +227,8 @@ export class GateRunner {
   /**
    * Allow a check unrestricted mode covers. The entry keeps what the check
    * resolved to (`resolvedAction`) and the rule's origin, so the record shows
-   * what the mode overrode; no session grant is recorded, so turning the mode
-   * off asks again.
+   * what the mode overrode. Constraint: no session grant is recorded, so
+   * turning the mode off asks again.
    */
   private allowUnrestricted(
     gate: ResolvedGate,
@@ -307,9 +311,12 @@ export class GateRunner {
   /**
    * Record the session grant a human's answer carried, at the width it named.
    *
-   * A present grant already implies an allow. An answer to an ask a link
-   * narrowed names its own grants: the human was shown those, not the
-   * descriptor's suggestion for the whole ask.
+   * A present grant already implies an allow. Constraint: an answer to an ask a
+   * link narrowed names its own grants, and only those are recorded: the human
+   * was shown those, not the descriptor's suggestion for the whole ask.
+   *
+   * Constraint: see constraints.md, "An absent grant list means the gate's
+   * suggestion".
    */
   private recordSessionGrant(
     descriptor: GateDescriptor,

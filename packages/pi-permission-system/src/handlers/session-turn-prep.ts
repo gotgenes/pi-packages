@@ -50,18 +50,20 @@ export class SessionTurnPrep implements TurnPreparation {
     // to whole-string matching.
     this.warmParser();
     this.session.activate(ctx);
-    // Gate the mid-session runtime-config refresh on project trust too, so an
-    // untrusted project cannot slip its runtime config (e.g. `authorizerChain`) in
-    // right before agent start after session_start withheld it (#644). The
-    // session_start handler already warned; do not re-warn on every start.
+    // Constraint: gate the mid-session runtime-config refresh on project trust
+    // too, so an untrusted project cannot slip its runtime config (e.g.
+    // `authorizerChain`) in right before agent start after session_start
+    // withheld it (#644). The session_start handler already warned; do not
+    // re-warn on every start.
     this.session.refreshConfig(ctx, ctx.isProjectTrusted());
-    // Say what that refresh found, before the announce below hands this node
-    // to a consumer: the operator hears about a config they just broke on the
-    // next turn, and hears an unchanged issue only once.
+    // Constraint: say what that refresh found on every turn, not only at
+    // session start, and before the announce below hands this node to a
+    // consumer. The operator hears about a config they just broke on the next
+    // turn, and hears an unchanged issue only once.
     this.configIssues.report();
-    // Announce last: the node is up to date for the turn, so a consumer that
-    // resolves the service in its ready handler queries current policy. The
-    // once-per-session guard lives in the announcer, not here.
+    // Constraint: announce last. The node is up to date for the turn, so a
+    // consumer that resolves the service in its ready handler queries current
+    // policy. The once-per-session guard lives in the announcer, not here.
     this.readyAnnouncer.announceReady(ctx);
   }
 }

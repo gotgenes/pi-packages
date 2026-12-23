@@ -12,12 +12,12 @@ import {
  * An agent definition's `permission:` block, validated as a config file's
  * `permission` object is, with the same per-issue messages.
  *
- * The frontmatter is YAML, parsed as pi-subagents parses the same file, so a
- * frontmatter that is not valid YAML is a read failure, and so is one that
- * opens with `---` and never closes: Pi would read it as no frontmatter, and
- * its rules as none. Its other keys (name, description, model, …) are not
- * read: only the block is handed to the config schema, so the rest of the
- * document stays free-form.
+ * The frontmatter is YAML, parsed as pi-subagents parses the same file.
+ * Constraint: a frontmatter that is not valid YAML is a read failure, and so is
+ * one that opens with `---` and never closes: Pi would read it as no
+ * frontmatter, and its rules as none. Constraint: its other keys (name,
+ * description, model, …) are not read; only the block is handed to the config
+ * schema, so the rest of the document stays free-form.
  */
 export function parseAgentFrontmatter(
   markdown: string,
@@ -51,7 +51,8 @@ export function parseAgentFrontmatter(
       ),
     };
   }
-  // An empty `permission:` key is YAML `null`, which the schema rejects: an
+  // Constraint: an own `permission` key is validated whatever its value. An
+  // empty `permission:` key is YAML `null`, which the schema rejects: an
   // indentation slip that empties the block must not read as no rules.
   return validateUnifiedConfig({ permission: record.permission });
 }
@@ -59,18 +60,22 @@ export function parseAgentFrontmatter(
 /**
  * Each YAML tag, anchor, and alias inside the `permission:` block, described.
  *
- * YAML strips these markers from the values it returns, so an unquoted
- * pattern starting with `!` or `&` vanishes and its action lands on the
- * surface itself (`bash: { !x: allow }` reads as `bash: allow`). The values
- * cannot show it, so the block's syntax tree is read for them.
+ * Constraint: any one of them is an issue, found in the block's syntax tree.
+ * YAML strips these markers from the values it returns, so an unquoted pattern
+ * starting with `!` or `&` vanishes and its action lands on the surface itself
+ * (`bash: { !x: allow }` reads as `bash: allow`), and the values cannot show
+ * it.
  *
- * `yaml` is the frontmatter's text, and `permission` is the value Pi's
- * parse returned for the block. The tree's `permission` node is read only
- * when it holds that value, key order included: a key spelled another way
- * (an alias `*k :`, a `!!binary` key) can resolve to
- * `permission` and shadow the literal key, or stand in for a missing one, so
- * when the found node is not the block Pi returned, or there is none, every
- * marker in the frontmatter counts. The key that shadowed it is itself one.
+ * Constraint: the `yaml` package is pinned to the exact version Pi depends on,
+ * so the tree read here and the value Pi's parse returned come from one parser.
+ *
+ * `yaml` is the frontmatter's text, and `permission` is the value Pi's parse
+ * returned for the block. Constraint: the tree's `permission` node is read only
+ * when it holds that value. A key spelled another way (an alias `*k :`, a
+ * `!!binary` key) can resolve to `permission` and shadow the literal key, or
+ * stand in for a missing one, so when the found node is not the block Pi
+ * returned, or there is none, every marker in the frontmatter counts. The key
+ * that shadowed it is itself one.
  */
 function yamlMarkersInPermissionBlock(
   yaml: string,
@@ -95,8 +100,8 @@ function yamlMarkersInPermissionBlock(
 }
 
 /**
- * Whether two parsed blocks are the same policy: equal values, and every
- * map's keys in the same order, since the last matching pattern wins and
+ * Whether two parsed blocks are the same policy. Constraint: equal values, and
+ * every map's keys in the same order, since the last matching pattern wins and
  * `isDeepStrictEqual` ignores key order.
  */
 function isSamePolicy(left: unknown, right: unknown): boolean {
@@ -122,9 +127,9 @@ type DelimitedFrontmatter =
   | { kind: "closed"; yaml: string };
 
 /**
- * The frontmatter, delimited as `parseFrontmatter` delimits it: a leading BOM
- * stripped, line endings normalized, `---` to the next line opening with
- * `---`.
+ * The frontmatter. Constraint: delimited as `parseFrontmatter` delimits it (a
+ * leading BOM stripped, line endings normalized, `---` to the next line opening
+ * with `---`), or the syntax tree is read over other text than Pi parsed.
  */
 function delimitFrontmatter(markdown: string): DelimitedFrontmatter {
   const normalized = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
