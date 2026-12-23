@@ -155,8 +155,9 @@ export function describeExternalDirectoryGate(
  * True for a deny from a rule naming this path: not the family's catch-all
  * (`"*"`, or `"**"`, which compiles identically), and not the universal
  * fallback (no matched pattern). Constraint: only such a deny outranks the Pi
- * infrastructure read bypass, so a deny-by-default policy keeps its skill and
- * package reads.
+ * infrastructure read bypass, so this gate never blocks a read of Pi's own
+ * files under a deny-by-default policy. Other gates still can: a skill's files
+ * answer to its `skill` rule.
  */
 function isTargetedDeny(check: PermissionCheckResult): boolean {
   return (
