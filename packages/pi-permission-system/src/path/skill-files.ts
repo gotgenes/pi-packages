@@ -23,8 +23,8 @@ export class SkillFiles {
   /**
    * The names of the skills whose files include `path`; empty for none.
    *
-   * An exact file match owns the path, else the longest containing folder, so
-   * a skill nested in another keeps its own files.
+   * An exact file match owns the path, else the longest containing skill
+   * folder, so a skill nested in another keeps its own files.
    */
   ownersOf(path: AccessPath): string[] {
     const target = path.value();
@@ -37,7 +37,7 @@ export class SkillFiles {
 
     let owner: { name: string; folder: string } | null = null;
     for (const { name, filePath } of this.skills) {
-      const folder = this.folderOf(filePath).value();
+      const folder = this.folderOf(filePath)?.value();
       if (!folder || !this.normalizer.isWithinDirectory(target, folder)) {
         continue;
       }
@@ -48,9 +48,18 @@ export class SkillFiles {
     return owner ? [owner.name] : [];
   }
 
-  private folderOf(filePath: string): AccessPath {
-    return this.normalizer.forPath(
-      this.normalizer.flavor.impl.dirname(filePath),
-    );
+  /**
+   * The folder a skill owns, or `null` for a single-file skill: Pi loads a
+   * folder holding a `SKILL.md` as one skill, and a loose `.md` file as a skill
+   * with nothing to do with the files beside it.
+   *
+   * Constraint: the name is tested on the path as given. An
+   * {@link AccessPath} is lowercased on win32, where no `SKILL.md` would match.
+   */
+  private folderOf(filePath: string): AccessPath | null {
+    const { impl } = this.normalizer.flavor;
+    return impl.basename(filePath) === "SKILL.md"
+      ? this.normalizer.forPath(impl.dirname(filePath))
+      : null;
   }
 }

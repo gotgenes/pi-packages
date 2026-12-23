@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { posixPathFlavor } from "#src/path/path-flavor";
+import { posixPathFlavor, win32PathFlavor } from "#src/path/path-flavor";
 import { PathNormalizer } from "#src/path/path-normalizer";
 import { SkillFiles, type SkillLocation } from "#src/path/skill-files";
 
@@ -59,5 +59,35 @@ describe("SkillFiles", () => {
         { name: "local", filePath: "@./skills/local/SKILL.md" },
       ]),
     ).toEqual(["local"]);
+  });
+
+  test("a win32 skill folder is recognized whatever case the path is typed in", () => {
+    const win32 = new PathNormalizer(win32PathFlavor, "C:\\Project");
+    expect(
+      new SkillFiles(win32, [
+        { name: "x", filePath: "C:\\Skills\\X\\SKILL.md" },
+      ]).ownersOf(win32.forPath("c:\\skills\\x\\notes.md")),
+    ).toEqual(["x"]);
+  });
+
+  describe("a single-file skill", () => {
+    const single = { name: "single", filePath: "/p/single.md" };
+
+    test("owns its file", () => {
+      expect(ownersOf("/p/single.md", [single])).toEqual(["single"]);
+    });
+
+    test("does not own the files beside it", () => {
+      expect(ownersOf("/p/src/index.ts", [single])).toEqual([]);
+    });
+
+    test("leaves the files beside it to the skill around them", () => {
+      expect(
+        ownersOf("/skills/outer/extras/notes.md", [
+          { name: "outer", filePath: "/skills/outer/SKILL.md" },
+          { name: "inner", filePath: "/skills/outer/extras/inner.md" },
+        ]),
+      ).toEqual(["outer"]);
+    });
   });
 });
