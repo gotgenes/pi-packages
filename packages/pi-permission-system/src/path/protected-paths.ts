@@ -15,14 +15,16 @@ interface LabelledRoot<K extends string> {
  * Generic over the label so this module, which holds only the path language,
  * names no policy concept: the caller decides what a kind means.
  *
- * Containment is tested twice, lexical against lexical and canonical against
- * canonical, so a path typed through a symlink into a root is caught by its
- * resolved form. Each root is built through the normalizer at the call rather
- * than at construction, so a root created or replaced by a symlink mid-session
- * is canonicalized as it stands when checked (the precedent is
+ * Constraint: containment is tested twice, lexical against lexical and
+ * canonical against canonical, so a path typed through a symlink into a root is
+ * caught by its resolved form.
+ *
+ * Constraint: each root is built through the normalizer at the call rather than
+ * at construction, so a root created or replaced by a symlink mid-session is
+ * canonicalized as it stands when checked (the precedent is
  * `isPiInfrastructureRead`).
  *
- * Both sides are case-folded on every platform, not only win32: a
+ * Constraint: both sides are case-folded on every platform, not only win32. A
  * case-insensitive volume (macOS's default) opens `Config.JSON` as
  * `config.json`, and canonicalization keeps a not-yet-existing name as typed,
  * so a case-sensitive comparison would let an agent create a protected file
@@ -39,9 +41,10 @@ export class ProtectedPaths<K extends string> {
    * The kind of the first root that contains `target` (the root itself or
    * anything below it), or `undefined` when none does.
    *
-   * A target with no absolute form (a literal-only token after a non-literal
-   * `cd`) is contained by nothing: its relative spelling names no fixed
-   * location.
+   * Constraint: a target with no absolute form (a literal-only token after a
+   * non-literal `cd`) is contained by nothing. Its relative spelling names no
+   * fixed location, and Node's `relative` would resolve it against the
+   * process's own directory.
    */
   kindOf(target: AccessPath): K | undefined {
     if (!this.normalizer.isAbsolute(target.value())) return undefined;

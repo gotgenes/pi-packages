@@ -24,11 +24,13 @@ type PatternMap = Record<string, PatternValue>;
  * After expansion **no rule lives on a bare family surface at all** — that is
  * what makes `PermissionResolver`'s family fold the read path.
  *
- * The intra-surface merge order is normative: sugar-derived entries come first
- * and explicit directional entries append after them, whatever the keys'
- * textual order in the file, so a config and its key-order-swapped twin mean
- * the same thing. A pattern the explicit entry redefines is emitted once, at
- * the explicit entry's position, so last-match-wins gives it the final say.
+ * Constraint: see constraints.md, "No rule sits on a bare path family".
+ *
+ * Constraint: the intra-surface merge order is normative. Sugar-derived entries
+ * come first and explicit directional entries append after them, whatever the
+ * keys' textual order in the file, so a config and its key-order-swapped twin
+ * mean the same thing. A pattern the explicit entry redefines is emitted once,
+ * at the explicit entry's position, so last-match-wins gives it the final say.
  *
  * Called per scope at load, before composition — so each rule it yields is
  * attributed to the scope that wrote it.
@@ -138,13 +140,15 @@ export interface McpToolKeyRelocation {
  * only rule that reached it. The tool now resolves on `mcp`, where its full
  * name is one of its candidates, so the same key is the same rule there.
  *
- * The copies are appended after every other rule, in their original order:
- * the key was the only rule that applied to the tool before, so it keeps the
- * final say over the `mcp` rules that newly reach it. The original rule stays
- * where it was, because a key such as `mcp__*` also matches tools that still
- * resolve on their own name (`mcp__foo`), and moving it would drop them. A key
- * that can name no Pi MCP tool (`mcp__foo`) is not copied, and a non-`*`
- * pattern under any key never matched (a tool surface is evaluated with `*`).
+ * Constraint: the copies are appended after every other rule, in their original
+ * order. The key was the only rule that applied to the tool before, so it keeps
+ * the final say over the `mcp` rules that newly reach it.
+ *
+ * Constraint: the original rule stays where it was, because a key such as
+ * `mcp__*` also matches tools that still resolve on their own name
+ * (`mcp__foo`), and moving it would drop them. A key that can name no Pi MCP
+ * tool (`mcp__foo`) is not copied, and a non-`*` pattern under any key never
+ * matched (a tool surface is evaluated with `*`).
  */
 export function relocateMcpToolKeyRules(rules: Ruleset): McpToolKeyRelocation {
   const relocated = rules

@@ -17,9 +17,9 @@ import type { RuleInEffect } from "./rules-in-effect";
  * Answers an {@link AccessIntent} a gate emits, applying the current session
  * rules internally.
  *
- * A single `resolve(intent)` entry point means adding a gate cannot widen the
- * resolver surface, and a test fixture cannot stub one resolution method and
- * forget another (the #393 false-green class) — #478.
+ * Constraint: a single `resolve(intent)` entry point. Adding a gate then cannot
+ * widen the resolver surface, and a test fixture cannot stub one resolution
+ * method and forget another (the #393 false-green class) — #478.
  */
 export interface ScopedPermissionResolver {
   resolve(intent: AccessIntent): PermissionCheckResult;
@@ -99,18 +99,21 @@ export class PermissionResolver
    * `matchValues()` before handing a string-based intent to the manager.
    *
    * Also accepts a pre-fixed `path-values` intent (the forwarded-serving wire,
-   * #597) — a passthrough, since it is already a `ResolvedAccessIntent`. The
-   * gate-facing {@link ScopedPermissionResolver} interface stays narrow
-   * (`AccessIntent` only); this wider acceptance is available only through the
-   * concrete `PermissionResolver` instance the composition root holds.
+   * #597) — a passthrough, since it is already a `ResolvedAccessIntent`.
+   * Constraint: the gate-facing {@link ScopedPermissionResolver} interface
+   * stays narrow (`AccessIntent` only); this wider acceptance is available only
+   * through the concrete `PermissionResolver` instance the composition root
+   * holds.
    *
    * An intent naming a bare surface family (`path`, `external_directory`) is
    * folded over the family's directional members, most-restrictive (ADR 0013
-   * §10's fail-closed base case). The fold lives here rather than in the gates
-   * because this is the one entry point the gates, `LocalPermissionsService`,
-   * and `ServingPolicy` all share — a serving node resolving a forwarded child
-   * request against an emptied bare surface would stop hard-denying what the
-   * parent's config denies (the #712 defect class).
+   * §10's fail-closed base case). Constraint: the fold lives here rather than
+   * in the gates, because this is the one entry point the gates,
+   * `LocalPermissionsService`, and `ServingPolicy` all share — a serving node
+   * resolving a forwarded child request against an emptied bare surface would
+   * stop hard-denying what the parent's config denies (the #712 defect class).
+   *
+   * Constraint: see constraints.md, "No rule sits on a bare path family".
    */
   resolve(
     intent: AccessIntent | PathValuesAccessIntent,

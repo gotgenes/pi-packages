@@ -5,6 +5,10 @@
  * Copied from `@gotgenes/pi-subagents`' `src/ui/labeled-rule.ts`, whose
  * session navigator the rules view's chrome follows.
  *
+ * Constraint: kept in `session/`, beside its one consumer. `presentation/`
+ * already imports `session/`, so moving this there would make the two
+ * directories import each other.
+ *
  * `── <left> ─────── <right> ──`: the left label follows a two-dash lead-in, the
  * optional right label precedes a two-dash trailer, and dashes fill the gap.
  * Labels arrive already styled; `paint` colours only the rule's own characters,

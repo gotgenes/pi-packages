@@ -95,7 +95,11 @@ export interface PathFlavor {
 
 class PlatformPathFlavor implements PathFlavor {
   readonly matchOptions: WildcardMatchOptions | undefined;
-  /** Every separator spelling this platform recognizes, the one alphabet both separator answers read. */
+  /**
+   * Every separator spelling this platform recognizes. Constraint: the one
+   * alphabet both separator answers read, so {@link hasPathSeparator} and
+   * {@link lastSeparatorIndex} cannot disagree.
+   */
   private readonly separators: readonly string[];
 
   constructor(
@@ -167,7 +171,11 @@ export const win32PathFlavor: PathFlavor = new PlatformPathFlavor(
   true,
 );
 
-/** The one win32-vs-POSIX platform decision in the package. */
+/**
+ * Constraint: the one win32-vs-POSIX platform decision in the package, and its
+ * only comparison against `"win32"`. A module that decides for itself can miss
+ * the case or separator fold, which is a silent bypass.
+ */
 export function pathFlavorForPlatform(platform: NodeJS.Platform): PathFlavor {
   return platform === "win32" ? win32PathFlavor : posixPathFlavor;
 }

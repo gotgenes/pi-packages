@@ -11,13 +11,16 @@ import type { ScopedPermissionResolver } from "./permission-resolver";
  * decides; a command's own deny stops the walk before the commands it runs.
  * Each command resolves as a `bash-command` intent in the spellings it carries.
  *
- * Only a `deny` is read: an `ask` or `allow` there never reaches the wrapper
- * unit, so a misread executed command can deny too much and never relieve
- * anything. The result names the denied command; the caller renames it onto
- * the wrapper unit it judges.
+ * Constraint: only a `deny` is read. An `ask` or `allow` there never reaches
+ * the wrapper unit, so a misread executed command can deny too much and never
+ * relieve anything. That is what lets the enumerator take the commands from a
+ * text that looks past an `sh -c` layer. The result names the denied command;
+ * the caller renames it onto the wrapper unit it judges.
  *
  * Shared by the local gate and a serving node judging a forwarded asking unit,
  * so the two read the executed commands identically.
+ *
+ * Constraint: see constraints.md, "Both nodes judge a bash unit alike".
  */
 export function firstExecutedCommandDeny(
   executed: readonly ExecutedBashCommand[],

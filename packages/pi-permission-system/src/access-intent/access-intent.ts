@@ -17,11 +17,12 @@ export interface ToolAccessIntent {
 /**
  * Precomputed equivalent policy values for a surface, evaluated as-is.
  *
- * Not gate-emitted: the resolver produces it internally by unwrapping an
- * `access-path` intent via `matchValues()`, keeping the low-level manager
- * string-based (it never imports `AccessPath`). See {@link ResolvedAccessIntent}.
- * A forwarded or service `mcp` query also arrives in this form, carrying the
- * MCP target it names; the name predates that second use.
+ * Constraint: never gate-emitted. The resolver produces it by unwrapping an
+ * `access-path` intent via `matchValues()`, which keeps the low-level manager
+ * string-based. See {@link ResolvedAccessIntent}. Its other producers hold
+ * values already fixed as strings: a forwarded request's child-fixed match
+ * values (`buildResolvedIntentFromMatchValues`), and a service `mcp` query,
+ * which carries the MCP target it names; the name predates the `mcp` use.
  *
  * This string seam is a deliberate, formalized boundary — not transitional
  * scaffolding to collapse into the manager (ADR-0002,
@@ -84,9 +85,9 @@ export interface BashCommandAccessIntent {
 }
 
 /**
- * What the manager consumes — the `access-path` variant has already been
- * unwrapped to `path-values` by the resolver via `path.matchValues()`; a
- * `bash-command` intent passes through as emitted.
+ * What the manager consumes. Constraint: the `access-path` variant never
+ * appears here, because the resolver has already unwrapped it to `path-values`
+ * via `path.matchValues()`; a `bash-command` intent passes through as emitted.
  *
  * The manager stays string-based and never imports `AccessPath`: this is the
  * deliberate boundary formalized in ADR-0002

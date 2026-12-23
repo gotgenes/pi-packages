@@ -19,10 +19,10 @@ export interface RuleInEffect {
  * (default, baseline, config), then the session rules.
  *
  * A session `allow` or `ask` is marked with the composed denies that stay
- * final over it, so an edit with no effect is visible. A session `deny` is
- * never marked: a covering deny agrees with it. The probe inherits
- * {@link denyPatternsCoveredBy}'s miss of a wildcard-led deny; that deny still
- * outranks the session rule.
+ * final over it, so an edit with no effect is visible. Constraint: a session
+ * `deny` is never marked, because a covering deny agrees with it. The probe
+ * inherits {@link denyPatternsCoveredBy}'s miss of a wildcard-led deny; that
+ * deny still outranks the session rule.
  */
 export function listRulesInEffect(
   composedRules: Ruleset,

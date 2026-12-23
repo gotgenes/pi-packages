@@ -12,7 +12,10 @@ import type { PathFlavor } from "./path-flavor";
 export interface InfrastructureReadScope {
   /** Roots (directories, files, or glob patterns) whose reads are auto-allowed. */
   readonly dirs: readonly string[];
-  /** Directories never auto-allowed, even inside a root; wins over `dirs`. */
+  /**
+   * Constraint: directories here are never auto-allowed, even inside a root;
+   * they win over `dirs`.
+   */
   readonly excludedDirs: readonly string[];
 }
 

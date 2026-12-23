@@ -128,14 +128,15 @@ export class AccessPath {
    * Build an `AccessPath` for the file a built-in Pi file tool opens, from its
    * already-resolved {@link NativeToolTarget}.
    *
-   * The target is taken as the tool will open it: no literal cleanup (trim,
-   * quote strip, `$HOME`), since Pi's resolver applies none. `matchValues()`
-   * is the target, its cwd-relative alias, and the tool's relative spelling,
-   * plus the canonical form — the same array {@link forPath} builds for a
-   * relative or already-normalized spelling the tool does not rewrite. An
-   * absolute spelling with `..` or doubled separators keeps no as-typed alias:
-   * `/tmp/../etc/passwd` matches as `/etc/passwd`, the file opened, so a rule
-   * on `/tmp/*` no longer covers it.
+   * Constraint: the target is taken as the tool will open it, with no literal
+   * cleanup (trim, quote strip, `$HOME`), since Pi's resolver applies none.
+   *
+   * `matchValues()` is the target, its cwd-relative alias, and the tool's
+   * relative spelling, plus the canonical form — the same array
+   * {@link forPath} builds for a relative or already-normalized spelling the
+   * tool does not rewrite. An absolute spelling with `..` or doubled
+   * separators keeps no as-typed alias: `/tmp/../etc/passwd` matches as
+   * `/etc/passwd`, the file opened, so a rule on `/tmp/*` no longer covers it.
    */
   static forNativeTarget(
     native: NativeToolTarget,
@@ -160,9 +161,10 @@ export class AccessPath {
    * Build a literal-only `AccessPath` for a path whose effective base is
    * unknown (a relative bash token after a non-literal `cd`).
    *
-   * Carries no canonical alias and no absolute resolution — `matchValues()` is
-   * `[literal]` (or `[]` when empty) and `boundaryValue()` is `""` — so no
-   * spurious absolute or symlink-resolved rule can match (#393).
+   * Constraint: carries no canonical alias and no absolute resolution —
+   * `matchValues()` is `[literal]` (or `[]` when empty) and `boundaryValue()`
+   * is `""` — so no spurious absolute or symlink-resolved rule can match
+   * (#393).
    */
   static forLiteral(literal: string): AccessPath {
     if (!literal) return new AccessPath("", [], "");
@@ -173,8 +175,8 @@ export class AccessPath {
    * Build an `AccessPath` for a Git Bash/MSYS device path (`/dev/null`,
    * `/dev/std{in,out,err}`) seen in a bash command on a win32 host.
    *
-   * The token names an MSYS runtime device, not a filesystem path, so it is
-   * preserved verbatim across all three representations — `value()`,
+   * Constraint: the token names an MSYS runtime device, not a filesystem path,
+   * so it is preserved verbatim across all three representations — `value()`,
    * `boundaryValue()`, and `matchValues()` are the device path itself, never
    * `win32.resolve`-mangled into `c:\dev\null`. The identical lexical and
    * canonical forms let the boundary check reach `isSafeSystemPath` (so the

@@ -1,4 +1,12 @@
 /**
+ * The filesystem-effect vocabulary, shared by every source that proves one.
+ *
+ * Constraint: this module must not import from `bash/`. `path-surfaces.ts`
+ * consumes it, so an import of the bash subtree here would put that subtree
+ * beneath every module that only names a path surface.
+ */
+
+/**
  * A filesystem effect an access can have.
  *
  * ADR 0013 §2 reserves a third value, `delete`, as strictly stronger than
@@ -67,10 +75,10 @@ export const RETRACTED_EFFECT: TokenEffect = {
  * matters because collection order is an accident of the command's shape, and
  * the blame line is the only reason the source is recorded at all.
  *
- * Disagreement falls to {@link UNPROVEN_EFFECT}, because proven-both and
- * unproven-at-all consult the same two surfaces — ADR 0013's 2026-08-25
- * amendment reads them as one mechanism, not two — which is what makes the
- * fold honest rather than lossy.
+ * Constraint: disagreement falls to {@link UNPROVEN_EFFECT}, because
+ * proven-both and unproven-at-all consult the same two surfaces — ADR 0013's
+ * 2026-08-25 amendment reads them as one mechanism, not two — which is what
+ * makes the fold honest rather than lossy.
  */
 export function mergeTokenEffects(a: TokenEffect, b: TokenEffect): TokenEffect {
   if (a.effect !== b.effect) return UNPROVEN_EFFECT;

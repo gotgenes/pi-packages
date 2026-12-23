@@ -198,6 +198,8 @@ function probeValuesForSurface(surface: string, rules: Ruleset): Set<string> {
  *
  * Home-expanded because {@link compileWildcardPattern} expands the *pattern*
  * side only; an unexpanded `~/notes/*` probe would fail to match its own rule.
+ *
+ * Constraint: see constraints.md, "A value's producer spells the home directory".
  */
 function probeValueOf(rule: Rule): string {
   return expandHomePath(rule.pattern);
@@ -213,10 +215,10 @@ function probeValueOf(rule: Rule): string {
  * and `rules` still resolve it to `deny`, so a deny a later rule shadows is not
  * reported. Returned in rule order, each pattern once.
  *
- * On a path surface a relative spelling (a grant's cwd-relative form) probes
- * only a relative deny value: it names a path inside the cwd, where an
- * absolute value names one anywhere, so the cwd root's spelling `*` would
- * otherwise report every absolute deny. Absoluteness is read off the
+ * Constraint: on a path surface a relative spelling (a grant's cwd-relative
+ * form) probes only a relative deny value. It names a path inside the cwd,
+ * where an absolute value names one anywhere, so the cwd root's spelling `*`
+ * would otherwise report every absolute deny. Absoluteness is read off the
  * home-expanded value, so `~/.ssh/*` counts as absolute.
  *
  * An approximation, not a decision procedure: a deny whose pattern leads with a
@@ -318,8 +320,9 @@ export function evaluateAnyValue(
 
 /**
  * Evaluate a set of lookup values against the composed rules, then the session
- * layer: a `deny` the composed rules resolve to is final, and only otherwise
- * do session rules take part, last-match-wins as before (ADR 0016 §7).
+ * layer. Constraint: a `deny` the composed rules resolve to is final, and only
+ * otherwise do session rules take part, last-match-wins as before (ADR 0016
+ * §7).
  *
  * A session prompt fires only on an `ask`, so a session `allow` that covers a
  * denied value is almost always a pattern wider than the human meant; this is

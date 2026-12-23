@@ -21,8 +21,8 @@ export function isSafeSystemPath(normalizedPath: string): boolean {
 }
 
 /**
- * Returns true only for the discard device, `/dev/null`, so a write to `path`
- * touches no file.
+ * Constraint: true only for the discard device, `/dev/null`, so a write to
+ * `path` touches no file.
  *
  * Narrower than {@link isSafeSystemPath}: on Linux, `/dev/std{in,out,err}`
  * link to `/proc/self/fd/N`, and opening one for writing reopens the

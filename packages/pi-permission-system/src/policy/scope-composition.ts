@@ -48,6 +48,8 @@ export interface ComposedScopes {
  * later scope's catch-all lands after an earlier scope's specific patterns.
  * The universal `"*"` is not a rule: the last scope that sets it decides the
  * fallback for checks no rule matches.
+ *
+ * Constraint: see constraints.md, "Both permission merges agree on catch-alls".
  */
 export function composeScopes(
   scopes: readonly Pick<PolicyScope, "name" | "config" | "file">[],

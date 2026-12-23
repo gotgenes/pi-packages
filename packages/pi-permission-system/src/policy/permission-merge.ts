@@ -8,6 +8,8 @@ import type { FlatPermissionConfig } from "#src/types";
  * keeps a string base as its `"*"` entry unless it sets its own, because the
  * earlier scope's catch-all still applies under the later scope's patterns.
  * Two maps shallow-merge; a string override replaces the base.
+ *
+ * Constraint: see constraints.md, "Both permission merges agree on catch-alls".
  */
 export function mergeFlatPermissions(
   base: FlatPermissionConfig,

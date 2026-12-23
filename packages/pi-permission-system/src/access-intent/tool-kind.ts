@@ -7,7 +7,7 @@ import { PATH_BEARING_TOOLS } from "./path-surfaces";
  * What a tool invocation accesses — decided once from the tool name at the
  * point an invocation enters the system.
  *
- * This is the single dispatch point that replaces the scattered
+ * Constraint: this is the single dispatch point. It replaces the scattered
  * `toolName === "bash"`/`"mcp"` re-derivation across the extraction consumers
  * (`input-normalizer`, `tool-input-path`, the tool-call gate pipeline, and
  * `permission-manager`'s source derivation) and the presentation consumers
@@ -17,9 +17,9 @@ import { PATH_BEARING_TOOLS } from "./path-surfaces";
  * plus the exhaustive switches the compiler flags — an OCP win over silent
  * `===` comparisons a new variant sails past (#561).
  *
- * The value is plain data (a string union): `tool-kind.ts` imports no
- * `AccessPath`, so `permission-manager.ts` may consume it without breaching the
- * string boundary formalized in ADR-0002
+ * Constraint: `tool-kind.ts` imports no `AccessPath`. The value is plain data
+ * (a string union), so `permission-manager.ts` may consume it without breaching
+ * the string boundary formalized in ADR-0002
  * (`docs/decisions/0002-path-values-string-boundary.md`).
  *
  * - `bash` — its own token-based path gates; extraction product is the command.
@@ -44,7 +44,13 @@ export type ToolKind =
   | "path"
   | "extension";
 
-/** Classify a tool name into its {@link ToolKind}. */
+/**
+ * Classify a tool name into its {@link ToolKind}.
+ *
+ * Constraint: stays config-free. The `shellTools` alias consult is the separate
+ * {@link resolveShellInvocation}, because it needs config (the alias map) and
+ * returns a richer product than a {@link ToolKind} string.
+ */
 export function classifyToolKind(toolName: string): ToolKind {
   const name = toolName.trim();
   if (name === "bash") return "bash";
@@ -87,17 +93,17 @@ export interface ShellInvocation {
  * its command and working directory.
  *
  * Native `bash` and any tool recorded in `shellTools` both yield a
- * {@link ShellInvocation}; every other tool yields `null`. This is the single
- * dispatch point the bash gate pipeline consults instead of re-deriving
- * `toolName === "bash"` and reading `input.command`, so an aliased shell tool
- * (e.g. `@howaboua/pi-codex-conversion`'s `exec_command`) is routed through the
- * same bash enforcement stack as native `bash` (#574).
+ * {@link ShellInvocation}; every other tool yields `null`.
+ *
+ * Constraint: this is the single dispatch point the bash gate pipeline consults
+ * instead of re-deriving `toolName === "bash"` and reading `input.command`, so
+ * an aliased shell tool (e.g. `@howaboua/pi-codex-conversion`'s `exec_command`)
+ * is routed through the same bash enforcement stack as native `bash` (#574).
  *
  * The command and workdir are read through {@link getNonEmptyString} (trimmed,
  * empty → `""`/`undefined`), matching the pipeline's existing native-bash
- * extraction. Kept separate from {@link classifyToolKind} because it needs
- * config (the alias map) and returns a richer product than a {@link ToolKind}
- * string — `classifyToolKind` stays AccessPath-free and config-free.
+ * extraction. Kept separate from {@link classifyToolKind}, whose comment says
+ * why.
  */
 export function resolveShellInvocation(
   toolName: string,

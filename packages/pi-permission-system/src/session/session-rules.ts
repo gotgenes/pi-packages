@@ -10,9 +10,9 @@ import type { SessionApprovalRecorder } from "./session-approval-recorder";
  * then remove a rule or give it any action. The ruleset is directly usable
  * with `evaluate()` — no custom matching engine needed.
  *
- * A rule is keyed by its surface and pattern: placing one removes any rule
- * with the same key and appends it, so a re-grant moves the rule last and the
- * latest decision wins among session rules.
+ * Constraint: a rule is keyed by its surface and pattern. Placing one removes
+ * any rule with the same key and appends it, so a re-grant moves the rule last
+ * and the latest decision wins among session rules.
  *
  * Cleared on session_shutdown — never persisted to disk.
  */
@@ -27,6 +27,8 @@ export class SessionRules implements SessionApprovalRecorder {
    * one rule per directional member, and one on a directional surface stays a
    * single rule. Without the expansion an approval would sit on a surface no
    * query names, and the next ask for the same path would prompt again.
+   *
+   * Constraint: see constraints.md, "No rule sits on a bare path family".
    */
   approve(surface: string, pattern: string, grantedBy: SessionGrantedBy): void {
     for (const target of surfaceFamilyMembers(surface) ?? [surface]) {
@@ -82,9 +84,9 @@ export class SessionRules implements SessionApprovalRecorder {
    * Record every grant from a `SessionApproval` value object.
    *
    * The loop lives here so callers never need to know how many grants an
-   * approval carries — they just tell the store to record it. Each grant is
-   * recorded on the surface it names, so an ask whose paths proved different
-   * directions grants each path only its own (#810).
+   * approval carries — they just tell the store to record it. Constraint: each
+   * grant is recorded on the surface it names, so an ask whose paths proved
+   * different directions grants each path only its own (#810).
    */
   recordSessionApproval(
     approval: SessionApproval,

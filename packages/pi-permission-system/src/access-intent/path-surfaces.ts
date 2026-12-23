@@ -2,7 +2,9 @@ import type { AttributedEffect } from "./effect";
 
 /**
  * File tools that only read — never write — the filesystem.
- * Only these tools are eligible for the Pi infrastructure auto-allow.
+ *
+ * Constraint: only these tools are eligible for the Pi infrastructure
+ * auto-allow, so a tool that can write must never join the set.
  */
 export const READ_ONLY_PATH_BEARING_TOOLS: ReadonlySet<string> = new Set([
   "read",
@@ -141,9 +143,10 @@ export function capabilitySurfaceForEffect(
 /**
  * The narrowest surface in `family` that `toolName`'s identity proves.
  *
- * A tool's name is one of the three proof sources ADR 0013 §7 names, so it
- * routes through the same effect-keyed selector every other source does:
- * `edit` and an unproven bash token reach the bare family by the one path.
+ * Constraint: a tool's name is one of the three proof sources ADR 0013 §7
+ * names, so it routes through the same effect-keyed selector every other source
+ * does: `edit` and an unproven bash token reach the bare family by the one
+ * path.
  */
 export function capabilitySurfaceForTool(
   family: string,

@@ -3,12 +3,12 @@ import { expandHomePath } from "#src/path/expand-home";
 /**
  * A pattern compiled once for repeated matching.
  *
- * Matching is a method rather than an exposed `RegExp` so that both halves of
- * the {@link WildcardMatchOptions} fold stay together: the compiled regex
- * carries the pattern-side folding, and {@link matches} applies the same
- * folding to the value. A caller holding the raw regex could apply one without
- * the other, which is exactly the asymmetry that made forward-slash path rules
- * inert on Windows (#653).
+ * Constraint: matching is a method rather than an exposed `RegExp`, so that
+ * both halves of the {@link WildcardMatchOptions} fold stay together. The
+ * compiled regex carries the pattern-side folding, and {@link matches} applies
+ * the same folding to the value. A caller holding the raw regex could apply one
+ * without the other, which is exactly the asymmetry that made forward-slash
+ * path rules inert on Windows (#653).
  */
 export interface CompiledWildcardPattern<TState> {
   readonly pattern: string;
@@ -45,12 +45,14 @@ function escapeRegExp(value: string): string {
 /**
  * Compile `pattern` once for repeated matching.
  *
- * A leading `~` / `$HOME` / `${HOME}` is expanded on the pattern only. The value
- * side is not expanded here, because what a home prefix means depends on where
- * the value came from: a bash program can rebind `HOME`. A value arrives
- * already spelled by the producer that knows, as an alias matched alongside the
- * typed text (`AccessPath.matchValues()` for a path, a bash command unit's
- * `spellings`).
+ * Constraint: a leading `~` / `$HOME` / `${HOME}` is expanded on the pattern
+ * only. The value side is not expanded here, because what a home prefix means
+ * depends on where the value came from: a bash program can rebind `HOME`. A
+ * value arrives already spelled by the producer that knows, as an alias matched
+ * alongside the typed text (`AccessPath.matchValues()` for a path, a bash
+ * command unit's `spellings`).
+ *
+ * Constraint: see constraints.md, "A value's producer spells the home directory".
  */
 export function compileWildcardPattern<TState>(
   pattern: string,
@@ -126,8 +128,9 @@ export function wildcardMatch(
 /**
  * Apply the `windowsSeparators` half of the fold to one operand.
  *
- * Called for the pattern at compile time and for the value at match time —
- * the fold is an equivalence relation, so both sides must pass through it.
+ * Constraint: called for the pattern at compile time and for the value at match
+ * time — the fold is an equivalence relation, so both sides must pass through
+ * it.
  */
 function foldSeparators(value: string, options?: WildcardMatchOptions): string {
   return options?.windowsSeparators ? value.replaceAll("/", "\\") : value;

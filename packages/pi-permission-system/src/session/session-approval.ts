@@ -53,10 +53,10 @@ export class SessionApproval {
   /**
    * This approval as recorded at `width`.
    *
-   * The runner holds a width and an approval and tells the approval to produce
-   * itself — it never inspects a grant's surface. Each grant is folded
-   * individually, so an approval whose patterns proved different directions
-   * keeps one grant per pattern (#810) at either width.
+   * Constraint: the runner never inspects a grant's surface. It holds a width
+   * and an approval and tells the approval to produce itself. Each grant is
+   * folded individually, so an approval whose patterns proved different
+   * directions keeps one grant per pattern (#810) at either width.
    */
   atWidth(width: SessionGrantWidth): SessionApproval {
     return width === "proven"

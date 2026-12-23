@@ -7,10 +7,10 @@
  * serving-heartbeat records, and the session-keyed service publication.
  *
  * The read is defensive because the id is not guaranteed to be reachable: a
- * host may expose a session manager without one. An unavailable id is `null`
- * rather than a throw, so a caller decides what to do without an unreachable
- * id (skip a keyed publication, report "not a registered child") instead of
- * failing session startup.
+ * host may expose a session manager without one. Constraint: an unavailable id
+ * is `null` rather than a throw, so a caller decides what to do without an
+ * unreachable id (skip a keyed publication, report "not a registered child")
+ * instead of failing session startup.
  */
 
 /** Narrow context: the only session-manager reader {@link readSessionId} consumes. */

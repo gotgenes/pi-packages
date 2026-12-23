@@ -22,18 +22,22 @@ import { floorToHumanOnlyAsk } from "./self-protection";
  * child left asking (`askingUnits`) is resolved with its own floor and the most
  * restrictive answer decides (#1030). A unit's floor is the one its `allow`
  * takes, named whatever rule the child asked on, so an `allow` here is floored
- * exactly as this node's own gate floors the same command. Each unit is
- * matched in the spellings the child fixed for it (the home-expanded form, path
- * arguments made absolute against the child's cwd), never recomputed here,
- * since only the child's parse knows them (#1019). A wrapper unit's executed
- * commands, child-fixed for the same reason, are read for a deny only: a rule
- * here that denies a command the unit runs denies the unit, as the child's own
- * gate does (#1176). A request without units (an older child, or an ask raised
- * without a chain) is judged on its single value.
+ * exactly as this node's own gate floors the same command. Constraint: each
+ * unit is matched in the spellings the child fixed for it (the home-expanded
+ * form, path arguments made absolute against the child's cwd), never recomputed
+ * here, since only the child's parse knows them (#1019). A wrapper unit's
+ * executed commands, child-fixed for the same reason, are read for a deny only:
+ * a rule here that denies a command the unit runs denies the unit, as the
+ * child's own gate does (#1176). A request without units (an older child, or an
+ * ask raised without a chain) is judged on its single value.
  *
  * A self-protected request (ADR 0016 §9) is then floored as the child's own
  * gate floored it: anything but a `deny`, a session grant included, becomes an
  * ask, which this node's chain escalates to a human.
+ *
+ * Constraint: see constraints.md, "Both nodes share one self-protection floor".
+ * Constraint: see constraints.md, "A self-protected ask stays marked".
+ * Constraint: see constraints.md, "The requesting node fixes the facts".
  *
  * The `matchValues` are used as the child fixed them, never re-derived through
  * this session's `PathNormalizer`/cwd. The resolver's surface-family fold is
@@ -78,6 +82,8 @@ export class ResolverServingPolicy implements ServingPolicy {
    * it runs, which overrides the unit's own `allow` or `ask`, a session grant
    * (a config deny outranks the session layer), and the child's floor; then
    * the floor.
+   *
+   * Constraint: see constraints.md, "Both nodes judge a bash unit alike".
    */
   private resolveUnit(
     unit: AskingBashUnit,
@@ -120,17 +126,24 @@ export class ResolverServingPolicy implements ServingPolicy {
  * Clamp this node's `allow` with the child's floor, as this node's own gate
  * clamps its own (#1029).
  *
- * Only the child's parse knows a bash unit was a wrapper or failed to parse,
- * so without this a permissive serving rule answers exactly the ask the floor
- * exists to raise. The floor leaves two answers standing, each for the reason
- * it stands locally: a `deny` or `ask` decides before any floor is consulted,
- * and a session grant names a command the user already approved, which the
- * local gate honors through its session fast path. The floored ask escalates
- * to this node's chain, where auto-approve may answer it.
+ * Constraint: a floor the child sent must be applied to this node's `allow`.
+ * Only the child's parse knows a bash unit was a wrapper or failed to parse, so
+ * without this a permissive serving rule answers exactly the ask the floor
+ * exists to raise. The floored ask escalates to this node's chain, where
+ * auto-approve may answer it.
+ *
+ * Constraint: a `deny` or `ask` stands for the reason it stands locally: it
+ * decides before any floor is consulted.
+ *
+ * Constraint: a session grant stands for the reason it stands locally: it names
+ * a command the user already approved, which the local gate honors through its
+ * session fast path.
  *
  * The clamped check names the floor in `floor` as well as `matchedPattern`, as
  * a local floor does, so what records this answer can tell the floor decided
  * it.
+ *
+ * Constraint: see constraints.md, "Only an allowing session rule is a grant".
  */
 function honorChildFloor(
   check: PermissionCheckResult,

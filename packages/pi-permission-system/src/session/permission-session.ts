@@ -146,9 +146,10 @@ export class PermissionSession implements ToolCallGateInputs {
       projectTrusted ? this.context?.cwd : undefined,
     );
     this.skillEntries = [];
-    // The tool-surface baseline deliberately survives a reload: a reload is
-    // when a relaxed policy arrives, and reseeding from the already-filtered
-    // active set would strand the tool it just un-denied (#873).
+    // Constraint: the tool-surface baseline deliberately survives a reload. A
+    // reload is when a relaxed policy arrives, and reseeding from the
+    // already-filtered active set would strand the tool it just un-denied
+    // (#873).
   }
 
   // ── Tool surface ───────────────────────────────────────────────────────

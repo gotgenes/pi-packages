@@ -39,6 +39,8 @@ export interface PathPolicyValueOptions {
  * while applying the lexical cleanup {@link normalizePathForComparison} shares:
  * trim, strip simple wrapping quotes, strip the OpenCode-style leading `@`, and
  * expand `~` / `$HOME`.
+ *
+ * Constraint: see constraints.md, "A value's producer spells the home directory".
  */
 export function normalizePathPolicyLiteral(pathValue: string): string {
   const trimmed = pathValue.trim().replace(/^['"]|['"]$/g, "");

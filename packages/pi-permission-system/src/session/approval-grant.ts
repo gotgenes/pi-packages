@@ -3,9 +3,9 @@
  *
  * A gate proves a direction per accessed path (ADR 0013 §7), so an ask whose
  * paths disagree records a surface per pattern rather than one for all of them
- * (#810). This lives in its own module because both the {@link SessionApproval}
- * value object and the forwarded wire type name it, and those two already
- * import in one direction.
+ * (#810). Constraint: this lives in its own module, because both the
+ * {@link SessionApproval} value object and the forwarded wire type name it, and
+ * those two already import in one direction.
  */
 import {
   type CapabilityDirection,
@@ -55,8 +55,8 @@ export function isSessionGrantWidth(
  * The same grant on its bare family surface, or the grant itself when it
  * already names one (or names no directional family at all).
  *
- * Widening is a change of surface and never of pattern: the user is saying
- * "the other direction too", not "more paths".
+ * Constraint: widening is a change of surface and never of pattern: the user is
+ * saying "the other direction too", not "more paths".
  */
 export function widenGrant(grant: ApprovalGrant): ApprovalGrant {
   const family = surfaceFamilyOf(grant.surface);

@@ -41,10 +41,12 @@ export type BashCdTarget =
  * object the platform-dependent questions ("is this path absolute *under our
  * flavor*?", "resolve this `cd` offset *against our cwd*") and receive prepared
  * {@link AccessPath} values, instead of reading `process.platform` ambiently or
- * threading `cwd` through every call. All platform semantics live on the
- * injected `flavor`; this class holds no platform discriminator and no
- * `win32`/`posix` branch — it delegates to `flavor` and the flavor-parameterized
- * `path-containment` / `path-normalization` / `AccessPath` primitives.
+ * threading `cwd` through every call.
+ *
+ * Constraint: all platform semantics live on the injected `flavor`. This class
+ * holds no platform discriminator and no `win32`/`posix` branch — it delegates
+ * to `flavor` and the flavor-parameterized `path-containment` /
+ * `path-normalization` / `AccessPath` primitives.
  */
 export class PathNormalizer {
   /** Canonical form of the baked cwd, resolved once (the symlink target is stable per session). */
@@ -72,12 +74,13 @@ export class PathNormalizer {
    * A built-in file tool (`read`/`write`/`edit`/`ls`/`find`/`grep`) resolves
    * the argument through Pi's own resolver, which rewrites some spellings and,
    * for `read`, tries variant spellings that exist; the AccessPath is the file
-   * the tool opens ({@link resolveNativeToolTarget}). Every other tool's path
-   * is its own to interpret, so it keeps {@link forPath}.
+   * the tool opens ({@link resolveNativeToolTarget}). Constraint: every other
+   * tool's path is its own to interpret, so it keeps {@link forPath}.
    *
-   * The variant probe is `existsSync` (`access(F_OK)`, following symlinks),
-   * matching Pi's; unlike {@link entryExists}'s `lstat`, a dangling symlink
-   * at the typed spelling does not count, so Pi tries the variants and so do we.
+   * Constraint: the variant probe is `existsSync` (`access(F_OK)`, following
+   * symlinks), matching Pi's; unlike {@link entryExists}'s `lstat`, a dangling
+   * symlink at the typed spelling does not count, so Pi tries the variants and
+   * so do we.
    */
   forToolPath(toolName: string, rawPath: string): AccessPath {
     if (classifyToolKind(toolName) !== "path") return this.forPath(rawPath);
@@ -119,12 +122,12 @@ export class PathNormalizer {
       case "drive-mount":
         return this.forPath(shape.windowsPath, options);
       case "posix-absolute":
-        // A non-mount POSIX absolute (`/tmp`, `/usr`) has an install-dependent
-        // Windows target this package cannot know, so it is kept literal: always
-        // external, matched and displayed as typed, never fabricated into
-        // `c:\tmp` (#533). The win32 path matcher folds separators on both the
-        // rule and the value (#653), so a natural `/tmp/*` rule matches the
-        // as-typed literal directly.
+        // Constraint: a non-mount POSIX absolute (`/tmp`, `/usr`) has an
+        // install-dependent Windows target this package cannot know, so it is
+        // kept literal: always external, matched and displayed as typed, never
+        // fabricated into `c:\tmp` (#533). The win32 path matcher folds
+        // separators on both the rule and the value (#653), so a natural
+        // `/tmp/*` rule matches the as-typed literal directly.
         return this.forLiteral(normalizePathPolicyLiteral(token));
       case "plain":
         return this.forPath(token, options);
@@ -138,9 +141,10 @@ export class PathNormalizer {
    *
    * Takes the already-built {@link AccessPath} — the lexical form is what a
    * later tool call is matched on, so the patterns must be derived from the
-   * same representation the decision displayed (#438). Deriving it here rather
-   * than at each gate keeps the platform's separator alphabet with the object
-   * that owns the flavor, instead of an ambient `node:path` read (#655).
+   * same representation the decision displayed (#438). Constraint: derived only
+   * here, never at a gate, which keeps the platform's separator alphabet with
+   * the object that owns the flavor, instead of an ambient `node:path` read
+   * (#655).
    */
   approvalPatternsFor(accessPath: AccessPath): readonly string[] {
     return deriveApprovalPatterns(
@@ -155,8 +159,9 @@ export class PathNormalizer {
    * then its cwd-relative form when it lies inside the cwd, which is how a
    * relative rule (`src/secrets/*`) sees the paths the grant reaches.
    *
-   * Only an absolute pattern gains a relative spelling: a literal-only one (an
-   * unknown base's `./*`) would otherwise be resolved against the process cwd.
+   * Constraint: only an absolute pattern gains a relative spelling. A
+   * literal-only one (an unknown base's `./*`) would otherwise be resolved
+   * against the process cwd.
    */
   approvalPatternSpellings(pattern: string): readonly string[] {
     if (!this.isAbsolute(pattern)) return [pattern];
@@ -171,10 +176,11 @@ export class PathNormalizer {
    * covers that directory rather than its parent.
    *
    * Uses `stat`, following symlinks: a link to a directory is what `ls` lists.
-   * A literal-only path (no canonical form — an unknown base, or a win32
-   * non-mount POSIX absolute) is never probed, since `stat` would resolve it
-   * against the process cwd or a fabricated drive. Any error answers `false`,
-   * which keeps the parent-directory grant callers had before this probe.
+   * Constraint: a literal-only path (no canonical form — an unknown base, or a
+   * win32 non-mount POSIX absolute) is never probed, since `stat` would resolve
+   * it against the process cwd or a fabricated drive. Any error answers
+   * `false`, which keeps the parent-directory grant callers had before this
+   * probe.
    */
   private namesDirectory(accessPath: AccessPath): boolean {
     if (!accessPath.boundaryValue()) return false;
@@ -256,9 +262,13 @@ export class PathNormalizer {
   }
 
   /**
-   * Pi infrastructure-read containment for a read-only tool, decided against
-   * the canonical (symlink-resolved) path and the baked cwd/flavor. Takes the
-   * already-built {@link AccessPath} so the caller does not re-resolve it.
+   * Pi infrastructure-read containment for a read-only tool, by the baked
+   * cwd/flavor. Takes the already-built {@link AccessPath} so the caller does
+   * not re-resolve it.
+   *
+   * Constraint: decided against the canonical (symlink-resolved) path. The
+   * typed path would let a symlink inside an infrastructure root auto-allow a
+   * read of whatever it points at.
    */
   isInfrastructureRead(
     toolName: string,
@@ -288,8 +298,8 @@ export class PathNormalizer {
    * gate cannot confirm is not promoted, leaving the token exactly as
    * unrestricted as it is today.
    *
-   * Lives here beside {@link forPath}'s canonicalization so the package keeps a
-   * single filesystem edge for path interpretation.
+   * Constraint: lives here beside {@link forPath}'s canonicalization, so the
+   * package keeps a single filesystem edge for path interpretation.
    */
   entryExists(absolutePath: string): boolean {
     if (!absolutePath) return false;
@@ -307,10 +317,12 @@ export class PathNormalizer {
    * is the root itself. The nothing-on-disk delegation license is built from
    * this answer (ADR 0007 §8).
    *
-   * A literal-only path has no canonical form to probe, and the root itself
-   * exists, so both answer `false`.
-   * Only "no such entry" continues the walk; any other error answers `false`,
-   * so an entry the probe cannot see past never counts as absent.
+   * Constraint: a literal-only path has no canonical form to probe, and the
+   * root itself exists, so both answer `false`.
+   *
+   * Constraint: only "no such entry" continues the walk; any other error
+   * answers `false`, so an entry the probe cannot see past never counts as
+   * absent.
    */
   namesNothingBelowRoot(accessPath: AccessPath): boolean {
     const canonical = accessPath.boundaryValue();

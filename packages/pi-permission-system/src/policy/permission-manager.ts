@@ -176,9 +176,9 @@ export class PermissionManager implements ScopedPermissionManager {
    * Recomputed on every resolve, so a notice disappears once its cause is
    * fixed.
    *
-   * A config file's own schema errors are not here: `ConfigStore` reads the
-   * same parse of the same files and owns reporting them, so listing them
-   * here too showed the operator each one twice (#953).
+   * Constraint: a config file's own schema errors are not listed here.
+   * `ConfigStore` reads the same parse of the same files and owns reporting
+   * them, so listing them here too showed the operator each one twice (#953).
    */
   getPolicyIssues(agentName?: string): string[] {
     const { failClosedScopes, scopeIssues, legacyMcpToolKeys } =
@@ -354,9 +354,9 @@ export class PermissionManager implements ScopedPermissionManager {
    * `"bash-command"` → evaluates a bash command unit and its spellings as
    * aliases through `normalizeBashCommand`.
    *
-   * The manager stays string-based by design: it consumes `ResolvedAccessIntent`
-   * (`tool | path-values | bash-command`) and never imports `AccessPath`. This deliberate
-   * boundary is formalized in ADR-0002
+   * Constraint: the manager stays string-based. It consumes
+   * `ResolvedAccessIntent` (`tool | path-values | bash-command`) and never
+   * imports `AccessPath`. This deliberate boundary is formalized in ADR-0002
    * (`docs/decisions/0002-path-values-string-boundary.md`) and guarded by a
    * `no-restricted-imports` lint rule on this file.
    */
@@ -427,10 +427,10 @@ export class PermissionManager implements ScopedPermissionManager {
 /**
  * Shape the rule that decided a check into its result.
  *
- * Every surface resolves through {@link evaluateWithSessionLayer}: a composed
- * `deny` is final, otherwise a rule's position decides, and the candidate list
- * only determines which name the decision is reported under. Shared by every
- * branch of {@link PermissionManager.check}.
+ * Constraint: every surface resolves through {@link evaluateWithSessionLayer}.
+ * A composed `deny` is final, otherwise a rule's position decides, and the
+ * candidate list only determines which name the decision is reported under.
+ * Shared by every branch of {@link PermissionManager.check}.
  */
 function shapeCheckResult(
   { rule, value }: RuleMatch,

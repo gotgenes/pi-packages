@@ -222,12 +222,20 @@ function normalizeMcpTargets(targets: readonly string[]): NormalizedInput {
  * The `bash` surface's normalized form: the command as typed, then the other
  * spellings the shell runs identically, matched as aliases of one invocation.
  *
+ * Constraint: a `bash` tool intent and a `bash-command` intent both normalize
+ * through here, so a rule reads one command alike whichever intent carried it.
+ *
+ * Constraint: the command as typed comes first. `PermissionManager.check` reads
+ * `values[0]` as the typed text and reports any other matched value as a
+ * spelling the typed text did not match.
+ *
  * Leading shell comment lines are stripped from the typed command so pattern
  * matching operates on the actual command, not a `# description` prefix agents
  * often prepend; when stripping leaves nothing, an all-comment command still
  * evaluates against its literal text. A spelling comes from the program
- * analysis and is matched as given. `command` stays the typed text, because the
- * prompt, the decision value, and the session-approval suggestion read it.
+ * analysis and is matched as given. Constraint: `command` stays the typed text,
+ * because the prompt, the decision value, and the session-approval suggestion
+ * read it.
  */
 export function normalizeBashCommand(
   command: string,

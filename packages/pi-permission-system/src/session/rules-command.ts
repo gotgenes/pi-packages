@@ -105,8 +105,8 @@ export class RulesViewComponent implements Component {
   /**
    * The view between two labeled rules in the style of Pi's editor border:
    * the top names the view and how many rows match, the bottom carries the
-   * position and the key hints. Every line spans exactly `width`, so a
-   * fullscreen overlay hides what is beneath it.
+   * position and the key hints. Constraint: every line spans exactly `width`,
+   * so a fullscreen overlay hides what is beneath it.
    */
   render(width: number): string[] {
     const paint = (rule: string): string => this.theme.fg("border", rule);
@@ -389,8 +389,8 @@ export async function handleRulesCommand(
     if (choice.row.rule.origin.layer === "session") {
       await editSessionRule(ctx, controller, choice.row);
     } else {
-      // A dialog rather than `notify`, which would land in the chat above the
-      // view and be gone from sight as the view reopens.
+      // Constraint: a dialog rather than `notify`, which would land in the chat
+      // above the view and be gone from sight as the view reopens.
       await ctx.ui.select(ruleDetailText(choice.row), [BACK]);
     }
     choice = await showRulesView(ctx, mount, controller.listRules(), choice);
@@ -413,10 +413,12 @@ async function probeTuiMode(ctx: RulesCommandContext): Promise<TuiMode> {
 }
 
 /**
- * Docked in place of the editor in regular mode, where an overlay is
- * composited into the frame that backs scrollback and would leave its chrome
- * in terminal history; an overlay at the bottom in fullscreen mode, where
- * Pi's viewport claims the paging keys before a docked component.
+ * Constraint: docked in place of the editor in regular mode, where an overlay
+ * is composited into the frame that backs scrollback and would leave its chrome
+ * in terminal history.
+ *
+ * Constraint: an overlay at the bottom in fullscreen mode, where Pi's viewport
+ * claims the paging keys before a docked component.
  */
 function rulesViewMount(mode: TuiMode): RulesViewMount {
   return mode === "fullscreen" ? FULLSCREEN_MOUNT : { overlay: false };

@@ -39,10 +39,13 @@ export interface NativeToolTargetOptions {
 }
 
 /**
- * Mirror Pi's built-in tool path resolution, in Pi's order: Unicode spaces,
- * one leading `@`, the win32 drive mount, `~`, a `file://` URL, cwd
- * resolution, then (for `read`) the variant spellings Pi tries when the
- * resolved path does not exist.
+ * Constraint: this mirrors Pi's built-in tool path resolution, in Pi's order:
+ * Unicode spaces, one leading `@`, the win32 drive mount, `~`, a `file://` URL,
+ * cwd resolution, then (for `read`) the variant spellings Pi tries when the
+ * resolved path does not exist. A step that differs gates one file while the
+ * tool opens another. `native-tool-target.test.ts` runs Pi's own functions from
+ * the pinned dependency as its oracle, so an upstream change fails the suite on
+ * the version bump that brings it.
  */
 export function resolveNativeToolTarget(
   rawPath: string,
@@ -102,6 +105,8 @@ function normalizeToolPathSpelling(
 /**
  * Pi's tilde expansion: `~` alone, `~/`, and on win32 `~\`. Unlike
  * `expandHomePath`, it leaves `$HOME` and `${HOME}` literal.
+ *
+ * Constraint: see constraints.md, "A value's producer spells the home directory".
  */
 function expandToolHome(value: string, flavor: PathFlavor): string | undefined {
   if (value === "~") return homedir();

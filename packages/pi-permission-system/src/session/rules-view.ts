@@ -112,8 +112,8 @@ function originDetail(origin: RuleOrigin): string {
 export type RulesOrder = "evaluation" | "best-match";
 
 /**
- * A substring hit outranks any scattered subsequence, whatever their scores,
- * as in Pi's `/resume` search.
+ * Constraint: a substring hit outranks any scattered subsequence, whatever
+ * their scores, as in Pi's `/resume` search.
  */
 const SCATTERED_TIER = 1_000_000;
 
@@ -121,8 +121,8 @@ const SCATTERED_TIER = 1_000_000;
  * The rows every whitespace-separated token of `query` matches, in `order`;
  * an empty query keeps every row. Evaluation order is the order `rows` comes
  * in, which `listRulesInEffect` gives by position; the rows are not re-sorted.
- * A token matches a row when it fuzzy-matches one of the row's fields
- * (pi-tui's `fuzzyMatch`), never a span across fields, as Pi's `/resume`
+ * Constraint: a token matches a row when it fuzzy-matches one of the row's
+ * fields (pi-tui's `fuzzyMatch`), never a span across fields, as Pi's `/resume`
  * search matches a session's fields. Best-match order ranks a row by its
  * tokens' summed scores, each token scored by its best field, and keeps
  * evaluation order between equal scores.
