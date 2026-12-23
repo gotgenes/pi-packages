@@ -132,7 +132,7 @@ describe("handleToolCall", () => {
 // ── skill-read gate ────────────────────────────────────────────────────────
 
 describe("handleToolCall — skill-read gate", () => {
-  it("blocks a read of a denied skill path", async () => {
+  function makeDeniedSkillHandler() {
     const skillEntry = {
       name: "librarian",
       description: "Research skills",
@@ -142,14 +142,19 @@ describe("handleToolCall — skill-read gate", () => {
       normalizedLocation: "/skills/librarian/SKILL.md",
       normalizedBaseDir: "/skills/librarian",
     };
-    const { handler } = makeHandler({
+    return makeHandler({
       session: {
+        checkPermission: makeSurfaceCheck({ skill: { state: "deny" } }),
         getActiveSkillEntries: vi.fn().mockReturnValue([skillEntry]),
       },
       toolRegistry: {
         getAll: vi.fn().mockReturnValue([{ toolName: "read" }]),
       },
     });
+  }
+
+  it("blocks a read of a denied skill path", async () => {
+    const { handler } = makeDeniedSkillHandler();
     const event = {
       type: "tool_call",
       toolCallId: "tc-skill",
@@ -161,23 +166,7 @@ describe("handleToolCall — skill-read gate", () => {
   });
 
   it("allows a read of a non-skill path even when skill entries are present", async () => {
-    const skillEntry = {
-      name: "librarian",
-      description: "Research skills",
-      location: "/skills/librarian/SKILL.md",
-      state: "deny" as const,
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-      normalizedLocation: "/skills/librarian/SKILL.md",
-      normalizedBaseDir: "/skills/librarian",
-    };
-    const { handler } = makeHandler({
-      session: {
-        getActiveSkillEntries: vi.fn().mockReturnValue([skillEntry]),
-      },
-      toolRegistry: {
-        getAll: vi.fn().mockReturnValue([{ toolName: "read" }]),
-      },
-    });
+    const { handler } = makeDeniedSkillHandler();
     const event = {
       type: "tool_call",
       toolCallId: "tc-ok",
