@@ -126,6 +126,34 @@ describe("describeSkillReadGate", () => {
     },
   );
 
+  it("matches the file Pi opens for the typed spelling", () => {
+    const result = describeRead({
+      tcc: { input: { path: "/skills/my\u00a0skill/SKILL.md" } },
+      skills: [{ name: "spaced", filePath: "/skills/my skill/SKILL.md" }],
+    });
+    expect(result?.decision.value).toBe("spaced");
+  });
+
+  it("lets the most restrictive of two owning skills decide, and names it", () => {
+    const resolver = makeResolver();
+    resolver.resolve.mockImplementation((intent) =>
+      makeCheckResult({
+        state:
+          intent.kind === "tool" &&
+          (intent.input as { name: string }).name === "strict"
+            ? "deny"
+            : "ask",
+      }),
+    );
+    const result = describeRead({
+      skills: [makeSkill("lenient"), makeSkill("strict")],
+      resolver,
+    });
+    expect(result?.preCheck?.state).toBe("deny");
+    expect(result?.decision.value).toBe("strict");
+    expect(result?.payload.request.value).toBe("strict");
+  });
+
   it("decision surface is 'skill' and decision value is the skill name", () => {
     const result = describeRead({
       skills: [makeSkill("my-skill")],

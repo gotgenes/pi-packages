@@ -17,6 +17,9 @@ import type { ToolCallContext } from "./types";
  * Constraint: the rule is resolved here, at the call, never carried from the
  * prompt that listed the skill, so a rule edited while the agent runs decides
  * the next read.
+ *
+ * Constraint: when the path belongs to several skills the most restrictive
+ * rule decides, so a link in one skill to another's file loosens neither rule.
  */
 export function describeSkillReadGate(
   tcc: ToolCallContext,
@@ -35,7 +38,7 @@ export function describeSkillReadGate(
   }
 
   const verdicts = new SkillFiles(normalizer, getActiveSkillEntries())
-    .ownersOf(normalizer.forPath(path))
+    .ownersOf(normalizer.forToolPath("read", path))
     .map((name) => ({
       name,
       check: resolver.resolve({

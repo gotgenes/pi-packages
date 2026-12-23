@@ -4383,6 +4383,52 @@ describe("a skill rule decides each read of the skill's files", () => {
     });
   });
 
+  describe("for a skill reached through a link", () => {
+    function linkSkill(): { link: string; real: string } {
+      // Under a dot folder, which Pi's loader skips: only the link is a skill.
+      const real = writeSkill(".store/linked/SKILL.md", "linked");
+      mkdirSync(join(cwd, "skills"));
+      symlinkSync(dirname(real), join(cwd, "skills", "linked"));
+      return { link: join(cwd, "skills", "linked", "SKILL.md"), real };
+    }
+
+    it("blocks a read by its real path under a deny", async () => {
+      const { link, real } = linkSkill();
+      const { read } = await startPrompt({
+        "*": "allow",
+        skill: { linked: "deny" },
+      });
+
+      expect((await read(link)).block).toBe(true);
+      expect((await read(real)).block).toBe(true);
+    });
+
+    it("blocks a read of an allowed skill's file that links to a denied skill's", async () => {
+      const notes = writeSkill("skills/secret/notes.md", "open");
+      writeSkill("skills/secret/SKILL.md", "secret");
+      mkdirSync(join(cwd, "skills", "open"));
+      const link = join(cwd, "skills", "open", "SKILL.md");
+      symlinkSync(notes, link);
+      const { read } = await startPrompt({
+        "*": "allow",
+        skill: { secret: "deny" },
+      });
+
+      expect((await read(link)).block).toBe(true);
+    });
+
+    it("prompts for a read by its real path under an ask", async () => {
+      const { real } = linkSkill();
+      const { read, prompts } = await startPrompt({
+        "*": "allow",
+        skill: { linked: "ask" },
+      });
+
+      expect((await read(real)).block).toBeUndefined();
+      expect(prompts).toHaveLength(1);
+    });
+  });
+
   describe("for a skill hidden from the model", () => {
     function writeHiddenSkill(): string {
       return writeSkill(
