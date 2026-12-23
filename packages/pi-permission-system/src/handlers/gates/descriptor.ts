@@ -3,7 +3,7 @@ import type { PromptPermissionDetails } from "#src/authority/permission-prompter
 import type { PromptPayload } from "#src/presentation/prompt-payload";
 import type { PermissionDecisionEvent } from "#src/service/permission-events";
 import type { SessionApproval } from "#src/session/session-approval";
-import type { PermissionCheckResult, PermissionState } from "#src/types";
+import type { PermissionCheckResult } from "#src/types";
 
 // ── Descriptor types ───────────────────────────────────────────────────────
 
@@ -49,21 +49,9 @@ export interface GateDescriptor {
     value: string;
   };
   /**
-   * When set, the gate has already resolved the permission state
-   * (e.g. from a skill entry match). The runner uses this directly
-   * instead of calling checkPermission.
-   */
-  preResolved?: {
-    state: PermissionState;
-    /** The rule origin of the rule that resolved `state`. */
-    origin: PermissionCheckResult["origin"];
-    /** Set when the fail-closed floor rewrote that rule. */
-    ruleFloor?: PermissionCheckResult["ruleFloor"];
-  };
-  /**
-   * When set, the runner uses this pre-computed check result directly
-   * instead of calling checkPermission. Used when the orchestrator has
-   * already performed the check (e.g. to build messages from the result).
+   * The check the gate already resolved, which the runner decides on. When
+   * absent, the runner resolves `surface` and `input` itself, so absence is
+   * not an allow.
    */
   preCheck?: PermissionCheckResult;
 }
@@ -104,39 +92,7 @@ export interface GateBypass {
 /** Union of possible gate function return values. */
 export type GateResult = GateDescriptor | GateBypass | null;
 
-// ── Resolved-state readers ─────────────────────────────────────────────────
-
-/**
- * The permission check a descriptor already carries, or `null` when it
- * resolves nothing of its own.
- *
- * Every tool-call gate resolves its own state before the runner sees it: the
- * skill-read gate stamps the `preResolved` state it read off the matched skill entry. Constraint: this is
- * the one place that precedence is expressed, so the runner and the pre-emption
- * predicate cannot answer it differently.
- *
- * A `null` answer is not "allow": it means the caller must resolve the
- * descriptor itself.
- */
-export function preResolvedCheckOf(
-  descriptor: GateDescriptor,
-): PermissionCheckResult | null {
-  if (descriptor.preCheck) {
-    return descriptor.preCheck;
-  }
-  if (descriptor.preResolved) {
-    return {
-      state: descriptor.preResolved.state,
-      toolName: descriptor.surface,
-      source: "tool",
-      origin: descriptor.preResolved.origin,
-      ...(descriptor.preResolved.ruleFloor === undefined
-        ? {}
-        : { ruleFloor: descriptor.preResolved.ruleFloor }),
-    };
-  }
-  return null;
-}
+// ── Run order ──────────────────────────────────────────────────────────────
 
 /**
  * Whether this gate blocks without escalating, whatever the other gates say.
@@ -160,11 +116,7 @@ export function preResolvedCheckOf(
  * produces one.
  */
 export function isUnconditionalDeny(gate: GateResult): boolean {
-  if (!isGateDescriptor(gate)) {
-    return false;
-  }
-  const check = preResolvedCheckOf(gate);
-  return check !== null && check.state === "deny";
+  return isGateDescriptor(gate) && gate.preCheck?.state === "deny";
 }
 
 /**

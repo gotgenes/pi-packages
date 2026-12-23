@@ -628,31 +628,13 @@ describe("GateRunner — descriptor path", () => {
     });
   });
 
-  it("uses preResolved.state instead of calling resolve", async () => {
+  it("allows on an allowing preCheck without calling resolve", async () => {
     const { runner, deps } = makeGateRunner();
     const descriptor = makeDescriptor({
-      preResolved: {
-        state: "deny",
-        origin: { layer: "config", scope: "global", file: "/global.json" },
-      },
-    });
-    const result = await runner.run(descriptor, null);
-    expect(result).toMatchObject({ action: "block" });
-    expect(deps.resolve).not.toHaveBeenCalled();
-    expect(deps.reporter.emitDecision).toHaveBeenCalledWith(
-      expect.objectContaining({
-        resolution: "policy_deny",
-      }),
-    );
-  });
-
-  it("uses preResolved.state allow without calling resolve", async () => {
-    const { runner, deps } = makeGateRunner();
-    const descriptor = makeDescriptor({
-      preResolved: {
+      preCheck: makeCheckResult({
         state: "allow",
         origin: { layer: "config", scope: "global", file: "/global.json" },
-      },
+      }),
     });
     const result = await runner.run(descriptor, null);
     expect(result).toEqual({ action: "allow" });

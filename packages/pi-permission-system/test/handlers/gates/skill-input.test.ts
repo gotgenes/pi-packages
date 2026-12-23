@@ -134,13 +134,12 @@ describe("describeSkillInputGate", () => {
     });
   });
 
-  it("does not set preResolved or sessionApproval", () => {
+  it("offers no session approval", () => {
     const descriptor = describeSkillInputGate(
       "librarian",
       null,
       makeSkillCheck("allow"),
     );
-    expect(descriptor.preResolved).toBeUndefined();
     expect(descriptor.sessionApproval).toBeUndefined();
   });
 });

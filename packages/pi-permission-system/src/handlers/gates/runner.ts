@@ -25,7 +25,7 @@ import type {
   GateDescriptor,
   GateResult,
 } from "./descriptor";
-import { isGateBypass, preResolvedCheckOf } from "./descriptor";
+import { isGateBypass } from "./descriptor";
 import { buildDecisionEvent } from "./helpers";
 import type { GateOutcome } from "./types";
 
@@ -112,7 +112,7 @@ export class GateRunner {
     // 1. Resolve permission state — what the descriptor already carries, or
     // via the resolver when it carries nothing.
     const check =
-      preResolvedCheckOf(descriptor) ??
+      descriptor.preCheck ??
       this.resolver.resolve({
         kind: "tool",
         surface: descriptor.surface,

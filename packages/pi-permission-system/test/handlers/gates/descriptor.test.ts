@@ -4,90 +4,16 @@ import type { GateResult } from "#src/handlers/gates/descriptor";
 import {
   isUnconditionalDeny,
   orderDenyFirst,
-  preResolvedCheckOf,
 } from "#src/handlers/gates/descriptor";
 import { DECIDED_BY_HUMAN } from "#test/helpers/decision-fixtures";
 
 import { makeDescriptor } from "#test/helpers/gate-fixtures";
 import { makeCheckResult } from "#test/helpers/handler-fixtures";
 
-describe("preResolvedCheckOf", () => {
-  it("returns the descriptor's own preCheck when it carries one", () => {
-    const preCheck = makeCheckResult({ state: "deny", matchedPattern: "rm *" });
-
-    expect(preResolvedCheckOf(makeDescriptor({ preCheck }))).toBe(preCheck);
-  });
-
-  it("prefers preCheck over preResolved when both are present", () => {
-    const preCheck = makeCheckResult({ state: "deny", matchedPattern: "rm *" });
-    const descriptor = makeDescriptor({
-      preCheck,
-      preResolved: {
-        state: "allow",
-        origin: { layer: "config", scope: "global", file: "/global.json" },
-      },
-    });
-
-    expect(preResolvedCheckOf(descriptor)).toBe(preCheck);
-  });
-
-  it("synthesizes a tool check reporting the origin preResolved carries", () => {
-    const descriptor = makeDescriptor({
-      surface: "skill",
-      preResolved: {
-        state: "ask",
-        origin: { layer: "config", scope: "project", file: "/project.json" },
-      },
-    });
-
-    expect(preResolvedCheckOf(descriptor)).toEqual({
-      state: "ask",
-      toolName: "skill",
-      source: "tool",
-      origin: { layer: "config", scope: "project", file: "/project.json" },
-    });
-  });
-
-  it("reports the floor preResolved carries", () => {
-    const descriptor = makeDescriptor({
-      surface: "skill",
-      preResolved: {
-        state: "ask",
-        origin: { layer: "config", scope: "global", file: "/global.json" },
-        ruleFloor: "fail-closed",
-      },
-    });
-
-    expect(preResolvedCheckOf(descriptor)).toEqual({
-      state: "ask",
-      toolName: "skill",
-      source: "tool",
-      origin: { layer: "config", scope: "global", file: "/global.json" },
-      ruleFloor: "fail-closed",
-    });
-  });
-
-  it("returns null when the descriptor resolves nothing itself", () => {
-    expect(preResolvedCheckOf(makeDescriptor())).toBeNull();
-  });
-});
-
 describe("isUnconditionalDeny", () => {
   it("accepts a descriptor whose preCheck denies", () => {
     const descriptor = makeDescriptor({
       preCheck: makeCheckResult({ state: "deny", matchedPattern: "rm *" }),
-    });
-
-    expect(isUnconditionalDeny(descriptor)).toBe(true);
-  });
-
-  it("accepts a descriptor whose preResolved state denies", () => {
-    const descriptor = makeDescriptor({
-      surface: "skill",
-      preResolved: {
-        state: "deny",
-        origin: { layer: "config", scope: "global", file: "/global.json" },
-      },
     });
 
     expect(isUnconditionalDeny(descriptor)).toBe(true);
