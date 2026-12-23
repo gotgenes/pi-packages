@@ -120,6 +120,23 @@ const localRulesPlugin = {
 /** Files that receive full type-aware linting. */
 const PACKAGE_TS_FILES = ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"];
 
+const APPEND_MESSAGE =
+  "Only writeLine in src/logging/logging.ts may append to a file: it is where a log line is masked, bounded, and made owner-only.";
+
+/** The `node:fs` exports that append to a file, for `no-restricted-imports`. */
+const FILE_APPEND_IMPORTS = [
+  ...["node:fs", "fs"].map((name) => ({
+    name,
+    importNames: ["appendFile", "appendFileSync", "createWriteStream"],
+    message: APPEND_MESSAGE,
+  })),
+  ...["node:fs/promises", "fs/promises"].map((name) => ({
+    name,
+    importNames: ["appendFile"],
+    message: APPEND_MESSAGE,
+  })),
+];
+
 export default tseslint.config(
   // Global ignores
   {
@@ -257,6 +274,19 @@ export default tseslint.config(
   },
 
   // ---------------------------------------------------------------------------
+  // pi-permission-system: one appender for the permission logs (ADR-0010).
+  // `writeLine` in logging.ts masks, bounds, and restricts every line it writes.
+  // An append anywhere else would put tool input on disk without any of them.
+  // ---------------------------------------------------------------------------
+  {
+    files: ["packages/pi-permission-system/src/**/*.ts"],
+    ignores: ["packages/pi-permission-system/src/logging/logging.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: FILE_APPEND_IMPORTS }],
+    },
+  },
+
+  // ---------------------------------------------------------------------------
   // pi-permission-system: keep permission-manager string-based (ADR-0002).
   // The manager consumes ResolvedAccessIntent (path-values) and must not import
   // AccessPath — the resolver is the sole matchValues() unwrap site. Collapsing
@@ -269,6 +299,8 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
+          // This block replaces the one above for this file, so it repeats it.
+          paths: FILE_APPEND_IMPORTS,
           patterns: [
             {
               group: [

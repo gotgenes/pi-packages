@@ -137,6 +137,19 @@ describe("createPermissionSystemLogger", () => {
       });
     });
 
+    test("masks a command in a nested record that has no prototype", () => {
+      // `isPlainRecord` admits one, so the masker must descend into it.
+      const nested = Object.assign(Object.create(null) as object, {
+        command: "TOKEN=sk-secret-value deploy",
+      });
+
+      makeLogger().review("permission_request.waiting", { nested });
+
+      expect(
+        JSON.parse(readFileSync(reviewLogPath, "utf8").trim()),
+      ).toMatchObject({ nested: { command: "TOKEN=[redacted] deploy" } });
+    });
+
     test("masks the executed unit as well as the command", () => {
       const logger = makeLogger();
 
