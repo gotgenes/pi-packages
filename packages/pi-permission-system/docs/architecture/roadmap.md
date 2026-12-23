@@ -164,6 +164,9 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   An unquoted `$HOME` that is a whole argument, and `cd -P`, are gaps in how paths are read from bash commands, which no Phase 16 step touches; [#1181] carries both as cases.
 - [#1211] — filed by the #1083 retrospective; out of scope for the roadmap (operator decision).
   Checking `cd` and redirect resolution against real bash guards the bash path walk, which no Phase 16 step touches; it is the check to land ahead of [#1181].
+- [#1218] and [#1219] — filed by #1217's implementation; out of scope for the roadmap (operator decision).
+  A `skill` deny that does not reach a `read` of the skill's files is a gap in the exposure pass, not a channel, and is worked next from the triage lane.
+  A forwarded request whose self-protection value is unrecognized can be auto-approved; it is a gap in what [#1121] landed, but latent, since every value that exists today is recognized.
 
 ### Deferred tidyings swept
 
@@ -970,3 +973,5 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1209]: https://github.com/gotgenes/pi-packages/issues/1209
 [#1210]: https://github.com/gotgenes/pi-packages/issues/1210
 [#1211]: https://github.com/gotgenes/pi-packages/issues/1211
+[#1218]: https://github.com/gotgenes/pi-packages/issues/1218
+[#1219]: https://github.com/gotgenes/pi-packages/issues/1219
