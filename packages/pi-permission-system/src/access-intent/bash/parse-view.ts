@@ -10,8 +10,8 @@ import type { TSNode } from "./parser";
  * primitives here, so a later pass reads an earlier one's output as the same
  * kind of view and can re-parent its nodes in turn.
  *
- * A view reads its text from the source by absolute offsets, so every caller's
- * `startIndex`/`endIndex` slicing still holds.
+ * Constraint: a view reads its text from the source by absolute offsets, so
+ * every caller's `startIndex`/`endIndex` slicing still holds.
  */
 
 /**
@@ -21,9 +21,10 @@ import type { TSNode } from "./parser";
  * The walk is bottom-up: `rewrite` receives the statement's children already
  * rewritten, and returns `undefined` to leave the statement as it is.
  *
- * A statement whose parse failed is never handed to `rewrite`. Its units are
- * floored already, and moving a node out of an unresolvable region would hand it
- * a proof in place of that region's refusal to prove one (#814).
+ * Constraint: a statement whose parse failed is never handed to `rewrite`. The
+ * guard sits in this shared walk so no pass can correct one. Its units are
+ * floored already, and moving a node out of an unresolvable region would hand
+ * it a proof in place of that region's refusal to prove one (#814).
  */
 export function rewriteStatements(
   root: TSNode,

@@ -21,10 +21,11 @@ import type { TSNode } from "./parser";
  * refusal: anything it cannot resolve counts against the exemption (#803).
  * One reader of the node keeps the two from drifting on what a redirect is.
  *
- * The two burdens meet at one fact: whether the parse resolved at all. Both
- * answers ask `parseUnresolvedAt`, so a syntax form the grammar could not
- * handle cannot be a proof to one caller and a resolvable read to the other
- * (#814).
+ * The two burdens meet at one fact: whether the parse resolved at all.
+ *
+ * Constraint: both answers ask `parseUnresolvedAt`, so a syntax form the
+ * grammar could not handle cannot be a proof to one caller and a resolvable
+ * read to the other (#814).
  */
 
 /**
@@ -55,9 +56,9 @@ export const REDIRECT_NODE_TYPES: ReadonlySet<string> = new Set([
  * filename, and the read half was a fail-open on a destination the shell may
  * truncate (#814).
  *
- * The demotion applies to a *proof*, never to the `null`: a descriptor
- * duplication names no file whatever the operator around it did, so demoting
- * first would emit a descriptor number as a path candidate.
+ * Constraint: the demotion applies to a *proof*, never to the `null`. A
+ * descriptor duplication names no file whatever the operator around it did, so
+ * demoting first would emit a descriptor number as a path candidate.
  */
 export function redirectEffectForDestination(
   redirect: TSNode,
@@ -75,19 +76,19 @@ export function redirectEffectForDestination(
  * True unless `redirect` provably only reads — the fail-closed question the
  * floor exemption asks.
  *
- * Deliberately **not** the negation of a write proof. A destination this module
- * cannot resolve counts as a write here, because the caller is deciding whether
- * to remove a guard: `> $OUT`, `>${OUT}`, and `> $(mktemp)` name a file chosen
- * at run time, and the parse can say nothing about which. Reading those as "no
- * write proved, therefore no write" would hand the exemption to exactly the
- * shapes least visible to every other surface — the path projection does not
- * collect them either (#609).
+ * Constraint: this is **not** the negation of a write proof. A destination this
+ * module cannot resolve counts as a write here, because the caller is deciding
+ * whether to remove a guard: `> $OUT`, `>${OUT}`, and `> $(mktemp)` name a file
+ * chosen at run time, and the parse can say nothing about which. Reading those
+ * as "no write proved, therefore no write" would hand the exemption to exactly
+ * the shapes least visible to every other surface — the path projection does
+ * not collect them either (#609).
  *
- * An unresolved parse is refused up front rather than left to the loop. The
- * loop would usually reach the same answer — a demoted destination is unproven,
- * which is not a read — but `cat <>&1` parses to a redirect whose only children
- * are the operator and a descriptor, so the loop finds nothing to refuse on and
- * clears the exemption for a form nobody understood (#814).
+ * Constraint: an unresolved parse is refused up front rather than left to the
+ * loop. The loop would usually reach the same answer — a demoted destination is
+ * unproven, which is not a read — but `cat <>&1` parses to a redirect whose
+ * only children are the operator and a descriptor, so the loop finds nothing to
+ * refuse on and clears the exemption for a form nobody understood (#814).
  *
  * Past that, only three things clear it: a descriptor duplication (`2>&1`),
  * which names no file; a destination spelled exactly `/dev/null`, whose writes
@@ -95,9 +96,11 @@ export function redirectEffectForDestination(
  * redirect, #951); and an operator that proves a read — reading a file
  * alongside a pure reader leaves it a pure reader.
  *
- * The device check reads the node's raw text, so a quoted or computed spelling
- * stays unproven, and it answers only this refusal: the token collector's proof
- * still attributes the device a write, which `path_write` rules match.
+ * Constraint: the device check reads the node's raw text, so a quoted or
+ * computed spelling stays unproven.
+ *
+ * Constraint: the device check answers only this refusal. The token collector's
+ * proof still attributes the device a write, which `path_write` rules match.
  */
 export function redirectMayWriteFile(redirect: TSNode): boolean {
   if (parseUnresolvedAt(redirect)) return true;
@@ -155,8 +158,10 @@ export function redirectTargetIndex(redirect: TSNode): number | undefined {
  * A heredoc carries them the same way: `git <<EOF push --force` hangs `push`
  * and `--force` after its delimiter, where its own target would be. Its body
  * follows them and is not a word, and neither is any other tail the grammar
- * lets a heredoc carry (a redirect, a `| …` or `&& …` statement), so the first
- * child after the target counts only when it is a literal (#979).
+ * lets a heredoc carry (a redirect, a `| …` or `&& …` statement).
+ *
+ * Constraint: the first child after the target counts only when it is a literal
+ * (#979).
  */
 export function trailingArgumentIndex(redirect: TSNode): number | undefined {
   const operator = redirectOperatorIndex(redirect);

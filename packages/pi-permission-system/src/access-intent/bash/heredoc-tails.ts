@@ -20,12 +20,19 @@ import type { TSNode } from "./parser";
  * `cat <<EOF > /tmp/o` would project no path (#979).
  *
  * The corrected tree is the grammar's own parse of the same line with `< in` in
- * place of `<<EOF`: a redirect becomes a sibling after the heredoc, and a
- * `| …` or `&& …` statement is joined to the redirected statement the way the
- * grammar joins it to `cat < in`. That reproduces the grammar's groupings
- * rather than bash's where the two differ (a redirect on a list's last command
- * hangs off the whole list), because every walker is already built to read
- * those groupings.
+ * place of `<<EOF`: a redirect becomes a sibling after the heredoc, and a `| …`
+ * or `&& …` statement is joined to the redirected statement the way the grammar
+ * joins it to `cat < in`.
+ *
+ * Constraint: that reproduces the grammar's groupings rather than bash's where
+ * the two differ (a redirect on a list's last command hangs off the whole list,
+ * tree-sitter/tree-sitter-bash#345), because every walker is already built to
+ * read those groupings.
+ *
+ * Constraint: where the result differs from the `< in` spelling, it never
+ * charges a write to fewer units than that spelling does. The difference is
+ * deliberate: the heredoc form either keeps bash's grouping where the grammar's
+ * is not bash's (`cat <<EOF | a | b && c`), or charges a write to more units.
  *
  * Words after the delimiter (`git <<EOF push --force`) stay in the heredoc:
  * `reattachRedirectArguments` hands them to the command, exactly as it does for

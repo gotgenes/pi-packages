@@ -11,9 +11,15 @@
  *
  * Token classification is three-valued: definitely-path (shape), definitely-not
  * (prelude), and unknown (a bare word). These functions own the first two; the
- * third is resolved against the filesystem rather than against policy, so no
- * classifier here consults the ruleset — see
+ * third is resolved against the filesystem rather than against policy.
+ *
+ * Constraint: no classifier here consults the ruleset — see
  * `docs/decisions/0009-bash-path-projection-completeness-contract.md`.
+ *
+ * Constraint: no classifier here knows a shell variable. A token arrives with
+ * `$HOME` and `$PWD` already expanded by `shell-variable-expansion.ts`, and a
+ * second copy of that vocabulary here, such as a `$HOME` prefix, is how the two
+ * drift apart.
  *
  * All three classifiers share the private `rejectNonPathToken` predicate that
  * captures the five rejection cases common to them (the production clone this
@@ -36,11 +42,13 @@
  *
  * `classifyTokenAsRuleCandidate` takes the resolved {@link PathFlavor}: a
  * backslash-relative token (`dir\file`, no leading `.`, no `/`, no `..`, not a
- * drive-letter absolute) is accepted as path-shaped only under the win32 flavor,
- * whose `hasPathSeparator` counts `\` as a separator (#520). This is the one
- * genuinely platform-sensitive shape rule the classifier owns — on POSIX `\` is
- * a legal filename character — and the flavor owns the bit, so the classifier
- * never reads `process.platform` itself.
+ * drive-letter absolute) is accepted as path-shaped only under the win32
+ * flavor, whose `hasPathSeparator` counts `\` as a separator (#520). This is
+ * the one genuinely platform-sensitive shape rule the classifier owns — on
+ * POSIX `\` is a legal filename character.
+ *
+ * Constraint: the flavor owns that bit, so the classifier never reads
+ * `process.platform` itself.
  */
 import type { PathFlavor } from "#src/path/path-flavor";
 
@@ -133,12 +141,13 @@ export function classifyBareTokenCandidate(token: string): string | null {
 // ── Private rejection predicate ────────────────────────────────────────────
 
 /**
- * A `..` standing as a whole path segment: exactly `..`, or a `..` bounded by
- * a separator (`/` or `\`) or a token edge on both sides. A `..` inside a
- * segment is not a traversal: a git revision range (`HEAD..origin/main`,
- * `v1..v2`, `a...b`) never names a parent directory, so it must not reach the
- * external-directory guard. A real file whose name carries `..` is still
- * reached through the resolver's existence probe (#645).
+ * A `..` standing as a whole path segment: exactly `..`, or a `..` bounded by a
+ * separator (`/` or `\`) or a token edge on both sides.
+ *
+ * Constraint: a `..` inside a segment is not a traversal. A git revision range
+ * (`HEAD..origin/main`, `v1..v2`, `a...b`) never names a parent directory, so
+ * it must not reach the external-directory guard. A real file whose name
+ * carries `..` is still reached through the resolver's existence probe (#645).
  *
  * The backslash counts on every flavor: the strict classifier takes no flavor,
  * and Git Bash hands a `\` to Windows file APIs as a separator.

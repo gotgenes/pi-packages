@@ -206,9 +206,10 @@ export class BashProgram {
    *
    * Where either fails, a token can stand truncated (`/@(etc|var)` read as
    * `/@`, `/e\<newline>tc` as `/e`) and the slices name paths the command does
-   * not reach. They stay usable for asking, which only ever surfaces more; a
-   * fact that would *relieve* an ask, such as the nothing-on-disk delegation
-   * license, must not be read from them.
+   * not reach. They stay usable for asking, which only ever surfaces more.
+   *
+   * Constraint: a fact that would *relieve* an ask, such as the nothing-on-disk
+   * delegation license, must not be read from the slices when this is `false`.
    */
   readsVerbatim(): boolean {
     return this.spelledVerbatim;

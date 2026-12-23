@@ -65,6 +65,9 @@ interface PathWalk {
   /**
    * The text the tree's spans index into, or `undefined` for a salvaged
    * region, whose spans index its own re-parse.
+   *
+   * Constraint: a salvaged region has no source to check, so only a literal
+   * `cd` target folds there.
    */
   readonly source: SourceText | undefined;
 }
@@ -91,14 +94,16 @@ export interface BashExternalPath {
   readonly path: AccessPath;
   readonly effect: TokenEffect;
   /**
-   * Present when `path` is not where the command reaches, so no filesystem
-   * fact may be read from it: `unknown-base` for a token relative to a working
-   * directory the parse could not determine (after a non-literal `cd`), which
-   * is resolved against the session cwd for display and matching only, and
-   * `not-verbatim` for any other token not spelled as the absolute path it
-   * names (a relative spelling, a `.` or `..` segment, or a glob, brace,
-   * parameter or command substitution, or escape the shell rewrites at run
-   * time).
+   * Present when `path` is not where the command reaches.
+   *
+   * Constraint: no filesystem fact may be read from a path that carries this.
+   *
+   * It is `unknown-base` for a token relative to a working directory the parse
+   * could not determine (after a non-literal `cd`), which is resolved against
+   * the session cwd for display and matching only, and `not-verbatim` for any
+   * other token not spelled as the absolute path it names (a relative spelling,
+   * a `.` or `..` segment, or a glob, brace, parameter or command substitution,
+   * or escape the shell rewrites at run time).
    */
   readonly unlocated?: Unlocated;
 }
@@ -132,18 +137,22 @@ const UNKNOWN_BASE: EffectiveBase = { kind: "unknown" };
  * Resolves the filesystem paths a parsed bash program references.
  *
  * Holds a {@link PathNormalizer} (platform + cwd baked in) as its primary
- * collaborator and answers all platform/cwd-dependent questions through it —
+ * collaborator.
+ *
+ * Constraint: all platform/cwd-dependent questions are answered through it —
  * `cd`-base folding (`isAbsolute`/`joinBase`), per-candidate resolution
- * (`forPath`/`forLiteral`/`resolveBase`), and the outside-cwd boundary
- * decision — so no walk step re-reads the platform or threads the cwd.
+ * (`forPath`/`forLiteral`/`resolveBase`), and the outside-cwd boundary decision
+ * — so no walk step re-reads the platform or threads the cwd.
  *
  * A bare token that fails both shape gates is admitted when the normalizer's
  * existence probe says it names a real filesystem entry (ADR 0009, #645). A
- * redirect's own target needs neither: its collector proved it names a file,
- * so its `redirect-destination` role admits it whether or not the file exists
- * yet (#609). The resolver consults no ruleset: candidacy is a syntax and
- * filesystem question, and the policy decision belongs to the gates
- * downstream.
+ * redirect's own target needs neither: its collector proved it names a file, so
+ * its `redirect-destination` role admits it whether or not the file exists yet
+ * (#609).
+ *
+ * Constraint: the resolver consults no ruleset. Candidacy is a syntax and
+ * filesystem question, and the policy decision belongs to the gates downstream
+ * (ADR 0009).
  *
  * Tell-don't-ask: callers hand it a parsed tree and receive the resolved
  * {@link ResolvedBashPaths} slices in one {@link resolve} call; the AST walk,
@@ -163,33 +172,40 @@ export class BashPathResolver {
    * Resolve a parsed bash program's path references into its external-path and
    * rule-candidate slices, walking the AST exactly once.
    *
-   * When a `workdir` is set (an aliased shell tool's working directory, #574),
-   * it seeds the initial effective base — as if the program were prefixed with
+   * Constraint: when a `workdir` is set (an aliased shell tool's working
+   * directory, #574), it seeds the initial effective base — as if the program were prefixed with
    * `cd <workdir>` — so relative tokens resolve against it, and the `workdir`
    * itself is added to the external paths when it resolves outside the cwd.
-   * Containment is always measured against the session cwd baked into the
-   * normalizer, so a `workdir` outside the cwd does not widen the sandbox.
+   *
+   * Constraint: containment is always measured against the session cwd baked
+   * into the normalizer, so a `workdir` outside the cwd does not widen the
+   * sandbox.
    *
    * `salvagedRoots` are regions the primary parse could not resolve, re-parsed
    * cleanly on their own (`unresolved-salvage.ts`, #875). Their candidates are
    * collected into the same array before projection runs, so a path both a
    * salvaged region and the primary parse name folds to one entry rather than
-   * showing twice in the prompt. Each is walked under the **unknown** base: a
-   * fragment carries no record of the `cd` in force where it sat, and
-   * resolving `cat rel.txt` against the session cwd after `cd /outside` would
-   * name a different file than the one that runs — a rule for that other path
-   * could then allow this access. #393's unknown base declines the claim
-   * instead, keeping an absolute token literal-only and unconditionally
-   * external while a relative one is not projected at all.
+   * showing twice in the prompt.
    *
-   * A token spelled from a `HOME` the program rebinds leaves both slices before
-   * projection: path normalization would otherwise expand its `~`/`$HOME` prefix
-   * to the startup home, naming a directory the shell never touches.
+   * Constraint: each is walked under the **unknown** base. A fragment carries
+   * no record of the `cd` in force where it sat, and resolving `cat rel.txt`
+   * against the session cwd after `cd /outside` would name a different file
+   * than the one that runs — a rule for that other path could then allow this
+   * access. #393's unknown base declines the claim instead, keeping an absolute
+   * token literal-only and unconditionally external while a relative one is not
+   * projected at all.
+   *
+   * Constraint: a token spelled from a `HOME` the program rebinds leaves both
+   * slices before projection. Path normalization would otherwise expand its
+   * `~`/`$HOME` prefix to the startup home, naming a directory the shell never
+   * touches.
    *
    * The argument spellings come from the same projection as the rule
-   * candidates, keyed by the source span of a whole-argument token. A salvaged
-   * fragment's tokens carry no span, because its indices are its own re-parse's
-   * and would collide with the primary tree's.
+   * candidates, keyed by the source span of a whole-argument token.
+   *
+   * Constraint: a salvaged fragment's tokens carry no span and so are never
+   * spelled, because its indices are its own re-parse's and would collide with
+   * the primary tree's.
    *
    * `source` is the whole command the primary tree was parsed from, not the
    * root node's text, which drops trailing whitespace a word boundary may sit
@@ -234,10 +250,10 @@ export class BashPathResolver {
    * token; the seeded base carries no such token, so it is added explicitly and
    * deduplicated against the command's own external tokens (#574).
    *
-   * It carries {@link UNPROVEN_EFFECT}: no command word was observed for it and
-   * no redirect proved it. When the command's own tokens already named it, the
-   * token's attribution stands — an implicit base is not evidence against a
-   * proof.
+   * Constraint: it carries {@link UNPROVEN_EFFECT}, since no command word was
+   * observed for it and no redirect proved it. When the command's own tokens
+   * already named it, the token's attribution stands — an implicit base is not
+   * evidence against a proof.
    */
   private withWorkdirExternal(
     tokenExternals: readonly BashExternalPath[],
@@ -351,6 +367,8 @@ export class BashPathResolver {
    * after them inside it and reset on exit. Every other named child but the
    * `time` name, such as a redirect the command hosts (`2>err time ( … )`),
    * is collected against `base`.
+   *
+   * Constraint: see constraints.md, "Both bash surfaces recognize a timed subshell".
    */
   private walkTimedSubshell(
     command: TSNode,
@@ -399,8 +417,10 @@ export class BashPathResolver {
    * Walk a statement and the redirects on it, returning the base in force after
    * it.
    *
-   * bash opens a redirect before it runs the command the redirect is on, so
-   * `cd sub > ../f` writes beside the directory it started in.
+   * Constraint: a redirect resolves against the base its command starts in, not
+   * the one it leaves. bash opens a redirect before it runs the command the
+   * redirect is on, so `cd sub > ../f` writes beside the directory it started
+   * in.
    */
   private walkRedirectedStatement(
     node: TSNode,
@@ -615,8 +635,12 @@ export class BashPathResolver {
    * source and the startup home settle it.
    *
    * The tree alone is not evidence of what `cd` receives: the grammar can split
-   * a word, or drop an argument with or without an error. So the source must
-   * account for everything around the arguments the tree shows.
+   * a word, or drop an argument with or without an error.
+   *
+   * Constraint: only blanks and plain redirects may surround the arguments the
+   * tree shows, which refuses `cd - 2>/dev/null` and `cd <> /dev/null /etc`.
+   *
+   * Constraint: the operand must stand alone in the source as a whole word.
    */
   private settledTarget(
     commandNode: TSNode,
@@ -751,8 +775,8 @@ export class BashPathResolver {
    * safe-path exclusion (#533).
    *
    * A literal-only bash token (a win32 non-mount POSIX absolute like `/tmp`)
-   * has no canonical form; it is foreign to the win32 cwd, so it is always
-   * external. Its lexical value is the dedup identity so two distinct
+   * has no canonical form. Constraint: it is foreign to the win32 cwd, so it is
+   * always external. Its lexical value is the dedup identity so two distinct
    * literal-only paths do not collapse (#533).
    */
   private collectIfExternal(
@@ -822,16 +846,18 @@ export class BashPathResolver {
       // spells both words rather than the first.
       const spelling = span && this.absoluteSpellingOf(token, probed.path);
       if (spelling) spellings.set(spanKey(span), spelling);
-      // Spelled for the `bash` surface, but withdrawn from the path surface
-      // ahead of the fold, so it never merges with a real attribution.
+      // Constraint: an inert operand is spelled for the `bash` surface, but
+      // withdrawn from the path surface ahead of the fold, so it never merges
+      // with a real attribution of the same path.
       if (withdrawnByRole(role)) continue;
 
       const key = matchValues.join("\0");
       const index = seen.get(key);
       if (index !== undefined) {
-        // The same resolved path, reached again with its own attribution: fold
-        // rather than split, so `cat ~/a > ~/a` stays one entry in the prompt's
-        // evidence and two disagreeing proofs land on the bare family.
+        // Constraint: the same resolved path, reached again with its own
+        // attribution, folds rather than splits, so `cat ~/a > ~/a` stays one
+        // entry in the prompt's evidence and two disagreeing proofs land on the
+        // bare family.
         const existing = result[index];
         result[index] = {
           ...existing,
@@ -858,11 +884,15 @@ export class BashPathResolver {
    * The absolute spelling of a whole-argument token, or `undefined` when giving
    * one would invent rather than resolve.
    *
-   * Absolute only: a token after a non-literal `cd` resolves to its literal,
-   * which is not absolute, so the check that keeps the spelling absolute is
-   * also what keeps that token unspelled (#393). A glob is never spelled,
-   * quoted or not — what it names is decided by expanding it (#822) — and a
-   * token already spelled as it resolves needs no second spelling.
+   * Constraint: absolute only. A token after a non-literal `cd` resolves to its
+   * literal, which is not absolute, so the check that keeps the spelling
+   * absolute is also what keeps that token unspelled (#393).
+   *
+   * Constraint: a glob is never spelled, quoted or not, since what it names is
+   * decided by expanding it (#822).
+   *
+   * Constraint: a token already spelled as it resolves is given no second
+   * spelling.
    */
   private absoluteSpellingOf(
     token: string,
@@ -878,11 +908,12 @@ export class BashPathResolver {
    * Promote a bare token the shape gates rejected, when it names an existing
    * filesystem entry — the existence probe (ADR 0009, #645).
    *
-   * Most bash argument tokens are not paths (`status`, `build`, `main`), so a
-   * bare token is admitted only when the filesystem confirms it names something
-   * real. Candidacy therefore comes from the filesystem and never from the
-   * ruleset, which keeps the classifiers pure and lets a symlink be matched by
-   * rules naming its *target* — the case raw-token matching could not see.
+   * Constraint: a bare token is admitted only when the filesystem confirms it
+   * names something real under a known base, since most bash argument tokens
+   * are not paths (`status`, `build`, `main`). Candidacy therefore comes from
+   * the filesystem and never from the ruleset, which keeps the classifiers pure
+   * and lets a symlink be matched by rules naming its *target* — the case
+   * raw-token matching could not see.
    *
    * Returns `null` when the token's shape rules out a path, when the effective
    * base is unknown (no concrete directory to resolve against, so the token
@@ -971,10 +1002,10 @@ const SHELL_EXPANSION_CHARACTERS = /[*?[{$`\\]/;
  * collapsed lexically while the kernel resolves it through any symlinked
  * ancestor, so neither names a path a filesystem fact may be read from.
  *
- * The token must also be a whole argument that stands alone in the source:
- * the grammar can split one bash word into two arguments with no error (the
- * `/e` of ``/e`echo tc`/passwd``), and only the whitespace or operator around
- * a word says that bash reads it as written.
+ * Constraint: the token must also be a whole argument that stands alone in the
+ * source, since the grammar can split one bash word into two arguments with no
+ * error (the `/e` of ``/e`echo tc`/passwd``), and only the whitespace or
+ * operator around a word says that bash reads it as written.
  */
 function locationOfSpelling(
   token: string,
@@ -1123,9 +1154,11 @@ function tagTokens(
 }
 
 /**
- * Whether a candidate's role settles its candidacy, so neither shape gate nor
- * the existence probe is consulted: a redirect's own target is proven by
- * syntax to name a file, including one the command is about to create.
+ * Whether a candidate's role settles its candidacy.
+ *
+ * Constraint: a redirect's own target is admitted with neither shape gate nor
+ * the existence probe consulted. Syntax proves it names a file, including one
+ * the command is about to create.
  */
 function admittedByRole(role: TokenRole): boolean {
   return role === "redirect-destination";
@@ -1143,7 +1176,7 @@ function withdrawnByRole(role: TokenRole): boolean {
  * Record an external access under `dedupKey`, merging into the entry already
  * there rather than adding a second one.
  *
- * Keeping the effect out of the dedup key is deliberate: `cat ~/a > ~/a` is one
+ * Constraint: the effect stays out of the dedup key. `cat ~/a > ~/a` is one
  * path, and splitting it would show `~/a` twice in the ask prompt. Two
  * disagreeing proofs fold to unproven, which routes to the bare family —
  * precisely "consult both" — so the fold loses nothing the gates would have
@@ -1163,7 +1196,7 @@ function recordExternal(
     out.push({ path: accessPath, effect, ...location });
     return;
   }
-  // A path any of its tokens reached from an unknown base stays unknown: the
+  // Constraint: a path any of its tokens left unlocated stays unlocated. The
   // merged entry must not read as located because another token was.
   const existing = out[index];
   const unlocated = existing.unlocated ?? location.unlocated;

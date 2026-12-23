@@ -5,11 +5,9 @@
  * Runs at token collection, upstream of classification: by the time a token
  * reaches `classifyTokenAsPathCandidate` it already carries the expanded path,
  * so `$HOME/x` is accepted by the ordinary absolute-shape branch and needs no
- * per-variable knowledge in the classifiers (#694). Keeping the vocabulary here
- * — rather than teaching each classifier a `$HOME` prefix — is what stops the
- * two from drifting apart, which is the defect this module closes.
+ * per-variable knowledge in the classifiers (#694).
  *
- * The resolvable set is deliberately tiny and closed. `HOME` is the spelling
+ * The resolvable set is deliberately tiny. `HOME` is the spelling
  * `expandHomePath` already resolves for config patterns and path literals, so
  * resolving it here removes an inconsistency rather than widening the
  * determinism boundary; `PWD` reads no environment at all. Every other name
@@ -26,27 +24,30 @@ import type { TSNode } from "./parser";
  * rebinds, so that a reference to a rebound one no longer reads as its startup
  * value.
  *
- * A closed set of rebound names, never their values — tracking what a program
- * assigns is the dataflow ADR 0009 declines.
+ * Constraint: this holds which names are rebound, never their values. Tracking
+ * what a program assigns is the dataflow ADR 0009 declines.
  */
 export class ShellVariables {
   /** A program that rebinds none of the resolvable variables. */
   static readonly UNREBOUND = new ShellVariables(new Set());
 
   /**
-   * The resolvable variables `roots` rebind: the primary parse and every
-   * salvaged region, since an assignment in one governs a reference in another.
+   * The resolvable variables `roots` rebind.
+   *
+   * Constraint: `roots` is the primary parse and every salvaged region, since
+   * an assignment in one governs a reference in another.
    *
    * A resolvable name rebinds when a `variable_name` carries it anywhere but as
-   * a plain reference's name: an assignment (a prefix one too), a declaration, a
-   * `for` variable, `unset`, an arithmetic assignment, `${HOME:=x}`. It also
+   * a plain reference's name: an assignment (a prefix one too), a declaration,
+   * a `for` variable, `unset`, an arithmetic assignment, `${HOME:=x}`. It also
    * rebinds when a name-binding builtin is handed it as an argument (`read`,
    * `printf -v`, `let`, a quoted `export "HOME=…"`), and both rebind under a
-   * command running code the walk never parses (`eval`, `source`, `.`, `trap`). Position is
-   * ignored, because a loop or a function body can run a later assignment
-   * first; a prefix assignment and an operator read (`${HOME:-x}`) count
-   * although neither rebinds the current shell, which costs only the
-   * projection of a program already spelling the name oddly.
+   * command running code the walk never parses (`eval`, `source`, `.`, `trap`).
+   *
+   * Constraint: position is ignored, because a loop or a function body can run
+   * a later assignment first; a prefix assignment and an operator read
+   * (`${HOME:-x}`) count although neither rebinds the current shell, which
+   * costs only the projection of a program already spelling the name oddly.
    */
   static scan(roots: readonly TSNode[]): ShellVariables {
     const rebound = new Set<string>();
@@ -74,9 +75,9 @@ export class ShellVariables {
    * node is not a plain reference or names a variable outside the resolvable
    * set.
    *
-   * Plainness is decided structurally, not by matching the node's text: a
-   * plain reference carries exactly one `variable_name` child and nothing else
-   * but delimiters. An operator form (`${HOME:-/tmp}`, `${#HOME}`,
+   * Constraint: plainness is decided structurally, not by matching the node's
+   * text. A plain reference carries exactly one `variable_name` child and
+   * nothing else but delimiters. An operator form (`${HOME:-/tmp}`, `${#HOME}`,
    * `${HOME%/*}`) carries additional children and is therefore rejected without
    * this module needing to enumerate bash's expansion operators.
    */
@@ -104,10 +105,18 @@ export class ShellVariables {
    *
    * The complement of {@link spellsReboundHome}: the spelling a command-pattern
    * rule written with a home prefix is compiled to, so the rule matches the
-   * command as the shell runs it. The rest is kept verbatim, never
-   * path-normalized, because `..` in an argument is not a path step of the
-   * command's name. A backslash after the prefix gets none, because bash does
-   * not expand a tilde prefix holding a quoted character.
+   * command as the shell runs it.
+   *
+   * Constraint: the rest is kept verbatim and never goes through
+   * `expandHomePath`, whose `join` would normalize `..` across the command's
+   * arguments into a spelling that matches a rule the command does not run.
+   *
+   * Constraint: no spelling is given once the program rebinds `HOME`, nor when
+   * a backslash follows the prefix, because bash does not expand a tilde prefix
+   * holding a quoted character.
+   *
+   * Constraint: see constraints.md, "A value's producer spells the home
+   * directory".
    */
   spellHomeAtStart(text: string): string | undefined {
     if (this.rebound.has("HOME")) return undefined;
@@ -141,6 +150,9 @@ export type TildeReading =
 /**
  * How each resolvable variable is spelled as a path.
  *
+ * Constraint: the set is closed at `HOME` and `PWD`. Widening it is an
+ * amendment to ADR 0009, not an implementation detail.
+ *
  * `PWD` resolves to the base-relative marker rather than a directory: the
  * shell's working directory at a given point *is* the projection's effective
  * base, which the resolver already applies via `resolveBase`. Handing back `.`
@@ -157,9 +169,12 @@ const RESOLVABLE_VARIABLES: ReadonlyMap<string, () => string> = new Map([
  * Record each resolvable name `node` binds.
  *
  * `bindsNames` holds beneath a builtin that binds the names it is handed
- * (`read HOME`, `export "HOME=/etc"`, `declare -n r=HOME`), and only there does
- * an argument spelling a name count: `grep HOME ~/.bashrc` binds nothing, and
- * reading it as a rebinding would drop the `~/.bashrc` it does read.
+ * (`read HOME`, `export "HOME=/etc"`, `declare -n r=HOME`).
+ *
+ * Constraint: only there does an argument spelling a name count. Over-marking
+ * is not the safe direction here, because a token spelled from a rebound `HOME`
+ * leaves the path surfaces: `grep HOME ~/.bashrc` binds nothing, and reading it
+ * as a rebinding would stop gating the `~/.bashrc` it does read.
  */
 function collectRebound(
   node: TSNode,

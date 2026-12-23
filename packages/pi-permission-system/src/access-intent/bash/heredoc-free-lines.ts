@@ -15,20 +15,27 @@ import type { TSNode } from "./parser";
  * operators cut out (`cat ; rm -rf x`, `cat arg > /tmp/o`) is what bash runs
  * on that line, and it parses.
  *
- * A heredoc's host is its nearest `redirected_statement`, or, when no
- * statement holds it, the nearest enclosing `ERROR` (`cat 0<<EOF | …` lexes
- * `0<<EOF` as one delimiter inside a top-level `ERROR`). Only a host the parse
- * could not resolve is spelled, so a clean heredoc beside an unrelated failure
- * yields nothing. The spelling runs from the host statement's start, or the
- * heredoc's line start for an `ERROR` host, to the end of the heredoc's line;
- * the statement anchor is what recovers a heredoc inside a compound opened
- * earlier on its line (`if true; then cat <<EOF ; rm x`).
+ * A heredoc's host is its nearest `redirected_statement`, or, when no statement
+ * holds it, the nearest enclosing `ERROR` (`cat 0<<EOF | …` lexes `0<<EOF` as
+ * one delimiter inside a top-level `ERROR`).
  *
- * Each cut removes an operator the scanner tokenized: the `<<` / `<<-` token,
- * a `file_descriptor` before it, the delimiter, and the blanks before them,
- * so the result reads as its heredoc-free spelling (`cat arg`, not `cat  arg`)
- * that a rule is written against. It only removes text, and the caller admits
- * a spelling only when it re-parses cleanly (`unresolved-salvage.ts`).
+ * Constraint: only a host the parse could not resolve is spelled, so a clean
+ * heredoc beside an unrelated failure yields nothing and its tail stays
+ * `heredoc-tails.ts`'s.
+ *
+ * The spelling runs from the host statement's start, or the heredoc's line
+ * start for an `ERROR` host, to the end of the heredoc's line; the statement
+ * anchor is what recovers a heredoc inside a compound opened earlier on its
+ * line (`if true; then cat <<EOF ; rm x`).
+ *
+ * Each cut removes an operator the scanner tokenized: the `<<` / `<<-` token, a
+ * `file_descriptor` before it, the delimiter, and the blanks before them, so
+ * the result reads as its heredoc-free spelling (`cat arg`, not `cat  arg`)
+ * that a rule is written against.
+ *
+ * Constraint: a spelling only ever removes text, and only that operator and its
+ * blanks, so the caller admitting it only when it re-parses cleanly is still
+ * the whole safety argument (`unresolved-salvage.ts`).
  */
 export function heredocFreeLinesWithin(root: TSNode): string[] {
   const source = root.text;
@@ -69,8 +76,9 @@ function unresolvedHeredocsWithin(root: TSNode): UnresolvedHeredoc[] {
 }
 
 /**
- * Descends every node, `ERROR`s included: the `heredoc_start` token is the
- * scanner's rather than recovery's invention, and it can sit inside one.
+ * Constraint: descends every node, `ERROR`s included, unlike the region walk in
+ * `unresolved-salvage.ts`. The `heredoc_start` token is the scanner's rather
+ * than recovery's invention, and it can sit inside one.
  */
 function collectUnresolvedHeredocs(
   node: TSNode,
@@ -101,6 +109,9 @@ function collectUnresolvedHeredocs(
  * The span of a heredoc's operator: its delimiter, the `<<` / `<<-` token and
  * a `file_descriptor` before it, and the blanks before those, but never
  * reaching before the line's own start.
+ *
+ * Constraint: the operator is reached by sibling index, never through
+ * `previousSibling`, which only `parse-health.ts` reads.
  */
 function operatorSpanOf(
   heredoc: UnresolvedHeredoc,

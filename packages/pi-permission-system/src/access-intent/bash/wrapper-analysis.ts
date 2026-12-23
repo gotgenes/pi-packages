@@ -3,11 +3,12 @@
  * what it actually runs, and whether its floor still has a reason to hold.
  *
  * Pure and word-based; the AST walk that produces the words lives in
- * `command-enumeration.ts`. The questions live here together deliberately:
- * the shape that floors a unit to `ask`, the shape that names its inner
- * command, the shape that exempts it, and how far a session approval may
- * generalize past it must agree, and separate classifiers over the same
- * vocabulary would drift.
+ * `command-enumeration.ts`.
+ *
+ * Constraint: every question here reads one vocabulary. The shape that floors a
+ * unit to `ask`, the shape that names its inner command, the shape that exempts
+ * it, and how far a session approval may generalize past it must agree, and
+ * separate classifiers over the same vocabulary would drift.
  */
 
 import type { FloorExemption } from "#src/types";
@@ -18,8 +19,10 @@ import type { ArgWord } from "./node-text";
  * One word of a command unit: its source text and its offset into the unit's
  * text, beside the value the program receives once the shell removes quotes.
  *
- * The source text is what unwrapping and slicing read; the value is what a
- * capability proof reads, since `'-o'` reaches `sort` as `-o`.
+ * The source text is what unwrapping and slicing read.
+ *
+ * Constraint: the value, never the source text, is what a capability proof
+ * reads, since `'-o'` reaches `sort` as `-o`.
  */
 export interface CommandWord extends ArgWord {
   readonly text: string;
@@ -59,6 +62,11 @@ export type WrapperKind = "opaque-payload" | "indirection";
  * flag — the inner command is a visible argument that a `<cmd> *` rule would
  * otherwise never match (#490). A bare `find`/`fd` search runs no subcommand and
  * is not flagged.
+ *
+ * Constraint: a wrapper that names no command (`env`, `env FOO=1`) is still
+ * classified, and {@link floorExemptionOf} lifts its floor instead.
+ * Declassified, {@link sessionCommandIndex} would answer `0` for it and suggest
+ * a session grant (`env *`) that skips the floor for any command behind `env`.
  */
 export function classifyWrapperWords(
   words: readonly CommandWord[],
@@ -79,10 +87,10 @@ export function classifyWrapperWords(
  * Index within `words` of the inline-shell payload — the inner program a shell or
  * `eval` runs — or `-1` when the unit carries none.
  *
- * Indirection layers are peeled first, so `sudo bash -c '…'` answers the
- * payload's index rather than `-1`. That is not a convenience:
- * {@link executedUnitOf} peels them too, so a consumer that did not would mask a
- * secret under `executedUnit` and write it verbatim under `command` — the
+ * Constraint: indirection layers are peeled first, so `sudo bash -c '…'`
+ * answers the payload's index rather than `-1`. That is not a convenience:
+ * {@link executedUnitOf} peels them too, so a consumer that did not would mask
+ * a secret under `executedUnit` and write it verbatim under `command` — the
  * inconsistency #923 reports, reintroduced one wrapper layer up.
  *
  * The index names the payload's *position*, which a vacant one still has
@@ -188,13 +196,15 @@ export interface ExecutedUnit {
 }
 
 /**
- * True when a peeled layer runs its command in another directory: it hands
- * the command to an exec flag that runs it in each result's directory
+ * True when a peeled layer runs its command in another directory: it hands the
+ * command to an exec flag that runs it in each result's directory
  * ({@link DIRECTORY_CHANGING_EXEC_FLAGS}; the flag is the layer's last word,
- * since the peel ends a layer at the command it runs), or it carries an
- * option that moves the wrapper itself ({@link BASE_DIRECTORY_OPTIONS}),
- * before the command or after the terminator that ends it (`fd -x rm a \;
- * -C sub`), where the wrapper reads its own words again.
+ * since the peel ends a layer at the command it runs), or it carries an option
+ * that moves the wrapper itself ({@link BASE_DIRECTORY_OPTIONS}).
+ *
+ * Constraint: that option is looked for before the command and after the
+ * terminator that ends it (`fd -x rm a \; -C sub`), where the wrapper reads its
+ * own words again.
  */
 function movesWorkingDirectory(
   layer: readonly CommandWord[],
@@ -248,35 +258,42 @@ function namesOption(
  * Five things must hold for it, and each is a way the reason could still hold:
  *
  * 1. The unit is an indirection wrapper — an ordinary command has no floor.
- * 2. Unwrapping reached the inner command without passing through an opaque
- *    payload. `sh -c '…'` carries an unparsed program whose first word says
- *    nothing about the rest of it, which is why this cannot consult
+ * 2. Constraint: unwrapping reached the inner command without passing through
+ *    an opaque payload. `sh -c '…'` carries an unparsed program whose first
+ *    word says nothing about the rest of it, which is why this cannot consult
  *    {@link executedUnitOf}'s string. A wrapper that hands its whole command
  *    line to a shell or builds it from a template
  *    ({@link OPAQUE_COMMAND_LINE_WRAPPERS}) is that payload in another shape:
  *    `watch cat x \; rm y` runs `rm`, so no layer may be one.
- * 3. Every word a peeled layer passes its wrapper is literal: each option,
- *    value, operand, and `NAME=value` word. The shell splits or expands a
- *    computed one before the wrapper runs, so one of the words it becomes may
- *    be the command that really runs — `sudo -u $U cat x` with
- *    `U="root rm y"` runs `rm y cat x` as root.
- * 4. The inner command *proves* a read — bare-basename core word, retraction
- *    guards applied, so `xargs sort -o /tmp/x` and `xargs find . -delete` are
- *    not transparent.
- * 5. The unit writes no file through a redirect, which the caller reads off
- *    the parse tree and this module never sees.
+ * 3. Constraint: every word a peeled layer passes its wrapper is literal: each
+ *    option, value, operand, and `NAME=value` word. The shell splits or expands
+ *    a computed one before the wrapper runs, so one of the words it becomes may
+ *    be the command that really runs — `sudo -u $U cat x` with `U="root rm y"`
+ *    runs `rm y cat x` as root.
+ * 4. Constraint: the inner command *proves* a read through
+ *    {@link proveCommandEffect} — bare-basename core word, retraction guards
+ *    applied, so `xargs sort -o /tmp/x` and `xargs find . -delete` are not
+ *    transparent. Constraint: a user's `commandEffects` declaration is never
+ *    consulted here, because a declaration never lifts the floor (§11).
+ * 5. Constraint: the unit writes no file through a redirect, which the caller
+ *    reads off the parse tree and this module never sees.
  *
  * `"execution-modifier"`: every wrapper layer only changes *how* the visible
  * inner command runs, so the unit resolves by that command's own rule whatever
- * it does (see {@link onlyModifiesExecution}). The first three conditions
- * above hold for it too; the core-reader reason is preferred when both apply.
+ * it does (see {@link onlyModifiesExecution}). The first three conditions above
+ * hold for it too.
+ *
+ * Constraint: the core-reader reason is checked first, so it is the one
+ * recorded when both apply.
  *
  * `"no-command"`: the unit's own wrapper names no command, and its bare form
  * runs nothing (see {@link namesNoCommand}), so there is no command to hide and
- * the unit resolves by its own rule. It reads the outermost layer only, and it
- * carries no redirect refusal: like the execution-modifier reason it classifies
- * nothing, so `env > /tmp/x` is decided as `printenv > /tmp/x` is. It cannot
- * collide with the other two, which both need an inner command.
+ * the unit resolves by its own rule. It carries no redirect refusal: like the
+ * execution-modifier reason it classifies nothing, so `env > /tmp/x` is decided
+ * as `printenv > /tmp/x` is. It cannot collide with the other two, which both
+ * need an inner command.
+ *
+ * Constraint: the no-command reason reads the outermost layer only.
  */
 export function floorExemptionOf(
   words: readonly CommandWord[],
@@ -339,9 +356,9 @@ function runsOpaqueCommandLine(layer: readonly CommandWord[]): boolean {
 /**
  * True when the shell may rewrite a word a peeled layer passes its wrapper.
  *
- * The wrapper name is skipped: it is matched by its text against a fixed
- * vocabulary, so a computed spelling never classifies as a wrapper, and the
- * word adapter reads a `command_name` node as computed whatever it spells.
+ * Constraint: the wrapper name is skipped. It is matched by its text against a
+ * fixed vocabulary, so a computed spelling never classifies as a wrapper, and
+ * the word adapter reads a `command_name` node as computed whatever it spells.
  */
 function carriesComputedWord(layer: readonly CommandWord[]): boolean {
   return layer.slice(1).some((word) => word.computed);
@@ -361,20 +378,22 @@ function carriesComputedWord(layer: readonly CommandWord[]): boolean {
  *
  * Each condition is a way the inherited verdict could name the wrong command:
  *
- * 1. Every layer is a modifier. The peel looks through `sudo` and `env` too,
- *    so `time sudo rm` would otherwise inherit `rm`'s verdict.
- * 2. Every option in every layer is on that modifier's allowlist. The real
- *    tools accept abbreviations (`timeout --sig KILL 5 rm`) the inner-command
- *    search does not know, and one of them misplaces where the command starts.
- *    That every word is also literal is {@link floorExemptionOf}'s condition,
- *    shared with the core-reader reason: the shell splits `timeout $D pnpm` or
- *    expands `timeout {5,sudo} rm` into extra words before the modifier runs.
+ * 1. Constraint: every layer is a modifier, not only the outermost. The peel
+ *    looks through `sudo` and `env` too, so `time sudo rm` would otherwise
+ *    inherit `rm`'s verdict.
+ * 2. Constraint: every option in every layer is on that modifier's allowlist.
+ *    The real tools accept abbreviations (`timeout --sig KILL 5 rm`) the
+ *    inner-command search does not know, and one of them misplaces where the
+ *    command starts. That every word is also literal is
+ *    {@link floorExemptionOf}'s condition, shared with the core-reader reason:
+ *    the shell splits `timeout $D pnpm` or expands `timeout {5,sudo} rm` into
+ *    extra words before the modifier runs.
  * 3. The peel ended at an ordinary command, not a wrapper it could not see
  *    past.
- * 4. The inner head is a literal command name. The grammar has no `time`
- *    keyword, so `time { …; }` and `time ( … )` reach here with shell syntax
- *    where the command name should be. A word list cannot tell whether that
- *    syntax was enumerated, so both keep the floor here; the command
+ * 4. Constraint: the inner head is a literal command name. The grammar has no
+ *    `time` keyword, so `time { …; }` and `time ( … )` reach here with shell
+ *    syntax where the command name should be. A word list cannot tell whether
+ *    that syntax was enumerated, so both keep the floor here; the command
  *    enumerator, which descends a `time ( … )` subshell, exempts that shape
  *    itself.
  */
@@ -386,9 +405,11 @@ function onlyModifiesExecution(
 }
 
 /**
- * True when a peel ended at an ordinary command spelled as a literal name: not
- * a wrapper it could not see past, and not shell syntax standing where the
- * command name should be.
+ * True when a peel ended at an ordinary command spelled as a literal name.
+ *
+ * Constraint: a wrapper the peel could not see past is refused, and so is shell
+ * syntax standing where the command name should be. The execution-modifier
+ * reason and a session pattern both rest on this answer.
  */
 function reachedLiteralCommand(inner: readonly CommandWord[]): boolean {
   return (
@@ -401,8 +422,10 @@ function reachedLiteralCommand(inner: readonly CommandWord[]): boolean {
  * True when a peeled layer is an execution modifier whose every word before
  * the inner command is one it admits.
  *
- * Walks the words with the same value-taking table {@link innerCommandIndex}
- * skips by, so an admitted option's value can never be taken for the command.
+ * Constraint: walks the words with the same value-taking table
+ * {@link innerCommandIndex} skips by, so an admitted option's value can never
+ * be taken for the command.
+ *
  * It reads option shapes only: each caller refuses a computed word before it
  * gets here ({@link floorExemptionOf}'s literal-layer condition, and
  * {@link sessionCommandIndex}'s refusal of any token with shell syntax).
@@ -460,12 +483,13 @@ function isLiteralCommandName(text: string): boolean {
  * ordinary command, the count of peeled wrapper words when every layer may be
  * generalized past, or `null` to keep the whole command.
  *
- * A session grant skips the wrapper floor, so the pattern built from this
- * index is the grant's whole width: everything before the index stays literal,
- * and only the inner command's arguments may vary. Each `null` is a shape where
- * a pattern ending in a wildcard could name a command the human never saw —
- * shell syntax the whitespace split cannot read, an opaque payload, a peel
- * that stopped short, or a layer {@link generalizesLayer} refuses.
+ * Constraint: a session grant skips the wrapper floor, so the pattern built
+ * from this index is the grant's whole width, and every unproven shape answers
+ * `null` rather than a guess. Everything before the index stays literal, and
+ * only the inner command's arguments may vary. Each `null` is a shape where a
+ * pattern ending in a wildcard could name a command the human never saw — shell
+ * syntax the whitespace split cannot read, an opaque payload, a peel that
+ * stopped short, or a layer {@link generalizesLayer} refuses.
  *
  * The count is summed over the peeled layers rather than taken from the inner
  * command's length, since the walk trims an exec terminator off the end.
@@ -485,11 +509,15 @@ export function sessionCommandIndex(tokens: readonly string[]): number | null {
  * True when a session pattern may keep a peeled layer literal and vary what
  * follows its inner command.
  *
+ * Constraint: an {@link OPAQUE_COMMAND_LINE_WRAPPERS} layer is refused, since
+ * its command line reaches a shell or a template rather than running as the
+ * peel sees it.
+ *
  * A getopt-read wrapper's peel already refuses an unlisted or mode-changing
- * option. A table-read wrapper skips an unknown option as a flag, so it is
- * admitted only by the floor exemption's own admission or with no option at
- * all; that also refuses a `find`/`fd` exec flag, after which `find`'s own
- * options may follow the inner command.
+ * option. Constraint: a table-read wrapper skips an unknown option as a flag,
+ * so it is admitted only by the floor exemption's own admission or with no
+ * option at all; that also refuses a `find`/`fd` exec flag, after which
+ * `find`'s own options may follow the inner command.
  */
 function generalizesLayer(layer: readonly CommandWord[]): boolean {
   const name = wrapperName(layer);
@@ -507,9 +535,9 @@ function generalizesLayer(layer: readonly CommandWord[]): boolean {
  * `--replace`), which lets standard input rewrite the inner command's
  * arguments, a nested wrapper's executable included.
  *
- * Deliberately wider than the grammar: any short cluster holding `I` or `i`
- * and any long option opening `--r` counts, since a false positive only keeps
- * the whole command.
+ * Constraint: deliberately wider than the grammar. Any short cluster holding
+ * `I` or `i` and any long option opening `--r` counts, since a false positive
+ * only keeps the whole command.
  */
 function mayReplaceArguments(layer: readonly CommandWord[]): boolean {
   return layer
@@ -518,9 +546,11 @@ function mayReplaceArguments(layer: readonly CommandWord[]): boolean {
 }
 
 /**
- * A command's whitespace tokens as command words, each marked `computed` when
- * it carries shell syntax the split cannot read: quoting, expansion, a glob,
- * grouping, an operator, or a comment.
+ * A command's whitespace tokens as command words.
+ *
+ * Constraint: each is marked `computed` when it carries shell syntax the split
+ * cannot read (quoting, expansion, a glob, grouping, an operator, or a
+ * comment), so {@link sessionCommandIndex} declines the command.
  */
 function literalWordsOf(tokens: readonly string[]): CommandWord[] {
   let offset = 0;
@@ -636,6 +666,8 @@ function unwrapIndirection(
 /**
  * How many wrapper layers to unwrap before giving up; the enumerator bounds its
  * nested executed-command re-parses by the same count.
+ *
+ * Constraint: see constraints.md, "Executed-command depth is one bound".
  */
 export const MAX_UNWRAP_DEPTH = 4;
 
@@ -718,6 +750,9 @@ function getoptInnerIndex(
  * after them: the command's, `words.length` when every word was the wrapper's
  * own, or past the end when a value-taking option ran out of words. `-1` when
  * an option is refused, unlisted, or an ambiguous abbreviation.
+ *
+ * Constraint: a refusal and an option that ran out of words never answer
+ * `words.length`, so {@link namesNoCommand} reads neither as a bare form.
  */
 function getoptWalkEnd(
   words: readonly CommandWord[],
@@ -752,9 +787,11 @@ function getoptWalkEnd(
  * `undefined` when a letter in it is refused or unlisted.
  *
  * A value-taking letter ends the cluster: the rest of the cluster is its value
- * (`-uedward`), or the following word when nothing is left (`-nu root`). An
- * optional-argument letter ends it too, but its value is only ever the rest of
- * the cluster (`-i{}`), never the following word (`-i rm cat x` runs `rm`).
+ * (`-uedward`), or the following word when nothing is left (`-nu root`).
+ *
+ * Constraint: an optional-argument letter ends it too, but its value is only
+ * ever the rest of the cluster (`-i{}`), never the following word
+ * (`-i rm cat x` runs `rm`).
  */
 function shortClusterWords(
   letters: string,
@@ -791,8 +828,8 @@ function longOptionWords(
 /**
  * A long option's arity by its exact name, or by the one key it abbreviates.
  *
- * Abbreviations resolve against every key, refusing ones included, as
- * getopt_long does: `--l` is ambiguous between `--list` and `--login`, and
+ * Constraint: abbreviations resolve against every key, refusing ones included,
+ * as getopt_long does. `--l` is ambiguous between `--list` and `--login`, and
  * resolving against the admitted keys alone would read it as `--list`.
  */
 function resolveLongOption(
@@ -818,8 +855,8 @@ function tableInnerIndex(words: readonly CommandWord[], name: string): number {
   while (index < words.length) {
     const word = words[index].text;
     if (word === "--") {
-      // The end of options, not of operands: `timeout -- 5 cmd` still takes
-      // its duration before the command.
+      // Constraint: the end of options, not of operands. `timeout -- 5 sudo rm`
+      // still takes its duration before the command, which is not named `5`.
       return operandPending ? index + 2 : index + 1;
     }
     if (isEnvironmentAssignment(word)) {
@@ -844,10 +881,10 @@ function tableInnerIndex(words: readonly CommandWord[], name: string): number {
  * Index of an exec wrapper's `;`/`+` terminator, or `words.length` — the
  * terminator belongs to `find`, not to the command it runs.
  *
- * Only a layer whose own exec flag hands it the command has one: any other
- * wrapper runs every word after its command, so a `\;` there is the command's
- * argument (`time rm x \; /etc/passwd`), or the terminator of an exec layer
- * nested inside it, whose trailing words that layer reads itself.
+ * Constraint: only a layer whose own exec flag hands it the command has one.
+ * Any other wrapper runs every word after its command, so a `\;` there is the
+ * command's argument (`time rm x \; /etc/passwd`), or the terminator of an exec
+ * layer nested inside it, whose trailing words that layer reads itself.
  */
 function execTerminatorIndex(
   words: readonly CommandWord[],
@@ -933,6 +970,8 @@ const INDIRECTION_WRAPPER_NAMES = new Set([
  * A user's `commandEffects` declaration never describes one (ADR 0013 §11): its
  * arguments carry the command it runs, so a declared `xargs` or `sudo` would
  * attribute, or withdraw, the inner command's operands.
+ *
+ * Constraint: see constraints.md, "No declaration describes a wrapper command".
  */
 export const WRAPPER_COMMAND_NAMES: ReadonlySet<string> = new Set([
   "eval",
@@ -976,11 +1015,12 @@ const BASE_DIRECTORY_OPTIONS = new Map<
  * command. Attached forms (`-I{}`, `--user=root`) need no entry — they are one
  * word.
  *
- * This table decides the gate, not only the display: {@link floorExemptionOf}
- * judges the command it locates, so a missing entry can name a pure reader that
- * is really an option's value (GNU `time --out cat rm x`, #1057), and the
- * execution-modifier clause admits value-taking options from it. A wrapper
- * read by a {@link GETOPT_GRAMMARS} entry has no row here.
+ * Constraint: this table decides the gate, not only the display.
+ * {@link floorExemptionOf} judges the command it locates, so a missing entry
+ * can name a pure reader that is really an option's value (GNU
+ * `time --out cat rm x`, #1057), and the execution-modifier clause admits
+ * value-taking options from it. A wrapper read by a {@link GETOPT_GRAMMARS}
+ * entry has no row here.
  */
 const VALUE_TAKING_FLAGS = new Map<string, ReadonlySet<string>>([
   ["timeout", new Set(["-s", "-k", "--signal", "--kill-after"])],
@@ -998,23 +1038,38 @@ const EMPTY_FLAGS: ReadonlySet<string> = new Set<string>();
  * taking a value, an option whose value is optional and so only ever attached
  * (getopt's `::`), a long option whose value is admitted only attached
  * (`--unset=FOO`) because another implementation reads the detached form as a
- * different command line, or a mode in which the command the peel would name
- * is not the one that runs, which refuses the peel. A short-option table never
- * holds `"attached"`; a cluster reads it as a refusal.
+ * different command line, or a refused mode. A short-option table never holds
+ * `"attached"`; a cluster reads it as a refusal.
+ *
+ * Constraint: a mode in which the command the peel would name is not the one
+ * that runs as named refuses the peel, so {@link floorExemptionOf} keeps the
+ * floor and {@link executedUnitOf} names nothing.
  */
 type OptionArity = "flag" | "value" | "optional" | "attached" | "refuse";
 
 /**
  * A wrapper's options as getopt_long reads them, keyed by short letter and by
- * full long name. Anything absent refuses, so a missing row costs a prompt and
+ * full long name.
+ *
+ * Constraint: anything absent refuses, so a missing row costs a prompt and
  * never misplaces the inner command.
+ *
+ * Constraint: a row is admitted only when verified against a local binary, a
+ * `man` page, or a disposable container.
+ *
+ * Constraint: a grammar is a union of BSD and GNU rows only where no option
+ * differs in arity between them, long options included ({@link ENV_GRAMMAR}'s
+ * `--unset` is the one that does).
  */
 interface GetoptGrammar {
   readonly short: ReadonlyMap<string, OptionArity>;
   readonly long: ReadonlyMap<string, OptionArity>;
   /**
    * Whether `NAME=value` words after the options are assignments the wrapper
-   * passes to the command. `xargs` and `doas` run such a word as the command.
+   * passes to the command.
+   *
+   * Constraint: set only for a wrapper that takes them. `xargs` and `doas` run
+   * such a word as the command.
    */
   readonly assignments: boolean;
   /**
@@ -1025,8 +1080,10 @@ interface GetoptGrammar {
   readonly loneDashEndsOptions: boolean;
   /**
    * Whether the wrapper given no command runs nothing, as `env` (which prints
-   * the environment) does. Set only where that is verified: bare `xargs` runs
-   * `echo`, so a wrapper whose bare form invokes anything must leave it unset.
+   * the environment) does.
+   *
+   * Constraint: set only where that is verified. Bare `xargs` runs `echo`, so a
+   * wrapper whose bare form invokes anything must leave it unset.
    */
   readonly bareFormRunsNothing: boolean;
 }
@@ -1289,8 +1346,9 @@ const EXECUTION_MODIFIER_FLAGS = new Map<string, ReadonlySet<string>>([
 ]);
 
 /**
- * Each modifier's value-taking options that write a file, never admitted.
- * Per wrapper: `time -o` names an output file, while `stdbuf -o` sets a mode.
+ * Constraint: each modifier's value-taking options that write a file are listed
+ * here, and never admitted. Per wrapper: `time -o` names an output file, while
+ * `stdbuf -o` sets a mode.
  */
 const WRITING_OPTIONS = new Map<string, ReadonlySet<string>>([
   ["time", new Set(["-o", "--output"])],
@@ -1343,11 +1401,13 @@ const LEADING_OPERAND_WRAPPERS = new Set(["timeout", "flock"]);
 
 /**
  * Wrappers whose executed command line is not the words the peel sees, so a
- * core-looking first word says nothing about what runs. `watch` (without
- * `-x`) passes its words to `sh -c`, and GNU `parallel` runs its command
- * through a shell; both verified, where `watch cat x \; rm y` runs `rm`.
- * `rush` and `rust-parallel` build command lines from templates and have no
- * local binary to verify how, so they are refused rather than admitted.
+ * core-looking first word says nothing about what runs.
+ *
+ * Constraint: {@link floorExemptionOf} refuses any peeled layer named here.
+ * `watch` (without `-x`) passes its words to `sh -c`, and GNU `parallel` runs
+ * its command through a shell; both verified, where `watch cat x \; rm y` runs
+ * `rm`. `rush` and `rust-parallel` build command lines from templates and have
+ * no local binary to verify how, so they are refused rather than admitted.
  */
 const OPAQUE_COMMAND_LINE_WRAPPERS: ReadonlySet<string> = new Set([
   "watch",

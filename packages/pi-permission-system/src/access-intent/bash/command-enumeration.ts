@@ -50,10 +50,10 @@ export interface BashCommand {
    * The command this wrapper unit actually runs (#713). Absent for an ordinary
    * command, and for a wrapper whose inner command cannot be established.
    *
-   * Read for display and to tighten, never to relieve: it deliberately looks
-   * past an `sh -c` layer, so {@link floorExemption} is the answer that may
-   * lift the floor, established by its own walk rather than read off this
-   * string (#803).
+   * Constraint: read for display and to tighten, never to relieve. It
+   * deliberately looks past an `sh -c` layer, so {@link floorExemption} is the
+   * answer that may lift the floor, established by its own walk rather than
+   * read off this string (#803).
    */
   readonly executedUnit?: string;
   /**
@@ -106,8 +106,10 @@ export interface BashCommand {
   /**
    * Set when this unit launches `pi` with a flag that relaxes policy
    * (`--auto-approve`, `--unrestricted`), which makes an agent's launch a
-   * self-protected ask (ADR 0016 §9). Read only to tighten. An inline shell's
-   * payload units carry it on {@link executedCommandUnits}.
+   * self-protected ask (ADR 0016 §9). An inline shell's payload units carry it
+   * on {@link executedCommandUnits}.
+   *
+   * Constraint: read only to tighten.
    */
   readonly relaxedPiLaunch?: true;
   /**
@@ -232,13 +234,16 @@ function salvagedScope(words: WordReader, reparser: BashReparser): UnitScope {
  * than the unit that runs it.
  *
  * It starts fresh, as a salvaged region's does: the re-parse is a program of
- * its own, so no enclosing context, redirect, or parse failure is its. The
- * enclosing `ArgumentSpeller` answers for the primary tree's nodes, so it is
- * not relayed; the re-parse is spelled instead by the executed unit's own
- * words, each answering for its span of the executed text, which is the
- * re-parse's source. A payload's words were never parsed, so an inline
- * shell's re-parse has no speller. Nothing here can relieve: the units are
- * read only for a deny.
+ * its own, so no enclosing context, redirect, or parse failure is its.
+ *
+ * Constraint: the enclosing `ArgumentSpeller` is not relayed. It answers by the
+ * primary tree's spans, so it would lend a re-parsed word the spelling of
+ * whatever primary word sat at the same offsets. The re-parse is spelled
+ * instead by the executed unit's own words, each answering for its span of the
+ * executed text, which is the re-parse's source. A payload's words were never
+ * parsed, so an inline shell's re-parse has no speller.
+ *
+ * Nothing here can relieve: the units are read only for a deny.
  */
 function executedScope(scope: UnitScope, executed: ExecutedUnit): UnitScope {
   const fresh: UnitScope = {
@@ -305,7 +310,9 @@ const COMPOUND_STATEMENT_TYPES = new Set([
 ]);
 
 /**
- * Syntactic groupings inside a compound statement: descended, never emitted.
+ * Syntactic groupings inside a compound statement.
+ *
+ * Constraint: these are descended and never emitted.
  *
  * None of these is something anybody runs — a `do_group` is the loop body's
  * punctuation — so emitting one would produce a `do rm $f; done` unit.
@@ -318,8 +325,10 @@ const STATEMENT_GROUP_TYPES = new Set([
 ]);
 
 /**
- * Named node types abandoned during command enumeration: they are neither
- * commands nor able to host one, so nothing in their subtree ever runs.
+ * Named node types abandoned during command enumeration.
+ *
+ * Constraint: only types that are neither commands nor able to host one, so
+ * nothing in their subtree ever runs.
  *
  * A redirect and a heredoc body are deliberately NOT listed here. Neither is a
  * command, but each can host a substitution that really executes, so both are
@@ -335,13 +344,16 @@ const COMMAND_ENUM_SKIP = new Set(["comment", "heredoc_end"]);
 /**
  * Every node type the enumerator recognizes as a statement.
  *
- * This is the enumerator's third question, beside "is this a command?" and
- * "can this host one?": "is this a *statement*, so that descending an enclosing
+ * This is the enumerator's third question, beside "is this a command?" and "can
+ * this host one?": "is this a *statement*, so that descending an enclosing
  * compound reaches it?" A compound statement's named children are a mix —
  * `for_statement` carries its loop variable and word list, `case_statement` its
  * subject, `function_definition` its name — and descending all of them emits
  * operand words as bash command units, naming `a` as the offending *command* in
- * a prompt. Membership is what {@link descendStatementChildren} filters on.
+ * a prompt.
+ *
+ * Constraint: {@link descendStatementChildren} filters on membership, so an
+ * operand word's type never belongs here.
  */
 const STATEMENT_TYPES = new Set([
   "command",
@@ -426,16 +438,16 @@ export function collectSalvagedCommands(
  * of `bash -c '…'`, `sh -c "…"`, or `eval '…'` — or `null` for any other
  * command.
  *
- * The node rather than its text, because the log's command masker re-parses the
- * payload and offsets the spans it recovers by the node's `startIndex`
- * (`logging/command-redaction.ts`, #923). {@link executedUnitOf} answers the
- * text question for display and cannot serve that one: it unquotes, unwraps
- * nested indirection, and drops a result that adds nothing — all of which lose
- * the correspondence to the command as written.
+ * Constraint: the node rather than its text, because the log's command masker
+ * re-parses the payload and offsets the spans it recovers by the node's
+ * `startIndex` (`logging/command-redaction.ts`, #923). {@link executedUnitOf}
+ * answers the text question for display and cannot serve that one: it unquotes,
+ * unwraps nested indirection, and drops a result that adds nothing — all of
+ * which lose the correspondence to the command as written.
  *
- * The payload set is the *shell* set, which is what keeps an interpreter
- * (`python3 -c`, `node -e`) out: its payload is another language, so re-parsing
- * it as bash would read a secret out of embedded Python.
+ * Constraint: the payload set is the *shell* set, which is what keeps an
+ * interpreter (`python3 -c`, `node -e`) out. Its payload is another language,
+ * so re-parsing it as bash would read a secret out of embedded Python.
  */
 export function inlineShellPayloadNode(
   command: TSNode,
@@ -512,10 +524,11 @@ function collectCommandsInto(
   }
 
   if (node.type === "ERROR") {
+    // Constraint: an ERROR node is emitted whole and never descended.
     // Tree-sitter's error recovery *invents* structure, so the node types
     // inside an ERROR subtree are not evidence that anything runs: descending
     // one turns backtick-quoted prose in an unterminated heredoc into command
-    // units. Emit the unparsed blob whole and stop (#742).
+    // units (#742).
     out.push(makeUnit(node.text, scope));
     return;
   }
@@ -533,15 +546,20 @@ function collectCommandsInto(
  * Enumerate `time ( … )`: the `time` unit whole, then the subshell's commands
  * as units of their own, exactly as a bare subshell's are.
  *
- * The `time` unit is the never-weaker whole emit, and it is exempt from the
- * wrapper floor: the floor exists because a wrapper hides the command that
- * should be gated, and every command in this subshell is a unit gated on its
- * own rules. It resolves by its executed unit, the subshell's text, which is
- * how the bare subshell's whole unit resolves.
+ * Constraint: the `time` unit is exempt from the wrapper floor only because the
+ * subshell is descended here. The floor exists because a wrapper hides the
+ * command that should be gated, and every command in this subshell is a unit
+ * gated on its own rules.
  *
- * Substitutions the command hosts outside the subshell (in a redirect) are
- * still enumerated, and the subshell is left to the descent so a substitution
- * inside it is emitted once.
+ * The `time` unit is the never-weaker whole emit. It resolves by its executed
+ * unit, the subshell's text, which is how the bare subshell's whole unit
+ * resolves.
+ *
+ * Constraint: substitutions the command hosts outside the subshell (in a
+ * redirect) are still enumerated, and the subshell is left to the descent so a
+ * substitution inside it is emitted once.
+ *
+ * Constraint: see constraints.md, "Both bash surfaces recognize a timed subshell".
  */
 function collectTimedSubshell(
   node: TSNode,
@@ -572,7 +590,7 @@ function collectTimedSubshell(
  * The scope `node`'s own subtree establishes, marking it unresolved when
  * tree-sitter could not parse a region within it (#840).
  *
- * The three pure containers are deliberately excluded. `program`, `list`, and
+ * Constraint: the three pure containers are excluded. `program`, `list`, and
  * `pipeline` report an error whenever *anything* anywhere beneath them failed,
  * so asking there would mark every unit of the command and make the answer
  * per-program rather than per-statement. Excluded, `rm -rf /tmp/y` in
@@ -653,14 +671,14 @@ function makeUnit(
  * and whether the floor still has a reason to hold — and enumerating what it
  * runs into units of its own.
  *
- * The floor question also reads the command's own redirects: one written
- * before or between the words (`>/tmp/o xargs grep foo`) writes a file as
- * surely as one on the enclosing statement.
+ * Constraint: the floor question also reads the command's own redirects. One
+ * written before or between the words (`>/tmp/o xargs grep foo`) writes a file
+ * as surely as one on the enclosing statement.
  *
- * A caller that already enumerates what the unit runs (`time ( … )`, whose
- * subshell is descended) says so, and the unit carries no executed-command
- * units: re-parsing them would make the wrapper tie with, and outrank, the
- * very units it runs.
+ * Constraint: a caller that already enumerates what the unit runs
+ * (`time ( … )`, whose subshell is descended) says so, and the unit carries no
+ * executed-command units. Re-parsing them would make the wrapper tie with, and
+ * outrank, the very units it runs.
  */
 function makeCommandUnit(
   node: TSNode,
@@ -695,15 +713,17 @@ function makeCommandUnit(
 
 /**
  * The command a wrapper runs, with its words spelled as the bare command's
- * would be: its first word is the command's name, which the shell looks up on
- * `PATH` or runs as typed, so the absolute spelling it took as the wrapper's
- * argument is dropped. The bare command's own name is never spelled either:
- * the word adapter reads a `command_name` node as computed.
+ * would be.
  *
- * A command run in another directory (`find -execdir`, `fd -C`) keeps no
- * spelling at all: each was resolved against the unit's working directory,
- * which is not the one the command runs in. Nor does a command line a
- * wrapper hands to a shell or a template (`parallel`, `watch`), whose words
+ * Constraint: its first word drops the absolute spelling it took as the
+ * wrapper's argument. That word is the command's name, which the shell looks up
+ * on `PATH` or runs as typed, and the bare command's own name is never spelled
+ * either: the word adapter reads a `command_name` node as computed.
+ *
+ * Constraint: a command run in another directory (`find -execdir`, `fd -C`)
+ * keeps no spelling at all. Each was resolved against the unit's working
+ * directory, which is not the one the command runs in. Nor does a command line
+ * a wrapper hands to a shell or a template (`parallel`, `watch`), whose words
  * are not run as the peel reads them.
  */
 function asBareCommand(executed: ExecutedUnit): ExecutedUnit {
@@ -728,9 +748,13 @@ function unspelled(word: CommandWord): CommandWord {
  *
  * The text is the peeled slice of an indirection or the unquoted payload of an
  * inline shell, so the re-parse reads what the wrapper runs, including a
- * payload program the primary parse holds as one opaque word. Bounded at
- * {@link MAX_UNWRAP_DEPTH} nested re-parses; each reads a strict substring of
- * the one before, so the bound caps cost rather than ensuring termination.
+ * payload program the primary parse holds as one opaque word.
+ *
+ * Constraint: at most {@link MAX_UNWRAP_DEPTH} nested re-parses. Each reads a
+ * strict substring of the one before, so the bound caps cost rather than
+ * ensuring termination.
+ *
+ * Constraint: see constraints.md, "Executed-command depth is one bound".
  *
  * The executed unit's own words spell the re-parse: each re-parsed word that
  * sits on a peeled word's span takes that word's absolute spelling, so the
@@ -786,13 +810,15 @@ function redirectedScope(node: TSNode, scope: UnitScope): UnitScope {
  * The text runs from the first word to the last, so it leaves out two kinds of
  * child that are not words of the command:
  *
- * - An env-var prefix (`AWS_PROFILE=prod aws …`, `PGPASSWORD=…`), which is part
- *   of the `command` node's text but must not defeat a rule that gates the
- *   underlying command.
- * - A redirect, wherever it sits (`2>/dev/null git push`, `git <<< x push`).
- *   Bash accepts one anywhere in a simple command, and its position does not
- *   change which command runs, so it must not change which rule applies either
- *   (#977).
+ * - Constraint: an env-var prefix (`AWS_PROFILE=prod aws …`, `PGPASSWORD=…`) is
+ *   left out. It is part of the `command` node's text but must not defeat a
+ *   rule that gates the underlying command.
+ * - Constraint: a redirect is left out, wherever it sits
+ *   (`2>/dev/null git push`, `git <<< x push`). Bash accepts one anywhere in a
+ *   simple command, and its position does not change which command runs, so it
+ *   must not change which rule applies either (#977). 45% of real bash commands
+ *   carry a redirect, so folding it into the text would break exact-match rules
+ *   wholesale.
  *
  * The source between two consecutive words is kept verbatim, so a command with
  * no hosted redirect keeps its exact spacing and line continuations; where a
@@ -942,8 +968,8 @@ function descendCommandChildren(
  * `subshell`) have nothing but statement children. Here the children are a mix,
  * and a non-statement one is an operand word rather than something that runs.
  *
- * A non-statement child is not abandoned, though: `for f in $(rm x)` hosts a
- * real execution in its word list, which is what the second branch reaches.
+ * Constraint: a non-statement child is not abandoned. `for f in $(rm x)` hosts
+ * a real execution in its word list, which is what the second branch reaches.
  *
  * The scope is relayed unchanged — a compound statement's body runs in the
  * current shell, so a write established by an enclosing `redirected_statement`
@@ -972,6 +998,8 @@ function descendStatementChildren(
  *
  * `node` may be a context outright or merely host one, so the traversal is the
  * root-inclusive `forEachExecutionIn`.
+ *
+ * Constraint: see constraints.md, "Both bash surfaces find the same nested executions".
  */
 function collectHostedCommands(
   node: TSNode,
@@ -979,12 +1007,12 @@ function collectHostedCommands(
   out: BashCommand[],
 ): void {
   forEachExecutionIn(node, (contextNode, context) => {
-    // A nested execution starts fresh: an enclosing statement's redirect is
-    // that statement's, not the substitution's, exactly as #807 attributes a
-    // nested command's path tokens to its own command. The parse question
-    // starts fresh for the same reason and costs nothing either way — each
-    // statement inside re-asks it of itself, and the enclosing statement's own
-    // units carry the mark regardless, so the verdict is unchanged (#840).
+    // Constraint: a nested execution starts fresh. An enclosing statement's
+    // redirect is that statement's, not the substitution's, exactly as #807
+    // attributes a nested command's path tokens to its own command. The parse
+    // question starts fresh for the same reason and costs nothing either way —
+    // each statement inside re-asks it of itself, and the enclosing statement's
+    // own units carry the mark regardless, so the verdict is unchanged (#840).
     descendCommandChildren(
       contextNode,
       { ...scope, context, writesViaRedirect: false, parseUnresolved: false },

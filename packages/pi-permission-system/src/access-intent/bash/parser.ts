@@ -33,10 +33,10 @@ export interface TSNode {
  * The one parse capability a consumer needs to re-parse a fragment of a
  * command on its own.
  *
- * Narrower than {@link TSParser} on purpose: that interface also carries the
- * parser's own `delete()`, which destroys the process-wide memoized parser for
- * every later command. A consumer re-parsing a fragment has no business
- * holding that, so it takes this instead (`unresolved-salvage.ts`, #875).
+ * Constraint: a consumer that re-parses a fragment takes this, never
+ * {@link TSParser}. That interface also carries the parser's own `delete()`,
+ * which destroys the process-wide memoized parser for every later command
+ * (`unresolved-salvage.ts`, #875).
  */
 export interface BashReparser {
   parse(input: string): { rootNode: TSNode; delete(): void } | null;
@@ -79,10 +79,12 @@ async function initParser(): Promise<TSParser> {
  * 2. `reattachRedirectArguments` hands the words a redirect carries, a file
  *    redirect's or a heredoc's, back to the command (#977).
  *
- * The order matters: a redirect hoisted out of a heredoc can itself carry the
- * command's words (`cat <<EOF 2>/dev/null arg`), which the second pass then
- * hands back. Every walker, the salvage re-parse, and the log masker read the
- * corrected tree, so none of them has to learn the grammar's quirks on its own.
+ * Constraint: the order matters. A redirect hoisted out of a heredoc can itself
+ * carry the command's words (`cat <<EOF 2>/dev/null arg`), which the second
+ * pass then hands back.
+ *
+ * Every walker, the salvage re-parse, and the log masker read the corrected
+ * tree, so none of them has to learn the grammar's quirks on its own.
  */
 export const getParser = memoizeAsyncWithRetry(async () =>
   correctingParser(await getGrammarParser()),
@@ -110,8 +112,10 @@ function correctingParser(grammar: TSParser): TSParser {
  * `tree-sitter-bash`'s own parser, whose trees are exactly what the grammar
  * produced.
  *
- * Production code reads {@link getParser}; this one exists so a test whose
- * subject is the grammar's own shape can still see it.
+ * Constraint: production code reads {@link getParser}, never this one, so every
+ * walker, the salvage re-parse, and the log masker read the same corrected
+ * tree. This one exists so a test whose subject is the grammar's own shape can
+ * still see it.
  */
 export const getGrammarParser = memoizeAsyncWithRetry(initParser);
 

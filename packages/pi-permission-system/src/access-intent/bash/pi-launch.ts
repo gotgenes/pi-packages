@@ -28,13 +28,19 @@ const EXTENSION_DISABLING_FLAGS: readonly string[] = ["--no-extensions", "-ne"];
 /**
  * True when some word names Pi and a later word may be a relaxing flag.
  *
- * Any later word counts, not only the one after the program name, so a launcher
+ * Constraint: any later word counts, not only the one after the program name,
+ * so a flag behind other arguments (`pi -p hi --auto-approve`) is covered.
+ *
+ * Constraint: the program name counts at any position, so a launcher
  * (`pnpm exec pi`, `npx pi`, `env pi`) is covered without a list of launchers.
+ *
  * A flag word is one of this extension's flags as `--<flag>` or
  * `--<flag>=<anything>`, since Pi sets a boolean extension flag `true` for
- * either, or one of Pi's extension-disabling flags. A computed word that may
- * lead with a dash (`pi $FLAGS`) counts too: what it expands to is decided only
- * at run time, so the fact fails closed.
+ * either, or one of Pi's extension-disabling flags.
+ *
+ * Constraint: a computed word that may lead with a dash (`pi $FLAGS`) counts
+ * too. What it expands to is decided only at run time, so the fact fails
+ * closed.
  */
 export function launchesRelaxedPi(words: readonly CommandWord[]): boolean {
   const start = words.findIndex(({ value }) =>
@@ -44,6 +50,7 @@ export function launchesRelaxedPi(words: readonly CommandWord[]): boolean {
   return words.slice(start + 1).some(mayBeRelaxingFlag);
 }
 
+/** Constraint: see constraints.md, "Every launch flag comes from one list". */
 function mayBeRelaxingFlag(word: CommandWord): boolean {
   if (word.computed) return word.mayLeadWithDash;
   return (

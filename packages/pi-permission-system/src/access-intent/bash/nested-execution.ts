@@ -14,6 +14,8 @@ import { REDIRECT_NODE_TYPES } from "./redirect-analysis";
  * This map is the single vocabulary shared by the bash command surface and the
  * bash path surface, so the two cannot disagree about what counts as a nested
  * execution (#741).
+ *
+ * Constraint: see constraints.md, "Both bash surfaces find the same nested executions".
  */
 export const NESTED_EXECUTION_CONTEXTS: ReadonlyMap<
   string,
@@ -79,10 +81,12 @@ export function commandWordNodes(node: TSNode): TSNode[] {
  * subshell's commands as surely as a bare `( … )`'s, so both bash surfaces read
  * the shape through this one recognizer rather than each re-deciding it.
  *
- * The words must be exactly a `time` spelled literally (a quoted `"time"` is
- * not the keyword) and one subshell. Anything between them (`time -p ( … )`,
- * whose `-p` the grammar cannot place) leaves the shape unrecognized, so it
- * keeps whatever floor the enumerator gives it.
+ * Constraint: the words must be exactly a `time` spelled literally (a quoted
+ * `"time"` is not the keyword) and one subshell. Anything between them
+ * (`time -p ( … )`, whose `-p` the grammar cannot place) leaves the shape
+ * unrecognized, so it keeps whatever floor the enumerator gives it.
+ *
+ * Constraint: see constraints.md, "Both bash surfaces recognize a timed subshell".
  */
 export function timedSubshellOf(command: TSNode): TSNode | null {
   const words = commandWordNodes(command);
@@ -113,10 +117,11 @@ export function forEachExecutionIn(
 /**
  * Visit every nested execution context in `node`'s subtree, in source order.
  *
- * The walk does not descend *past* a context it finds: `visit` receives the
- * context node itself and decides how to treat its interior (the command
- * enumerator enumerates commands there; the path collector collects operand
- * tokens), which keeps recursion policy with the consumer that understands it.
+ * Constraint: the walk does not descend *past* a context it finds. `visit`
+ * receives the context node itself and decides how to treat its interior (the
+ * command enumerator enumerates commands there; the path collector collects
+ * operand tokens), which keeps recursion policy with the consumer that
+ * understands it.
  *
  * A substitution can nest under `command_name` (when the whole command is
  * `$(…)`), under an argument, inside a redirect destination, or inside an

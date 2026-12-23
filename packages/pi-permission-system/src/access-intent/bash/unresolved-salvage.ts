@@ -47,13 +47,14 @@ export function withSalvagedRoots<T>(
     for (const text of candidates) {
       const tree = reparser.parse(text);
       if (!tree) continue;
-      // The whole safety argument: tree-sitter's error recovery *invents* the
-      // structure inside an unresolved region (#742), and invented structure
-      // does not re-parse. Without this check `cat <> rw.txt` salvages a
-      // command unit whose text is `">"`, matched against the bash rules like
-      // any real command. A heredoc-free line is derived rather than sliced,
-      // but only by removing the operators the scanner tokenized, and it is
-      // held to the same condition.
+      // Constraint: only a clean re-parse is admitted, which is the whole
+      // safety argument. Tree-sitter's error recovery *invents* the structure
+      // inside an unresolved region (#742), and invented structure does not
+      // re-parse. Without this check `cat <> rw.txt` salvages a command unit
+      // whose text is `">"`, matched against the bash rules like any real
+      // command. A heredoc-free line is derived rather than sliced, but only by
+      // removing the operators the scanner tokenized, and it is held to the
+      // same condition.
       if (parseUnresolvedWithin(tree.rootNode)) {
         tree.delete();
         continue;
@@ -70,11 +71,15 @@ export function withSalvagedRoots<T>(
  * The innermost nodes beneath `root` whose subtree the parser could not
  * resolve, in source order.
  *
+ * Constraint: the trigger is the parse's health, never a node type, so the next
+ * grammar gap is not silently dropped for landing somewhere other than a
+ * `file_redirect` (#875).
+ *
  * Three exclusions shape the answer.
  *
- * An `ERROR` node is never a candidate and is never descended in search of
- * one: its interior is recovery's invention rather than anything observed
- * (#742), so the region worth re-parsing is the node that *holds* it.
+ * Constraint: an `ERROR` node is never a candidate and is never descended in
+ * search of one. Its interior is recovery's invention rather than anything
+ * observed (#742), so the region worth re-parsing is the node that *holds* it.
  *
  * Only the innermost such node is offered. An enclosing statement reports the
  * error too, and its text re-parses to the same failure, so offering it

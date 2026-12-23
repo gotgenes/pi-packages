@@ -19,19 +19,24 @@ import { sedWithdrawsReadClaim } from "./sed-invocation";
  * The effect a command's head word proves for the path tokens that command
  * owns, from the built-in pure-reader core (ADR 0013 §7).
  *
- * A word is core only as a **bare basename**: `./grep` and `/tmp/evil/grep`
- * prove nothing, because a path-qualified head word names a program the core's
- * audit never saw. Rejecting on the separator characters directly — rather
- * than asking a `PathFlavor` — keeps the rule fail-closed on both platforms
+ * Constraint: a word is core only as a **bare basename**. `./grep` and
+ * `/tmp/evil/grep` prove nothing, because a path-qualified head word names a
+ * program the core's audit never saw.
+ *
+ * Constraint: the rejection is on the separator characters directly, never
+ * through a `PathFlavor`, which keeps the rule fail-closed on both platforms
  * without reading the host's path language.
  *
  * A guarded word's claim is withdrawn when an argument names one of its
- * write-capable options, or is computed and may arrive as one, yielding `retracted` rather than a write: the command
+ * write-capable options, or is computed and may arrive as one.
+ *
+ * Constraint: a withdrawn claim is `retracted` rather than a write. The command
  * may still only read, so the fail-closed base case is the honest answer and
  * `retracted` is the blame line that says why.
  *
- * Pure and word-based by design — the AST walk that produces the words lives
- * in `token-collection.ts`, the same split `wrapper-analysis.ts` documents.
+ * Constraint: pure and word-based by design. The AST walk that produces the
+ * words lives in `token-collection.ts`, the same split `wrapper-analysis.ts`
+ * documents.
  */
 export function proveCommandEffect(
   headWord: string,
@@ -48,11 +53,13 @@ export function proveCommandEffect(
  * the core first and the user's `commandEffects` declarations only when the
  * core proves nothing (ADR 0013 §7's decreasing order of authority).
  *
- * A core word's answer stands whatever is declared for it, its retraction
- * included: a declaration's guard is coarser than the core's proof, so letting
- * it answer after a retraction would turn a deliberate withdrawal back into a
- * read. The wrapper floor reads {@link proveCommandEffect} instead, because a
- * declaration never lifts it (§11).
+ * Constraint: a core word's answer stands whatever is declared for it, its
+ * retraction included. A declaration's guard is coarser than the core's proof,
+ * so letting it answer after a retraction would turn a deliberate withdrawal
+ * back into a read.
+ *
+ * The wrapper floor reads {@link proveCommandEffect} instead
+ * (`floorExemptionOf` in `wrapper-analysis.ts`).
  */
 export function attributeCommandOperands(
   headWord: string,
@@ -68,8 +75,9 @@ export function attributeCommandOperands(
  * The pure-reader core: the command words that are read-only for any
  * arguments, in any implementation.
  *
- * Exported so `docs/configuration.md`'s published roster is held to it by a
- * parity test — a listed roster drifts from the code otherwise.
+ * Constraint: edit the roster published in `docs/configuration.md` together
+ * with this one. It is exported so a parity test can hold the two to each
+ * other, since a listed roster drifts from the code otherwise.
  */
 export const PURE_READER_CORE: ReadonlySet<string> = new Set(
   coreAdmissions().flatMap(({ words }) => words),
@@ -89,9 +97,9 @@ export const PURE_READER_CORE: ReadonlySet<string> = new Set(
  * `destinationIsDescriptor` is the parse-tree fact that tells them apart; the
  * `null` it produces is what keeps `2>&1`'s `1` out of the path surface.
  *
- * An operator outside the table proves nothing rather than dropping the token:
- * dropping it would remove a path from the gates entirely, which is the one
- * fail-open direction available here.
+ * Constraint: an operator outside the table proves nothing rather than dropping
+ * the token. Dropping it would remove a path from the gates entirely, which is
+ * the one fail-open direction available here.
  */
 export function redirectDestinationEffect(
   operator: string,
@@ -216,14 +224,15 @@ function coreAdmissions(): readonly CoreAdmission[] {
  *
  * `find`, `fd`, and `sort` are guarded by option spellings, chosen because
  * their write options spell identically in GNU and BSD; a computed argument
- * that may lead with `-` withdraws their claim too, since it could spell any
- * of them. `sed` needs a
- * proof over its script too, since a `w` command writes whatever its options
- * say, and `awk` a proof over its program, since `print >` does the same — so
- * each owns a predicate of its own. `find`'s options are single-dash long
- * words that never cluster, so they match as exact words; `sort`'s only short
- * option containing `o` is `-o` itself, so the cluster rule cannot
- * over-retract there.
+ * that may lead with `-` withdraws their claim too, since it could spell any of
+ * them. `find`'s options are single-dash long words that never cluster, so they
+ * match as exact words; `sort`'s only short option containing `o` is `-o`
+ * itself, so the cluster rule cannot over-retract there.
+ *
+ * Constraint: `sed` and `awk` each own a predicate, because option spellings
+ * cannot settle them. `sed` needs a proof over its script too, since a `w`
+ * command writes whatever its options say, and `awk` a proof over its program,
+ * since `print >` does the same.
  */
 const RETRACTION_GUARDS: ReadonlyMap<string, ClaimWithdrawal> = new Map([
   [

@@ -4,10 +4,10 @@ import type { TSNode } from "./parser";
  * Whether `tree-sitter-bash` resolved the syntax it was given: the parse's own
  * health, as opposed to the structure of a successful parse.
  *
- * Kept apart from `parser.ts`, which says where a tree comes from, so that a
- * module the parser depends on (the redirect-argument correction reads a
- * redirect through `redirect-analysis.ts`) can still ask these questions
- * without an import cycle.
+ * Constraint: kept apart from `parser.ts`, which says where a tree comes from,
+ * so that a module the parser depends on (the redirect-argument correction
+ * reads a redirect through `redirect-analysis.ts`) can still ask these
+ * questions without an import cycle.
  */
 
 /**
@@ -18,8 +18,10 @@ import type { TSNode } from "./parser";
  * `tree-sitter-bash` 0.25.1 has no node for, shows both: `cat <> rw.txt` keeps
  * the discarded `>` as an `ERROR` *child* of the redirect, while
  * `cat <> ~/rw.txt` strands the `<` as an `ERROR` *sibling* ahead of a redirect
- * that is otherwise indistinguishable from a genuine `> ~/rw.txt`. A reader
- * that consults only the node's own subtree sees the first and not the second.
+ * that is otherwise indistinguishable from a genuine `> ~/rw.txt`.
+ *
+ * Constraint: both places are asked, since a reader that consults only the
+ * node's own subtree sees the first and not the second.
  *
  * The immediate predecessor, rather than the enclosing statement, is what makes
  * the answer per-redirect: in `cat a > out.txt <> ~/rw.txt` the statement has
@@ -36,11 +38,11 @@ import type { TSNode } from "./parser";
  * belongs to no `<>` either. Over-refusing costs a prompt; under-refusing hands
  * a write to a read grant.
  *
- * This module is the one place {@link TSNode.hasError} and
- * {@link TSNode.previousSibling} are read. Keeping the lateral navigation here
- * is deliberate: recovering-parser behavior is a fact about tree-sitter rather
- * than about any construct, so a caller asks this question instead of
- * hand-rolling a sibling walk of its own.
+ * Constraint: this module is the one place {@link TSNode.hasError} and
+ * {@link TSNode.previousSibling} are read. Recovering-parser behavior is a fact
+ * about tree-sitter rather than about any construct, so a caller asks this
+ * question instead of hand-rolling a sibling walk of its own, which is how the
+ * two placements above would drift apart.
  */
 export function parseUnresolvedAt(node: TSNode): boolean {
   return node.hasError || (node.previousSibling?.hasError ?? false);
@@ -58,10 +60,12 @@ export function parseUnresolvedAt(node: TSNode): boolean {
  *
  * {@link parseUnresolvedAt} answers the redirect-shaped question instead,
  * widening to the immediate predecessor because error recovery strands a
- * discarded operator ahead of the redirect it belonged to. That widening is a
- * fact about redirects, not about statements: a statement whose *predecessor*
- * failed is not itself unparsed, and borrowing the wider predicate here would
- * condemn every statement following a failed one.
+ * discarded operator ahead of the redirect it belonged to.
+ *
+ * Constraint: the two are not interchangeable. That widening is a fact about
+ * redirects, not about statements: a statement whose *predecessor* failed is
+ * not itself unparsed, and borrowing the wider predicate here would condemn
+ * every statement following a failed one.
  *
  * `unresolved-salvage.ts` asks the same question twice over: to locate the
  * innermost region worth re-parsing, and to refuse the re-parse's own result

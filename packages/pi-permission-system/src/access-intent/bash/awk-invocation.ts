@@ -10,13 +10,13 @@ import type { ArgWord } from "./node-text";
  * that text holds none of the constructs through which a POSIX or GNU awk
  * program writes a file or runs a command.
  *
- * The program check is a character scan, not a parse, so it over-retracts:
- * `NR>=100` withdraws the claim because `>` is also `print >`'s redirect.
- * That costs relief and never safety — a withdrawn claim consults both
- * surfaces, exactly as `awk` did before it joined the core.
+ * Constraint: the program check is a character scan, not a parse, so it
+ * over-retracts. `NR>=100` withdraws the claim because `>` is also `print >`'s
+ * redirect. That costs relief and never safety — a withdrawn claim consults
+ * both surfaces, exactly as `awk` did before it joined the core.
  *
- * A computed word withdraws the claim wherever it sits, since it could spell
- * `-f` or the program itself.
+ * Constraint: the program must be literal. A computed word withdraws the claim
+ * wherever it sits, since it could spell `-f` or the program itself.
  */
 export function awkWithdrawsReadClaim(argWords: readonly ArgWord[]): boolean {
   if (argWords.some(({ computed }) => computed)) return true;
@@ -26,16 +26,22 @@ export function awkWithdrawsReadClaim(argWords: readonly ArgWord[]): boolean {
 
 // ── The option walk ────────────────────────────────────────────────────────
 
-/** `-F sep` and `-v name=value`: the options every awk shares that cannot write. */
+/**
+ * Constraint: only `-F sep` and `-v name=value`, the options every awk shares
+ * that cannot write. Any other option withdraws the claim.
+ */
 const VALUE_OPTIONS: ReadonlySet<string> = new Set(["-F", "-v"]);
 
 /**
  * The program text an argument list hands `awk`, or `null` when the list
  * cannot be proven to hand it only that.
  *
- * The program is the first positional. An option-looking word anywhere else
- * withdraws the claim: whether an awk stops reading options at the program
- * varies by implementation, so a trailing `-f` is not assumed to be a file.
+ * The program is the first positional.
+ *
+ * Constraint: an option-looking word after it withdraws the claim, unless a
+ * `--` ended the options first. Whether an awk stops reading options at the
+ * program varies by implementation, so a trailing `-f` is not assumed to be a
+ * file.
  */
 function selectProgram(values: readonly string[]): string | null {
   let program: string | null = null;
@@ -73,7 +79,8 @@ function isAttachedValueOption(value: string): boolean {
 // ── The program scan ───────────────────────────────────────────────────────
 
 /**
- * Text whose presence means the program may write a file or run a command.
+ * Constraint: any of this text withdraws the claim, since its presence means
+ * the program may write a file or run a command.
  *
  * `>` covers `print >` and `>>`; `|` covers a pipe to or from a command and
  * gawk's `|&` coprocess; `system` covers `system()`; `@` covers gawk's

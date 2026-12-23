@@ -43,19 +43,21 @@ export type TokenRole =
  * A collected path-candidate token paired with the effect its position proved
  * and the role its collector gave it.
  *
- * The pairing is made where the token is *produced*, never by mapping a whole
- * result: a nested execution's tokens carry their own command's attribution
- * and must not be overwritten by the enclosing one.
+ * Constraint: the pairing is made where the token is *produced*, never by
+ * mapping a whole result. A nested execution's tokens carry their own command's
+ * attribution and must not be overwritten by the enclosing one.
  */
 export interface PathToken {
   readonly token: string;
   readonly effect: TokenEffect;
   readonly role: TokenRole;
   /**
-   * The source span of the argument node, set only when {@link token} is that
-   * whole node's resolved text. A token read from part of an argument (an
-   * option's embedded value, a script file glued to its flag) carries none, so
-   * nothing keyed on the span can mistake it for the whole word.
+   * The source span of the argument node.
+   *
+   * Constraint: set only when {@link token} is that whole node's resolved text.
+   * A token read from part of an argument (an option's embedded value, a script
+   * file glued to its flag) carries none, so nothing keyed on the span can
+   * mistake it for the whole word.
    */
   readonly span?: SourceSpan;
 }
@@ -76,9 +78,11 @@ export interface SourceSpan {
  * Reads no text from `heredoc_body`, `heredoc_end`, or `comment` subtrees, but
  * still descends an execution host for the commands it hosts — an interpolating
  * heredoc body runs its substitution even though its prose is never an operand
- * (#741). That is why the {@link EXECUTION_HOST_TYPES} branch sits above the
- * {@link SKIP_SUBTREE_TYPES} check: `heredoc_body` is in both sets, and the
- * host reading is the one that must win.
+ * (#741).
+ *
+ * Constraint: the {@link EXECUTION_HOST_TYPES} branch sits above the
+ * {@link SKIP_SUBTREE_TYPES} check, because `heredoc_body` is in both sets and
+ * the host reading is the one that must win.
  *
  * For commands in `PATTERN_FIRST_COMMANDS`, uses position- and role-based
  * argument skipping to avoid collecting inline patterns/scripts as path
@@ -139,6 +143,7 @@ export function collectCommandTokens(
       commandArgumentWords(node, words),
       // A wrapper's arguments carry the command it runs, which no declaration
       // describes (ADR 0013 §11), so a wrapper is attributed by the core alone.
+      // Constraint: see constraints.md, "No declaration describes a wrapper command".
       commandName !== undefined && WRAPPER_COMMAND_NAMES.has(commandName)
         ? NO_DECLARED_COMMAND_EFFECTS
         : declared,
@@ -188,11 +193,16 @@ function operandStampOf(attribution: OperandAttribution): OperandStamp {
  * (`2>&1`) contributes no token at all.
  *
  * The redirect's own target carries the `redirect-destination` role when the
- * syntax proves it names a file, so the projection admits it whether or not
- * the file exists yet (#609). Every other child is an `operand`. A word the
- * grammar appends after the target reaches here only in a statement whose parse
- * failed: everywhere else `getParser` has already handed it back to the command
- * it belongs to (#977).
+ * syntax proves it names a file, so the projection admits it whether or not the
+ * file exists yet (#609).
+ *
+ * Constraint: only the redirect's own target takes that role. Every other child
+ * is an `operand`.
+ *
+ * Constraint: a word the grammar appends after the target carries the command's
+ * effect, never the operator's, because `getParser` hands it back to the
+ * command it belongs to before this reads the tree (#977). It reaches here only
+ * in a statement whose parse failed.
  *
  * Reading the redirect node itself belongs to `redirect-analysis.ts`, which
  * the command enumerator consults for the same fact (#803).
@@ -226,11 +236,11 @@ export function collectRedirectTokens(
 /**
  * Whether a redirect's target is proven to name this literal file.
  *
- * The operator must have proved an effect: a redirect the parse could not
- * resolve proves nothing (#814). The value must be literal: a computed one
- * names a file only running the command decides (ADR 0009's computed-path
- * residual). And it must be non-empty, since bash refuses `> ""` rather than
- * writing anything.
+ * Constraint: all three conditions are required. The operator must have proved
+ * an effect: a redirect the parse could not resolve proves nothing (#814). The
+ * value must be literal: a computed one names a file only running the command
+ * decides (ADR 0009's computed-path residual). And it must be non-empty, since
+ * bash refuses `> ""` rather than writing anything.
  */
 function provesTarget(
   effect: TokenEffect,
@@ -245,12 +255,18 @@ function provesTarget(
 
 /**
  * Collect the path-candidate tokens of every command nested inside `node`'s
- * execution contexts, reading none of the host subtree's own text.
+ * execution contexts.
  *
- * This is what lets a heredoc body contribute its substitution's operands while
- * its prose stays out of the path surface entirely, and an argument node
- * contribute its quoted substitution's operands while its own text is judged
- * by whatever role its walker gave it (#945).
+ * Constraint: this reads executions, and none of the host subtree's own text.
+ * That is what lets a heredoc body contribute its substitution's operands while
+ * its prose stays out of the path surface entirely, and why a single-quoted
+ * argument, which runs nothing, contributes nothing.
+ *
+ * Constraint: each command walker searches an argument node with this as well
+ * as reading its text, which is judged by whatever role the walker gave it
+ * (#945). An unquoted `$(…)` parses as a `command_substitution` the ordinary
+ * recursion reaches, while a quoted one parses as a `string` both walkers claim
+ * as an argument and would otherwise stop at.
  *
  * `node` may be a context outright (`> $(cmd)`) or merely contain one
  * (`> ${DIR}/$(cmd)`), so the traversal is the root-inclusive
@@ -292,17 +308,22 @@ type OperandSide = "before-in" | "after-in";
  *
  * Three properties carry the design:
  *
- * 1. A non-operand child falls through to the ordinary recursion, not to
- *    nothing. That is what keeps the `do_group` reaching the loop body's
+ * 1. Constraint: a non-operand child falls through to the ordinary recursion,
+ *    not to nothing. That is what keeps the `do_group` reaching the loop body's
  *    commands; searching it for hosted executions alone would silently drop
  *    every ordinary body command.
- * 2. An operand-side child outside {@link ARG_NODE_TYPES} falls through the
- *    same way, so a bare substitution in the word list is descended for its
- *    command as before and its operands keep that command's own attribution
- *    (#807) instead of the statement's.
+ * 2. Constraint: an operand-side child outside {@link ARG_NODE_TYPES} falls
+ *    through the same way, so a bare substitution in the word list is descended
+ *    for its command as before and its operands keep that command's own
+ *    attribution (#807) instead of the statement's.
  * 3. An operand-side argument node is read *and* searched for hosted
  *    executions, since a `concatenation` can be both — the pairing
  *    {@link collectRedirectTokens} already performs on a destination.
+ *
+ * Constraint: a `case` pattern, a loop variable, and a function's own name are
+ * never read, since none names a path the statement touches. It is the same
+ * boundary the command enumerator's `STATEMENT_TYPES` filter draws from the
+ * other side.
  *
  * The token carries {@link UNPROVEN_EFFECT}: no command word owns it and no
  * redirect operator names it, so neither proof source can speak and the gates
@@ -361,11 +382,11 @@ export function extractCommandName(
  * Extract the head word of a `command` node exactly as it was written, or
  * undefined when it cannot be determined (e.g. variable expansion).
  *
- * Unbasenamed on purpose: `./grep` and `/tmp/evil/grep` name programs the
- * pure-reader core's audit never saw, so an effect proof must be able to tell
- * them from a bare `grep` — the Codex lesson the bare-basename rule encodes.
- * Documented against {@link extractCommandName}, which answers the other
- * question.
+ * Constraint: never basenamed. `./grep` and `/tmp/evil/grep` name programs the
+ * pure-reader core's audit never saw, so an effect proof must read this word to
+ * tell them from a bare `grep` — the Codex lesson the bare-basename rule
+ * encodes. Documented against {@link extractCommandName}, which answers the
+ * other question.
  */
 export function extractCommandWord(
   node: TSNode,
@@ -411,13 +432,14 @@ function commandArgumentWords(node: TSNode, words: WordReader): ArgWord[] {
  * The children of a `command` node that supply no operand text of their own:
  * its head word, and any env-var prefix assignment.
  *
- * Both are skipped as operands — the head word is not an argument, and a prefix
- * assignment's value is assigned rather than accessed — but either can *host* a
- * substitution that really runs (`$(cat /etc/shadow)`,
- * `FOO=$(cat /etc/shadow) echo hi`), whose own operands are candidates like any
- * other position (ADR 0009's positional invariance). The two walkers below are
- * different state machines and so each carry their own skip, which is why the
- * question is named here once rather than spelled twice (#742).
+ * Constraint: both are skipped as operands — the head word is not an argument,
+ * and a prefix assignment's value is assigned rather than accessed — but both
+ * are searched for hosted executions, since either can *host* a substitution
+ * that really runs (`$(cat /etc/shadow)`, `FOO=$(cat /etc/shadow) echo hi`),
+ * whose own operands are candidates like any other position (ADR 0009's
+ * positional invariance). The two walkers below are different state machines
+ * and so each carry their own skip, which is why the question is named here
+ * once rather than spelled twice (#742).
  */
 export const COMMAND_PREFIX_TYPES: ReadonlySet<string> = new Set([
   "command_name",
@@ -525,7 +547,14 @@ type PatternFlagRole =
   | "unknown-arity";
 
 interface PatternCommandConfig {
-  /** Recognized flag spellings, short and long, mapped to their roles. */
+  /**
+   * Recognized flag spellings, short and long, mapped to their roles.
+   *
+   * Constraint: list a flag as consuming only when it consumes on every
+   * supported platform and in every command sharing the entry, since
+   * over-listing drops a real operand while under-listing only over-surfaces
+   * (#823).
+   */
   readonly flags: ReadonlyMap<string, PatternFlagRole>;
   /**
    * Number of leading positional arguments that are patterns/scripts, not paths.
@@ -738,16 +767,17 @@ const RUBY_CONFIG: PatternCommandConfig = {
  *
  * Two classes share the table because they share the question. A pattern-first
  * *matching* tool (`sed`, `grep`, `rg`) leads with a pattern and skips one or
- * two positionals; an **interpreter** (`node`, `bun`, `python`, `perl`,
- * `ruby`) leads with nothing and skips none, so its script can only ever
- * arrive through a `script`-role flag and a script *file* stays an operand
- * (#863).
+ * two positionals.
  *
- * Names share a configuration object only when they share a *parser*, which is
- * narrower than being aliases: `egrep`/`fgrep` are the same binary as `grep`
- * here, and `nawk` is one-true-awk like `awk` — but `gawk` has its own config,
- * because it is the only one of the three that certainly means GNU awk and so
- * the only one whose long options certainly consume (#823).
+ * Constraint: an **interpreter** (`node`, `bun`, `python`, `perl`, `ruby`)
+ * leads with nothing and skips none, so its script can only ever arrive through
+ * a `script`-role flag and a script *file* stays an operand (#863).
+ *
+ * Constraint: names share a configuration object only when they share a
+ * *parser*, which is narrower than being aliases: `egrep`/`fgrep` are the same
+ * binary as `grep` here, and `nawk` is one-true-awk like `awk` — but `gawk` has
+ * its own config, because it is the only one of the three that certainly means
+ * GNU awk and so the only one whose long options certainly consume (#823).
  * `node` and `bun` split for the same reason from the other direction: they
  * assert identical spellings and are different binaries.
  */
@@ -878,9 +908,9 @@ function collectPatternCommandTokens(
     if (isArgNode)
       tokens.push(...collectHostedExecutionTokens(child, words, declared));
 
-    // Handle the argument a previous flag consumed. The consumption discharges
-    // on whatever node type follows, not only on an ARG_NODE_TYPES one: a bare
-    // number (`-A 3`), an expansion (`-A $N`), and a substitution
+    // Handle the argument a previous flag consumed. Constraint: the consumption
+    // discharges on whatever node type follows, not only on an ARG_NODE_TYPES
+    // one. A bare number (`-A 3`), an expansion (`-A $N`), and a substitution
     // (`-A $(echo 3)`) are all this flag's argument, and carrying the pending
     // skip past them lands it on the *pattern* — shifting the positional count
     // by one and eating the command's real file operand (#823).
@@ -903,17 +933,18 @@ function collectPatternCommandTokens(
       if (discharge.consumed) continue;
     }
 
-    // A node outside ARG_NODE_TYPES is still one word the shell passes as an
-    // argument (`grep 42 f`, `grep $PATTERN f`, `grep $(cmd) f`), so it spends
-    // a pattern positional even though no reliable operand text can be read
-    // from it. Counting only argument nodes left a numeric or computed pattern
-    // unseen, so the slot was spent on the command's real operand instead and
-    // the operand reached no path surface (#823).
+    // Constraint: a node outside ARG_NODE_TYPES is still one word the shell
+    // passes as an argument (`grep 42 f`, `grep $PATTERN f`, `grep $(cmd) f`),
+    // so it spends a pattern positional even though no reliable operand text
+    // can be read from it. Counting only argument nodes left a numeric or
+    // computed pattern unseen, so the slot was spent on the command's real
+    // operand instead and the operand reached no path surface (#823).
     //
-    // A redirect hosted on the command node is not an argument and is excluded;
-    // counting it would push the real pattern out as an operand token. The
-    // exclusion is the narrow side on purpose: miscounting an argument as a
-    // redirect drops an operand, while the reverse only over-surfaces.
+    // Constraint: only a redirect hosted on the command node is excluded. It is
+    // not an argument, and counting it would push the real pattern out as an
+    // operand token. The exclusion is narrow on purpose: miscounting an
+    // argument as a redirect drops an operand, while the reverse only
+    // over-surfaces.
     if (!isArgNode) {
       if (
         !EXECUTION_HOST_TYPES.has(child.type) &&

@@ -38,8 +38,8 @@ import { LITERAL_NODE_TYPES, trailingArgumentIndex } from "./redirect-analysis";
  * - One whose parse failed. Its units are floored already, and moving a word
  *   out of an unresolvable redirect would hand it the command's effect proof in
  *   place of the redirect's refusal to prove one (#814).
- * - One whose body is not a command (`{ a; } 2>/dev/null b`), which bash
- *   rejects as a syntax error, so nothing runs.
+ * - Constraint: one whose body is not a command (`{ a; } 2>/dev/null b`) stays
+ *   as it is, since bash rejects it as a syntax error and nothing runs.
  * - One with no words after any redirect's target, which is almost every one.
  *
  * Returns `root` itself when nothing in the tree needs correcting. A corrected

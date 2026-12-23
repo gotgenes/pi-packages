@@ -13,9 +13,10 @@ export type ClaimWithdrawal = (argWords: readonly ArgWord[]) => boolean;
 /**
  * A withdrawal decided by option spellings: any argument naming one.
  *
- * A computed argument's value is its unresolved source spelling, not what the
- * program receives, so it is asked only whether it may arrive beginning with
- * `-`, the shape every guarded option has.
+ * Constraint: a computed argument withdraws the claim whenever it may arrive
+ * beginning with `-`, the shape every guarded option has. Its value is its
+ * unresolved source spelling, not what the program receives, so nothing else
+ * about it can be asked.
  */
 export function optionGuard(guard: RetractionGuard): ClaimWithdrawal {
   return (argWords) =>
@@ -46,9 +47,9 @@ export function stemGuard(stems: readonly string[]): ClaimWithdrawal {
 /**
  * The option forms that withdraw a guarded word's read claim.
  *
- * Matching is fail-closed over the forms ADR 0013 §7 names: a long stem
- * matches bare, with an attached `=value`, or as any prefix of itself, and a
- * short letter matches anywhere in a single-dash cluster, which covers the
+ * Constraint: matching is fail-closed over the forms ADR 0013 §7 names. A long
+ * stem matches bare, with an attached `=value`, or as any prefix of itself, and
+ * a short letter matches anywhere in a single-dash cluster, which covers the
  * attached-value form (`-oFILE`) too. Over-retraction costs one ask;
  * under-retraction misses a write.
  *

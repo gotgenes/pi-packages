@@ -5,18 +5,19 @@ import type { ArgWord } from "./node-text";
 /**
  * Whether a `sed` invocation's arguments withdraw its read claim.
  *
- * The claim stands only when the whole command line is **proven** read-only:
- * every option is one the allowlist knows, and every script parses under a
- * grammar that admits no command able to write a file or run one. Anything
- * the walk does not recognize withdraws the claim, so an unknown option or
- * command costs one ask rather than a missed write.
+ * Constraint: the claim stands only when the whole command line is **proven**
+ * read-only: every option is one the allowlist knows, and every script parses
+ * under a grammar that admits no command able to write a file or run one.
+ * Anything the walk does not recognize withdraws the claim, so an unknown
+ * option or command costs one ask rather than a missed write.
  *
- * A computed word withdraws the claim wherever it sits: GNU `sed` permutes
- * options, so even a trailing `"$f"` can arrive as `-i`.
+ * Constraint: a computed word withdraws the claim wherever it sits. GNU `sed`
+ * permutes options, so even a trailing `"$f"` can arrive as `-i`.
  *
- * The walk never needs to know which `sed` is installed. Where GNU and BSD
- * would read the same argument list differently — an `-e` after the first
- * positional, which GNU takes as a script and BSD as a file — it withdraws.
+ * Constraint: where GNU and BSD would read the same argument list differently —
+ * an `-e` after the first positional, which GNU takes as a script and BSD as a
+ * file — the walk withdraws rather than choosing a dialect, so it never needs
+ * to know which `sed` is installed.
  */
 export function sedWithdrawsReadClaim(argWords: readonly ArgWord[]): boolean {
   if (argWords.some(({ computed }) => computed)) return true;
@@ -40,9 +41,9 @@ const FLAG_LETTERS: ReadonlySet<string> = new Set([
 /**
  * Long options that take no argument and cannot write, matched exactly.
  *
- * Abbreviations are deliberately absent: GNU accepts `--qui` for `--quiet`
- * and `--in` for `--in-place` alike, and matching whole words only is what
- * lets every abbreviation withdraw without a prefix rule.
+ * Constraint: abbreviations are deliberately absent. GNU accepts `--qui` for
+ * `--quiet` and `--in` for `--in-place` alike, and matching whole words only is
+ * what lets every abbreviation withdraw without a prefix rule.
  */
 const FLAG_WORDS: ReadonlySet<string> = new Set([
   "--quiet",
@@ -174,15 +175,18 @@ const NUMBERED_COMMANDS: ReadonlySet<string> = new Set(["l", "q", "Q"]);
  * Whether a script is made only of commands that cannot write a file or run
  * a command.
  *
- * An allowlist grammar: `w`, `W`, `r`, `R`, `e`, `v`, `a`, `i`, `c`, an `s`
- * flag outside `g p i I m M` and digits (so `s///w` and `s///e`), and any
- * character the scanner does not recognize end the proof.
+ * Constraint: this is an allowlist grammar. `w`, `W`, `r`, `R`, `e`, `v`, `a`,
+ * `i`, `c`, an `s` flag outside `g p i I m M` and digits (so `s///w` and
+ * `s///e`), and any character the scanner does not recognize end the proof.
  */
 function provesReadOnlyScript(script: string): boolean {
   return new ScriptScanner(script).provesReadOnly();
 }
 
-/** Flags an `s` command may carry without writing a file or running one. */
+/**
+ * Constraint: only flags an `s` command may carry without writing a file or
+ * running one, so never `w` or `e`.
+ */
 const SUBSTITUTION_FLAGS = /[gpiImM0-9]/;
 
 /** Flags a regex address may carry: GNU's case-insensitive and multiline. */
@@ -358,9 +362,9 @@ class ScriptScanner {
   /**
    * A regex up to its closing delimiter, bracket expressions included.
    *
-   * A delimiter inside a bracket expression ends the proof: BSD reads `[/]`
-   * as a bracket and GNU ends the regex at its `/`, so the two disagree about
-   * where every later section starts.
+   * Constraint: a delimiter inside a bracket expression ends the proof. BSD
+   * reads `[/]` as a bracket and GNU ends the regex at its `/`, so the two
+   * disagree about where every later section starts.
    */
   private readRegex(delimiter: string): boolean {
     while (!this.atEnd()) {
