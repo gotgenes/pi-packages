@@ -304,7 +304,7 @@ describe("processInbox — recorded-authority resolution", () => {
       makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
     );
 
-    expect(resolve).toHaveBeenCalledWith(accessIntent);
+    expect(resolve).toHaveBeenCalledWith(accessIntent, "req-allow");
     expect(escalate).not.toHaveBeenCalled();
     // The serving node's own rule decided, and the response names it: the
     // child's log entry would otherwise say only that the parent approved.
@@ -363,7 +363,7 @@ describe("processInbox — recorded-authority resolution", () => {
       makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
     );
 
-    expect(resolve).toHaveBeenCalledWith(accessIntent);
+    expect(resolve).toHaveBeenCalledWith(accessIntent, "req-deny");
     expect(escalate).not.toHaveBeenCalled();
     const response = readResponse(temp, "req-deny");
     expect(response).toMatchObject({
@@ -527,7 +527,7 @@ describe("processInbox — recorded-authority resolution", () => {
       makeForwarderContext({ hasUI: true, sessionId: "parent-session" }),
     );
 
-    expect(resolve).toHaveBeenCalledWith(accessIntent);
+    expect(resolve).toHaveBeenCalledWith(accessIntent, "req-ask");
     expect(escalate).toHaveBeenCalledWith({
       requestId: "req-ask",
       source: "tool_call",

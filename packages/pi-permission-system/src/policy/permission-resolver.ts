@@ -9,9 +9,11 @@ import type { SkillPermissionChecker } from "#src/exposure/skill-prompt-sanitize
 import type { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
 import type { ScopedPermissionManager } from "./permission-manager";
-import { mostRestrictiveOf } from "./restrictiveness";
+import { mostRestrictiveBy, mostRestrictiveOf } from "./restrictiveness";
 import type { Rule } from "./rule";
+import { type ConfigRule, isConfigRule } from "./rule-suspension";
 import type { RuleInEffect } from "./rules-in-effect";
+import type { SuspendedDeciders } from "./suspension-audit";
 
 /**
  * Answers an {@link AccessIntent} a gate emits, applying the current session
@@ -72,6 +74,22 @@ function toResolvedIntent(
 }
 
 /**
+ * Ask `ask` about `intent` on each directional member of its surface family, in
+ * member order, or about `intent` alone when its surface is no family.
+ */
+function overFamilyMembers<T>(
+  intent: AccessIntent | PathValuesAccessIntent,
+  ask: (member: ResolvedAccessIntent) => T,
+): [T, ...T[]] {
+  const resolved = toResolvedIntent(intent);
+  const members = surfaceFamilyMembers(resolved.surface);
+  if (members === null) return [ask(resolved)];
+  const [first, ...rest] = members;
+  const askMember = (surface: string): T => ask({ ...resolved, surface });
+  return [askMember(first), ...rest.map(askMember)];
+}
+
+/**
  * Concrete collaborator that owns the resolution surface.
  *
  * Holds a `ScopedPermissionManager` and a `SessionRules` store, composing
@@ -86,7 +104,8 @@ export class PermissionResolver
     ScopedPermissionResolver,
     DenyCoverage,
     SkillPermissionChecker,
-    PolicyIssueSource
+    PolicyIssueSource,
+    SuspendedDeciders
 {
   constructor(
     private readonly permissionManager: ScopedPermissionManager,
@@ -118,19 +137,32 @@ export class PermissionResolver
   resolve(
     intent: AccessIntent | PathValuesAccessIntent,
   ): PermissionCheckResult {
-    const resolved = toResolvedIntent(intent);
     const sessionRuleset = this.sessionRules.getRuleset();
-    const members = surfaceFamilyMembers(resolved.surface);
-    if (members === null) {
-      return this.permissionManager.check(resolved, sessionRuleset);
-    }
-    const [first, ...rest] = members;
-    const checkMember = (surface: string): PermissionCheckResult =>
-      this.permissionManager.check({ ...resolved, surface }, sessionRuleset);
-    return mostRestrictiveOf([
-      checkMember(first),
-      ...rest.map((surface) => checkMember(surface)),
-    ]);
+    return mostRestrictiveOf(
+      overFamilyMembers(intent, (member) =>
+        this.permissionManager.check(member, sessionRuleset),
+      ),
+    );
+  }
+
+  /**
+   * The suspended rule that would decide `intent` were nothing suspended, or
+   * `null` when an active rule would.
+   *
+   * Constraint: folded over a bare surface family as {@link resolve} folds it,
+   * so it names the rule whose answer that check would have returned.
+   */
+  suspendedRuleDeciding(
+    intent: AccessIntent | PathValuesAccessIntent,
+  ): ConfigRule | null {
+    const sessionRuleset = this.sessionRules.getRuleset();
+    const { rule, suspended } = mostRestrictiveBy(
+      overFamilyMembers(intent, (member) =>
+        this.permissionManager.ruleDecidingAsWritten(member, sessionRuleset),
+      ),
+      (decider) => decider.rule.action,
+    );
+    return suspended && isConfigRule(rule) ? rule : null;
   }
 
   /**

@@ -28,6 +28,7 @@ import type { ScopedPermissionManager } from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import type { Ruleset } from "#src/policy/rule";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
+import type { ComposedRule } from "#src/policy/scope-composition";
 import { PermissionSession } from "#src/session/permission-session";
 import { SessionRules } from "#src/session/session-rules";
 import type { PermissionCheckResult, PermissionState } from "#src/types";
@@ -111,6 +112,20 @@ export function makeFakePermissionManager() {
         source: "tool",
         origin: { layer: "default" },
       }),
+    ruleDecidingAsWritten: vi.fn(
+      (
+        _intent: ResolvedAccessIntent,
+        _sessionRules?: Ruleset,
+      ): ComposedRule => ({
+        rule: {
+          surface: "*",
+          pattern: "*",
+          action: "allow",
+          origin: { layer: "default" },
+        },
+        suspended: false,
+      }),
+    ),
     getToolPermission: vi
       .fn<(toolName: string, agentName?: string) => PermissionState>()
       .mockReturnValue("allow"),

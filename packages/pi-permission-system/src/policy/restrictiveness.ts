@@ -31,10 +31,21 @@ export function pickMostRestrictive(
 export function mostRestrictiveOf(
   results: readonly [PermissionCheckResult, ...PermissionCheckResult[]],
 ): PermissionCheckResult {
-  let worst = results[0];
-  for (const result of results) {
-    if (RESTRICTIVENESS[result.state] > RESTRICTIVENESS[worst.state]) {
-      worst = result;
+  return mostRestrictiveBy(results, ({ state }) => state);
+}
+
+/**
+ * {@link mostRestrictiveOf} over any items, reading each one's action with
+ * `actionOf`.
+ */
+export function mostRestrictiveBy<T>(
+  items: readonly [T, ...T[]],
+  actionOf: (item: T) => PermissionState,
+): T {
+  let worst = items[0];
+  for (const item of items) {
+    if (RESTRICTIVENESS[actionOf(item)] > RESTRICTIVENESS[actionOf(worst)]) {
+      worst = item;
     }
   }
   return worst;

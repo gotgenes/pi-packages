@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { ResolvedAccessIntent } from "#src/access-intent/access-intent";
 import {
+  type NormalizedInput,
   normalizeBashCommand,
   normalizeInput,
 } from "#src/access-intent/input-normalizer";
@@ -60,6 +61,8 @@ type ResolvedPermissions = {
    * check().
    */
   composedRules: Ruleset;
+  /** What `composedRules` would be were nothing suspended. */
+  rulesAsWritten: Ruleset;
   /** The composed ruleset with each suspended rule in its place, for listing. */
   composedEntries: ComposedRule[];
   /**
@@ -98,6 +101,14 @@ export interface ScopedPermissionManager {
     intent: ResolvedAccessIntent,
     sessionRules?: Ruleset,
   ): PermissionCheckResult;
+  /**
+   * The rule that would decide `intent` were nothing suspended, and whether it
+   * is suspended.
+   */
+  ruleDecidingAsWritten(
+    intent: ResolvedAccessIntent,
+    sessionRules?: Ruleset,
+  ): ComposedRule;
   getToolPermission(toolName: string, agentName?: string): PermissionState;
   isToolFullyDenied(toolName: string, agentName?: string): boolean;
   denyPatternsCoveredBy(
@@ -224,6 +235,7 @@ export class PermissionManager implements ScopedPermissionManager {
 
     const scopes = this.loader.loadScopes(agentName);
     const composed = composeScopes(scopes, this.suspension);
+    const asWritten = composeScopes(scopes);
 
     // The universal "*" feeds synthesizeDefaults() only — it is not a config
     // rule, so extension tools fall through to source:"default".
@@ -268,6 +280,13 @@ export class PermissionManager implements ScopedPermissionManager {
 
     const value: ResolvedPermissions = {
       composedRules: floor(composeRuleset(defaults, baseline, composed.rules)),
+      rulesAsWritten: floor(
+        composeRuleset(
+          defaults,
+          synthesizeBaseline(asWritten.writtenRules),
+          asWritten.rules,
+        ),
+      ),
       composedEntries,
       failClosedScopes,
       scopeIssues,
@@ -384,62 +403,72 @@ export class PermissionManager implements ScopedPermissionManager {
     sessionRules?: Ruleset,
   ): PermissionCheckResult {
     const { composedRules } = this.resolvePermissions(intent.agentName);
-    const resolveMatch = (surface: string, values: string[]): RuleMatch =>
-      evaluateWithSessionLayer(
-        surface,
-        values,
-        composedRules,
-        sessionRules ?? [],
-        this.flavor,
-      );
-
-    if (intent.kind === "path-values") {
-      const lookupValues =
-        intent.values.length > 0 ? [...intent.values] : ["*"];
+    const { surface, values, resultExtras } = this.lookupOf(intent);
+    const match = evaluateWithSessionLayer(
+      surface,
+      values,
+      composedRules,
+      sessionRules ?? [],
+      this.flavor,
+    );
+    if (intent.kind === "tool") {
       return shapeCheckResult(
-        resolveMatch(intent.surface, lookupValues),
-        intent.surface,
-        {},
-        intent.surface,
-        intent.surface,
-      );
-    }
-
-    if (intent.kind === "bash-command") {
-      const { surface, values, resultExtras } = normalizeBashCommand(
-        intent.command,
-        intent.spellings,
-      );
-      const match = resolveMatch(surface, values);
-      const result = shapeCheckResult(
         match,
         surface,
         resultExtras,
-        surface,
-        surface,
+        intent.surface.trim(),
+        intent.surface,
       );
-      // `values[0]` is the unit as typed, and the evaluator reports the first
-      // value the winning rule matches, so any other value is a spelling the
-      // typed text did not match.
-      return match.value === values[0]
-        ? result
-        : { ...result, matchedSpelling: match.value };
     }
-
-    // kind === "tool"
-    const toolName = intent.surface.trim();
-    const { surface, values, resultExtras } = normalizeInput(
-      toolName,
-      intent.input,
-      this.loader.getConfiguredMcpServerNames(),
-    );
-    return shapeCheckResult(
-      resolveMatch(surface, values),
+    const result = shapeCheckResult(
+      match,
       surface,
       resultExtras,
-      toolName,
-      intent.surface,
+      surface,
+      surface,
     );
+    // `values[0]` is the unit as typed, and the evaluator reports the first
+    // value the winning rule matches, so any other value is a spelling the
+    // typed text did not match.
+    return intent.kind === "path-values" || match.value === values[0]
+      ? result
+      : { ...result, matchedSpelling: match.value };
+  }
+
+  ruleDecidingAsWritten(
+    intent: ResolvedAccessIntent,
+    sessionRules?: Ruleset,
+  ): ComposedRule {
+    const { rulesAsWritten } = this.resolvePermissions(intent.agentName);
+    const { surface, values } = this.lookupOf(intent);
+    const { rule } = evaluateWithSessionLayer(
+      surface,
+      values,
+      rulesAsWritten,
+      sessionRules ?? [],
+      this.flavor,
+    );
+    return { rule, suspended: this.suspension.isSuspended(rule) };
+  }
+
+  /** The surface and candidate values `intent` is evaluated with. */
+  private lookupOf(intent: ResolvedAccessIntent): NormalizedInput {
+    switch (intent.kind) {
+      case "path-values":
+        return {
+          surface: intent.surface,
+          values: intent.values.length > 0 ? [...intent.values] : ["*"],
+          resultExtras: {},
+        };
+      case "bash-command":
+        return normalizeBashCommand(intent.command, intent.spellings);
+      case "tool":
+        return normalizeInput(
+          intent.surface.trim(),
+          intent.input,
+          this.loader.getConfiguredMcpServerNames(),
+        );
+    }
   }
 }
 

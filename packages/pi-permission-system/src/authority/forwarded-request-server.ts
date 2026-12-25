@@ -70,7 +70,11 @@ export interface InboxProcessor {
  * `LocalPermissionsService` composes.
  */
 export interface ServingPolicy {
-  resolve(intent: ForwardedAccessIntent): PermissionCheckResult;
+  /** `requestId` names the request in whatever the policy records about it. */
+  resolve(
+    intent: ForwardedAccessIntent,
+    requestId: string,
+  ): PermissionCheckResult;
 }
 
 /** Constructor config for `ForwardedRequestServer`. */
@@ -483,7 +487,7 @@ export class ForwardedRequestServer implements InboxProcessor {
     logDetails: Record<string, unknown>,
   ): Promise<PermissionPromptDecision> {
     const check = request.accessIntent
-      ? this.policy.resolve(request.accessIntent)
+      ? this.policy.resolve(request.accessIntent, request.id)
       : null;
 
     if (check && check.state !== "ask") {

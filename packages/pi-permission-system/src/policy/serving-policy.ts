@@ -10,6 +10,10 @@ import { firstExecutedCommandDeny } from "./executed-command-deny";
 import type { PermissionResolver } from "./permission-resolver";
 import { mostRestrictiveOf } from "./restrictiveness";
 import { floorToHumanOnlyAsk } from "./self-protection";
+import { NO_SUSPENSION_AUDIT, type SuspensionAudit } from "./suspension-audit";
+
+/** What answers the checks of one forwarded request. */
+type RequestResolver = Pick<PermissionResolver, "resolve">;
 
 /**
  * The serving node's recorded authority over a forwarded request: the
@@ -45,10 +49,23 @@ import { floorToHumanOnlyAsk } from "./self-protection";
  * why this goes through `resolve` rather than the manager directly (#712, #806).
  */
 export class ResolverServingPolicy implements ServingPolicy {
-  constructor(private readonly resolver: Pick<PermissionResolver, "resolve">) {}
+  constructor(
+    private readonly resolver: RequestResolver,
+    private readonly suspensions: SuspensionAudit = NO_SUSPENSION_AUDIT,
+  ) {}
 
-  resolve(intent: ForwardedAccessIntent): PermissionCheckResult {
-    const check = this.resolveChildFacts(intent);
+  resolve(
+    intent: ForwardedAccessIntent,
+    requestId: string,
+  ): PermissionCheckResult {
+    const witness = this.suspensions.witness(this.resolver);
+    const check = this.resolveChildFacts(intent, witness);
+    witness.report({
+      source: "forwarded_request",
+      requestId,
+      requesterAgentName: intent.principal.agentName,
+      requesterSessionId: intent.principal.sessionId,
+    });
     return intent.selfProtection === undefined
       ? check
       : floorToHumanOnlyAsk(check, intent.selfProtection);
@@ -61,12 +78,13 @@ export class ResolverServingPolicy implements ServingPolicy {
    */
   private resolveChildFacts(
     intent: ForwardedAccessIntent,
+    resolver: RequestResolver,
   ): PermissionCheckResult {
     const units = intent.askingUnits ?? [];
     const first = units.at(0);
-    if (first === undefined) return this.resolveValue(intent);
+    if (first === undefined) return this.resolveValue(intent, resolver);
     const judge = (unit: AskingBashUnit): PermissionCheckResult =>
-      this.resolveUnit(unit, intent.principal.agentName);
+      this.resolveUnit(unit, intent.principal.agentName, resolver);
     return mostRestrictiveOf([judge(first), ...units.slice(1).map(judge)]);
   }
 
@@ -88,8 +106,9 @@ export class ResolverServingPolicy implements ServingPolicy {
   private resolveUnit(
     unit: AskingBashUnit,
     agentName: string,
+    resolver: RequestResolver,
   ): PermissionCheckResult {
-    const check = this.resolver.resolve({
+    const check = resolver.resolve({
       kind: "bash-command",
       surface: "bash",
       command: unit.command,
@@ -100,7 +119,7 @@ export class ResolverServingPolicy implements ServingPolicy {
     const denied = firstExecutedCommandDeny(
       unit.executedCommands ?? [],
       agentName,
-      this.resolver,
+      resolver,
     );
     return denied
       ? { ...denied, command: unit.command }
@@ -110,8 +129,11 @@ export class ResolverServingPolicy implements ServingPolicy {
   /**
    * Judge the intent's single child-fixed value, with the chain-level floor.
    */
-  private resolveValue(intent: ForwardedAccessIntent): PermissionCheckResult {
-    const check = this.resolver.resolve(
+  private resolveValue(
+    intent: ForwardedAccessIntent,
+    resolver: RequestResolver,
+  ): PermissionCheckResult {
+    const check = resolver.resolve(
       buildResolvedIntentFromMatchValues(
         intent.surface,
         intent.matchValues,

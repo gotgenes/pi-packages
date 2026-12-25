@@ -1,11 +1,15 @@
 import { homedir } from "node:os";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { warmBashParser } from "#src/access-intent/bash/parser";
 import type { ForwardedAccessIntent } from "#src/authority/permission-forwarding";
+import { PermissionManager } from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
+import type { ConfigRule } from "#src/policy/rule-suspension";
 import { ResolverServingPolicy } from "#src/policy/serving-policy";
+import { SuspensionAudit } from "#src/policy/suspension-audit";
 import { SessionApproval } from "#src/session/session-approval";
 import { SessionRules } from "#src/session/session-rules";
+import { SuspendedRules } from "#src/session/suspended-rules";
 import type {
   PermissionCheckResult,
   PermissionState,
@@ -15,10 +19,21 @@ import { makeForwardedAccessIntent } from "#test/helpers/forwarding-fixtures";
 import { decideBashChain } from "#test/helpers/gate-fixtures";
 import {
   createInMemoryGlobalManager,
+  createInMemoryPolicyLoader,
   createManagerWithConfig,
 } from "#test/helpers/manager-harness";
 
 const WRAPPER = "<indirection-bash-wrapper>";
+
+/** Resolves a request under one id, for tests whose claim does not name it. */
+interface RequestJudge {
+  resolve(intent: ForwardedAccessIntent): PermissionCheckResult;
+}
+
+function judgeOver(resolver: PermissionResolver): RequestJudge {
+  const policy = new ResolverServingPolicy(resolver);
+  return { resolve: (intent) => policy.resolve(intent, "request-1") };
+}
 
 describe("ResolverServingPolicy over real recorded authority", () => {
   // The serving composition index.ts constructs, over a filesystem-backed
@@ -26,15 +41,14 @@ describe("ResolverServingPolicy over real recorded authority", () => {
   // recorded `path` deny answering a child's bare-surface request. Resolving
   // an emptied bare surface would fall through to the universal default and
   // escalate a hard deny into an approvable prompt (#712, #806).
-  function servingPolicyOver(permission: Record<string, unknown>): {
-    resolve: (intent: ForwardedAccessIntent) => PermissionCheckResult;
-    cleanup: () => void;
-  } {
+  function servingPolicyOver(
+    permission: Record<string, unknown>,
+  ): RequestJudge & { cleanup: () => void } {
     const { manager, cleanup } = createManagerWithConfig(permission);
-    const policy = new ResolverServingPolicy(
+    const judge = judgeOver(
       new PermissionResolver(manager, new SessionRules()),
     );
-    return { resolve: (intent) => policy.resolve(intent), cleanup };
+    return { ...judge, cleanup };
   }
 
   /**
@@ -584,8 +598,8 @@ function sessionGranting(pattern: string): SessionRules {
 function servingPolicyOver(
   bash: Record<string, PermissionState>,
   options: { sessionRules?: SessionRules } = {},
-): ResolverServingPolicy {
-  return new ResolverServingPolicy(
+): RequestJudge {
+  return judgeOver(
     new PermissionResolver(
       createInMemoryGlobalManager({ permission: { bash } }),
       options.sessionRules ?? new SessionRules(),
@@ -593,14 +607,103 @@ function servingPolicyOver(
   );
 }
 
+describe("a forwarded request a suspended rule would have decided", () => {
+  const rmDeny: ConfigRule = {
+    surface: "bash",
+    pattern: "rm *",
+    action: "deny",
+    origin: {
+      layer: "config",
+      scope: "global",
+      file: "/in-memory/global.json",
+    },
+  };
+
+  /** The serving policy over `rm *` denied, and the log its audit writes to. */
+  function auditedPolicy() {
+    const suspension = new SuspendedRules();
+    const resolver = new PermissionResolver(
+      new PermissionManager({
+        policyLoader: createInMemoryPolicyLoader([
+          {
+            name: "global",
+            config: { permission: { bash: { "*": "allow", "rm *": "deny" } } },
+            floorsWhenInvalid: false,
+          },
+        ]),
+        suspension,
+      }),
+      new SessionRules(),
+    );
+    const review =
+      vi.fn<(event: string, details: Record<string, unknown>) => void>();
+    const policy = new ResolverServingPolicy(
+      resolver,
+      new SuspensionAudit(suspension, resolver, { review }),
+    );
+    return { policy, suspension, review };
+  }
+
+  const rmRequest = makeForwardedAccessIntent({
+    matchValues: ["rm x"],
+    principal: { sessionId: "child-7", agentName: "Explore" },
+  });
+
+  test("is answered by the remaining rules and recorded under its own id", () => {
+    const { policy, suspension, review } = auditedPolicy();
+    suspension.suspend(rmDeny);
+
+    expect(policy.resolve(rmRequest, "req-42").state).toBe("allow");
+
+    expect(review.mock.calls).toEqual([
+      [
+        "config_rule.suspensions_checked",
+        {
+          source: "forwarded_request",
+          requestId: "req-42",
+          requesterAgentName: "Explore",
+          requesterSessionId: "child-7",
+          suspendedRules: [rmDeny],
+        },
+      ],
+    ]);
+  });
+
+  test("records the rule of each asking unit of a chain", () => {
+    const { policy, suspension, review } = auditedPolicy();
+    suspension.suspend(rmDeny);
+
+    policy.resolve(
+      makeForwardedAccessIntent({
+        matchValues: ["ls"],
+        askingUnits: [{ command: "ls" }, { command: "rm x" }],
+      }),
+      "req-43",
+    );
+
+    expect(review).toHaveBeenCalledExactlyOnceWith(
+      "config_rule.suspensions_checked",
+      expect.objectContaining({ suspendedRules: [rmDeny] }),
+    );
+  });
+
+  test("records nothing while no rule is suspended", () => {
+    const { policy, review } = auditedPolicy();
+
+    expect(policy.resolve(rmRequest, "req-44").state).toBe("deny");
+
+    expect(review).not.toHaveBeenCalled();
+  });
+});
+
 describe("a self-protected forwarded ask reaches a human", () => {
   const configPath = "/repo/.pi/extensions/pi-permission-system/config.json";
 
   function servingPolicyWith(
     permission: ScopeConfig["permission"],
     sessionRules = new SessionRules(),
-  ): ResolverServingPolicy {
-    return new ResolverServingPolicy(
+  ): RequestJudge {
+    return judgeOver(
       new PermissionResolver(
         createInMemoryGlobalManager({ permission }),
         sessionRules,

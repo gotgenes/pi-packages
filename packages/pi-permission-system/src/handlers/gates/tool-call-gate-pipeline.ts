@@ -15,6 +15,10 @@ import type {
   DenyCoverage,
   ScopedPermissionResolver,
 } from "#src/policy/permission-resolver";
+import {
+  NO_SUSPENSION_AUDIT,
+  type SuspensionAudit,
+} from "#src/policy/suspension-audit";
 import type { ToolAccessExtractorLookup } from "#src/tool-input/tool-access-extractor-registry";
 import type { ToolInputFormatterLookup } from "#src/tool-input/tool-input-formatter-registry";
 import {
@@ -79,6 +83,8 @@ interface ToolCallGatePipelineOptions {
   extractors?: ToolAccessExtractorLookup;
   /** The policy's deny coverage, for deny-aware bash and path suggestions. */
   denyCoverage?: DenyCoverage;
+  /** Records the suspended rules that would have decided the call's checks. */
+  suspensions?: SuspensionAudit;
 }
 
 /**
@@ -138,33 +144,35 @@ export class ToolCallGatePipeline {
       this.inputs.getSelfProtectedRoots(),
     );
 
+    // Constraint: every producer resolves through the witness, never the bare
+    // resolver, or a check it made would be missing from the call's record.
+    const suspensions = this.options.suspensions ?? NO_SUSPENSION_AUDIT;
+    const witness = suspensions.witness(this.resolver);
+
     const gateProducers: Array<() => GateResult | Promise<GateResult>> = [
       () =>
-        describeSkillReadGate(tcc, this.resolver, normalizer, () =>
+        describeSkillReadGate(tcc, witness, normalizer, () =>
           this.inputs.getActiveSkillEntries(),
         ),
       () =>
-        describePathGate(tcc, this.resolver, normalizer, {
+        describePathGate(tcc, witness, normalizer, {
           extractors: this.options.extractors,
           suggester,
         }),
       () =>
-        describeExternalDirectoryGate(
-          tcc,
-          infraScope,
-          this.resolver,
-          normalizer,
-          { extractors: this.options.extractors, suggester },
-        ),
+        describeExternalDirectoryGate(tcc, infraScope, witness, normalizer, {
+          extractors: this.options.extractors,
+          suggester,
+        }),
       () =>
         describeBashExternalDirectoryGate(
           tcc,
           bashProgram,
-          this.resolver,
+          witness,
           normalizer,
           { suggester },
         ),
-      () => describeBashPathGate(tcc, bashProgram, this.resolver, suggester),
+      () => describeBashPathGate(tcc, bashProgram, witness, suggester),
       () => {
         const { toolCheck, pathAccess } = this.resolvePerToolCheck(
           tcc,
@@ -172,6 +180,7 @@ export class ToolCallGatePipeline {
           bashProgram,
           normalizer,
           suggester,
+          witness,
         );
         const toolDescriptor = describeToolGate(tcc, toolCheck, formatter, {
           pathAccess,
@@ -185,7 +194,7 @@ export class ToolCallGatePipeline {
         describeSelfProtectionGate(
           tcc,
           bashProgram,
-          this.resolver,
+          witness,
           normalizer,
           protectedPaths,
           { extractors: this.options.extractors },
@@ -196,12 +205,18 @@ export class ToolCallGatePipeline {
     // unconditional deny first, so a deny on a later gate is known before an
     // earlier one suspends the call on an `ask` nobody's answer could change
     // (#899). Constraint: producing is side-effect-free — all logging and event
-    // emission happens inside `runner.run` — and the loop below already
+    // emission happens after it, in the witness's report and `runner.run` — and the loop below already
     // produced every gate on any call it did not block.
     const gates: GateResult[] = [];
     for (const produce of gateProducers) {
       gates.push(await produce());
     }
+    witness.report({
+      source: "tool_call",
+      toolCallId: tcc.toolCallId,
+      toolName: tcc.toolName,
+      agentName: tcc.agentName,
+    });
 
     // Constraint: stop at the first block. A pre-empted call then records the
     // denial alone, and a gate whose answer had no consequence emits no
@@ -238,6 +253,7 @@ export class ToolCallGatePipeline {
     bashProgram: BashProgram | null,
     normalizer: PathNormalizer,
     suggester: PathSessionSuggester,
+    witness: ScopedPermissionResolver,
   ): { toolCheck: PermissionCheckResult; pathAccess?: ToolPathAccess } {
     if (shell) {
       if (bashProgram) {
@@ -246,7 +262,7 @@ export class ToolCallGatePipeline {
             bashProgram.commandText(),
             bashProgram.commands(),
             tcc.agentName ?? undefined,
-            this.resolver,
+            witness,
           ),
         };
       }
@@ -254,7 +270,7 @@ export class ToolCallGatePipeline {
       // resolves on the `bash` surface, so an aliased tool never falls through
       // to its own extension-tool surface.
       return {
-        toolCheck: this.resolver.resolve({
+        toolCheck: witness.resolve({
           kind: "tool",
           surface: "bash",
           input: { command: shell.command },
@@ -275,7 +291,7 @@ export class ToolCallGatePipeline {
           approvalPatterns: approval.grants.map(({ pattern }) => pattern),
           coveredDenies: coveredDenies.proven,
         },
-        toolCheck: this.resolver.resolve({
+        toolCheck: witness.resolve({
           kind: "access-path",
           surface: tcc.toolName,
           path: accessPath,
@@ -285,7 +301,7 @@ export class ToolCallGatePipeline {
     }
 
     return {
-      toolCheck: this.resolver.resolve({
+      toolCheck: witness.resolve({
         kind: "tool",
         surface: tcc.toolName,
         input: tcc.input,

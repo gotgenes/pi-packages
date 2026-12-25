@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessPath } from "#src/access-intent/access-path";
 import { posixPathFlavor } from "#src/path/path-flavor";
-import type { ScopedPermissionManager } from "#src/policy/permission-manager";
+import {
+  PermissionManager,
+  type ScopedPermissionManager,
+} from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import type { Ruleset } from "#src/policy/rule";
+import type { ConfigRule } from "#src/policy/rule-suspension";
 import { SessionApproval } from "#src/session/session-approval";
 import { SessionRules } from "#src/session/session-rules";
-import type { PermissionState } from "#src/types";
+import { SuspendedRules } from "#src/session/suspended-rules";
+import type { FlatPermissionConfig, PermissionState } from "#src/types";
+import {
+  createInMemoryPolicyLoader,
+  sessionRule,
+} from "#test/helpers/manager-harness";
 import { makeFakePermissionManager } from "#test/helpers/session-fixtures";
 
 // Alias so the existing tests read naturally.
@@ -638,6 +647,107 @@ describe("PermissionResolver", () => {
       });
 
       expect(vi.mocked(pm.check)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("suspendedRuleDeciding", () => {
+    const GLOBAL = {
+      layer: "config",
+      scope: "global",
+      file: "/in-memory/global.json",
+    } as const;
+    const rmDeny: ConfigRule = {
+      surface: "bash",
+      pattern: "rm *",
+      action: "deny",
+      origin: GLOBAL,
+    };
+    const rmIntent = {
+      kind: "bash-command",
+      surface: "bash",
+      command: "rm x",
+      spellings: [],
+    } as const;
+
+    /** A resolver over a global policy with `suspended` suspended. */
+    function resolverSuspending(
+      suspended: readonly ConfigRule[],
+      permission: FlatPermissionConfig,
+      sessionRuleset: Ruleset = [],
+    ): PermissionResolver {
+      const suspension = new SuspendedRules();
+      for (const rule of suspended) suspension.suspend(rule);
+      return new PermissionResolver(
+        new PermissionManager({
+          policyLoader: createInMemoryPolicyLoader([
+            {
+              name: "global",
+              config: { permission },
+              floorsWhenInvalid: false,
+            },
+          ]),
+          suspension,
+        }),
+        { getRuleset: () => sessionRuleset },
+      );
+    }
+
+    it("names a suspended deny a broad allow answers instead of", () => {
+      const resolver = resolverSuspending([rmDeny], {
+        bash: { "*": "allow", "rm *": "deny" },
+      });
+
+      expect(resolver.suspendedRuleDeciding(rmIntent)).toEqual(rmDeny);
+    });
+
+    it("names nothing for a check an active rule decides", () => {
+      const resolver = resolverSuspending(
+        [{ ...rmDeny, pattern: "*", action: "allow" }],
+        { bash: { "*": "allow", "rm *": "deny" } },
+      );
+
+      expect(resolver.suspendedRuleDeciding(rmIntent)).toBeNull();
+    });
+
+    it("names a suspended deny that would have been final over a session allow", () => {
+      const resolver = resolverSuspending(
+        [rmDeny],
+        { bash: { "rm *": "deny" } },
+        [sessionRule("bash", "rm x")],
+      );
+
+      expect(resolver.suspendedRuleDeciding(rmIntent)).toEqual(rmDeny);
+    });
+
+    it("names nothing when a session rule decides ahead of the suspended one", () => {
+      const resolver = resolverSuspending(
+        [{ ...rmDeny, action: "ask" }],
+        { bash: { "rm *": "ask" } },
+        [sessionRule("bash", "rm x")],
+      );
+
+      expect(resolver.suspendedRuleDeciding(rmIntent)).toBeNull();
+    });
+
+    it("names the most restrictive direction's rule for a bare family", () => {
+      const writeDeny: ConfigRule = {
+        surface: "path_write",
+        pattern: "/x/*",
+        action: "deny",
+        origin: GLOBAL,
+      };
+      const resolver = resolverSuspending([writeDeny], {
+        path: { "*": "allow" },
+        path_write: { "/x/*": "deny" },
+      });
+
+      expect(
+        resolver.suspendedRuleDeciding({
+          kind: "path-values",
+          surface: "path",
+          values: ["/x/a"],
+        }),
+      ).toEqual(writeDeny);
     });
   });
 
