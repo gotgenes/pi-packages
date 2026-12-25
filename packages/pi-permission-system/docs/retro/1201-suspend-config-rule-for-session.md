@@ -35,3 +35,36 @@ The issue began as suspending a config `deny`; the operator widened it to any co
   Those seams were read inline, not re-assessed.
 - Not filed: creating a session `ask` or `deny` from a config row.
   It was offered as a follow-up, and the operator's answer did not take it up; the plan's Open Questions holds it.
+
+## Stage: Implementation — TDD (2026-12-25T01:28:35Z)
+
+### Session summary
+
+All 10 plan steps landed: a config rule of any action can be suspended and restored from `/permission-system:rules`, and each call checked while one is suspended logs the suspended rules that would have decided it.
+The package suite went from 7803 to 7885 tests.
+
+### Observations
+
+- Live check: run in a real Pi session under `tmux`, with a scratch agent directory and this checkout's source.
+  `rm` was denied, ran while its rule was suspended with an entry naming the rule, and was denied again after Restore; the config file did not change.
+- Two disposable sweeps over random configs backed the riskiest steps.
+  Step 2's refactor changed no answer in 20,000 configs, and every listing difference was the duplicate `mcp` row its commit names.
+  Suspending a rule matched deleting its line in 16,031 trials.
+  Both sweeps left the emptied key in place, so they could not see the exception below; the reviewer found it by reading the expansion.
+- Accepted by the operator: a suspended key still marks where its shorthand's or directional key's rules sit, so with a wildcard surface such as `path_*` between the two the answer can differ from deleting the line.
+  It is documented in `docs/session-approvals.md` and ADR 0016.
+- Deviations from the plan:
+  - `ResolverServingPolicy` takes the audit as a required argument.
+    With a default, leaving it out of `index.ts` failed no test; a composition-root test now covers a served ask too.
+  - The witness decides whether to report from the checks it made, not from the state at report time, so a rule restored mid-call is still recorded.
+  - The default and baseline rows' closing line changed as well, since "this view edits session rules only" stopped being true.
+  - `PermissionResolver` declares `implements SuspendedDeciders`, because fallow flagged the method before step 9 wired it.
+- Two tests were too weak until a mutation showed it: the shadowing test put the default after the deny, and the store's guard test used a session origin, which has no `file` to match.
+- Cosmetic, accepted in the plan: suspending a rule that two entries of one file state turns one listed row into two suspended rows.
+- The first baseline run of `pnpm run test` hung because the laptop slept; awake, everything passed.
+- Pre-completion reviewer: WARN in three rounds, never on behavior.
+  Reviewer warnings: the docs first said an empty `suspendedRules` list means no suspension mattered, and the correction then said the list always names what let a call run.
+  Both were false, because suspending an `mcp` rule can add or withdraw the MCP baseline.
+  All findings are fixed or accepted; the last two one-phrase fixes used the reviewer's own wording and were not reviewed again.
+- Not filed: a call that a suspension loosens only through the MCP baseline logs an empty list.
+  The docs say so; naming the cause would need the audit to compare the two answers rather than the two deciding rules.
