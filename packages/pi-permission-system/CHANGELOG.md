@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [58.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.0.0...pi-permission-system-v58.1.0) (2026-12-25)
+
+
+### Features
+
+* **pi-permission-system:** suspend a config rule for the session from the rules view ([03a732b](https://github.com/gotgenes/pi-packages/commit/03a732b73caefad1748cc1fb5ca35a56d117f35f)), closes [#1201](https://github.com/gotgenes/pi-packages/issues/1201)
+
+### Documentation
+
+* **pi-permission-system:** document suspended config rules ([2edafef](https://github.com/gotgenes/pi-packages/commit/2edafefd9c4a0b0a09c48c7a1ee301456eaab565))
+
 ## [58.0.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v57.0.0...pi-permission-system-v58.0.0) (2026-12-23)
 
 
