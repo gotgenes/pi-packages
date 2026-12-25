@@ -137,13 +137,20 @@ export interface McpToolKeyRelocation {
  * matched (a tool surface is evaluated with `*`).
  */
 export function relocateMcpToolKeyRules(rules: Ruleset): McpToolKeyRelocation {
-  const relocated = rules
-    .filter((rule) => rule.pattern === "*" && canNamePiMcpTool(rule.surface))
-    .map((rule): Rule => ({ ...rule, surface: "mcp", pattern: rule.surface }));
+  const relocated = rules.flatMap((rule) => mcpSurfaceCopyOf(rule) ?? []);
   return {
     rules: [...rules, ...relocated],
     relocatedKeys: relocated.map((rule) => rule.pattern),
   };
+}
+
+/**
+ * The copy {@link relocateMcpToolKeyRules} makes of `rule` on the `mcp`
+ * surface, or `null` for a rule it does not copy.
+ */
+export function mcpSurfaceCopyOf(rule: Rule): Rule | null {
+  if (rule.pattern !== "*" || !canNamePiMcpTool(rule.surface)) return null;
+  return { ...rule, surface: "mcp", pattern: rule.surface };
 }
 
 /**
