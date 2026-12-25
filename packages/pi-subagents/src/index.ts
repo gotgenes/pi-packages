@@ -47,7 +47,7 @@ import { createExcludedPackagesStorage } from "#src/session/package-exclusions";
 import { createProjectContextLoader } from "#src/session/project-context";
 import { buildAgentPrompt } from "#src/session/prompts";
 import { inheritRegisteredProviders } from "#src/session/provider-inheritance";
-import { deriveSubagentSessionDir } from "#src/session/session-dir";
+import { createSubagentSessionDirResolver } from "#src/session/session-dir";
 import { SettingsManager } from "#src/settings";
 import { AgentTool } from "#src/tools/agent-tool";
 import { GetResultTool } from "#src/tools/get-result-tool";
@@ -113,12 +113,14 @@ export default function (pi: ExtensionAPI) {
   // only at spawn time, so registering late is safe.
   const observer = new CompositeSubagentObserver([eventsObserver]);
 
+  const sessionDirs = createSubagentSessionDirResolver();
+
   const subagentSessionDeps: SubagentSessionDeps = {
     io: {
       detectEnv,
       getAgentDir,
       createResourceLoader: (opts) => new DefaultResourceLoader(opts),
-      deriveSessionDir: deriveSubagentSessionDir,
+      deriveSessionDir: (parentSessionFile, cwd) => sessionDirs.derive(parentSessionFile, cwd),
       createSessionManager: (cwd, dir) => SessionManager.create(cwd, dir),
       // Pi treats an unstated project as trusted, so the child's decision is
       // always forwarded: an untrusted parent's child loads no project
@@ -228,6 +230,10 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", (event, ctx) => widgetEvents.handleSessionStart(event, ctx));
   pi.on("session_before_switch", () => lifecycle.handleSessionBeforeSwitch());
   pi.on("session_shutdown", (event) => lifecycle.handleSessionShutdown(event));
+  // Registered after the lifecycle handler so `manager.dispose()` finishes
+  // flushing/closing child sessions before removing any ephemeral `--no-session`
+  // temp directory.
+  pi.on("session_shutdown", () => sessionDirs.cleanup());
   // Registered after the lifecycle handler on purpose. Pi awaits an extension's
   // handlers for an event in registration order, so the widget is torn down once
   // `abortAll()` and the awaited `manager.dispose()` have finished — no terminal
