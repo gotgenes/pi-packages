@@ -626,31 +626,30 @@ describe("handleRulesCommand", () => {
       expect(notify).not.toHaveBeenCalled();
     });
 
-    it("shows a config row's detail in a dialog that waits to be dismissed, then reopens the view with the same query", async () => {
+    it("shows a read-only row's detail in a dialog that waits to be dismissed, then reopens the view with the same query", async () => {
       const { ctx, notify, select, mounts, renders } = makeUiCtx([
-        [DOWN, ENTER],
+        [ENTER],
         [ESCAPE],
       ]);
 
-      await handleRulesCommand("bash", ctx, controller);
+      await handleRulesCommand("default", ctx, controller);
 
       expect(select).toHaveBeenCalledWith(
         [
-          "3  deny  bash  rm *",
-          "Origin: global (/agent/extensions/pi-permission-system/config.json)",
-          "Reason: Use trash",
-          "A config rule is edited in its file; this view edits session rules only.",
+          "1  ask  *  *",
+          "Origin: default",
+          "No policy file wrote this rule; this view edits session rules only.",
         ].join("\n"),
         ["Back"],
       );
       expect(notify).not.toHaveBeenCalled();
       expect(mounts).toHaveLength(2);
       expect(
-        framedContent(renders[1]).filter((line) => line.startsWith("  ")),
-      ).toEqual([
-        "  3  deny  bash  rm *  global",
-        "  4  allow  bash  npm *  session (prompt)",
-      ]);
+        framedContent(renders[1]).filter((line) => line.startsWith("› ")),
+      ).toEqual(["› 1  ask  *  *  default"]);
+      expect(framedContent(renders[1])[0].startsWith("search: default")).toBe(
+        true,
+      );
     });
 
     it("reads the rules again each time the view reopens", async () => {
