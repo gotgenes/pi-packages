@@ -182,7 +182,7 @@ The gate sets `selfProtection`, the request schema reads it, the server projects
 Its absence is the permissive reading.
 
 - **Without it:** an agent's change to policy becomes an ordinary ask at the hop that lost the mark, and auto-approve answers it with no human.
-- **Enforced by:** `forwarded-request-server.test.ts` > "carries what the child's gate protected onto the escalated ask details"; nothing yet for a new `SelfProtection` member missing from the schema's list.
+- **Enforced by:** `forwarded-request-server.test.ts` > "carries what the child's gate protected onto the escalated ask details" and "refuses auto-approve when a forwarded request carries an unrecognized selfProtection"; compile-time exhaustiveness on `SELF_PROTECTIONS` in `forwarded-request-schema.ts`.
 
 ## Records
 

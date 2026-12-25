@@ -222,6 +222,15 @@ export type ForwardedPermissionRequest = {
    * (Step 3). Present on a current child's request for every gate surface.
    */
   accessIntent?: ForwardedAccessIntent;
+  /**
+   * Set only by `forwardedPermissionRequestSchema` (never written to the wire)
+   * when the wire request carried an `accessIntent` value that failed to parse
+   * — for example, an unrecognized `selfProtection` kind from a newer child or
+   * a malformed file. Because dropping the intent would otherwise erase a
+   * self-protection mark, escalation refuses auto-approve and delegation-link
+   * allows on any request carrying this flag (ADR 0016 §9).
+   */
+  accessIntentUnparseable?: true;
 };
 
 export type ForwardedPermissionResponse = {

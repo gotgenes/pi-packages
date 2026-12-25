@@ -13,6 +13,7 @@ import {
 import type { Authorizer } from "#src/authority/authorizer";
 import { AuthorizerRegistry } from "#src/authority/authorizer-registry";
 import { AuthorizerSelection } from "#src/authority/authorizer-selection";
+import { AutoApproval } from "#src/authority/auto-approval";
 import { encloseInDelegationEnvelope } from "#src/authority/delegation-envelope";
 import {
   ForwardedRequestServer,
@@ -880,6 +881,73 @@ describe("processInbox — child-fixed access facts on the escalated ask", () =>
     // `accessIntent?.surface ?? surface` fallback reads the display surface only
     // when the key is genuinely absent.
     expect(details).not.toHaveProperty("accessIntent");
+    expect(details).not.toHaveProperty("accessIntentUnparseable");
+  });
+
+  test("refuses auto-approve when a forwarded request carries an unrecognized selfProtection", async () => {
+    temp = createForwardingTempDir("parent-session");
+    const logger = { review: vi.fn(), debug: vi.fn() };
+    const autoApproval = new AutoApproval();
+    autoApproval.enable({ kind: "forwarded" }, "flag");
+
+    const selection = new AuthorizerSelection(
+      makeAuthorizerSelectionDeps({
+        prompter: new PermissionPrompter({ logger }),
+        logger,
+        autoApproval,
+      }),
+    );
+    selection.activate({
+      hasUI: false,
+      cwd: "/repo",
+      sessionManager: { getSessionId: () => "parent-session" },
+    } as unknown as ExtensionContext);
+
+    const server = new ForwardedRequestServer(
+      makeServerDeps({
+        forwardingDir: temp.forwardingDir,
+        logger,
+        escalator: selection,
+      }),
+    );
+
+    writeFileSync(
+      join(temp.location.requestsDir, "req-unknown-protection.json"),
+      JSON.stringify({
+        id: "req-unknown-protection",
+        createdAt: 1000,
+        requesterSessionId: "child-session",
+        targetSessionId: "parent-session",
+        requesterAgentName: "researcher",
+        source: "tool_call",
+        surface: "bash",
+        value: "pi --future-flag",
+        accessIntent: {
+          ...makeForwardedAccessIntent({
+            surface: "bash",
+            matchValues: ["pi --future-flag"],
+            boundaryValue: null,
+          }),
+          selfProtection: "kind-from-the-future",
+        },
+      }),
+    );
+
+    await server.processInbox(
+      makeForwarderContext({ hasUI: false, sessionId: "parent-session" }),
+    );
+
+    const response = readResponse(temp, "req-unknown-protection");
+    expect(response.approved).toBe(false);
+    expect(response.state).toBe("denied");
+    expect(response.decidedBy).toMatchObject({ kind: "unavailable" });
+    expect(logger.review).toHaveBeenCalledWith(
+      "auto_approve_refused",
+      expect.objectContaining({
+        requestId: "req-unknown-protection",
+        reason: "unparseable_access_intent",
+      }),
+    );
   });
 });
 

@@ -316,6 +316,13 @@ export class AuthorizerSelection
       });
       return authority.terminal;
     }
+    if (details.accessIntentUnparseable) {
+      this.deps.logger.review("auto_approve_refused", {
+        requestId: details.requestId,
+        reason: "unparseable_access_intent",
+      });
+      return authority.terminal;
+    }
     if (!authority.adjudicatesLocally) {
       this.deps.logger.review("auto_approve_delegated", {
         requestId: details.requestId,
