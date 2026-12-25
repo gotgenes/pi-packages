@@ -71,6 +71,14 @@ export function encloseInDelegationEnvelope(
       });
       return { kind: "defer" };
     }
+    if (details.accessIntentUnparseable) {
+      log.review("authorizer_allow_refused", {
+        requestId: details.requestId,
+        link: name,
+        reason: "unparseable_access_intent",
+      });
+      return { kind: "defer" };
+    }
     if (!isExcludedSurface(details)) return verdict;
     const license = licenseFor(details);
     if (license === null) return { kind: "defer" };

@@ -346,4 +346,41 @@ describe("encloseInDelegationEnvelope caps a self-protected ask whatever the sur
       reason: "no",
     });
   });
+
+  it("downgrades an allow when the forwarded access intent failed to parse", async () => {
+    const refusalLog = makeAuthorizerLog();
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "allow" }),
+    );
+    const details = {
+      ...makeDetails(undefined, "bash"),
+      accessIntentUnparseable: true as const,
+    };
+
+    expect(await enclosed(details, query, refusalLog)).toEqual({
+      kind: "defer",
+    });
+    expect(refusalLog.review).toHaveBeenCalledWith("authorizer_allow_refused", {
+      requestId: details.requestId,
+      link: "judge",
+      reason: "unparseable_access_intent",
+    });
+  });
+
+  it("lets a link's deny stand when the forwarded access intent failed to parse", async () => {
+    const enclosed = encloseInDelegationEnvelope(
+      "judge",
+      makeLink({ kind: "deny", reason: "blocked" }),
+    );
+    const details = {
+      ...makeDetails(undefined, "bash"),
+      accessIntentUnparseable: true as const,
+    };
+
+    expect(await enclosed(details, query, makeAuthorizerLog())).toEqual({
+      kind: "deny",
+      reason: "blocked",
+    });
+  });
 });

@@ -4,7 +4,20 @@ import { isFilenameSafeRequestId } from "#src/permission-request-id";
 import { asPromptPayload } from "#src/presentation/prompt-payload";
 import type { PermissionUiPromptSource } from "#src/service/permission-events";
 import type { ExecutedBashCommand, SelfProtection } from "#src/types";
-import type { ForwardedPermissionRequest } from "./permission-forwarding";
+import type {
+  ForwardedAccessIntent,
+  ForwardedPermissionRequest,
+} from "./permission-forwarding";
+
+/**
+ * Verify at compile time that a literal tuple covers every member of `Union`
+ * and contains no values outside `Union`.
+ */
+function exhaustiveValues<Union extends string>() {
+  return <const T extends readonly Union[]>(
+    values: Exclude<Union, T[number]> extends never ? T : never,
+  ): T => values;
+}
 
 /**
  * The forwarded-request wire, read tolerantly (ADR 0008 §4).
@@ -20,12 +33,12 @@ import type { ForwardedPermissionRequest } from "./permission-forwarding";
  * Constraint: see constraints.md, "Forwarded fields are listed by name".
  */
 
-/** Valid self-protection values. */
-const SELF_PROTECTIONS = [
+/** Valid self-protection values. Adding a member to `SelfProtection` without listing it here is a compile error. */
+const SELF_PROTECTIONS = exhaustiveValues<SelfProtection>()([
   "policy-file",
   "forwarding-tree",
   "relaxed-launch",
-] as const satisfies readonly SelfProtection[];
+]);
 
 /** Valid `permissions:ui_prompt` source values. */
 const UI_PROMPT_SOURCES = [
@@ -142,11 +155,31 @@ export const forwardedPermissionRequestSchema = z
       .object({ grants: z.array(approvalGrantSchema).min(1) })
       .optional()
       .catch(undefined),
-    accessIntent: forwardedAccessIntentSchema.optional().catch(undefined),
+    accessIntent: z.unknown().optional(),
   })
-  .transform(
-    withoutUndefinedKeys,
-  ) satisfies z.ZodType<ForwardedPermissionRequest>;
+  .transform(({ accessIntent: rawAccessIntent, ...rest }) => {
+    let accessIntent: ForwardedAccessIntent | undefined;
+    let accessIntentUnparseable: true | undefined;
+    if (rawAccessIntent !== undefined) {
+      const parsed = forwardedAccessIntentSchema.safeParse(rawAccessIntent);
+      if (parsed.success) {
+        accessIntent = parsed.data;
+      } else {
+        // Constraint: keep the fact that an access intent was present but
+        // could not be parsed (e.g. an unrecognized `selfProtection` value from
+        // a newer child), so escalation refuses auto-approve and delegation
+        // links rather than treating the ask as unprotected (ADR 0016 §9).
+        accessIntentUnparseable = true;
+      }
+    }
+    return withoutUndefinedKeys({
+      ...rest,
+      ...(accessIntent === undefined ? {} : { accessIntent }),
+      ...(accessIntentUnparseable === undefined
+        ? {}
+        : { accessIntentUnparseable }),
+    });
+  }) satisfies z.ZodType<ForwardedPermissionRequest>;
 
 /**
  * Constraint: every `undefined`-valued key is dropped, from the intent and from

@@ -142,6 +142,11 @@ function buildForwardedAskDetails(
     ...(request.accessIntent
       ? { accessIntent: toAccessFacts(request.accessIntent) }
       : {}),
+    // Preserves fail-closed human-only escalation when a request carried an
+    // access intent that failed to parse (e.g. an unrecognized selfProtection).
+    ...(request.accessIntentUnparseable
+      ? { accessIntentUnparseable: true as const }
+      : {}),
   };
 }
 
@@ -528,6 +533,9 @@ export class ForwardedRequestServer implements InboxProcessor {
       ...logDetails,
       ...(floor === undefined ? {} : { floor }),
       ...(selfProtection === undefined ? {} : { selfProtection }),
+      ...(request.accessIntentUnparseable
+        ? { accessIntentUnparseable: true }
+        : {}),
     });
     const details = buildForwardedAskDetails(request);
     const decision = await this.escalateAsk(details);

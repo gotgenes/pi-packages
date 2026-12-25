@@ -874,6 +874,51 @@ describe("AuthorizerSelection", () => {
         });
       });
 
+      describe("refuses an ask whose access intent failed to parse", () => {
+        const UNPARSEABLE = makeDetails({
+          accessIntentUnparseable: true,
+        });
+
+        it("leaving it to the human and recording why", async () => {
+          const prompter = makePrompterApi();
+          const logger = makeAuthorizerLog();
+          const selection = new AuthorizerSelection(
+            makeDeps({
+              prompter,
+              logger,
+              autoApproval: approvalWith({ kind: "own" }),
+            }),
+          );
+          selection.activate(makeCtx({ hasUI: true }));
+
+          await selection.escalate(UNPARSEABLE);
+
+          expect(prompter.prompt).toHaveBeenCalledWith(
+            expect.any(LocalUserAuthorizer),
+            expect.anything(),
+          );
+          expect(logger.review).toHaveBeenCalledWith("auto_approve_refused", {
+            requestId: "req-1",
+            reason: "unparseable_access_intent",
+          });
+        });
+
+        it("denying it on a headless node rather than approving it", async () => {
+          const selection = new AuthorizerSelection(
+            makeDeps({
+              prompter: makeInvokingPrompter(),
+              autoApproval: approvalWith({ kind: "own" }),
+            }),
+          );
+          selection.activate(makeCtx({ hasUI: false }));
+
+          const decision = await selection.escalate(UNPARSEABLE);
+
+          expect(decision.approved).toBe(false);
+          expect(decision.decidedBy).toMatchObject({ kind: "unavailable" });
+        });
+      });
+
       it("applies a scope turned on after activation to the next ask", async () => {
         const approval = new AutoApproval();
         const selection = new AuthorizerSelection(

@@ -110,6 +110,14 @@ export interface PromptPermissionDetails {
    * no intent leaves this absent.
    */
   accessIntent?: ForwardedAccessFacts;
+  /**
+   * Set when a forwarded request carried an `accessIntent` that failed to
+   * parse. Because the dropped intent may have carried a `selfProtection` mark
+   * this session does not recognize, auto-approve and delegation-link allows
+   * refuse the ask so only a human (or denial when headless) can decide it
+   * (ADR 0016 §9).
+   */
+  accessIntentUnparseable?: true;
 }
 
 /**

@@ -260,6 +260,7 @@ describe("readForwardedPermissionRequest", () => {
     it("reads a request with no access intent as undefined (version skew)", () => {
       const parsed = writeAndRead({ ...baseRequest(), surface: "read" });
       expect(parsed?.accessIntent).toBeUndefined();
+      expect(parsed).not.toHaveProperty("accessIntentUnparseable");
       // Display/routing fields still reconstruct.
       expect(parsed?.surface).toBe("read");
       expect(parsed?.requesterAgentName).toBe("researcher");
@@ -329,21 +330,34 @@ describe("readForwardedPermissionRequest", () => {
         expect(parsed?.accessIntent).toStrictEqual(
           protectedIntent("policy-file"),
         );
+        expect(parsed).not.toHaveProperty("accessIntentUnparseable");
       });
 
       it.each([
         ["an unknown protection", "bogus"],
+        ["a future protection kind", "kind-from-the-future"],
         ["a boolean", true],
       ])(
-        "drops the whole intent for %s, since absence is the permissive reading",
+        "drops the whole intent and marks it unparseable for %s",
         (_, selfProtection) => {
           const parsed = writeAndRead({
             ...baseRequest(),
             accessIntent: protectedIntent(selfProtection),
           });
           expect(parsed?.accessIntent).toBeUndefined();
+          expect(parsed?.accessIntentUnparseable).toBe(true);
         },
       );
+
+      it("ignores a forged accessIntentUnparseable: false on the wire", () => {
+        const parsed = writeAndRead({
+          ...baseRequest(),
+          accessIntent: protectedIntent("kind-from-the-future"),
+          accessIntentUnparseable: false,
+        });
+        expect(parsed?.accessIntent).toBeUndefined();
+        expect(parsed?.accessIntentUnparseable).toBe(true);
+      });
     });
 
     describe("askingUnits", () => {
