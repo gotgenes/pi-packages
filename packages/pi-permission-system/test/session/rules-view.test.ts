@@ -74,6 +74,23 @@ describe("ruleRowText", () => {
     ).toBe("2  ask  bash  git *  global  · fail-closed");
   });
 
+  it("marks a suspended rule, ahead of its other markers", () => {
+    expect(
+      ruleRowText({
+        position: 2,
+        rule: {
+          surface: "bash",
+          pattern: "git *",
+          action: "ask",
+          origin: { layer: "config", scope: "global", file: "/g.json" },
+          floor: "fail-closed",
+        },
+        suspended: true,
+        shadowingDenies: [],
+      }),
+    ).toBe("2  ask  bash  git *  global  · suspended  · fail-closed");
+  });
+
   it("marks a session rule with each deny that shadows it", () => {
     expect(
       ruleRowText({
@@ -97,7 +114,7 @@ describe("ruleRowText", () => {
 });
 
 describe("ruleDetailText", () => {
-  it("names a config rule's file and reason, and that it is edited there", () => {
+  it("names a config rule's file and reason, and what suspending it does", () => {
     expect(
       ruleDetailText({
         position: 3,
@@ -116,7 +133,29 @@ describe("ruleDetailText", () => {
         "3  deny  bash  rm *",
         "Origin: project (/p.json)",
         "Reason: Use trash",
-        "A config rule is edited in its file; this view edits session rules only.",
+        "Suspending it acts as if its line were deleted from its file, for this session only: the remaining rules decide, and may allow without asking. The file is not changed.",
+      ].join("\n"),
+    );
+  });
+
+  it("says a suspended config rule leaves the remaining rules to decide", () => {
+    expect(
+      ruleDetailText({
+        position: 3,
+        rule: {
+          surface: "bash",
+          pattern: "rm *",
+          action: "deny",
+          origin: { layer: "config", scope: "project", file: "/p.json" },
+        },
+        suspended: true,
+        shadowingDenies: [],
+      }),
+    ).toBe(
+      [
+        "3  deny  bash  rm *",
+        "Origin: project (/p.json)",
+        "Suspended for this session: the remaining rules decide. The file is not changed.",
       ].join("\n"),
     );
   });
@@ -138,7 +177,7 @@ describe("ruleDetailText", () => {
       [
         "1  allow  *  *",
         "Origin: default, set in global (/g.json)",
-        "A config rule is edited in its file; this view edits session rules only.",
+        "The default is edited in its file; this view cannot change it.",
       ].join("\n"),
     );
   });
@@ -160,7 +199,7 @@ describe("ruleDetailText", () => {
         [
           "1  ask  *  *",
           `Origin: ${label}`,
-          "No policy file wrote this rule; this view edits session rules only.",
+          "No policy file wrote this rule; this view cannot change it.",
         ].join("\n"),
       );
     },
@@ -185,7 +224,7 @@ describe("ruleDetailText", () => {
         "2  ask  bash  git *",
         "Origin: global (/g.json)",
         "Fail-closed: an invalid configuration scope turned this allow into ask.",
-        "A config rule is edited in its file; this view edits session rules only.",
+        "Suspending it acts as if its line were deleted from its file, for this session only: the remaining rules decide, and may allow without asking. The file is not changed.",
       ].join("\n"),
     );
   });
@@ -296,6 +335,18 @@ describe("filterRulesInEffect", () => {
     expect(
       filterRulesInEffect(rows, "bsh dny").map(({ position }) => position),
     ).toEqual([2, 5]);
+  });
+
+  it("finds the suspended rules by their marker", () => {
+    const withSuspended = rows.map((row) =>
+      row.position === 3 ? { ...row, suspended: true } : row,
+    );
+
+    expect(
+      filterRulesInEffect(withSuspended, "suspended").map(
+        ({ position }) => position,
+      ),
+    ).toEqual([3]);
   });
 
   it("matches a token within one field, never across fields", () => {

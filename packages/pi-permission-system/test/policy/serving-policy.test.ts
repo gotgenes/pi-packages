@@ -6,7 +6,10 @@ import { PermissionManager } from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import type { ConfigRule } from "#src/policy/rule-suspension";
 import { ResolverServingPolicy } from "#src/policy/serving-policy";
-import { SuspensionAudit } from "#src/policy/suspension-audit";
+import {
+  NO_SUSPENSION_AUDIT,
+  SuspensionAudit,
+} from "#src/policy/suspension-audit";
 import { SessionApproval } from "#src/session/session-approval";
 import { SessionRules } from "#src/session/session-rules";
 import { SuspendedRules } from "#src/session/suspended-rules";
@@ -31,7 +34,7 @@ interface RequestJudge {
 }
 
 function judgeOver(resolver: PermissionResolver): RequestJudge {
-  const policy = new ResolverServingPolicy(resolver);
+  const policy = new ResolverServingPolicy(resolver, NO_SUSPENSION_AUDIT);
   return { resolve: (intent) => policy.resolve(intent, "request-1") };
 }
 

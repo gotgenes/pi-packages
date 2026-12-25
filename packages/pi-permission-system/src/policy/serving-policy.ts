@@ -10,7 +10,7 @@ import { firstExecutedCommandDeny } from "./executed-command-deny";
 import type { PermissionResolver } from "./permission-resolver";
 import { mostRestrictiveOf } from "./restrictiveness";
 import { floorToHumanOnlyAsk } from "./self-protection";
-import { NO_SUSPENSION_AUDIT, type SuspensionAudit } from "./suspension-audit";
+import type { SuspensionAudit } from "./suspension-audit";
 
 /** What answers the checks of one forwarded request. */
 type RequestResolver = Pick<PermissionResolver, "resolve">;
@@ -51,7 +51,7 @@ type RequestResolver = Pick<PermissionResolver, "resolve">;
 export class ResolverServingPolicy implements ServingPolicy {
   constructor(
     private readonly resolver: RequestResolver,
-    private readonly suspensions: SuspensionAudit = NO_SUSPENSION_AUDIT,
+    private readonly suspensions: SuspensionAudit,
   ) {}
 
   resolve(

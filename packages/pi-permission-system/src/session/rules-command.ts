@@ -14,6 +14,7 @@ import {
   truncateToWidth,
 } from "@earendil-works/pi-tui";
 import type { Rule } from "#src/policy/rule";
+import { type ConfigRule, isConfigRule } from "#src/policy/rule-suspension";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import { labeledRule } from "./labeled-rule";
 import {
@@ -23,6 +24,7 @@ import {
   ruleRowText,
 } from "./rules-view";
 import type { SessionRules } from "./session-rules";
+import type { SuspendedRules } from "./suspended-rules";
 
 /** The command's name, inside the package's `/permission-system:` namespace. */
 export const RULES_COMMAND = "permission-system:rules";
@@ -290,11 +292,13 @@ function displayKey(key: KeyId): string {
 
 /**
  * What the command drives: the rules in effect for the active agent, the
- * session layer it edits, and the review log each edit is written to.
+ * session layer it edits, the config rules it suspends, and the review log each
+ * change is written to.
  */
 export interface RulesCommandController {
   listRules(): readonly RuleInEffect[];
   sessionLayer: Pick<SessionRules, "remove" | "setAction">;
+  suspendedRules: Pick<SuspendedRules, "suspend" | "restore">;
   log: { review(event: string, details: Record<string, unknown>): void };
 }
 
@@ -308,6 +312,22 @@ const ACTION_CHOICES: ReadonlyArray<{ label: string; action: Rule["action"] }> =
     { label: "Ask", action: "ask" },
     { label: "Deny", action: "deny" },
   ];
+
+/** What the view offers for an active config rule. */
+const SUSPEND = {
+  label: "Suspend for this session",
+  apply: "suspend",
+  event: "config_rule.suspended",
+  outcome: "is suspended for this session",
+} as const;
+
+/** What the view offers for a suspended config rule. */
+const RESTORE = {
+  label: "Restore",
+  apply: "restore",
+  event: "config_rule.restored",
+  outcome: "is back in effect",
+} as const;
 
 /** Builds the view as `ctx.ui.custom` mounts it. */
 type RulesViewFactory = (
@@ -365,10 +385,10 @@ export interface RulesCommandContext {
 
 /**
  * Show the rules in effect. With a UI, open the view prefilled with the
- * arguments as its query; a chosen config row shows its detail, a chosen
- * session rule can be removed or given another action, and the view reopens
- * with the same query until it is closed. Without one, notify the rows the
- * arguments match and edit nothing.
+ * arguments as its query; a chosen config rule can be suspended or restored, a
+ * chosen session rule can be removed or given another action, any other row
+ * shows its detail, and the view reopens with the same query until it is
+ * closed. Without one, notify the rows the arguments match and edit nothing.
  */
 export async function handleRulesCommand(
   args: string,
@@ -386,8 +406,11 @@ export async function handleRulesCommand(
     order: "evaluation",
   });
   while (choice !== undefined) {
-    if (choice.row.rule.origin.layer === "session") {
+    const { rule } = choice.row;
+    if (rule.origin.layer === "session") {
       await editSessionRule(ctx, controller, choice.row);
+    } else if (isConfigRule(rule)) {
+      await toggleSuspension(ctx, controller, choice.row, rule);
     } else {
       // Constraint: a dialog rather than `notify`, which would land in the chat
       // above the view and be gone from sight as the view reopens.
@@ -462,6 +485,35 @@ async function editSessionRule(
     after: actionAndOrigin(change.after),
   });
   ctx.ui.notify(`${named} is now ${chosen.action}.`, "info");
+}
+
+/**
+ * Offer to suspend the config `rule` that `row` lists, or to restore it when it
+ * is suspended, and review-log the change with its before and after.
+ */
+async function toggleSuspension(
+  ctx: RulesCommandContext,
+  { suspendedRules, log }: RulesCommandController,
+  row: RuleInEffect,
+  rule: ConfigRule,
+): Promise<void> {
+  const change = row.suspended ? RESTORE : SUSPEND;
+  const answer = await ctx.ui.select(ruleDetailText(row), [change.label, BACK]);
+  if (answer !== change.label) return;
+  if (!suspendedRules[change.apply](rule)) return;
+  const { surface, pattern, action, origin } = rule;
+  log.review(change.event, {
+    surface,
+    pattern,
+    action,
+    origin,
+    before: { suspended: row.suspended },
+    after: { suspended: !row.suspended },
+  });
+  ctx.ui.notify(
+    `Config rule ${surface} "${pattern}" ${change.outcome}.`,
+    "info",
+  );
 }
 
 function actionAndOrigin({

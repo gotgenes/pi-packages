@@ -2406,6 +2406,61 @@ describe("the package's commands", () => {
 describe("the rules view, /permission-system:rules", () => {
   const RULES_COMMAND = "permission-system:rules";
 
+  /**
+   * A `ui.custom` that mounts the view and plays it the next run of keys. The
+   * mode probe (the one mount without options) closes before it returns and
+   * takes no run; a mount with no run left is closed.
+   */
+  function playingKeys(keyRuns: string[][]) {
+    const selectionKeys: Record<string, string> = {
+      "tui.select.confirm": "\r",
+      "tui.select.cancel": "\u001b",
+    };
+    return (
+      factory: (
+        tui: {
+          requestRender(): void;
+          terminal: { rows: number };
+          mode: "regular";
+        },
+        theme: { fg(color: string, text: string): string },
+        keybindings: { matches(data: string, action: string): boolean },
+        done: (choice: unknown) => void,
+      ) => { handleInput?(data: string): void },
+      options?: unknown,
+    ): Promise<unknown> =>
+      new Promise((resolve) => {
+        const view = factory(
+          {
+            requestRender: (): void => {},
+            terminal: { rows: 40 },
+            mode: "regular",
+          },
+          { fg: (_color, text) => text },
+          { matches: (data, action) => selectionKeys[action] === data },
+          resolve,
+        );
+        if (options === undefined) return;
+        for (const key of keyRuns.shift() ?? ["\u001b"]) {
+          view.handleInput?.(key);
+        }
+      });
+  }
+
+  /** Whether a call to the `demo` tool is blocked. */
+  async function demoIsBlocked(
+    pi: ReturnType<typeof makeFakePi>,
+    ctx: unknown,
+    toolCallId: string,
+  ): Promise<boolean> {
+    const outcome = (await pi.fire(
+      "tool_call",
+      { toolName: "demo", toolCallId, input: { foo: "bar" } },
+      ctx,
+    )) as { block?: true };
+    return outcome.block === true;
+  }
+
   it("registers the command", () => {
     const pi = bootExtension();
 
@@ -2440,42 +2495,6 @@ describe("the rules view, /permission-system:rules", () => {
     writeGlobalConfig({ permission: { "*": "allow", demo: "ask" } });
     const cwd = mkdtempSync(join(tmpdir(), "pi-perm-rules-edit-cwd-"));
     const pi = bootExtension(makeFakePi({ toolNames: ["demo"] }));
-    const selectionKeys: Record<string, string> = {
-      "tui.select.confirm": "\r",
-      "tui.select.cancel": "\u001b",
-    };
-    const keyRuns = [["\r"], ["\u001b"]];
-    // The mode probe (the one mount without options) closes before it
-    // returns and takes no key run; the view takes the next one.
-    const custom = (
-      factory: (
-        tui: {
-          requestRender(): void;
-          terminal: { rows: number };
-          mode: "regular";
-        },
-        theme: { fg(color: string, text: string): string },
-        keybindings: { matches(data: string, action: string): boolean },
-        done: (choice: unknown) => void,
-      ) => { handleInput?(data: string): void },
-      options?: unknown,
-    ): Promise<unknown> =>
-      new Promise((resolve) => {
-        const view = factory(
-          {
-            requestRender: (): void => {},
-            terminal: { rows: 40 },
-            mode: "regular",
-          },
-          { fg: (_color, text) => text },
-          { matches: (data, action) => selectionKeys[action] === data },
-          resolve,
-        );
-        if (options === undefined) return;
-        for (const key of keyRuns.shift() ?? ["\u001b"]) {
-          view.handleInput?.(key);
-        }
-      });
     // The gate's prompt picks "for this session" (options[1]); the view's
     // action select picks "Deny".
     const ctx = makeBaseCtx(cwd, "rules-edit-session", {
@@ -2484,22 +2503,14 @@ describe("the rules view, /permission-system:rules", () => {
         options: string[],
       ): Promise<string | undefined> =>
         options.includes("Deny") ? "Deny" : options[1],
-      custom,
+      custom: playingKeys([["\r"]]),
     });
     await fireSessionStart(pi, ctx);
-    const fireDemo = async (toolCallId: string): Promise<boolean> =>
-      (
-        (await pi.fire(
-          "tool_call",
-          { toolName: "demo", toolCallId, input: { foo: "bar" } },
-          ctx,
-        )) as { block?: true }
-      ).block === true;
-    expect(await fireDemo("demo-grant")).toBe(false);
+    expect(await demoIsBlocked(pi, ctx, "demo-grant")).toBe(false);
 
     await runCommand(pi, ctx, RULES_COMMAND, "session demo");
 
-    expect(await fireDemo("demo-after-edit")).toBe(true);
+    expect(await demoIsBlocked(pi, ctx, "demo-after-edit")).toBe(true);
     const changed = (readReviewLog() as Record<string, unknown>[])
       .filter((entry) => entry.event === "session_rule.changed")
       .map(({ surface, pattern, before, after }) => ({
@@ -2524,6 +2535,151 @@ describe("the rules view, /permission-system:rules", () => {
     ]);
 
     rmSync(cwd, { recursive: true, force: true });
+  });
+
+  describe("suspending a config rule", () => {
+    /** A session whose human takes the view's first choice for the `demo` rule. */
+    async function startSession(
+      cwd: string,
+      sessionId: string,
+      events = createEventBus(),
+    ) {
+      const pi = bootExtension(makeFakePi({ toolNames: ["demo"], events }));
+      const ctx = makeBaseCtx(cwd, sessionId, {
+        select: async (
+          _title: string,
+          options: string[],
+        ): Promise<string | undefined> => options[0],
+        custom: playingKeys([["\r"], ["\u001b"], ["\r"], ["\u001b"]]),
+      });
+      await fireSessionStart(pi, ctx);
+      return { pi, ctx };
+    }
+
+    const chooseDemoRow = (pi: ReturnType<typeof makeFakePi>, ctx: unknown) =>
+      runCommand(pi, ctx, RULES_COMMAND, "demo");
+
+    it("lets the next call run, names the rule in its record, and blocks again once restored", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", demo: "deny" } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-rules-suspend-cwd-"));
+      const { pi, ctx } = await startSession(cwd, "rules-suspend-session");
+      const before = await demoIsBlocked(pi, ctx, "demo-before");
+
+      await chooseDemoRow(pi, ctx);
+      const whileSuspended = await demoIsBlocked(pi, ctx, "demo-suspended");
+      await chooseDemoRow(pi, ctx);
+      const afterRestore = await demoIsBlocked(pi, ctx, "demo-restored");
+
+      expect([before, whileSuspended, afterRestore]).toEqual([
+        true,
+        false,
+        true,
+      ]);
+      const demoDeny = {
+        surface: "demo",
+        pattern: "*",
+        action: "deny",
+        origin: {
+          layer: "config",
+          scope: "global",
+          file: getGlobalConfigPath(agentDir),
+        },
+      };
+      const recorded = (readReviewLog() as Record<string, unknown>[])
+        .filter((entry) => String(entry.event).startsWith("config_rule."))
+        .map(({ event, toolCallId, suspendedRules }) => ({
+          event,
+          toolCallId,
+          suspendedRules,
+        }));
+      expect(recorded).toEqual([
+        { event: "config_rule.suspended" },
+        {
+          event: "config_rule.suspensions_checked",
+          toolCallId: "demo-suspended",
+          suspendedRules: [demoDeny],
+        },
+        { event: "config_rule.restored" },
+      ]);
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("lets the remaining rules answer a subagent's forwarded ask, and records it", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", demo: "ask" } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-rules-suspend-cwd-"));
+      const parentBus = createEventBus();
+      const parent = await startSession(cwd, "suspend-parent", parentBus);
+      await chooseDemoRow(parent.pi, parent.ctx);
+      const childPi = bootExtension(
+        makeFakePi({ events: createEventBus(), toolNames: ["demo"] }),
+      );
+      parentBus.emit(SUBAGENT_CHILD_SESSION_CREATED, {
+        sessionId: "suspend-child",
+        parentSessionId: "suspend-parent",
+      });
+
+      const blocked = await demoIsBlocked(
+        childPi,
+        makeChildCtx(cwd, "suspend-child"),
+        "child-demo",
+      );
+
+      expect(blocked).toBe(false);
+      const entries = readReviewLog() as Record<string, unknown>[];
+      // The parent's own rules answered: nobody was asked.
+      expect(entries.map(({ event }) => event)).toContain(
+        "forwarded_permission.auto_approved",
+      );
+      expect(
+        entries
+          .filter(({ event }) => event === "config_rule.suspensions_checked")
+          .map(({ source, requesterSessionId, suspendedRules }) => ({
+            source,
+            requesterSessionId,
+            suspendedRules,
+          })),
+      ).toEqual([
+        {
+          source: "forwarded_request",
+          requesterSessionId: "suspend-child",
+          suspendedRules: [
+            {
+              surface: "demo",
+              pattern: "*",
+              action: "ask",
+              origin: {
+                layer: "config",
+                scope: "global",
+                file: getGlobalConfigPath(agentDir),
+              },
+            },
+          ],
+        },
+      ]);
+
+      await parent.pi.fire("session_shutdown", {}, parent.ctx);
+      rmSync(cwd, { recursive: true, force: true });
+    });
+
+    it("does not carry over into the next same-cwd session", async () => {
+      writeGlobalConfig({ permission: { "*": "allow", demo: "deny" } });
+      const cwd = mkdtempSync(join(tmpdir(), "pi-perm-rules-suspend-cwd-"));
+      const first = await startSession(cwd, "rules-suspend-1");
+      await chooseDemoRow(first.pi, first.ctx);
+      const inFirst = await demoIsBlocked(first.pi, first.ctx, "demo-first");
+      await first.pi.fire("session_shutdown", {}, first.ctx);
+
+      // The cached factory runs again for the next session.
+      const second = await startSession(cwd, "rules-suspend-2");
+
+      expect([
+        inFirst,
+        await demoIsBlocked(second.pi, second.ctx, "demo-second"),
+      ]).toEqual([false, true]);
+
+      rmSync(cwd, { recursive: true, force: true });
+    });
   });
 });
 

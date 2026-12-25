@@ -7,6 +7,7 @@ import {
   visibleWidth,
 } from "@earendil-works/pi-tui";
 import { describe, expect, it, vi } from "vitest";
+import { isConfigRule } from "#src/policy/rule-suspension";
 import type { RuleInEffect } from "#src/policy/rules-in-effect";
 import {
   handleRulesCommand,
@@ -17,6 +18,7 @@ import {
 } from "#src/session/rules-command";
 import { ruleDetailText } from "#src/session/rules-view";
 import { SessionRules } from "#src/session/session-rules";
+import { SuspendedRules } from "#src/session/suspended-rules";
 
 const UP = "\u001b[A";
 const DOWN = "\u001b[B";
@@ -520,7 +522,23 @@ function makeController(listRules: () => readonly RuleInEffect[] = () => ROWS) {
   const log = {
     review: vi.fn<(event: string, details: Record<string, unknown>) => void>(),
   };
-  return { listRules, sessionLayer, log };
+  return {
+    listRules,
+    sessionLayer,
+    suspendedRules: new SuspendedRules(),
+    log,
+  };
+}
+
+/** A controller whose listing marks the rows its store has suspended. */
+function makeSuspendingController() {
+  const controller = makeController(() =>
+    ROWS.map((row) => ({
+      ...row,
+      suspended: controller.suspendedRules.isSuspended(row.rule),
+    })),
+  );
+  return controller;
 }
 
 describe("handleRulesCommand", () => {
@@ -645,7 +663,7 @@ describe("handleRulesCommand", () => {
         [
           "1  ask  *  *",
           "Origin: default",
-          "No policy file wrote this rule; this view edits session rules only.",
+          "No policy file wrote this rule; this view cannot change it.",
         ].join("\n"),
         ["Back"],
       );
@@ -797,6 +815,138 @@ describe("handleRulesCommand", () => {
       expect(mounts).toHaveLength(2);
       expect(framedContent(renders[1])[0].startsWith("search: npm")).toBe(true);
     });
+  });
+});
+
+describe("handleRulesCommand on a config rule", () => {
+  const SUSPEND = "Suspend for this session";
+  const RESTORE = "Restore";
+  const SUSPENDED_RM_ROW: RuleInEffect = { ...RM_ROW, suspended: true };
+
+  it("offers to suspend an active rule, of any action", async () => {
+    for (const row of [GIT_ROW, RM_ROW]) {
+      const { ctx, select } = makeUiCtx([[ENTER], [ESCAPE]]);
+
+      await handleRulesCommand(
+        "",
+        ctx,
+        makeController(() => [row]),
+      );
+
+      expect(select.mock.calls).toEqual([
+        [ruleDetailText(row), [SUSPEND, "Back"]],
+      ]);
+    }
+  });
+
+  it("offers to restore a suspended rule", async () => {
+    const { ctx, select } = makeUiCtx([[ENTER], [ESCAPE]]);
+
+    await handleRulesCommand(
+      "",
+      ctx,
+      makeController(() => [SUSPENDED_RM_ROW]),
+    );
+
+    expect(select.mock.calls).toEqual([
+      [ruleDetailText(SUSPENDED_RM_ROW), [RESTORE, "Back"]],
+    ]);
+  });
+
+  it("suspends the chosen rule, review-logs it, and marks its row on reopening", async () => {
+    const controller = makeSuspendingController();
+    const { ctx, notify, renders } = makeUiCtx([[ENTER], [ESCAPE]], SUSPEND);
+
+    await handleRulesCommand("deny", ctx, controller);
+
+    expect(controller.suspendedRules.isSuspended(RM_ROW.rule)).toBe(true);
+    expect(controller.suspendedRules.isSuspended(GIT_ROW.rule)).toBe(false);
+    expect(controller.log.review.mock.calls).toEqual([
+      [
+        "config_rule.suspended",
+        {
+          surface: "bash",
+          pattern: "rm *",
+          action: "deny",
+          origin: GLOBAL,
+          before: { suspended: false },
+          after: { suspended: true },
+        },
+      ],
+    ]);
+    expect(notify.mock.calls).toEqual([
+      ['Config rule bash "rm *" is suspended for this session.', "info"],
+    ]);
+    expect(framedContent(renders[1])).toContain(
+      "› 3  deny  bash  rm *  global  · suspended",
+    );
+  });
+
+  it("restores the chosen rule and review-logs it", async () => {
+    const controller = makeSuspendingController();
+    const { rule } = RM_ROW;
+    if (!isConfigRule(rule)) throw new Error("expected a config rule");
+    controller.suspendedRules.suspend(rule);
+    const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], RESTORE);
+
+    await handleRulesCommand("deny", ctx, controller);
+
+    expect(controller.suspendedRules.isActive()).toBe(false);
+    expect(controller.log.review.mock.calls).toEqual([
+      [
+        "config_rule.restored",
+        {
+          surface: "bash",
+          pattern: "rm *",
+          action: "deny",
+          origin: GLOBAL,
+          before: { suspended: true },
+          after: { suspended: false },
+        },
+      ],
+    ]);
+    expect(notify.mock.calls).toEqual([
+      ['Config rule bash "rm *" is back in effect.', "info"],
+    ]);
+  });
+
+  it.each([["Back"], [undefined]])(
+    "changes and logs nothing when the answer is %j",
+    async (answer) => {
+      const controller = makeSuspendingController();
+      const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], answer);
+
+      await handleRulesCommand("deny", ctx, controller);
+
+      expect(controller.suspendedRules.isActive()).toBe(false);
+      expect(controller.log.review).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    },
+  );
+
+  it("logs nothing when the rule was suspended already", async () => {
+    // The listing is stale: it was read before the rule was suspended.
+    const controller = makeController(() => [RM_ROW]);
+    const { rule } = RM_ROW;
+    if (!isConfigRule(rule)) throw new Error("expected a config rule");
+    controller.suspendedRules.suspend(rule);
+    const { ctx, notify } = makeUiCtx([[ENTER], [ESCAPE]], SUSPEND);
+
+    await handleRulesCommand("", ctx, controller);
+
+    expect(controller.log.review).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("reopens the view with the same query and order", async () => {
+    const { ctx, renders } = makeUiCtx([[CTRL_S, ENTER], [ESCAPE]], SUSPEND);
+
+    await handleRulesCommand("deny", ctx, makeSuspendingController());
+
+    expect(renders[1][0]).toMatch(
+      /^── Rules in effect · 1 of 4 · best match ─/,
+    );
+    expect(framedContent(renders[1])[0].startsWith("search: deny")).toBe(true);
   });
 });
 

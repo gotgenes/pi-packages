@@ -30,7 +30,12 @@ export function ruleRowText(row: RuleInEffect): string {
 }
 
 /** A row's fields: its columns, then its markers. */
-function ruleFields({ position, rule, shadowingDenies }: RuleInEffect): {
+function ruleFields({
+  position,
+  rule,
+  suspended,
+  shadowingDenies,
+}: RuleInEffect): {
   columns: string[];
   markers: string[];
 } {
@@ -42,6 +47,9 @@ function ruleFields({ position, rule, shadowingDenies }: RuleInEffect): {
     originLabel(rule.origin),
   ];
   const markers: string[] = [];
+  if (suspended) {
+    markers.push("suspended");
+  }
   if (rule.floor !== undefined) {
     markers.push(rule.floor);
   }
@@ -59,6 +67,7 @@ function ruleFields({ position, rule, shadowingDenies }: RuleInEffect): {
 export function ruleDetailText({
   position,
   rule,
+  suspended,
   shadowingDenies,
 }: RuleInEffect): string {
   const lines = [
@@ -79,7 +88,7 @@ export function ruleDetailText({
       `Shadowed by deny ${denies}: a config deny stays final over a session rule.`,
     );
   }
-  const closing = closingLine(rule.origin);
+  const closing = closingLine(rule.origin, suspended);
   if (closing !== undefined) {
     lines.push(closing);
   }
@@ -87,11 +96,23 @@ export function ruleDetailText({
 }
 
 /** What the view can do about a rule, when its dialog's choices do not say. */
-function closingLine(origin: RuleOrigin): string | undefined {
-  if (origin.layer === "session") return undefined;
-  return "scope" in origin
-    ? "A config rule is edited in its file; this view edits session rules only."
-    : "No policy file wrote this rule; this view edits session rules only.";
+function closingLine(
+  origin: RuleOrigin,
+  suspended: boolean,
+): string | undefined {
+  switch (origin.layer) {
+    case "session":
+      return undefined;
+    case "config":
+      return suspended
+        ? "Suspended for this session: the remaining rules decide. The file is not changed."
+        : "Suspending it acts as if its line were deleted from its file, for this session only: the remaining rules decide, and may allow without asking. The file is not changed.";
+    case "default":
+    case "baseline":
+      return "scope" in origin
+        ? "The default is edited in its file; this view cannot change it."
+        : "No policy file wrote this rule; this view cannot change it.";
+  }
 }
 
 function originDetail(origin: RuleOrigin): string {

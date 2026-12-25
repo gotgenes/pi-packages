@@ -66,12 +66,14 @@ import { pathFlavorForPlatform } from "#src/path/path-flavor";
 import { PermissionManager } from "#src/policy/permission-manager";
 import { PermissionResolver } from "#src/policy/permission-resolver";
 import { ResolverServingPolicy } from "#src/policy/serving-policy";
+import { SuspensionAudit } from "#src/policy/suspension-audit";
 import { resolveRenderBudget } from "#src/presentation/dialog-renderer";
 import { LocalPermissionsService } from "#src/service/permissions-service";
 import { PermissionServiceLifecycle } from "#src/service/service-lifecycle";
 import { PermissionSession } from "#src/session/permission-session";
 import { registerRulesCommand } from "#src/session/rules-command";
 import { SessionRules } from "#src/session/session-rules";
+import { SuspendedRules } from "#src/session/suspended-rules";
 import { registerBuiltinToolInputFormatters } from "#src/tool-input/builtin-tool-input-formatters";
 import { ToolAccessExtractorRegistry } from "#src/tool-input/tool-access-extractor-registry";
 import { ToolInputFormatterRegistry } from "#src/tool-input/tool-input-formatter-registry";
@@ -102,6 +104,9 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // this product.
   const hostFlavor = pathFlavorForPlatform(process.platform);
   const sessionRules = new SessionRules();
+  // The config rules the human suspended, in memory only: built here so a
+  // session switch, which re-runs the factory, starts with none.
+  const suspendedRules = new SuspendedRules();
   const subagentRegistry = getSubagentSessionRegistry();
   // Process-global, like subagentRegistry: an in-process child reads it from a
   // separate jiti instance to learn whether its parent is draining its inbox.
@@ -139,6 +144,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     agentDir,
     flavor: hostFlavor,
     configFiles,
+    suspension: suspendedRules,
   });
 
   const logger = new PermissionSessionLogger({
@@ -249,12 +255,16 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
   // service and gates below share this one instance.
   const resolver = new PermissionResolver(permissionManager, sessionRules);
 
+  // Records which suspended rules would have decided a tool call or a served
+  // request, once for each.
+  const suspensionAudit = new SuspensionAudit(suspendedRules, resolver, logger);
+
   // Serving a forwarded request is resolution: resolve the child-fixed
   // ForwardedAccessIntent (ADR 0008) directly against the serving node's
   // composed ruleset, agent-scoped to the requester (§3) — the match values
   // are used as fixed by the child, never re-derived through this session's
   // PathNormalizer/cwd (#597).
-  const servingPolicy = new ResolverServingPolicy(resolver);
+  const servingPolicy = new ResolverServingPolicy(resolver, suspensionAudit);
 
   // Constructed here rather than beside the gate runner below: the serving
   // side broadcasts its own decisions, so both readers share one reporter over
@@ -287,7 +297,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       servesWithoutUI: () => autoApproval.answersForwardedAsks(),
     }),
     permissionManager,
-    [sessionRules],
+    [sessionRules, suspendedRules],
     configStore,
     authorizerSelection,
     hostFlavor,
@@ -316,6 +326,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
     listRules: () =>
       resolver.rulesInEffect(session.lastKnownActiveAgentName ?? undefined),
     sessionLayer: sessionRules,
+    suspendedRules,
     log: logger,
   });
 
@@ -458,6 +469,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       ancestorNodes,
     ),
     denyCoverage: resolver,
+    suspensions: suspensionAudit,
   });
   const skillInputGatePipeline = new SkillInputGatePipeline(resolver);
   const gates = new PermissionGateHandler(
