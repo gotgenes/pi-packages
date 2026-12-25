@@ -389,6 +389,7 @@ describe("PermissionResolver", () => {
             action: "ask" as const,
             origin: { layer: "default" as const },
           },
+          suspended: false,
           shadowingDenies: [],
         },
       ];

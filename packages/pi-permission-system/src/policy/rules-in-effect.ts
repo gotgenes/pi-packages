@@ -1,11 +1,17 @@
 import type { PathFlavor } from "#src/path/path-flavor";
 import { denyPatternsCoveredBy, type Rule, type Ruleset } from "./rule";
+import { activeRules, type ComposedRule } from "./scope-composition";
 
-/** One rule in effect for a session, where it sits in evaluation order. */
+/**
+ * One rule listed for a session, where it sits in evaluation order. A suspended
+ * one is listed with the rest, so that it can be found and restored.
+ */
 export interface RuleInEffect {
   /** 1-based position in evaluation order: composed rules, then session rules. */
   position: number;
   rule: Rule;
+  /** Whether the human suspended the rule, so evaluation does not read it. */
+  suspended: boolean;
   /**
    * For a session rule that is not a deny: the composed deny patterns that
    * outrank it on a value it names (ADR 0016 §7), by
@@ -16,7 +22,8 @@ export interface RuleInEffect {
 
 /**
  * Every rule in effect, in the order evaluation reads them: the composed rules
- * (default, baseline, config), then the session rules.
+ * (default, baseline, config), then the session rules. A suspended rule keeps
+ * the position it would have and shadows nothing.
  *
  * A session `allow` or `ask` is marked with the composed denies that stay
  * final over it, so an edit with no effect is visible. Constraint: a session
@@ -25,18 +32,21 @@ export interface RuleInEffect {
  * deny still outranks the session rule.
  */
 export function listRulesInEffect(
-  composedRules: Ruleset,
+  composedEntries: readonly ComposedRule[],
   sessionRules: Ruleset,
   flavor: PathFlavor,
 ): RuleInEffect[] {
-  const composed = composedRules.map((rule, index) => ({
+  const composedRules = activeRules(composedEntries);
+  const composed = composedEntries.map(({ rule, suspended }, index) => ({
     position: index + 1,
     rule,
+    suspended,
     shadowingDenies: [],
   }));
   const session = sessionRules.map((rule, index) => ({
-    position: composedRules.length + index + 1,
+    position: composedEntries.length + index + 1,
     rule,
+    suspended: false,
     shadowingDenies:
       rule.action === "deny"
         ? []

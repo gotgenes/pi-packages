@@ -153,7 +153,8 @@ function withoutRedefined(
   return kept.reverse();
 }
 
-function activeRules(entries: readonly ComposedRule[]): Ruleset {
+/** The rules of the `entries` that are not suspended, in order. */
+export function activeRules(entries: readonly ComposedRule[]): Ruleset {
   return entries.filter(({ suspended }) => !suspended).map(({ rule }) => rule);
 }
 

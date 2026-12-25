@@ -24,6 +24,8 @@ import {
   type ScopedPermissionManager,
 } from "#src/policy/permission-manager";
 import type { Ruleset, ScopeName } from "#src/policy/rule";
+import { type ConfigRule, isConfigRule } from "#src/policy/rule-suspension";
+import { SuspendedRules } from "#src/session/suspended-rules";
 import type {
   FlatPermissionConfig,
   PermissionCheckResult,
@@ -34,6 +36,7 @@ import {
   createAgentDirHarness,
   createInMemoryGlobalManager,
   createInMemoryManager,
+  createInMemoryPolicyLoader,
   createManager,
   createManagerFromPaths,
   createManagerWithConfig,
@@ -1793,6 +1796,243 @@ permission:
           .rulesInEffect([])
           .map(({ rule }) => [rule.pattern, rule.action]),
       ).toEqual([["*", "ask"]]);
+    });
+  });
+
+  describe("suspended config rules", () => {
+    const GLOBAL = {
+      layer: "config",
+      scope: "global",
+      file: "/in-memory/global.json",
+    } as const;
+    const PROJECT = {
+      layer: "config",
+      scope: "project",
+      file: "/in-memory/project.json",
+    } as const;
+    const RM_DENY: ConfigRule = {
+      surface: "bash",
+      pattern: "rm *",
+      action: "deny",
+      origin: GLOBAL,
+    };
+
+    /** A manager over a global and a project file, and its suspension store. */
+    function managerWithStore(
+      global: FlatPermissionConfig,
+      project: ScopeConfig = {},
+    ) {
+      const suspension = new SuspendedRules();
+      const manager = new PermissionManager({
+        policyLoader: createInMemoryPolicyLoader([
+          {
+            name: "global",
+            config: { permission: global },
+            floorsWhenInvalid: false,
+          },
+          { name: "project", config: project, floorsWhenInvalid: true },
+        ]),
+        suspension,
+      });
+      return { manager, suspension };
+    }
+
+    const bash = (manager: PermissionManager, command: string) =>
+      checkTool(manager, "bash", { command });
+
+    it("leaves the check to the remaining rules, without a file change", () => {
+      const { manager, suspension } = managerWithStore({
+        bash: { "*": "allow", "rm *": "deny" },
+      });
+      const before = bash(manager, "rm x");
+
+      suspension.suspend(RM_DENY);
+
+      const after = bash(manager, "rm x");
+      expect([before.state, before.matchedPattern]).toEqual(["deny", "rm *"]);
+      expect([after.state, after.matchedPattern]).toEqual(["allow", "*"]);
+    });
+
+    it("brings back the rule of an earlier scope it had redefined", () => {
+      const { manager, suspension } = managerWithStore(
+        { bash: { "*": "allow", "git push *": "ask" } },
+        { permission: { bash: { "git push *": "deny" } } },
+      );
+
+      suspension.suspend({
+        surface: "bash",
+        pattern: "git push *",
+        action: "deny",
+        origin: PROJECT,
+      });
+
+      const result = bash(manager, "git push origin");
+      expect([result.state, result.origin]).toEqual(["ask", GLOBAL]);
+    });
+
+    it("brings back the shorthand entry it had redefined in one file", () => {
+      const { manager, suspension } = managerWithStore({
+        path: { "*": "allow", "/x/*": "ask" },
+        path_write: { "/x/*": "deny" },
+      });
+
+      suspension.suspend({
+        surface: "path_write",
+        pattern: "/x/*",
+        action: "deny",
+        origin: GLOBAL,
+      });
+
+      expect(
+        manager.check({
+          kind: "path-values",
+          surface: "path_write",
+          values: ["/x/a"],
+        }).state,
+      ).toBe("ask");
+    });
+
+    it("suspends an allow, leaving the check to the default", () => {
+      const { manager, suspension } = managerWithStore({
+        "*": "ask",
+        bash: { "git *": "allow" },
+      });
+
+      suspension.suspend({
+        surface: "bash",
+        pattern: "git *",
+        action: "allow",
+        origin: GLOBAL,
+      });
+
+      const result = bash(manager, "git status");
+      expect([result.state, result.origin.layer]).toEqual(["ask", "default"]);
+    });
+
+    it("withdraws the MCP baseline that a suspended allow gave", () => {
+      const { manager, suspension } = managerWithStore({
+        mcp: { "github:*": "allow" },
+      });
+
+      suspension.suspend({
+        surface: "mcp",
+        pattern: "github:*",
+        action: "allow",
+        origin: GLOBAL,
+      });
+
+      expect(
+        manager
+          .rulesInEffect([])
+          .map(({ rule, suspended }) => [rule.pattern, suspended]),
+      ).toEqual([
+        ["*", false],
+        ["github:*", true],
+      ]);
+    });
+
+    it("makes the deny final over a session allow again once restored", () => {
+      const { manager, suspension } = managerWithStore({
+        bash: { "rm *": "deny" },
+      });
+      const session = [sessionRule("bash", "rm *")];
+      const check = () =>
+        checkTool(manager, "bash", { command: "rm x" }, undefined, session)
+          .state;
+
+      suspension.suspend(RM_DENY);
+      const suspended = check();
+      suspension.restore(RM_DENY);
+
+      expect([suspended, check()]).toEqual(["allow", "deny"]);
+    });
+
+    it("exposes a tool that only the suspended deny hid", () => {
+      const { manager, suspension } = managerWithStore({
+        "*": "allow",
+        demo: "deny",
+      });
+      const before = manager.isToolFullyDenied("demo");
+
+      suspension.suspend({
+        surface: "demo",
+        pattern: "*",
+        action: "deny",
+        origin: GLOBAL,
+      });
+
+      expect([
+        before,
+        manager.isToolFullyDenied("demo"),
+        manager.getToolPermission("demo"),
+      ]).toEqual([true, false, "allow"]);
+    });
+
+    it("no longer reports a suspended deny as covered by a session pattern", () => {
+      const { manager, suspension } = managerWithStore({
+        bash: { "rm -rf *": "deny", "rm x": "deny" },
+      });
+
+      suspension.suspend({ ...RM_DENY, pattern: "rm -rf *" });
+
+      expect(manager.denyPatternsCoveredBy("bash", ["rm *"])).toEqual(["rm x"]);
+    });
+
+    it("suspends a floored rule from the row that lists it", () => {
+      const { manager, suspension } = managerWithStore(
+        { bash: { "git *": "allow" } },
+        { invalid: true },
+      );
+      const listed = manager.rulesInEffect([])[1].rule;
+      if (!isConfigRule(listed)) throw new Error("expected a config rule");
+      expect(listed.floor).toBe("fail-closed");
+
+      suspension.suspend(listed);
+
+      expect(manager.rulesInEffect([])[1]).toEqual({
+        position: 2,
+        rule: listed,
+        suspended: true,
+        shadowingDenies: [],
+      });
+    });
+
+    it("still suspends a rule deleted from its file and put back", () => {
+      const suspension = new SuspendedRules();
+      let revision = 0;
+      let bashRules: FlatPermissionConfig = { bash: { "rm *": "deny" } };
+      const manager = new PermissionManager({
+        policyLoader: {
+          ...createInMemoryPolicyLoader(),
+          loadScopes: () => [
+            {
+              name: "global",
+              file: GLOBAL.file,
+              config: { permission: { "*": "allow", ...bashRules } },
+              floorsWhenInvalid: false,
+            },
+          ],
+          getCacheStamp: () => String(revision),
+        },
+        suspension,
+      });
+      const listed = () =>
+        manager
+          .rulesInEffect([])
+          .map(({ rule, suspended }) => [rule.pattern, suspended]);
+      suspension.suspend(RM_DENY);
+
+      bashRules = {};
+      revision += 1;
+      const whileGone = listed();
+      bashRules = { bash: { "rm *": "deny" } };
+      revision += 1;
+
+      expect(whileGone).toEqual([["*", false]]);
+      expect(listed()).toEqual([
+        ["*", false],
+        ["rm *", true],
+      ]);
     });
   });
 

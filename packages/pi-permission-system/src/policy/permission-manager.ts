@@ -34,8 +34,9 @@ import {
   type Ruleset,
   type ScopeName,
 } from "./rule";
+import { NO_SUSPENSION, type RuleSuspension } from "./rule-suspension";
 import { listRulesInEffect, type RuleInEffect } from "./rules-in-effect";
-import { composeScopes } from "./scope-composition";
+import { type ComposedRule, composeScopes } from "./scope-composition";
 import {
   composeRuleset,
   synthesizeBaseline,
@@ -54,10 +55,13 @@ type FileCacheEntry<TValue> = {
 
 type ResolvedPermissions = {
   /**
-   * Fully composed ruleset: synthesized defaults → baseline → config.
-   * Session rules are appended at call-time inside check().
+   * Fully composed ruleset: synthesized defaults → baseline → config, without
+   * the suspended rules. Session rules are appended at call-time inside
+   * check().
    */
   composedRules: Ruleset;
+  /** The composed ruleset with each suspended rule in its place, for listing. */
+  composedEntries: ComposedRule[];
   /**
    * Non-global scopes whose config file failed to load or validate. When
    * non-empty the composed ruleset has been floored allow→ask (#646); the
@@ -124,12 +128,15 @@ export interface PermissionManagerOptions {
    * loader from `agentDir`. Production passes the reader `ConfigStore` shares.
    */
   configFiles?: ConfigFileSource;
+  /** Which config rules the session suspended; none by default. */
+  suspension?: RuleSuspension;
 }
 
 export class PermissionManager implements ScopedPermissionManager {
   private readonly agentDir: string | undefined;
   private readonly flavor: PathFlavor;
   private readonly configFiles: ConfigFileSource;
+  private readonly suspension: RuleSuspension;
   private loader: PolicyLoader;
   private readonly resolvedPermissionsCache = new Map<
     string,
@@ -140,6 +147,7 @@ export class PermissionManager implements ScopedPermissionManager {
     this.agentDir = options.agentDir;
     this.flavor = options.flavor ?? posixPathFlavor;
     this.configFiles = options.configFiles ?? new ConfigFileReader();
+    this.suspension = options.suspension ?? NO_SUSPENSION;
     this.loader =
       options.policyLoader ??
       new FilePolicyLoader(
@@ -203,14 +211,19 @@ export class PermissionManager implements ScopedPermissionManager {
 
   private resolvePermissions(agentName?: string): ResolvedPermissions {
     const cacheKey = agentName ?? "__global__";
-    const stamp = this.loader.getCacheStamp(agentName);
+    // Constraint: the suspension's revision is part of the stamp. Without it a
+    // restored deny would stay lifted until a policy file next changed.
+    const stamp = JSON.stringify([
+      this.loader.getCacheStamp(agentName),
+      this.suspension.revision,
+    ]);
     const cached = this.resolvedPermissionsCache.get(cacheKey);
     if (cached?.stamp === stamp) {
       return cached.value;
     }
 
     const scopes = this.loader.loadScopes(agentName);
-    const composed = composeScopes(scopes);
+    const composed = composeScopes(scopes, this.suspension);
 
     // The universal "*" feeds synthesizeDefaults() only — it is not a config
     // rule, so extension tools fall through to source:"default".
@@ -219,13 +232,13 @@ export class PermissionManager implements ScopedPermissionManager {
       origin: { layer: "default" },
     };
 
-    // The baseline reads the rules as written, so a relocated `allow` on one Pi
-    // MCP tool does not newly open the proxy's discovery targets.
-    const composedRules = composeRuleset(
-      synthesizeDefaults(universalFallback.action, universalFallback.origin),
-      synthesizeBaseline(composed.writtenRules),
-      composed.rules,
+    const defaults = synthesizeDefaults(
+      universalFallback.action,
+      universalFallback.origin,
     );
+    // The baseline reads the rules before relocation, so a relocated `allow` on
+    // one Pi MCP tool does not newly open the proxy's discovery targets.
+    const baseline = synthesizeBaseline(composed.writtenRules);
 
     // Fail closed when a flooring scope's config is invalid: floor every
     // `allow` (including one inherited from a lower scope) to `ask` so a
@@ -236,10 +249,14 @@ export class PermissionManager implements ScopedPermissionManager {
       )
       .map((scope) => scope.name);
 
-    const effectiveRules =
-      failClosedScopes.length > 0
-        ? floorAllowsToAsk(composedRules)
-        : composedRules;
+    const floor = (rules: Ruleset): Ruleset =>
+      failClosedScopes.length > 0 ? floorAllowsToAsk(rules) : rules;
+    const composedEntries = [
+      ...[...defaults, ...baseline].map((rule) => ({ rule, suspended: false })),
+      ...composed.entries,
+    ].flatMap(({ rule, suspended }) =>
+      floor([rule]).map((floored) => ({ rule: floored, suspended })),
+    );
 
     const scopeIssues = scopes.flatMap((scope) =>
       scope.file === null
@@ -250,7 +267,8 @@ export class PermissionManager implements ScopedPermissionManager {
     );
 
     const value: ResolvedPermissions = {
-      composedRules: effectiveRules,
+      composedRules: floor(composeRuleset(defaults, baseline, composed.rules)),
+      composedEntries,
       failClosedScopes,
       scopeIssues,
       legacyMcpToolKeys: [...new Set(composed.relocatedMcpToolKeys)],
@@ -261,12 +279,13 @@ export class PermissionManager implements ScopedPermissionManager {
 
   /**
    * Every rule in effect for `agentName` with `sessionRules`, in evaluation
-   * order: the composed rules (the fail-closed floor applied), then the
-   * session rules (see {@link listRulesInEffect}).
+   * order: the composed rules (the fail-closed floor applied), a suspended one
+   * in the place it would hold, then the session rules (see
+   * {@link listRulesInEffect}).
    */
   rulesInEffect(sessionRules: Ruleset, agentName?: string): RuleInEffect[] {
-    const { composedRules } = this.resolvePermissions(agentName);
-    return listRulesInEffect(composedRules, sessionRules, this.flavor);
+    const { composedEntries } = this.resolvePermissions(agentName);
+    return listRulesInEffect(composedEntries, sessionRules, this.flavor);
   }
 
   /**

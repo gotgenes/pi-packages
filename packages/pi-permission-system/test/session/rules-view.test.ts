@@ -51,6 +51,7 @@ describe("ruleRowText", () => {
           action: "allow",
           origin: { layer: "config", scope: "global", file: "/g.json" },
         },
+        suspended: false,
         shadowingDenies: [],
       }),
     ).toBe("7  allow  bash  git *  global");
@@ -67,6 +68,7 @@ describe("ruleRowText", () => {
           origin: { layer: "config", scope: "global", file: "/g.json" },
           floor: "fail-closed",
         },
+        suspended: false,
         shadowingDenies: [],
       }),
     ).toBe("2  ask  bash  git *  global  · fail-closed");
@@ -82,6 +84,7 @@ describe("ruleRowText", () => {
           action: "allow",
           origin: { layer: "session", grantedBy: "prompt" },
         },
+        suspended: false,
         shadowingDenies: [
           "systemctl restart trader",
           "systemctl restart broker",
@@ -105,6 +108,7 @@ describe("ruleDetailText", () => {
           reason: "Use trash",
           origin: { layer: "config", scope: "project", file: "/p.json" },
         },
+        suspended: false,
         shadowingDenies: [],
       }),
     ).toBe(
@@ -127,6 +131,7 @@ describe("ruleDetailText", () => {
           action: "allow",
           origin: { layer: "default", scope: "global", file: "/g.json" },
         },
+        suspended: false,
         shadowingDenies: [],
       }),
     ).toBe(
@@ -148,6 +153,7 @@ describe("ruleDetailText", () => {
         ruleDetailText({
           position: 1,
           rule: { surface: "*", pattern: "*", action: "ask", origin },
+          suspended: false,
           shadowingDenies: [],
         }),
       ).toBe(
@@ -171,6 +177,7 @@ describe("ruleDetailText", () => {
           origin: { layer: "config", scope: "global", file: "/g.json" },
           floor: "fail-closed",
         },
+        suspended: false,
         shadowingDenies: [],
       }),
     ).toBe(
@@ -193,6 +200,7 @@ describe("ruleDetailText", () => {
           action: "allow",
           origin: { layer: "session", grantedBy: "serving" },
         },
+        suspended: false,
         shadowingDenies: ["systemctl restart trader"],
       }),
     ).toBe(
@@ -220,6 +228,7 @@ describe("filterRulesInEffect", () => {
         action: "ask",
         origin: { layer: "default" },
       },
+      suspended: false,
       shadowingDenies: [],
     },
     {
@@ -230,6 +239,7 @@ describe("filterRulesInEffect", () => {
         action: "deny",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     },
     {
@@ -240,6 +250,7 @@ describe("filterRulesInEffect", () => {
         action: "deny",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     },
     {
@@ -250,6 +261,7 @@ describe("filterRulesInEffect", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     },
     {
@@ -260,6 +272,7 @@ describe("filterRulesInEffect", () => {
         action: "deny",
         origin: { layer: "session", grantedBy: "command" },
       },
+      suspended: false,
       shadowingDenies: [],
     },
   ];
@@ -294,6 +307,7 @@ describe("filterRulesInEffect", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
     const tmp: RuleInEffect = {
@@ -304,6 +318,7 @@ describe("filterRulesInEffect", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
 
@@ -321,6 +336,7 @@ describe("filterRulesInEffect", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
     const exact: RuleInEffect = {
@@ -331,6 +347,7 @@ describe("filterRulesInEffect", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
 
@@ -353,6 +370,7 @@ describe("filterRulesInEffect", () => {
           action: "allow",
           origin: GLOBAL,
         },
+        suspended: false,
         shadowingDenies: [],
       };
       const literal: RuleInEffect = {
@@ -363,6 +381,7 @@ describe("filterRulesInEffect", () => {
           action: "allow",
           origin: GLOBAL,
         },
+        suspended: false,
         shadowingDenies: [],
       };
 

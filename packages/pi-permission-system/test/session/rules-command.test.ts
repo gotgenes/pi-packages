@@ -81,11 +81,13 @@ const DEFAULT_ROW: RuleInEffect = {
     action: "ask",
     origin: { layer: "default" },
   },
+  suspended: false,
   shadowingDenies: [],
 };
 const GIT_ROW: RuleInEffect = {
   position: 2,
   rule: { surface: "bash", pattern: "git *", action: "allow", origin: GLOBAL },
+  suspended: false,
   shadowingDenies: [],
 };
 const RM_ROW: RuleInEffect = {
@@ -97,6 +99,7 @@ const RM_ROW: RuleInEffect = {
     reason: "Use trash",
     origin: GLOBAL,
   },
+  suspended: false,
   shadowingDenies: [],
 };
 const NPM_SESSION_ROW: RuleInEffect = {
@@ -107,6 +110,7 @@ const NPM_SESSION_ROW: RuleInEffect = {
     action: "allow",
     origin: { layer: "session", grantedBy: "prompt" },
   },
+  suspended: false,
   shadowingDenies: [],
 };
 const ROWS = [DEFAULT_ROW, GIT_ROW, RM_ROW, NPM_SESSION_ROW];
@@ -144,6 +148,7 @@ function manyRows(count: number): RuleInEffect[] {
       action: "allow",
       origin: GLOBAL,
     },
+    suspended: false,
     shadowingDenies: [],
   }));
 }
@@ -267,6 +272,7 @@ describe("RulesViewComponent", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
     const literal: RuleInEffect = {
@@ -277,6 +283,7 @@ describe("RulesViewComponent", () => {
         action: "allow",
         origin: GLOBAL,
       },
+      suspended: false,
       shadowingDenies: [],
     };
 
@@ -682,6 +689,7 @@ describe("handleRulesCommand", () => {
       const npmDeny: RuleInEffect = {
         position: 2,
         rule: { ...NPM_SESSION_ROW.rule, action: "deny" },
+        suspended: false,
         shadowingDenies: [],
       };
       const { ctx, select } = makeUiCtx([[DOWN, ENTER], [ESCAPE]]);
