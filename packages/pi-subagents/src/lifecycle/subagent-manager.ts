@@ -174,7 +174,7 @@ export interface SubagentManagerObserver {
 export interface SubagentManagerOptions {
   /** Assembly factory that produces a born-complete SubagentSession per spawn. */
   createSubagentSession: (params: CreateSubagentSessionParams) => Promise<SubagentSession>;
-  /** Concurrency limiter — schedules background run thunks FIFO against the limit. */
+  /** Concurrency limiter — schedules background run thunks against the limit (high-priority FIFO ahead of normal FIFO). */
   limiter: ConcurrencyLimiter;
   /** Base working directory handed to a workspace provider (the parent cwd). */
   baseCwd: string;
@@ -218,8 +218,10 @@ export class SubagentManager {
   private readonly observer?: SubagentManagerObserver;
   private readonly createSubagentSession: (params: CreateSubagentSessionParams) => Promise<SubagentSession>;
   private readonly limiter: ConcurrencyLimiter;
-  /** Background runs, spawned or resumed, wait for and hold a slot on the limiter. */
+  /** Background spawns wait FIFO for a slot on the limiter. */
   private readonly admitBackground: RunScheduler = (thunk) => this.limiter.schedule(thunk);
+  /** Background resumes run ahead of queued spawns so active sessions with warm caches do not starve. */
+  private readonly admitBackgroundResume: RunScheduler = (thunk) => this.limiter.schedule(thunk, "high");
   private readonly baseCwd: string;
   private getRunConfig?: () => RunConfig;
   private getRetentionPolicy?: () => RetentionPolicy;
@@ -420,8 +422,8 @@ export class SubagentManager {
    * it, or queued for a concurrency slot when it is a background resume and the
    * limit is reached. Refuses synchronously, for the same reasons `resume` does.
    *
-   * A background resume is admitted through the limiter like a background
-   * spawn; a foreground one starts at once, like a foreground spawn.
+   * A background resume is admitted through the limiter ahead of queued fresh
+   * spawns; a foreground one starts at once, like a foreground spawn.
    */
   startResume(id: string, prompt: string, options: ResumeCallOptions): ResumeStart {
     const agent = this.agents.get(id);
@@ -440,7 +442,7 @@ export class SubagentManager {
         signal: options.signal,
         claimOutcome: options.claimOutcome,
       },
-      options.background ? this.admitBackground : undefined,
+      options.background ? this.admitBackgroundResume : undefined,
     );
     return { kind: "started", record: agent };
   }

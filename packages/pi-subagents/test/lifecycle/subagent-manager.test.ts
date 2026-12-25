@@ -735,6 +735,83 @@ describe("SubagentManager", () => {
         expect(await resumed).toEqual({ kind: "resumed", record: manager.getRecord(x) });
         expect(manager.getRecord(x)!.status).toBe("completed");
       });
+
+      it("starts a queued background resume ahead of previously queued fresh spawns", async () => {
+        const started: Array<[string, RunKind]> = [];
+        const { x, holder, releaseHolder } = await arrangeResumeAtCapacity({
+          onSubagentRunStarted: (record, kind) => started.push([record.id, kind]),
+        });
+
+        const fresh1 = spawnBg(manager, "fresh-1");
+        const fresh2 = spawnBg(manager, "fresh-2");
+        manager.startResume(x, "continue", { background: true });
+
+        expect(manager.getRecord(fresh1)!.status).toBe("queued");
+        expect(manager.getRecord(fresh2)!.status).toBe("queued");
+        expect(manager.getRecord(x)!.status).toBe("queued");
+
+        releaseHolder();
+        await Promise.all([
+          manager.getRecord(holder)!.promise,
+          manager.getRecord(x)!.promise,
+          manager.getRecord(fresh1)!.promise,
+          manager.getRecord(fresh2)!.promise,
+        ]);
+
+        expect(started).toEqual([
+          [x, "initial"],
+          [holder, "initial"],
+          [x, "resume"],
+          [fresh1, "initial"],
+          [fresh2, "initial"],
+        ]);
+      });
+
+      it("starts multiple queued background resumes FIFO ahead of queued fresh spawns", async () => {
+        const started: Array<[string, RunKind]> = [];
+        const holderLoop = Promise.withResolvers<TurnLoopResult>();
+        const stubs: Array<ReturnType<typeof createSubagentSessionStub>> = [];
+        const factory: SessionFactory = vi.fn(async () => {
+          const stub = createSubagentSessionStub();
+          if (stubs.length === 2) stub.runTurnLoop.mockReturnValue(holderLoop.promise);
+          stubs.push(stub);
+          return toSubagentSession(stub);
+        });
+        ({ manager } = createManager({
+          createSubagentSession: factory,
+          getMaxConcurrent: () => 1,
+          observer: { onSubagentRunStarted: (record, kind) => started.push([record.id, kind]) },
+        }));
+
+        const first = spawnBg(manager, "first");
+        await manager.getRecord(first)!.promise;
+        const second = spawnBg(manager, "second");
+        await manager.getRecord(second)!.promise;
+
+        const holder = spawnBg(manager, "holder");
+        await vi.waitFor(() => expect(manager.getRecord(holder)!.status).toBe("running"));
+
+        const fresh = spawnBg(manager, "fresh");
+        manager.startResume(first, "continue first", { background: true });
+        manager.startResume(second, "continue second", { background: true });
+
+        holderLoop.resolve(turnLoopResult({ responseText: "held" }));
+        await Promise.all([
+          manager.getRecord(holder)!.promise,
+          manager.getRecord(first)!.promise,
+          manager.getRecord(second)!.promise,
+          manager.getRecord(fresh)!.promise,
+        ]);
+
+        expect(started).toEqual([
+          [first, "initial"],
+          [second, "initial"],
+          [holder, "initial"],
+          [first, "resume"],
+          [second, "resume"],
+          [fresh, "initial"],
+        ]);
+      });
     });
   });
 

@@ -187,7 +187,8 @@ export default function (pi: ExtensionAPI) {
     listParentToolNames: () => pi.getAllTools().map((tool) => tool.name),
   };
 
-  // ConcurrencyLimiter: schedules background run thunks FIFO against the limit.
+  // ConcurrencyLimiter: schedules background run thunks against the limit
+  // (high-priority FIFO ahead of normal FIFO).
   // It knows nothing about agents or the manager — dependency direction is strictly manager → limiter.
   const limiter = new ConcurrencyLimiter(() => settings.maxConcurrent);
 
