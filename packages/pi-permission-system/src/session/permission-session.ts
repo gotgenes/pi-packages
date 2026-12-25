@@ -28,19 +28,24 @@ import {
   getActiveAgentName,
   getActiveAgentNameFromSystemPrompt,
 } from "./active-agent";
-import type { SessionRules } from "./session-rules";
+
+/** A store of what the human set for this session only. */
+interface SessionStore {
+  clear(): void;
+}
 
 /**
  * Encapsulates all mutable session state and exposes operations instead of
  * fields.
  *
  * Replaces the `SessionState` interface + scattered handler field mutations
- * with a single class that owns the `PermissionManager`, `SessionRules`,
- * cache keys, skill entries, and runtime context.
+ * with a single class that owns the `PermissionManager`, cache keys, skill
+ * entries, and runtime context, and clears the session's stores at shutdown.
  *
  * Constructor deps:
  * - `ExtensionPaths` — immutable path constants
  * - `ForwardingController` — polling lifecycle
+ * - `SessionStore`s — each cleared at shutdown, never otherwise used here
  * - `SessionConfigStore` — owns extension config; provides refresh, log, read
  * - `AuthorizerSelectionLifecycle` — authorizer-selection lifecycle forwarded via activate/deactivate
  */
@@ -55,7 +60,7 @@ export class PermissionSession implements ToolCallGateInputs {
     private readonly paths: ExtensionPaths,
     private readonly forwarding: ForwardingController,
     private readonly permissionManager: ScopedPermissionManager,
-    private readonly sessionRules: SessionRules,
+    private readonly sessionStores: readonly SessionStore[],
     private readonly configStore: SessionConfigStore,
     private readonly authorizerSelection: AuthorizerSelectionLifecycle,
     private readonly flavor: PathFlavor,
@@ -123,11 +128,13 @@ export class PermissionSession implements ToolCallGateInputs {
   }
 
   /**
-   * Shut down the session: clear rules, skill entries, and deactivate
+   * Shut down the session: clear its stores and skill entries, and deactivate
    * context + forwarding.
    */
   shutdown(): void {
-    this.sessionRules.clear();
+    for (const store of this.sessionStores) {
+      store.clear();
+    }
     this.skillEntries = [];
     this.toolSurfaceBaseline.reset();
     this.deactivate();

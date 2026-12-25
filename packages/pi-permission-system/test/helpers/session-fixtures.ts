@@ -176,7 +176,7 @@ export function makeRealSession(overrides?: {
     paths,
     forwarding,
     permissionManager,
-    sessionRules,
+    [sessionRules],
     configStore,
     authorizerSelection,
     flavor,

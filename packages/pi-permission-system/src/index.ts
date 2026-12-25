@@ -287,7 +287,7 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       servesWithoutUI: () => autoApproval.answersForwardedAsks(),
     }),
     permissionManager,
-    sessionRules,
+    [sessionRules],
     configStore,
     authorizerSelection,
     hostFlavor,
