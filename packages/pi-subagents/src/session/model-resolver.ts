@@ -46,7 +46,7 @@ export function resolveInvocationModel(
 ): ModelResolution {
   if (!modelInput) return { model: parentModel };
   if (!registry) return { error: "No model registry available." };
-  const resolved = resolveModel(modelInput, registry);
+  const resolved = resolveModel(modelInput, registry, parentModel?.provider);
   if (typeof resolved !== "string") return { model: resolved };
   if (modelFromParams) return { error: resolved };
   return { model: parentModel };
@@ -54,12 +54,19 @@ export function resolveInvocationModel(
 
 /**
  * Resolve a model string to a Model instance.
- * Tries exact match first ("provider/modelId"), then fuzzy match against all available models.
+ *
+ * Resolution order:
+ * 1. Exact `"provider/modelId"` match among available models.
+ * 2. Fuzzy match, preferring `preferredProvider` (or an explicit `"provider/..."`
+ *    prefix in `input` when that provider is available), falling back across all
+ *    available models when the preferred provider has no match.
+ *
  * Returns the Model on success, or an error message string on failure.
  */
 export function resolveModel(
   input: string,
   registry: ModelRegistry,
+  preferredProvider?: string,
 ): Model<any> | string {
   // Available models (those with auth configured)
   const all = registry.getAvailable?.() ?? registry.getAll();
@@ -76,8 +83,16 @@ export function resolveModel(
     }
   }
 
-  // 2. Fuzzy match against available models
-  const bestMatch = findBestFuzzyMatch(all, input.toLowerCase());
+  // 2. Fuzzy match against available models, preferring the target provider first
+  const query = input.toLowerCase();
+  const targetProvider = resolvePreferredProvider(all, input, slashIdx, preferredProvider);
+  const preferredMatch = targetProvider
+    ? findBestFuzzyMatch(
+        all.filter(m => m.provider.toLowerCase() === targetProvider),
+        query,
+      )
+    : undefined;
+  const bestMatch = preferredMatch ?? findBestFuzzyMatch(all, query);
   if (bestMatch) {
     const found = registry.find(bestMatch.provider, bestMatch.id);
     if (found) return found;
@@ -89,6 +104,21 @@ export function resolveModel(
     .sort()
     .join("\n");
   return `Model not found: "${input}".\n\nAvailable models:\n${modelList}`;
+}
+
+function resolvePreferredProvider(
+  all: Model<any>[],
+  input: string,
+  slashIdx: number,
+  preferredProvider: string | undefined,
+): string | undefined {
+  if (slashIdx !== -1) {
+    const explicit = input.slice(0, slashIdx).toLowerCase();
+    if (all.some(m => m.provider.toLowerCase() === explicit)) {
+      return explicit;
+    }
+  }
+  return preferredProvider?.toLowerCase();
 }
 
 /**
