@@ -31,8 +31,10 @@ export type SurfaceEntry = readonly [surface: string, value: SurfaceValue];
  * explicit one right after it, whatever the keys' textual order in the file, so
  * a config and its key-order-swapped twin mean the same thing. Both sit where
  * the first of the two keys was written, since a wildcard surface between them
- * (`path_*`) is decided by textual order. A pattern both define is left in both
- * entries: composition drops the redefined rule.
+ * (`path_*`) is decided by textual order.
+ *
+ * Constraint: a pattern both entries define stays in both; composition drops the
+ * redefined one. See constraints.md, "A suspended rule redefines nothing".
  *
  * Called per scope at load, before composition — so each rule it yields is
  * attributed to the scope that wrote it.

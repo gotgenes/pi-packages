@@ -47,7 +47,16 @@ Everything that writes a rule expands the bare name into both members (`expandDi
 A query on the bare name is folded over both members by `PermissionResolver`; `PermissionManager` does not fold.
 
 - **Without it:** a rule left on the bare name is never read by a query that names a direction, and a bare query that skips the fold misses the directional rules, so a configured `deny` stops applying.
-- **Enforced by:** `normalize.test.ts` > "leaves the bare surfaces empty — no rule survives on them", `session-rules.test.ts` > "records an approval on a bare family surface as one rule per member", and `permission-resolver.test.ts` > "folds a bare family over its directional members, each deny once".
+- **Enforced by:** `normalize.test.ts` > "expands a bare external_directory key the same way, leaving no entry on the bare surface", `session-rules.test.ts` > "records an approval on a bare family surface as one rule per member", and `permission-resolver.test.ts` > "folds a bare family over its directional members, each deny once".
+
+### A suspended rule redefines nothing
+
+A rule redefines an earlier one with the same surface and pattern, which is then dropped from the composed policy.
+A suspended rule must not, so the rule it would have dropped decides again, as it would if the suspended line were deleted from its file.
+`expandDirectionalSugar` therefore keeps a shorthand's entry beside the directional entry that redefines it, and `composeScopes` is the only place that drops a redefined rule, after it knows which rules are suspended.
+
+- **Without it:** suspending a `path_write` deny in a file whose `path` entry asks about the same pattern leaves neither rule, and a broad `allow` answers instead of the ask.
+- **Enforced by:** `scope-composition.test.ts` > "brings back the shorthand's entry a suspended directional one redefined", for both modules, and "brings back the earlier scope's rule a suspended one redefined", for a rule in another file.
 
 ### A value's producer spells the home directory
 

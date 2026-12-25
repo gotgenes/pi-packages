@@ -135,7 +135,8 @@ function scopeRules(
  *
  * Constraint: a suspended rule redefines nothing, so a rule it would have
  * dropped decides again. Dropping that rule too would leave a policy looser
- * than the file without the suspended entry.
+ * than the file without the suspended entry. See constraints.md, "A suspended
+ * rule redefines nothing".
  */
 function withoutRedefined(
   rules: Ruleset,
