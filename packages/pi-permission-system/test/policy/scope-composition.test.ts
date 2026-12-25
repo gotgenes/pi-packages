@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeScopes } from "#src/policy/scope-composition";
+import type { FlatPermissionConfig } from "#src/types";
 
 describe("composeScopes", () => {
   describe("rule placement", () => {
@@ -238,6 +239,106 @@ describe("composeScopes", () => {
           action: "ask",
           origin: { layer: "config", scope: "project", file: "/project.json" },
         },
+      ]);
+    });
+  });
+
+  describe("a shorthand key and its directional keys in one file", () => {
+    /** What one file's permission composes to, as surface, pattern, action. */
+    function composedFrom(permission: FlatPermissionConfig) {
+      return composeScopes([
+        { name: "global", file: "/global.json", config: { permission } },
+      ]).rules.map(({ surface, pattern, action }) => [
+        surface,
+        pattern,
+        action,
+      ]);
+    }
+
+    it("keeps a wildcard surface written before the shorthand ahead of it", () => {
+      expect(
+        composedFrom({ "path_*": { "*": "allow" }, path: { "*": "ask" } }),
+      ).toEqual([
+        ["path_*", "*", "allow"],
+        ["path_read", "*", "ask"],
+        ["path_write", "*", "ask"],
+      ]);
+    });
+
+    it("keeps a wildcard surface written after the shorthand behind it", () => {
+      expect(
+        composedFrom({ path: { "*": "ask" }, "path_*": { "*": "allow" } }),
+      ).toEqual([
+        ["path_read", "*", "ask"],
+        ["path_write", "*", "ask"],
+        ["path_*", "*", "allow"],
+      ]);
+    });
+
+    it("places the shorthand's entry at a directional key written before it", () => {
+      expect(
+        composedFrom({
+          path_write: { "/x/*": "deny" },
+          "path_*": { "*": "allow" },
+          path: { "*": "ask" },
+        }),
+      ).toEqual([
+        ["path_write", "*", "ask"],
+        ["path_write", "/x/*", "deny"],
+        ["path_*", "*", "allow"],
+        ["path_read", "*", "ask"],
+      ]);
+    });
+
+    it("places the directional entries after the shorthand's", () => {
+      expect(
+        composedFrom({
+          path: { "*": "ask", "~/.ssh/*": "deny" },
+          path_read: { "~/dev/*": "allow" },
+        }),
+      ).toEqual([
+        ["path_read", "*", "ask"],
+        ["path_read", "~/.ssh/*", "deny"],
+        ["path_read", "~/dev/*", "allow"],
+        ["path_write", "*", "ask"],
+        ["path_write", "~/.ssh/*", "deny"],
+      ]);
+    });
+
+    it("composes the same rules when the two keys are written in the other order", () => {
+      expect(
+        composedFrom({
+          external_directory_read: { "~/dev/*": "allow" },
+          external_directory: { "*": "ask" },
+        }),
+      ).toEqual([
+        ["external_directory_read", "*", "ask"],
+        ["external_directory_read", "~/dev/*", "allow"],
+        ["external_directory_write", "*", "ask"],
+      ]);
+    });
+
+    it("lists a pattern the directional key redefines once, at that key's position", () => {
+      expect(
+        composedFrom({
+          path: { "*": "ask", "~/.ssh/*": "deny" },
+          path_read: { "*": "allow" },
+        }),
+      ).toEqual([
+        ["path_read", "~/.ssh/*", "deny"],
+        ["path_read", "*", "allow"],
+        ["path_write", "*", "ask"],
+        ["path_write", "~/.ssh/*", "deny"],
+      ]);
+    });
+
+    it("reads a string shorthand as a catch-all beside a directional map", () => {
+      expect(
+        composedFrom({ path: "ask", path_write: { "~/scratch/*": "allow" } }),
+      ).toEqual([
+        ["path_read", "*", "ask"],
+        ["path_write", "*", "ask"],
+        ["path_write", "~/scratch/*", "allow"],
       ]);
     });
   });

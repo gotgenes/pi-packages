@@ -3,7 +3,7 @@ import {
   isPiMcpToolName,
   PI_MCP_TOOL_PREFIX,
 } from "#src/access-intent/tool-kind";
-import type { FlatPermissionConfig, PatternValue } from "#src/types";
+import type { FlatPermissionConfig } from "#src/types";
 import { isDenyWithReason, isPermissionState } from "#src/types";
 import type { Rule, Ruleset } from "./rule";
 
@@ -13,12 +13,12 @@ import type { Rule, Ruleset } from "./rule";
  */
 type SurfaceValue = NonNullable<FlatPermissionConfig[string]>;
 
-/** A surface's pattern → action map. */
-type PatternMap = Record<string, PatternValue>;
+/** One surface and what a policy file says about it. */
+export type SurfaceEntry = readonly [surface: string, value: SurfaceValue];
 
 /**
- * Rewrite one scope's flat permission object so the bare `path` and
- * `external_directory` sugar keys are replaced by their directional members
+ * One scope's flat permission object as surface entries, with the bare `path`
+ * and `external_directory` sugar keys replaced by their directional members
  * (ADR 0013 §4).
  *
  * After expansion **no rule lives on a bare family surface at all** — that is
@@ -26,19 +26,26 @@ type PatternMap = Record<string, PatternValue>;
  *
  * Constraint: see constraints.md, "No rule sits on a bare path family".
  *
- * Constraint: the intra-surface merge order is normative. Sugar-derived entries
- * come first and explicit directional entries append after them, whatever the
- * keys' textual order in the file, so a config and its key-order-swapped twin
- * mean the same thing. A pattern the explicit entry redefines is emitted once,
- * at the explicit entry's position, so last-match-wins gives it the final say.
+ * Constraint: the intra-surface order is normative. A directional surface the
+ * file writes both ways has two entries, the sugar-derived one first and the
+ * explicit one right after it, whatever the keys' textual order in the file, so
+ * a config and its key-order-swapped twin mean the same thing. Both sit where
+ * the first of the two keys was written, since a wildcard surface between them
+ * (`path_*`) is decided by textual order. A pattern both define is left in both
+ * entries: composition drops the redefined rule.
  *
  * Called per scope at load, before composition — so each rule it yields is
  * attributed to the scope that wrote it.
  */
 export function expandDirectionalSugar(
   permission: FlatPermissionConfig,
-): FlatPermissionConfig {
-  const expanded: FlatPermissionConfig = {};
+): SurfaceEntry[] {
+  const valuesBySurface = new Map<string, SurfaceValue[]>();
+  const valuesOf = (surface: string): SurfaceValue[] => {
+    const values = valuesBySurface.get(surface) ?? [];
+    valuesBySurface.set(surface, values);
+    return values;
+  };
   for (const [surface, value] of Object.entries(permission)) {
     // A key present with an explicit `undefined` value carries no rules.
     // `Object.entries` resolves to the catchall's non-optional value type, so
@@ -49,58 +56,37 @@ export function expandDirectionalSugar(
     if (value === undefined) continue;
     const members = surfaceFamilyMembers(surface);
     if (members === null) {
-      // A directional key the sugar already absorbed keeps the merged value.
-      if (!Object.hasOwn(expanded, surface)) expanded[surface] = value;
+      valuesOf(surface).push(value);
       continue;
     }
     for (const member of members) {
-      expanded[member] = appendExplicitEntries(value, permission[member]);
+      valuesOf(member).unshift(value);
     }
   }
-  return expanded;
-}
-
-/** The sugar-derived entries, followed by the explicit directional entries. */
-function appendExplicitEntries(
-  sugar: SurfaceValue,
-  explicit: SurfaceValue | undefined,
-): SurfaceValue {
-  if (explicit === undefined) {
-    return typeof sugar === "string" ? sugar : { ...sugar };
-  }
-  const explicitPatterns = toPatternMap(explicit);
-  const sugarPatterns = Object.fromEntries(
-    Object.entries(toPatternMap(sugar)).filter(
-      ([pattern]) => !Object.hasOwn(explicitPatterns, pattern),
-    ),
+  return [...valuesBySurface].flatMap(([surface, values]) =>
+    values.map((value): SurfaceEntry => [surface, value]),
   );
-  return { ...sugarPatterns, ...explicitPatterns };
-}
-
-/** A catch-all string is shorthand for `{ "*": action }` (see `normalizeFlatConfig`). */
-function toPatternMap(value: SurfaceValue): PatternMap {
-  return typeof value === "string" ? { "*": value } : value;
 }
 
 /**
- * Convert a flat permission config into rule bodies, which the caller stamps
- * with the provenance only it knows.
+ * Convert a policy file's surface entries into rule bodies, which the caller
+ * stamps with the provenance only it knows.
  *
- * Each key is a surface name. A string value is shorthand for
- * `{ "*": action }`. An object value maps patterns to actions.
+ * A string value is shorthand for `{ "*": action }`. An object value maps
+ * patterns to actions.
  * A pattern value may be a PermissionState string or a `DenyWithReason`
  * object (`{ action: "deny", reason?: string }`).
  * Invalid action values are silently skipped.
  *
- * The universal fallback key `"*"` is included if present — callers
+ * The universal fallback surface `"*"` is included if present — callers
  * that use `"*"` only for `synthesizeDefaults()` should strip it before
  * calling this function.
  */
 export function normalizeFlatConfig(
-  permission: FlatPermissionConfig,
+  entries: readonly SurfaceEntry[],
 ): Omit<Rule, "origin" | "layer">[] {
   const rules: Omit<Rule, "origin" | "layer">[] = [];
-  for (const [surface, value] of Object.entries(permission)) {
+  for (const [surface, value] of entries) {
     if (typeof value === "string") {
       if (isPermissionState(value)) {
         rules.push({ surface, pattern: "*", action: value });

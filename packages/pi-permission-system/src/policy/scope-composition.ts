@@ -1,9 +1,10 @@
 import type { PolicyScope } from "#src/config/policy-loader";
-import type { FlatPermissionConfig, PermissionState } from "#src/types";
+import type { PermissionState } from "#src/types";
 import {
   expandDirectionalSugar,
   normalizeFlatConfig,
   relocateMcpToolKeyRules,
+  type SurfaceEntry,
 } from "./normalize";
 import type {
   DefaultRuleOrigin,
@@ -22,8 +23,8 @@ export interface UniversalFallback {
 export interface ComposedScopes {
   /**
    * Config-layer rules, each scope's placed after the scopes before it. A
-   * `(surface, pattern)` a later scope redefines appears once, at the later
-   * scope's position (ADR 0016 §2). Includes each scope's relocated Pi MCP
+   * redefined `(surface, pattern)` appears once, at the position of the rule
+   * that redefines it (ADR 0016 §2). Includes each scope's relocated Pi MCP
    * tool keys, placed after that scope's own rules.
    */
   rules: Ruleset;
@@ -54,8 +55,8 @@ export interface ComposedScopes {
 export function composeScopes(
   scopes: readonly Pick<PolicyScope, "name" | "config" | "file">[],
 ): ComposedScopes {
-  let rules: Ruleset = [];
-  let writtenRules: Ruleset = [];
+  const rules: Ruleset = [];
+  const writtenRules: Ruleset = [];
   let universalFallback: UniversalFallback | undefined;
   const relocatedMcpToolKeys: string[] = [];
 
@@ -66,19 +67,26 @@ export function composeScopes(
       scope: scope.name,
       file: scope.file,
     };
-    const permission = expandDirectionalSugar(scope.config.permission);
-    const fallback = permission["*"];
+    const fallback = scope.config.permission["*"];
     if (fallback !== undefined) {
       universalFallback = universalFallbackOf(fallback, policyFile);
     }
-    const written = scopeRules(permission, policyFile);
+    const written = scopeRules(
+      expandDirectionalSugar(scope.config.permission),
+      policyFile,
+    );
     const relocation = relocateMcpToolKeyRules(written);
-    rules = redefine(rules, relocation.rules);
-    writtenRules = redefine(writtenRules, written);
+    rules.push(...relocation.rules);
+    writtenRules.push(...written);
     relocatedMcpToolKeys.push(...relocation.relocatedKeys);
   }
 
-  return { rules, writtenRules, universalFallback, relocatedMcpToolKeys };
+  return {
+    rules: withoutRedefined(rules),
+    writtenRules: withoutRedefined(writtenRules),
+    universalFallback,
+    relocatedMcpToolKeys,
+  };
 }
 
 /** A scope's universal `"*"` as the fallback, attributed to its file. */
@@ -89,27 +97,33 @@ function universalFallbackOf(
   return { action, origin: { layer: "default", ...policyFile } };
 }
 
-/** One scope's config-layer rules: every key but the universal `"*"`. */
+/** One scope's config-layer rules: every surface but the universal `"*"`. */
 function scopeRules(
-  permission: FlatPermissionConfig,
+  entries: readonly SurfaceEntry[],
   policyFile: ScopedPolicyFile,
 ): Ruleset {
-  const surfaces: FlatPermissionConfig = Object.fromEntries(
-    Object.entries(permission).filter(([surface]) => surface !== "*"),
-  );
-  return normalizeFlatConfig(surfaces).map(
+  return normalizeFlatConfig(
+    entries.filter(([surface]) => surface !== "*"),
+  ).map(
     (rule): Rule => ({ ...rule, origin: { layer: "config", ...policyFile } }),
   );
 }
 
 /**
- * `later` placed after `earlier`, with every earlier rule `later` redefines
- * (the same surface and pattern) dropped: an identical later rule matches
+ * `rules` with every rule a later one redefines (the same surface and pattern)
+ * dropped, within one file as well as across scopes: the later rule matches
  * whenever the earlier one does, so the earlier one could never decide.
  */
-function redefine(earlier: Ruleset, later: Ruleset): Ruleset {
-  const redefined = new Set(later.map(ruleKey));
-  return [...earlier.filter((rule) => !redefined.has(ruleKey(rule))), ...later];
+function withoutRedefined(rules: Ruleset): Ruleset {
+  const redefined = new Set<string>();
+  const kept: Ruleset = [];
+  for (const rule of rules.toReversed()) {
+    const key = ruleKey(rule);
+    if (redefined.has(key)) continue;
+    redefined.add(key);
+    kept.push(rule);
+  }
+  return kept.reverse();
 }
 
 function ruleKey(rule: Rule): string {
