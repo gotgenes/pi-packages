@@ -90,7 +90,10 @@ export class SuspensionWitness<I extends CheckedIntent>
    * Write the request's one entry, under the fields that name the request.
    *
    * Constraint: an empty list is written too. It says the request was checked
-   * and no suspension mattered, which no entry at all could not.
+   * and no suspended rule would have decided a check, which no entry at all
+   * could not. It does not say the suspension changed nothing: suspending an
+   * `mcp` rule can add or withdraw the MCP baseline, and suspending an `allow`
+   * or an `ask` can leave a config `deny` that is final over a session rule.
    */
   report(request: Record<string, unknown>): void {
     if (!this.checked) return;
