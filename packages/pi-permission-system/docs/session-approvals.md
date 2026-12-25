@@ -19,6 +19,7 @@ Widening one is safe against your config: a config `deny` still outranks it.
 
 A session approval never overrides a config `deny`.
 When the config denies a value, that `deny` is final, whatever session rule also matches it ([ADR 0016](decisions/0016-policy-channels.md) §7).
+To set a config `deny` aside for this session, [suspend it](#suspending-a-config-rule).
 
 ## Grant Direction
 
@@ -195,9 +196,11 @@ The rows stay in evaluation order; `Ctrl+S` (Pi's `app.session.toggleSort` bindi
 Arguments to the command prefill the search, and a session without a UI gets the matching rows, in evaluation order, as a notification.
 
 A session `allow` or `ask` that a config `deny` outranks on a value it names is marked `shadowed by deny "<pattern>"`, since the deny stays final and editing the session rule changes nothing there.
-A rule the fail-closed floor rewrote is marked `fail-closed`.
+A rule the fail-closed floor rewrote is marked `fail-closed`, and a [suspended](#suspending-a-config-rule) config rule is marked `suspended`.
 
-Choosing a config row shows its file path, its reason, and its floor in a dialog that stays until you dismiss it; a config rule is edited in its file, not here.
+Choosing a row shows its file path, its reason, and its floor in a dialog that stays until you dismiss it.
+The default and the MCP baseline cannot be changed here, so their dialog offers **Back** alone.
+
 Choosing a session rule offers **Remove** and the two actions it does not hold, so a session rule can become an `ask` or a `deny` as well as an `allow`.
 The edit applies to this session only, in memory, and the edited rule moves to the end of the session rules so it decides over any earlier one.
 Its origin becomes `{ "layer": "session", "grantedBy": "command" }`.
@@ -208,6 +211,34 @@ To keep a value denied whatever the session approves, deny it in a config file.
 
 A session rule is identified by its surface and pattern: approving the same pattern again replaces the rule rather than adding a second, and moves it last.
 A grant on a bare `path` or `external_directory` key is stored once per direction, so it lists as two rows, and editing one leaves the other.
+
+### Suspending a config rule
+
+Choosing a config rule of any action offers **Suspend for this session**, and choosing a suspended one offers **Restore**.
+A suspended rule acts as if its line were deleted from its policy file: the remaining rules decide, and a rule it had redefined applies again.
+The file is not changed, and the suspension is held in memory until you restore the rule or the session ends.
+
+Suspending a rule does not mean you will be asked.
+Under `"bash": { "*": "allow", "rm *": "deny" }`, suspending the `rm *` deny leaves the broad `allow` to decide, so `rm` runs without a prompt.
+
+A suspension names one rule by its file, surface, pattern, and action:
+
+- The same rule deleted from its file and put back unchanged is still suspended, and so is a deny whose `reason` you edit.
+- A rule given another action is a new rule, so a suspended `allow` edited to a `deny` denies.
+- The same pattern in another file is another rule and still applies.
+- A bare `path` or `external_directory` entry lists as two rows, one per direction, each suspended on its own.
+- Two entries of one file that state the same rule are suspended together, as are a top-level `mcp__<server>__<tool>` key and its row on the `mcp` surface.
+
+A suspension covers every check this session's policy answers, the asks its subagents forward to it included.
+It has three limits:
+
+- A subagent's own policy is its own: a `deny` the subagent reads from the same file still blocks there, since a denied call is never forwarded.
+- The view restores only a rule it lists.
+  One no longer listed (deleted from its file, redefined by a later rule, or written for another agent) stays suspended if it returns.
+  The review log still shows it.
+- A suspended key keeps its place in its file.
+  In `{ "path_write": "allow", "path_*": "allow", "path": "deny" }`, the write rule from `path` sits where `path_write` was written, so suspending `path_write` still leaves a write to the `path_*` allow, while deleting its line would leave it to the `path` deny.
+  This takes a shorthand key, its directional key, and a wildcard surface such as `path_*` between them in one file.
 
 ## Review Log Entries
 
@@ -221,6 +252,36 @@ It records each edit made in the rules view, with the rule's surface and pattern
 
 - `session_rule.changed` — a session rule given another action, with `before` and `after`, each its `action` and `origin`
 - `session_rule.removed` — a session rule removed, with `before`
+- `config_rule.suspended` and `config_rule.restored` — a config rule [suspended or restored](#suspending-a-config-rule), with its `action`, its `origin`, and `before` and `after`, each `{ "suspended": true }` or `{ "suspended": false }`
+
+While any rule is suspended, each tool call and each forwarded ask this session checks against its rules also writes one `config_rule.suspensions_checked` entry, before its gates' own:
+
+```json
+{
+  "event": "config_rule.suspensions_checked",
+  "source": "tool_call",
+  "toolCallId": "toolu_01",
+  "toolName": "bash",
+  "agentName": null,
+  "suspendedRules": [
+    {
+      "surface": "bash",
+      "pattern": "rm *",
+      "action": "deny",
+      "origin": { "layer": "config", "scope": "global", "file": "/home/me/.pi/agent/extensions/pi-permission-system/config.json" }
+    }
+  ]
+}
+```
+
+- `suspendedRules` lists each suspended rule that would have decided one of the call's checks had nothing been suspended.
+  It is not every suspension the call needed: with an `ask` on `rm *` and a `deny` on `rm x` both suspended, `rm x` lists only the `deny`.
+- An empty list means no suspended rule would have decided a check, not that the suspension changed nothing.
+  Suspending an `mcp` rule can add or withdraw the MCP discovery allows, which apply only while the config allows something on `mcp`, so an `mcp` status call can start to run or start to ask.
+  Suspending an `allow` or an `ask` can leave a config `deny` that outranks a session approval.
+- A forwarded ask has `"source": "forwarded_request"`, with `requestId`, `requesterAgentName`, and `requesterSessionId` in place of the tool call's fields.
+  One from an older subagent version that does not say what it would access is not checked against these rules, and writes no entry; it goes to whatever answers this session's asks.
+- A `/skill:name` you type, the tools and skills hidden from the agent, and another extension's policy query follow the suspension too, but write no entry.
 
 ## Permission Prompt Summaries
 

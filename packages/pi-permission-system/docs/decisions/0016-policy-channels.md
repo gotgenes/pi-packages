@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-16
-amended: 2026-12-19
+amended: 2026-12-25
 ---
 
 # 0016 — Which channels permission policy may enter through
@@ -16,6 +16,7 @@ The decisions are implemented by downstream issues (§ Disposition map); nothing
 Amended 2026-11-28 under §3: the install-directory legacy file is no longer detected, and two lost knobs can loosen a gate ([#1126]).
 Amended 2026-12-02 under §1: K5's published `origin` string is replaced by a structured rule origin rather than kept beside an additive field ([#1165]).
 Amended 2026-12-19 under §6: unrestricted is an override at the gate runner rather than a final rule after the session layer, and the out-of-process clause is deferred ([#1119]).
+Amended 2026-12-25 under §8: the rules view may suspend any config rule, not only a `deny` ([#1201]).
 
 ## Context
 
@@ -272,6 +273,21 @@ This record adds:
 - the serving node lists the grants it issued to subagents, read-only; a grant recorded on a child (ADR 0006's default) lives in the child and expires with it;
 - every removal, edit, and suspension writes a review-log record with its before and after.
 
+Amendment, 2026-12-25 ([#1201]): the suspension this section and §7 give a `deny` covers any config rule, since an `allow` never prompts either and the view could not act on one.
+
+- **A suspended rule acts as if its line were deleted from its file**: the remaining rules decide, and a rule it had redefined, in an earlier scope or the same file, applies again.
+  Two alternatives were declined: skipping only the deny-is-final check (a deny never prompts, so no grant could exist to use it), and turning the rule into an `ask` (a rule no file holds).
+  Measured: dropping only the composed rule is looser than deleting the line.
+  With `path` `/x/*` ask and `path_write` `/x/*` deny in one file under a broad `allow`, dropping gives `allow` and deleting gives `ask`.
+  One exception is accepted: a suspended shorthand or directional key still marks where the other's rules sit in the file (ADR 0013 §4), which can decide against a wildcard surface such as `path_*` written between the two.
+  Removing it would make the shorthand expansion depend on what is suspended, for a config that needs all three keys in one file.
+- **It names one rule by file, surface, pattern, and action**, and is kept for the session, so the same rule deleted and put back is still suspended.
+  The action is part of the name because a suspended `allow` edited to a `deny` is a new deny, which §7 says is never pre-empted.
+- **It applies to every check this node's policy answers**, the forwarded asks it serves included, and does not reach into a subagent's own policy (ADR 0012 decision 1).
+- **Each request checked under a suspension is recorded**, with the suspended rules that would have decided one of its checks and an empty list when none would.
+  An empty list does not rule out an effect: suspending an `mcp` rule can add or withdraw the baseline's discovery allows, which no suspended rule decides.
+  The record is per request because no check result can carry it: the path gate returns nothing when only the default matched, and a bash chain and a path family each keep one of several checks.
+
 ### 9. Self-protection
 
 K6 fails today for the project config file and `.pi/agents/`: they sit inside the cwd, a `write` allow reaches them unprompted, and the next tool call reads the edit.
@@ -420,4 +436,5 @@ Further implementation issues with no dependant: unrestricted (§6, [#1119]), se
 [#1126]: https://github.com/gotgenes/pi-packages/issues/1126
 [#1165]: https://github.com/gotgenes/pi-packages/issues/1165
 [#1197]: https://github.com/gotgenes/pi-packages/issues/1197
+[#1201]: https://github.com/gotgenes/pi-packages/issues/1201
 [#1127]: https://github.com/gotgenes/pi-packages/issues/1127

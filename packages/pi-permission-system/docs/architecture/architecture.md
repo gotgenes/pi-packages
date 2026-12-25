@@ -253,8 +253,12 @@ Per-surface catch-alls (e.g. `bash: { "*": "allow" }`) are expressed as regular 
 `composeRuleset()` concatenates: defaults + baseline + config rules.
 
 `composeScopes()` (`src/policy/scope-composition.ts`) builds the config band scope by scope: each scope's permission is expanded and normalized on its own, its rules are stamped with a rule origin naming that scope and its policy file, and they are placed after every earlier scope's rules (ADR 0016 §2).
-A `(surface, pattern)` a later scope redefines is dropped from its earlier position rather than kept twice, since an identical later rule matches whenever the earlier one does; so the rules view (`/permission-system:rules`) lists it once, and the MCP baseline does not count a shadowed `mcp` allow.
+A `(surface, pattern)` a later rule redefines, in the same file or a later scope, is dropped from its earlier position rather than kept twice, since an identical later rule matches whenever the earlier one does; so the rules view (`/permission-system:rules`) lists it once, and the MCP baseline does not count a shadowed `mcp` allow.
 The universal `"*"` is not part of the band: the last scope that sets it decides the synthesized default, whose rule origin names that scope and file.
+
+A config rule the human suspended (`SuspendedRules`, `src/session/suspended-rules.ts`) is left out here, during composition, and redefines nothing, so the result is the policy its file would give without that line (ADR 0016 §8).
+`composeScopes` still returns it in its place, marked, for the rules view to list.
+`PermissionManager` also composes the rules with nothing suspended, which is how `SuspensionAudit` names the suspended rules that would have decided a request.
 
 Session rules are concatenated after config rules so `evaluate()` handles them via last-match-wins, with one pre-check: `evaluateWithSessionLayer` (`rule.ts`) evaluates the composed rules alone first, and a `deny` they resolve to is final against every session rule (ADR 0016 §7).
 Every `PermissionManager.check` intent kind goes through it.
@@ -302,6 +306,7 @@ flowchart TD
     end
 
     Norm --> CR["Config Rules (layer: config)"]
+    SU["Suspended Rules<br/>(session, runtime)"] -.->|left out| CR
     SA["Session Rules<br/>(layer: session, runtime)"]
 
     subgraph Compose["Rule composition"]
@@ -1009,11 +1014,13 @@ src/
 │   ├── synthesize.ts           Synthesizes the universal default and the MCP baseline, and joins the rule layers into one ruleset
 │   ├── wildcard-matcher.ts     Compiles a wildcard pattern once and matches values against it
 │   ├── scope-composition.ts    `composeScopes`: the config layer composed scope by scope, each rule stamped with the file that wrote it
+│   ├── rule-suspension.ts      `RuleSuspension`: which config rules are suspended, and the identity that names one
+│   ├── suspension-audit.ts     `SuspensionAudit`: records, once per request, the suspended rules that would have decided its checks
 │   ├── permission-merge.ts     `mergeFlatPermissions`, the runtime-config view's merge behind the permissive-bash warning
 │   ├── restrictiveness.ts      Picks the most restrictive of several check results
 │   ├── permission-manager.ts   Composes an agent's ruleset from its scopes and answers `check(intent)` against it
 │   ├── permission-resolver.ts  `PermissionResolver`: answers an access intent with the session rules applied; what the gates and the service ask
-│   ├── rules-in-effect.ts      Lists every rule in evaluation order, marking the session rules a config deny shadows, for the rules view
+│   ├── rules-in-effect.ts      Lists every rule in evaluation order for the rules view, marking the suspended ones and the session rules a config deny shadows
 │   ├── executed-command-deny.ts `firstExecutedCommandDeny`: the first deny on a command that a wrapper unit runs
 │   ├── serving-policy.ts       `ResolverServingPolicy`: this node's recorded answer to a request a child session forwarded
 │   ├── self-protection.ts      `floorToHumanOnlyAsk`: turns a check on a self-protected target into an ask only a human may approve
@@ -1021,8 +1028,9 @@ src/
 ├── session/              Session domain: the state scoped to one session's lifetime — its lifecycle owner, its approvals, its identity, and its agent name
 │   ├── permission-session.ts         `PermissionSession`: owns the session's context, config access, skill entries, and path normalizer
 │   ├── session-rules.ts              `SessionRules`: the in-memory store of rules granted or edited this session
+│   ├── suspended-rules.ts            `SuspendedRules`: the in-memory store of config rules suspended this session
 │   ├── rules-view.ts                 Text, search, and ordering of the rules view's rows, with no TUI
-│   ├── rules-command.ts              `/permission-system:rules`: the interactive view of the rules in effect, and its session-rule edits
+│   ├── rules-command.ts              `/permission-system:rules`: the interactive view of the rules in effect, its session-rule edits, and its suspensions
 │   ├── labeled-rule.ts               `labeledRule`: a full-width horizontal rule with labels embedded, for the rules view's chrome
 │   ├── session-approval.ts           `SessionApproval`: the grants one approval records, at the width the human chose
 │   ├── approval-grant.ts             `ApprovalGrant`: one pattern approved on one surface, with the grant-width vocabulary over it

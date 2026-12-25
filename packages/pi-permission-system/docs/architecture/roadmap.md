@@ -676,7 +676,7 @@ Release: independent
 
 Release: independent
 
-### [#1201] A config rule can be suspended for the session
+### ✅ [#1201] A config rule can be suspended for the session
 
 **Cause:** a config `deny` outranks the session layer and a config `allow` never prompts, so the only way to set either aside mid-session is to edit a policy file (ADR 0016 §7).
 
@@ -685,6 +685,8 @@ Release: independent
 - **Hard dependency:** [#1103].
 - **Constraint:** a suspension names one rule by file, surface, pattern, and action, is held in memory, is never a session rule, and does not pre-empt a deny added mid-session.
 - **Outcome:** a config rule of any action in `/permission-system:rules` can be suspended and restored for this session, each logged with its before and after (widened from a `deny` at planning, operator decision); while one is suspended, each tool call logs the suspended rules that would have decided it.
+  Landed: `SuspendedRules` (`session/suspended-rules.ts`) holds the suspended identities, and `composeScopes` leaves those rules out before any redefines another, which is why `expandDirectionalSugar` now returns ordered entries instead of a merged map.
+  `SuspensionAudit` (`policy/suspension-audit.ts`) writes one entry for each tool call and each served forwarded ask, from a second composition with nothing suspended.
 - **Commit type:** `feat:`.
 - **Impact 2 / Risk 3 / Priority 6.**
 
@@ -774,7 +776,7 @@ flowchart TD
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
     S1103["✅ #1103<br/>Rules view and namespace"]
-    S1201["#1201<br/>Suspend a config rule"]
+    S1201["✅ #1201<br/>Suspend a config rule"]
     S1204["#1204<br/>Session grant names a session deny"]
     S1202["#1202<br/>Issued-grants list"]
     S1110["#1110<br/>Pattern placeholders"]

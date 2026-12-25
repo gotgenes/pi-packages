@@ -119,6 +119,7 @@ Each rule records its layer as the `layer` of its [rule origin](#rule-origin).
 
 Every [policy](#policy) in [layer](#layer) order, for one agent at one moment: the agent running decides which agent policies join, and session grants accumulate as the session goes on.
 It includes rewrites: while a [fail-closed floor](#fail-closed-floor) applies, it holds the floored rules in place of the rules as written.
+It leaves out each [suspended rule](#suspended-rule).
 Evaluation is [last-match-wins](#last-match-wins), so a later layer overrides an earlier one, except that the session layer never overrides a `deny` from the layers before it.
 The code holds it as a `Ruleset`, an ordered list of rules.
 See [Composed ruleset](architecture/architecture.md#composed-ruleset).
@@ -180,8 +181,16 @@ See [docs/session-approvals.md](session-approvals.md).
 
 The `/permission-system:rules` command: every rule in the [composed policy](#composed-policy) for this session, the session rules included, in evaluation order (or by best match) and narrowed by a search that matches each word within one column of a row ([ADR 0016](decisions/0016-policy-channels.md) §8).
 It marks a session rule a config `deny` outranks, so an edit with no effect is visible.
-It edits [session rules](#session-rule) only, in memory, and writes each edit to the [review log](#review-log) with its before and after; a config rule is shown, not edited.
+It edits [session rules](#session-rule) and [suspends](#suspended-rule) or restores config rules, in memory only, and writes each change to the [review log](#review-log) with its before and after.
 See [Managing session rules](session-approvals.md#managing-session-rules).
+
+### Suspended rule
+
+A config rule a human set aside for this session from the [rules view](#rules-view), of any action.
+It acts as if its line were deleted from its [policy file](#policy-file): the [composed policy](#composed-policy) leaves it out, and a rule it had redefined applies again.
+It is named by its file, surface, pattern, and action, so the same rule put back in its file is still suspended, and one given another action is not.
+A suspension is a fact about a rule, not a fourth [action](#action); it is held in memory and cleared when the session ends.
+See [Suspending a config rule](session-approvals.md#suspending-a-config-rule).
 
 ### Saved rule
 
