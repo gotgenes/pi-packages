@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
+import { type AgentLoadWarning, BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
@@ -20,18 +20,26 @@ import type { AgentConfig } from "#src/types";
  * Project-level agents override global ones with the same name.
  * Any name is allowed — names matching defaults (e.g. "Explore") override them.
  */
-export function loadCustomAgents(cwd: string): Map<string, AgentConfig> {
+export function loadCustomAgents(
+  cwd: string,
+  onWarning?: (warning: AgentLoadWarning) => void,
+): Map<string, AgentConfig> {
   const globalDir = join(getAgentDir(), "agents");
   const projectDir = join(cwd, ".pi", "agents");
 
   const agents = new Map<string, AgentConfig>();
-  loadFromDir(globalDir, agents, "global");   // lower priority
-  loadFromDir(projectDir, agents, "project");  // higher priority (overwrites)
+  loadFromDir(globalDir, agents, "global", onWarning);   // lower priority
+  loadFromDir(projectDir, agents, "project", onWarning);  // higher priority (overwrites)
   return agents;
 }
 
 /** Load agent configs from a directory into the map. */
-function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "project" | "global"): void {
+function loadFromDir(
+  dir: string,
+  agents: Map<string, AgentConfig>,
+  source: "project" | "global",
+  onWarning?: (warning: AgentLoadWarning) => void,
+): void {
   if (!existsSync(dir)) return;
 
   let files: string[];
@@ -44,34 +52,80 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "pro
 
   for (const file of files) {
     const name = basename(file, ".md");
+    const filePath = join(dir, file);
 
     let content: string;
     try {
-      content = readFileSync(join(dir, file), "utf-8");
+      content = readFileSync(filePath, "utf-8");
     } catch (err) {
       debugLog("readFileSync agent file", err);
       continue;
     }
 
-    const { frontmatter: fm, body } = parseFrontmatter(content);
+    const parsed = parseAgentFrontmatter(content, filePath, onWarning);
+    if (!parsed) continue;
 
-    agents.set(name, {
-      name,
-      displayName: str(fm.display_name),
-      description: str(fm.description) ?? name,
-      toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
-      model: str(fm.model),
-      thinking: thinkingLevel(fm.thinking, name),
-      maxTurns: nonNegativeInt(fm.max_turns),
-      systemPrompt: body.trim(),
-      promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
-      inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
-      runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
-      locked: lockDeclaration(fm.locked, name),
-      enabled: fm.enabled !== false,  // default true; explicitly false disables
-      source,
-    });
+    agents.set(name, buildAgentConfig(name, parsed.frontmatter, parsed.body, source));
   }
+}
+
+function buildAgentConfig(
+  name: string,
+  fm: Record<string, unknown>,
+  body: string,
+  source: "project" | "global",
+): AgentConfig {
+  return {
+    name,
+    displayName: str(fm.display_name),
+    description: str(fm.description) ?? name,
+    toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
+    model: str(fm.model),
+    thinking: thinkingLevel(fm.thinking, name),
+    maxTurns: nonNegativeInt(fm.max_turns),
+    systemPrompt: body.trim(),
+    promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
+    inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
+    runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
+    locked: lockDeclaration(fm.locked, name),
+    enabled: fm.enabled !== false, // default true; explicitly false disables
+    source,
+  };
+}
+
+/**
+ * Parse an agent markdown file's frontmatter, skipping malformed YAML instead of
+ * aborting discovery for sibling agents.
+ */
+function parseAgentFrontmatter(
+  content: string,
+  filePath: string,
+  onWarning?: (warning: AgentLoadWarning) => void,
+): { frontmatter: Record<string, unknown>; body: string } | undefined {
+  let parsed: { frontmatter: unknown; body: string };
+  try {
+    parsed = parseFrontmatter(content);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    debugLog(`parseFrontmatter ${filePath}`, reason);
+    onWarning?.({ filePath, reason });
+    return undefined;
+  }
+
+  if (!isPlainObject(parsed.frontmatter)) {
+    const reason = "frontmatter must be a YAML mapping";
+    debugLog(`parseFrontmatter ${filePath}`, reason);
+    onWarning?.({ filePath, reason });
+    return undefined;
+  }
+
+  return { frontmatter: parsed.frontmatter, body: parsed.body };
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  if (typeof val !== "object" || val === null || Array.isArray(val)) return false;
+  const proto: unknown = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
 }
 
 // ---- Field parsers ----

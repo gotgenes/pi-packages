@@ -105,6 +105,38 @@ describe("AgentTool", () => {
 		reloadSpy.mockRestore();
 	});
 
+	it("invokes onReload callback with ctx.ui right after registry.reload()", async () => {
+		const deps = createToolDeps();
+		const order: string[] = [];
+		vi.spyOn(deps.registry, "reload").mockImplementation(() => {
+			order.push("reload");
+		});
+		const onReload = vi.fn(() => {
+			order.push("onReload");
+		});
+		const tool = new AgentTool(
+			deps.manager,
+			deps.runtime,
+			deps.settings,
+			deps.registry,
+			deps.agentDir,
+			onReload,
+		);
+		const ctx = makeCtx();
+
+		await tool.execute(
+			"tc-1",
+			{ prompt: "test", description: "test", subagent_type: "general-purpose" },
+			new AbortController().signal,
+			vi.fn(),
+			ctx,
+		);
+
+		expect(onReload).toHaveBeenCalledOnce();
+		expect(onReload).toHaveBeenCalledWith(ctx.ui);
+		expect(order).toEqual(["reload", "onReload"]);
+	});
+
 });
 
 describe("AgentTool — resume path", () => {

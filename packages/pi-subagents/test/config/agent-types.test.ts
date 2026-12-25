@@ -274,4 +274,26 @@ describe("AgentTypeRegistry", () => {
       expect(r2.isValidType("auditor")).toBe(false);
     });
   });
+
+  describe("load warnings", () => {
+    it("records warnings emitted by loadUserAgents and clears them when fixed on reload", () => {
+      let broken = true;
+      const registry = new AgentTypeRegistry((onWarning) => {
+        if (broken) {
+          onWarning?.({ filePath: "/project/.pi/agents/broken.md", reason: "bad YAML" });
+        }
+        return new Map([["good", makeAgentConfig({ name: "good" })]]);
+      });
+
+      expect(registry.isValidType("good")).toBe(true);
+      expect(registry.getLoadWarnings()).toEqual([
+        { filePath: "/project/.pi/agents/broken.md", reason: "bad YAML" },
+      ]);
+
+      broken = false;
+      registry.reload();
+
+      expect(registry.getLoadWarnings()).toEqual([]);
+    });
+  });
 });

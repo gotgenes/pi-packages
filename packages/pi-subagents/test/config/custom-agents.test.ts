@@ -446,4 +446,65 @@ Agent prompt.`);
       rmSync(altAgentDir, { recursive: true, force: true });
     }
   });
+
+  describe("invalid YAML frontmatter (#1191)", () => {
+    it("skips a file with an unquoted colon in YAML and still loads valid siblings", () => {
+      writeAgent("valid-first", "---\ndescription: Valid First\n---\n\nFirst.");
+      writeAgent("broken", "---\ndescription: foo: bar: baz\n---\n\nBroken.");
+      writeAgent("valid-last", "---\ndescription: Valid Last\n---\n\nLast.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()].sort()).toEqual(["valid-first", "valid-last"]);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0].filePath).toBe(join(tmpDir, ".pi", "agents", "broken.md"));
+      expect(warnings[0].reason.length).toBeGreaterThan(0);
+    });
+
+    it("skips a file with duplicate YAML keys and reports the failing file", () => {
+      writeAgent("dup", "---\ndescription: First\ndescription: Second\n---\n\nDup.");
+      writeAgent("good", "---\ndescription: Good\n---\n\nGood.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()]).toEqual(["good"]);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0].filePath).toBe(join(tmpDir, ".pi", "agents", "dup.md"));
+      expect(warnings[0].reason.length).toBeGreaterThan(0);
+    });
+
+    it("skips a file with an unquoted alias/asterisk YAML syntax error", () => {
+      writeAgent("star", "---\n*bad: value\n---\n\nStar.");
+      writeAgent("good", "---\ndescription: Good\n---\n\nGood.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()]).toEqual(["good"]);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0].filePath).toBe(join(tmpDir, ".pi", "agents", "star.md"));
+      expect(warnings[0].reason.length).toBeGreaterThan(0);
+    });
+
+    it("skips a file whose YAML frontmatter root is a scalar or list instead of a mapping", () => {
+      writeAgent("scalar", "---\njust a scalar\n---\n\nBody.");
+      writeAgent("list", "---\n- one\n- two\n---\n\nBody.");
+      writeAgent("good", "---\ndescription: Good\n---\n\nGood.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()]).toEqual(["good"]);
+      expect(warnings).toHaveLength(2);
+      expect(warnings.map((w) => w.filePath).sort()).toEqual([
+        join(tmpDir, ".pi", "agents", "list.md"),
+        join(tmpDir, ".pi", "agents", "scalar.md"),
+      ]);
+      for (const warning of warnings) {
+        expect(warning.reason).toBe("frontmatter must be a YAML mapping");
+      }
+    });
+  });
 });
