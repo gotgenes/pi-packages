@@ -446,4 +446,52 @@ Agent prompt.`);
       rmSync(altAgentDir, { recursive: true, force: true });
     }
   });
+
+  describe("unclosed frontmatter delimiter (#1196)", () => {
+    it("skips a file starting with --- and no closing --- while still loading valid siblings", () => {
+      writeAgent("unclosed", "---\ndescription: Read-only\ntools: read\n\nYou are read-only.");
+      writeAgent("good", "---\ndescription: Good\n---\n\nGood.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()]).toEqual(["good"]);
+      expect(warnings).toEqual([
+        {
+          filePath: join(tmpDir, ".pi", "agents", "unclosed.md"),
+          reason: "the frontmatter opened with '---' has no closing '---'",
+        },
+      ]);
+    });
+
+    it("detects unclosed frontmatter with CRLF line endings and UTF-8 BOM", () => {
+      writeAgent("crlf", "---\r\ndescription: CRLF unclosed\r\ntools: read\r\nPrompt.");
+      writeAgent("bom", "\uFEFF---\ndescription: BOM unclosed\ntools: read\nPrompt.");
+      writeAgent("closed-crlf", "---\r\ndescription: Closed CRLF\r\ntools: read\r\n---\r\nPrompt.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()]).toEqual(["closed-crlf"]);
+      expect(result.get("closed-crlf")!.toolNames).toEqual(["read"]);
+      expect(warnings.map((w) => w.filePath).sort()).toEqual([
+        join(tmpDir, ".pi", "agents", "bom.md"),
+        join(tmpDir, ".pi", "agents", "crlf.md"),
+      ]);
+      for (const warning of warnings) {
+        expect(warning.reason).toBe("the frontmatter opened with '---' has no closing '---'");
+      }
+    });
+
+    it("still loads plain markdown without opening --- and closed empty frontmatter", () => {
+      writeAgent("plain", "Just instructions without frontmatter.");
+      writeAgent("empty-fm", "---\n---\nBody after empty frontmatter.");
+
+      const warnings: { filePath: string; reason: string }[] = [];
+      const result = loadCustomAgents(tmpDir, (warning) => warnings.push(warning));
+
+      expect([...result.keys()].sort()).toEqual(["empty-fm", "plain"]);
+      expect(warnings).toEqual([]);
+    });
+  });
 });

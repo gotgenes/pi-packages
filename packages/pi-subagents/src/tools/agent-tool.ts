@@ -66,6 +66,7 @@ export class AgentTool {
 		private readonly settings: AgentToolSettings,
 		private readonly registry: AgentTypeRegistry,
 		private readonly agentDir: string,
+		private readonly onReload?: (ui: ExtensionContext["ui"] | undefined) => void,
 	) {
 		this.typeListText = buildTypeListText(registry, agentDir);
 		this.availableTypesText = registry.getAvailableTypes().join(", ");
@@ -77,10 +78,11 @@ export class AgentTool {
 		params: Record<string, unknown>,
 		signal: AbortSignal | undefined,
 		onUpdate: ((update: AgentToolResult<AgentDetails>) => void) | undefined,
-		_ctx: ExtensionContext,
+		ctx?: ExtensionContext,
 	) {
 		// Reload custom agents so new .pi/agents/*.md files are picked up without restart
 		this.registry.reload();
+		this.onReload?.(ctx?.ui);
 
 		// ---- Config resolution (pure) ----
 		const config = resolveSpawnConfig(

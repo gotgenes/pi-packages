@@ -70,7 +70,8 @@ export default function (pi: ExtensionAPI) {
     createWorkspaceNoticeRenderer(),
   );
 
-  const registry = new AgentTypeRegistry(() => loadCustomAgents(process.cwd()));
+  const registry = new AgentTypeRegistry((onWarning) => loadCustomAgents(process.cwd(), onWarning));
+  const agentLoadWarnings = new AgentLoadWarningNotifier(registry);
 
   // ---- Runtime: all mutable extension state in one place ----
   const runtime = createSubagentRuntime();
@@ -226,6 +227,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", (event, ctx) => lifecycle.handleSessionStart(event, ctx));
   pi.on("session_start", (event, ctx) => widgetEvents.handleSessionStart(event, ctx));
+  pi.on("session_start", (_event, ctx) => agentLoadWarnings.notify(ctx.ui));
   pi.on("session_before_switch", () => lifecycle.handleSessionBeforeSwitch());
   pi.on("session_shutdown", (event) => lifecycle.handleSessionShutdown(event));
   // Registered after the lifecycle handler on purpose. Pi awaits an extension's
@@ -250,7 +252,11 @@ export default function (pi: ExtensionAPI) {
 
   // ---- Agent tool ----
 
-  pi.registerTool(new AgentTool(manager, runtime, settings, registry, getAgentDir()).toToolDefinition());
+  pi.registerTool(
+    new AgentTool(manager, runtime, settings, registry, getAgentDir(), (ui) => {
+      agentLoadWarnings.notify(ui);
+    }).toToolDefinition(),
+  );
 
   // ---- get_subagent_result tool ----
 
@@ -288,4 +294,32 @@ export default function (pi: ExtensionAPI) {
       });
     },
   });
+}
+
+interface WarningNotifyUI {
+  readonly notify?: (message: string, type?: "info" | "warning" | "error") => void;
+}
+
+class AgentLoadWarningNotifier {
+  private readonly notified = new Set<string>();
+
+  constructor(private readonly registry: AgentTypeRegistry) {}
+
+  notify(ui: WarningNotifyUI | undefined): void {
+    const warnings = this.registry.getLoadWarnings();
+    const active = new Set<string>();
+    for (const warning of warnings) {
+      const key = `${warning.filePath}\0${warning.reason}`;
+      active.add(key);
+      if (!this.notified.has(key) && ui?.notify) {
+        ui.notify(`Skipped custom agent ${warning.filePath}: ${warning.reason}`, "warning");
+        this.notified.add(key);
+      }
+    }
+    for (const key of this.notified) {
+      if (!active.has(key)) {
+        this.notified.delete(key);
+      }
+    }
+  }
 }

@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
+import { type AgentLoadWarning, BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
@@ -20,18 +20,26 @@ import type { AgentConfig } from "#src/types";
  * Project-level agents override global ones with the same name.
  * Any name is allowed — names matching defaults (e.g. "Explore") override them.
  */
-export function loadCustomAgents(cwd: string): Map<string, AgentConfig> {
+export function loadCustomAgents(
+  cwd: string,
+  onWarning?: (warning: AgentLoadWarning) => void,
+): Map<string, AgentConfig> {
   const globalDir = join(getAgentDir(), "agents");
   const projectDir = join(cwd, ".pi", "agents");
 
   const agents = new Map<string, AgentConfig>();
-  loadFromDir(globalDir, agents, "global");   // lower priority
-  loadFromDir(projectDir, agents, "project");  // higher priority (overwrites)
+  loadFromDir(globalDir, agents, "global", onWarning);   // lower priority
+  loadFromDir(projectDir, agents, "project", onWarning);  // higher priority (overwrites)
   return agents;
 }
 
 /** Load agent configs from a directory into the map. */
-function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "project" | "global"): void {
+function loadFromDir(
+  dir: string,
+  agents: Map<string, AgentConfig>,
+  source: "project" | "global",
+  onWarning?: (warning: AgentLoadWarning) => void,
+): void {
   if (!existsSync(dir)) return;
 
   let files: string[];
@@ -44,34 +52,62 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "pro
 
   for (const file of files) {
     const name = basename(file, ".md");
+    const filePath = join(dir, file);
 
     let content: string;
     try {
-      content = readFileSync(join(dir, file), "utf-8");
+      content = readFileSync(filePath, "utf-8");
     } catch (err) {
       debugLog("readFileSync agent file", err);
       continue;
     }
 
+    if (hasUnclosedFrontmatter(content)) {
+      const reason = "the frontmatter opened with '---' has no closing '---'";
+      debugLog(`parseFrontmatter ${filePath}`, reason);
+      onWarning?.({ filePath, reason });
+      continue;
+    }
+
     const { frontmatter: fm, body } = parseFrontmatter(content);
 
-    agents.set(name, {
-      name,
-      displayName: str(fm.display_name),
-      description: str(fm.description) ?? name,
-      toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
-      model: str(fm.model),
-      thinking: thinkingLevel(fm.thinking, name),
-      maxTurns: nonNegativeInt(fm.max_turns),
-      systemPrompt: body.trim(),
-      promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
-      inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
-      runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
-      locked: lockDeclaration(fm.locked, name),
-      enabled: fm.enabled !== false,  // default true; explicitly false disables
-      source,
-    });
+    agents.set(name, buildAgentConfig(name, fm, body, source));
   }
+}
+
+function buildAgentConfig(
+  name: string,
+  fm: Record<string, unknown>,
+  body: string,
+  source: "project" | "global",
+): AgentConfig {
+  return {
+    name,
+    displayName: str(fm.display_name),
+    description: str(fm.description) ?? name,
+    toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
+    model: str(fm.model),
+    thinking: thinkingLevel(fm.thinking, name),
+    maxTurns: nonNegativeInt(fm.max_turns),
+    systemPrompt: body.trim(),
+    promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
+    inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
+    runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
+    locked: lockDeclaration(fm.locked, name),
+    enabled: fm.enabled !== false, // default true; explicitly false disables
+    source,
+  };
+}
+
+/**
+ * Detect markdown frontmatter that opens with `---` and lacks a closing `---`.
+ * Mirrors Pi's `parseFrontmatter` normalization (leading UTF-8 BOM stripped,
+ * CRLF/CR normalized to LF) so unclosed files are rejected rather than parsed
+ * as frontmatter-less agents with default tools.
+ */
+function hasUnclosedFrontmatter(markdown: string): boolean {
+  const normalized = markdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  return normalized.startsWith("---") && !normalized.includes("\n---", 3);
 }
 
 // ---- Field parsers ----
