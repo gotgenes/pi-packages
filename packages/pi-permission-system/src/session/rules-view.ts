@@ -79,15 +79,19 @@ export function ruleDetailText({
       `Shadowed by deny ${denies}: a config deny stays final over a session rule.`,
     );
   }
-  if (rule.origin.layer === "session") {
-    return lines.join("\n");
+  const closing = closingLine(rule.origin);
+  if (closing !== undefined) {
+    lines.push(closing);
   }
-  lines.push(
-    "scope" in rule.origin
-      ? "A config rule is edited in its file; this view edits session rules only."
-      : "No policy file wrote this rule; this view edits session rules only.",
-  );
   return lines.join("\n");
+}
+
+/** What the view can do about a rule, when its dialog's choices do not say. */
+function closingLine(origin: RuleOrigin): string | undefined {
+  if (origin.layer === "session") return undefined;
+  return "scope" in origin
+    ? "A config rule is edited in its file; this view edits session rules only."
+    : "No policy file wrote this rule; this view edits session rules only.";
 }
 
 function originDetail(origin: RuleOrigin): string {
