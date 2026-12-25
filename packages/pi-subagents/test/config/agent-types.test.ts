@@ -274,4 +274,47 @@ describe("AgentTypeRegistry", () => {
       expect(r2.isValidType("auditor")).toBe(false);
     });
   });
+
+  describe("case-insensitive overrides", () => {
+    it("replaces a built-in default when a user agent differs only in case, with override casing winning", () => {
+      const registry = makeRegistry(
+        new Map([
+          ["explore", makeAgentConfig({ name: "explore", description: "Custom Explore" })],
+        ]),
+      );
+
+      expect(registry.getAvailableTypes()).toEqual(["general-purpose", "Plan", "explore"]);
+      expect(registry.getAllTypes()).toEqual(["general-purpose", "Plan", "explore"]);
+      expect(registry.resolveType("Explore")).toBe("explore");
+      expect(registry.resolveAgentConfig("Explore").description).toBe("Custom Explore");
+    });
+
+    it("disables a built-in default when a differently cased override sets enabled: false", () => {
+      const registry = makeRegistry(
+        new Map([
+          ["explore", makeAgentConfig({ name: "explore", enabled: false })],
+        ]),
+      );
+
+      expect(registry.isValidType("Explore")).toBe(false);
+      expect(registry.isValidType("explore")).toBe(false);
+      expect(registry.getAvailableTypes()).toEqual(["general-purpose", "Plan"]);
+      expect(registry.getAllTypes()).toEqual(["general-purpose", "Plan", "explore"]);
+    });
+
+    it("resolves the general-purpose fallback case-insensitively when overridden with different casing", () => {
+      const registry = makeRegistry(
+        new Map([
+          [
+            "General-Purpose",
+            makeAgentConfig({ name: "General-Purpose", description: "Custom GP" }),
+          ],
+        ]),
+      );
+
+      const fallback = registry.resolveAgentConfig("nonexistent");
+      expect(fallback.name).toBe("General-Purpose");
+      expect(fallback.description).toBe("Custom GP");
+    });
+  });
 });

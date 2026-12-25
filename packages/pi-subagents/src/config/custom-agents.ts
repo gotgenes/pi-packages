@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
+import { BUILTIN_TOOL_NAMES, setCaseInsensitive } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
@@ -55,7 +55,7 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "pro
 
     const { frontmatter: fm, body } = parseFrontmatter(content);
 
-    agents.set(name, {
+    setCaseInsensitive(agents, name, {
       name,
       displayName: str(fm.display_name),
       description: str(fm.description) ?? name,
