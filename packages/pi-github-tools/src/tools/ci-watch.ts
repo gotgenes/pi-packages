@@ -14,6 +14,9 @@ export function registerCiWatch(pi: ExtensionAPI): void {
       "Returns the full progress log and final status on completion.",
     promptSnippet:
       "Poll a CI run until it completes. Streams job-level progress.",
+    // Pi then runs a message holding this call in order, so a `git pull` placed
+    // after it sees what the finished run pushed.
+    executionMode: "sequential",
     parameters: Type.Object({
       workflow: Type.String({
         description:

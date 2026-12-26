@@ -52,6 +52,7 @@ A 404 from the run list, and any other failure fetching jobs, surfaces immediate
 
 Poll a GitHub Actions run by run ID until it completes or times out.
 Streams compact job-level progress lines (e.g., `[2/5] deploy — in_progress (120s)`).
+Tool calls sent in the same message run one at a time, in order, so a call placed after `ci_watch` starts once the run has completed or timed out.
 
 | Parameter  | Type   | Required | Description                         |
 | ---------- | ------ | -------- | ----------------------------------- |
