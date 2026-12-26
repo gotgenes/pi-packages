@@ -158,6 +158,8 @@ Recommend the explicit option in a design gate unless it widens a shared type.
 When a system decides on the user's behalf, record what decided and on what basis — not only the outcome.
 A log showing `approved` without _approved by whom_ cannot distinguish a human approval from an auto-approval, which is the distinction an audit needs.
 
+Record a check that found nothing as well as one that found something: a missing field or entry must never have to be read as "checked, none".
+
 ### Removing code you shipped
 
 When deciding whether to keep shipped code whose justification has weakened, ask: if it did not exist today, knowing what we know now, would we write it?
