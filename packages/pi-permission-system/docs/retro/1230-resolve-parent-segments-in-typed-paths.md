@@ -67,3 +67,17 @@ The review added a docs correction, and issue #1234 was filed for a gap it found
 - **For #1233.**
   Its body says two kinds of path are matched only as typed.
   The review found the unknown-directory kind also covers text the parser had to recover, and a `shellTools` working directory such as `/tmp` on Windows.
+
+## Stage: Sync (worktree) (2026-12-27T18:01:31Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` pass before the rebase.
+The plan's marker is `**Release:** ship independently`, so `/ship` can release `pi-permission-system` on its own.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1230--/2026-12-27T05-05-47-814Z_01a2b5e3-ff25-72af-8aeb-46e123e5d65d.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The close comment has content waiting in the TDD entry's "For the close comment" bullet; it should also name #1234 as the remaining escaped-`..` gap.
+- The body of #1233 still says two kinds of path; the "For #1233" bullet has what to add.
