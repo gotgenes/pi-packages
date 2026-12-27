@@ -675,7 +675,7 @@ Ordering follows the same last-match-wins rule as every other lookup: an excepti
 
 For path-bearing tools (`read`, `write`, `edit`, `find`, `grep`, `ls`), an object value maps file-path patterns to actions.
 Patterns are matched against `input.path` using the same last-match-wins wildcard semantics as bash command patterns.
-When Pi's current working directory is known, a relative path input is matched with both its original relative form and its cwd-normalized absolute form, so an absolute allowlist rule and a legacy relative rule can both apply to the same file.
+When Pi's current working directory is known, a relative path input is matched with both its relative form ([with `..` resolved](#symlinked-paths)) and its cwd-normalized absolute form, so an absolute allowlist rule and a legacy relative rule can both apply to the same file.
 Per-tool path patterns also match the canonical (symlink-resolved and, on POSIX, on-disk-spelled) form, at parity with the `path` surface, so a per-tool deny on a sensitive spelling cannot be evaded through a symlink alias (see Symlinked paths below).
 `*` matches zero or more of any character **including** path separators — `src/*` matches both `src/foo.ts` and `src/deep/nested/foo.ts`.
 There is no single-segment vs. multi-segment distinction; `**` is not a supported token and behaves identically to `*`.
@@ -1067,7 +1067,7 @@ For Pi's built-in file tools (`read`, `write`, `edit`, `ls`, `find`, `grep`), th
 Pi resolves that argument itself before touching the disk: it decodes a `file://` URL, turns Unicode spaces into ordinary spaces, translates a Git Bash, Cygwin, or WSL drive path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) on Windows, and for `read` alone falls back to the macOS screenshot (`\u202FPM`), NFD, and curly-quote (`’`) spellings of a name that does not exist.
 The gates match the file that resolution names, so a deny keyed on the file on disk fires however it was spelled, and an ask shows the file under "resolves to" when the spelling was rewritten.
 Pi does not expand `$HOME` or strip quotes from a tool's path, so neither do these gates: `read $HOME/.ssh/config` names `<cwd>/$HOME/.ssh/config`, the file the tool would open.
-Extension and MCP tool paths keep their literal spelling.
+Extension and MCP tool paths get none of these rewrites; they are matched as typed, [with `..` resolved](#symlinked-paths).
 
 For bash commands, the extension extracts path-candidate tokens from the command (dot-files like `.env`, relative paths like `src/foo.ts`, and absolute paths) and evaluates each against the path rules.
 The most restrictive result across all tokens determines the outcome.
@@ -1230,6 +1230,12 @@ This matters on macOS, where `/tmp` is a symlink to `/private/tmp`: a rule keyed
 
 The same dual-form matching protects the `path` surface and the per-tool file patterns: a `path` (or `read`/`write`/`edit`/`grep`/`find`/`ls`) deny on `~/.ssh/*` or `*.env` also catches a symlink whose resolved target matches the pattern, so a sensitive file cannot be reached through an aliasing symlink.
 For `external_directory`, the decision of whether a path is outside the working directory always uses the resolved form, so the gate still fires for every outside-CWD access; only which allow/deny/ask pattern matches considers both forms.
+
+A `..` in the path is resolved first, in the text, for absolute and relative paths alike.
+Under the policy above, `cat /tmp/../etc/passwd` asks, because it is matched as `/etc/passwd`; likewise an allow on `src/*` does not cover `src/../secrets/x`.
+A leading `..` has nothing before it to resolve, so it stays, and a rule on `../sibling/*` matches `../sibling/x`.
+A rule that names `..` after a directory (`"*/../*": "deny"`) therefore does not match `src/../x` on these surfaces; to refuse the spelling itself, write a [`bash` rule](#bash-surface), which matches the command's text.
+The exceptions are paths that can only be matched as typed, which keep their `..`: a relative path after a `cd` whose target cannot be resolved, and a [POSIX absolute path on Windows](#git-bash--msys-paths-on-windows).
 
 On macOS and Linux the resolved form is also the spelling the filesystem stores.
 On a case-insensitive, normalization-insensitive volume (APFS, the macOS default), `secret.md` opens `Secret.md` and an NFC-spelled `café.txt` opens an NFD-stored name, so a rule keyed on the on-disk spelling (`~/notes/Secret.md`) matches each such variant, and a case variant of a path inside the working directory counts as inside it.
