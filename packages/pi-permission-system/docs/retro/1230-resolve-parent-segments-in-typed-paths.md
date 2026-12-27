@@ -81,3 +81,71 @@ The plan's marker is `**Release:** ship independently`, so `/ship` can release `
 
 - The close comment has content waiting in the TDD entry's "For the close comment" bullet; it should also name #1234 as the remaining escaped-`..` gap.
 - The body of #1233 still says two kinds of path; the "For #1233" bullet has what to add.
+
+## Stage: Final Retrospective (2026-12-27T18:15:32Z)
+
+### Session summary
+
+The fix went from a third-party report to `pi-permission-system` 58.1.1 in three sessions (plan, TDD and sync, ship), with no failed gate or CI run.
+The review found an older bypass, filed as #1234, and three rounds of WARNs, two of them about one sentence in the docs.
+This retro found an error in the published close comment.
+
+### Observations
+
+#### What went well
+
+- Planning replayed the 8,779 real `bash` commands that contain `..` through the gates before and after the prototype, under the operator's own policy.
+  Two decisions changed, both from allow to ask, so the gate offered a measured cost for a non-breaking `fix:`.
+- The dispatch prompt asked the reviewer to derive its own inputs.
+  It ran about 633,000 `bash` checks and found the escaped-`..` bypass (#1234), which neither the report nor the plan had.
+- The TDD entry's "For the close comment" bullet gave `/ship` its content without a question to the operator.
+
+#### What caused friction
+
+- `rule-ignored` (self-identified, in this retro): the close comment misstates two of the lost denies, although `/ship` says to word it from the stage note.
+  It says a URL-prefix deny stops matching `https://host/a/../b` "when the `..` leaves that prefix".
+  A probe shows the deny on `https://evil.com/*` misses `https://evil.com/a/../b`, which is still under the prefix, because normalizing turns `//` into `/`.
+  It also leaves out the deny on a symlinked directory (`ok/link/../secret`), which the note lists.
+  Impact: a wrong statement about a permission rule was public on the issue until corrected.
+- `judgment` (reviewer-caught): the docs listed every path that keeps its `..`, and the list was wrong three times.
+  Each fix added the case the reviewer had named, and the next round found another: recovered text, then a `shellTools` working directory on Windows.
+  Naming the property (the working directory is unknown) with examples ended it.
+  `packages/pi-permission-system/docs/retro/1164-wrapper-executed-command-deny.md` records the same call: the plan fixed the named instance and not the class.
+  Impact: two extra review rounds (202 s and 208 s) and one amended commit; #1233's body has the same incomplete list and needed a comment.
+- `fact`: `committed` rejects a subject over 120 characters, or one ending in `.`, `!`, or `?`, and no skill says so.
+  The plan's first subject broke both limits, and a later docs subject ended in `..`.
+  Impact: two rejected commits.
+- `rule-ignored` (reviewer-caught): the second of those rejections went unseen because the commit and the review of it were sent in one message, although `git-workflow` says to confirm a commit landed.
+  Impact: the reviewer was told to review a commit that did not exist; it said so and reviewed the staged text, so the round was not wasted.
+- `judgment` (reviewer-caught): the plan called `*/../*` "the exception" to "no deny is weakened", and the review found a whole class of lost denies.
+  Impact: one more question for the operator, and a longer close comment.
+- `other` (missing tools, operator-caught): this retro wrote three scripts over the session files, because the session readers leave out tool results, and a scratch Vitest file to check one claim about a rule.
+  Planning and TDD wrote several scratch gate tests too.
+  Impact: about five extra calls in this retro; filed as #1235 and #1236.
+- `rule-ignored` (mechanism fired): commands were denied five times for a package path in a shell variable or a search pattern (twice in planning, once each in sync, ship, and this retro) and twice for `cd packages/…`.
+  `ask_user` was blocked once in planning and once in TDD for a briefing that was only in reasoning.
+  Impact: one repeated call each; the second planning denial meant writing a long spike script again.
+
+#### What the operator steered
+
+- `steer:choice`: "You're writing a lot of code to ascertain something(s).
+  Do you need more tools?
+  What's missing from your toolkit for retros?", during this retro.
+  It led to #1235 and #1236; its reach was left unstated.
+- Every gate answer took the recommended option.
+- The operator denied one `bash` call that asked on `external_directory` for `/et\c/passwd` and `/et$'c'/passwd`, giving no reason.
+  The paths were only there to print how bash expands them, and a harmless word showed the same thing.
+
+### Diagnostic details
+
+- **Model-performance correlation:** every turn and all four subagents (one assessor, three reviewers) ran on `claude-opus-5-6`.
+  All four did judgment work, so there is no mismatch.
+- **Unused-tool detection:** counting the subagents' models by script was unnecessary, since `read_session_file` labels each turn.
+- **Feedback-loop gap analysis:** no gap; `run_tests` and `typecheck` ran in each code step, and the planned mutations ran before each commit.
+
+### Changes made
+
+1. The close comment on #1230: corrected the URL-prefix bullet and added the symlinked-directory one.
+2. `.pi/skills/pre-completion/SKILL.md`: when a docs list is missing a case, replace it with the property that decides membership, plus examples.
+3. `.pi/skills/git-workflow/SKILL.md`: the subject length and final punctuation that `committed` rejects.
+4. Filed #1235 (tool results in the session readers) and #1236 (a tool that shows what the gates would decide).

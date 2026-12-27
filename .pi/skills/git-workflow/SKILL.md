@@ -11,6 +11,7 @@ description: |
 ## Conventional Commits
 
 Use Conventional Commits.
+`committed` rejects a subject over 120 characters or one ending in `.`, `!`, or `?`; a plan's suggested subjects must pass too.
 Type a commit by what a user can observe once it lands, not by what it adds to the tree.
 A module no code imports yet is `refactor:` however new it is; the commit that wires it up carries the `feat:`/`fix:`.
 A comment-only edit under a package's `src/` is `refactor:`, never part of a `docs:` commit: `docs:` cuts a patch release.
