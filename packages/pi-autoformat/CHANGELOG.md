@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.2](https://github.com/gotgenes/pi-packages/compare/pi-autoformat-v5.2.1...pi-autoformat-v5.2.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **pi-autoformat:** skip files deleted before the flush ([#1212](https://github.com/gotgenes/pi-packages/issues/1212)) ([e7d4d07](https://github.com/gotgenes/pi-packages/commit/e7d4d07c1eb4f4e4829be18cf89deb0db2578325)), closes [#1212](https://github.com/gotgenes/pi-packages/issues/1212)
+
 ## [5.2.1](https://github.com/gotgenes/pi-packages/compare/pi-autoformat-v5.2.0...pi-autoformat-v5.2.1) (2026-11-29)
 
 
