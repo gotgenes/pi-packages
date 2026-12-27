@@ -169,6 +169,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A forwarded request whose self-protection value is unrecognized can be auto-approved; it is a gap in what [#1121] landed, but latent, since every value that exists today is recognized.
 - [#1232] and [#1233] — filed by #1230's planning; out of scope for the roadmap (operator decision).
   A `..` after a symlink, and a `..` in a path matched only as typed (a POSIX absolute on Windows, or a relative path after a `cd` that cannot be resolved), are gaps in how paths are read from bash commands, which no Phase 16 step touches.
+- [#1234] — filed by #1230's implementation; out of scope for the roadmap (operator decision).
+  A backslash or ANSI-C quote that hides a bash path from the path rules is another gap in how paths are read from bash commands.
 
 ### Deferred tidyings swept
 
@@ -981,3 +983,4 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1219]: https://github.com/gotgenes/pi-packages/issues/1219
 [#1232]: https://github.com/gotgenes/pi-packages/issues/1232
 [#1233]: https://github.com/gotgenes/pi-packages/issues/1233
+[#1234]: https://github.com/gotgenes/pi-packages/issues/1234
