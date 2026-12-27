@@ -1,3 +1,4 @@
+import type { Component } from "@earendil-works/pi-tui";
 import { describe, expect, it, vi } from "vitest";
 import {
   registerPermissionSystemCommand,
@@ -10,39 +11,13 @@ import {
   type RuntimeKnobValues,
 } from "#src/config/extension-config";
 
-vi.mock("@earendil-works/pi-coding-agent", () => ({
-  getSettingsListTheme: () => ({}),
-}));
-
-interface RecordedSettingsList {
-  items: { id: string; currentValue: string }[];
-  onChange: (id: string, newValue: string) => void;
-  updates: [string, string][];
-}
-
-const settingsLists = vi.hoisted((): RecordedSettingsList[] => []);
-
-vi.mock("@earendil-works/pi-tui", () => ({
-  SettingsList: class {
-    readonly updates: [string, string][] = [];
-    constructor(
-      readonly items: { id: string; currentValue: string }[],
-      _maxVisible: number,
-      _theme: unknown,
-      readonly onChange: (id: string, newValue: string) => void,
-    ) {
-      settingsLists.push(this);
-    }
-    handleInput(): void {}
-    updateValue(id: string, newValue: string): void {
-      this.updates.push([id, newValue]);
-    }
-    render(): string[] {
-      return [];
-    }
-    invalidate(): void {}
-  },
-}));
+const DOWN = "\u001b[B";
+const UP = "\u001b[A";
+const ESCAPE = "\u001b";
+const PLAIN_THEME = {
+  fg: (_color: string, text: string) => text,
+  bold: (text: string) => text,
+};
 
 type Notification = { message: string; level: "info" | "warning" | "error" };
 
@@ -51,7 +26,7 @@ type CommandContextStub = {
   ui: {
     notify(message: string, level: "info" | "warning" | "error"): void;
     custom<T>(
-      renderer: (...args: unknown[]) => unknown,
+      renderer: (...args: unknown[]) => Component,
       options?: unknown,
     ): Promise<T>;
   };
@@ -65,34 +40,36 @@ interface CommandDefinition {
   handler: (args: string, ctx: CommandContextStub) => Promise<void>;
 }
 
-function createCommandContext(hasUI: boolean): {
-  ctx: CommandContextStub;
-  notifications: Notification[];
-  getCustomCalls(): number;
-} {
+function createCommandContext(hasUI: boolean, keys: string[] = []) {
   const notifications: Notification[] = [];
-  let customCalls = 0;
-
-  return {
-    ctx: {
-      hasUI,
-      ui: {
-        notify(message: string, level: "info" | "warning" | "error") {
-          notifications.push({ message, level });
-        },
-        async custom<T>(
-          renderer: (...args: unknown[]) => unknown,
-          _options?: unknown,
-        ): Promise<T> {
-          customCalls += 1;
-          renderer(undefined, undefined, undefined, () => {});
-          return undefined as T;
-        },
+  const mounts: unknown[] = [];
+  const lines: string[] = [];
+  const ctx: CommandContextStub = {
+    hasUI,
+    ui: {
+      notify(message, level) {
+        notifications.push({ message, level });
+      },
+      custom<T>(
+        renderer: (...args: unknown[]) => Component,
+        options?: unknown,
+      ) {
+        mounts.push(options);
+        return new Promise<T>((resolve) => {
+          const modal = renderer(
+            { terminal: { rows: 24 } },
+            PLAIN_THEME,
+            undefined,
+            resolve,
+          );
+          for (const key of keys) modal.handleInput?.(key);
+          lines.push(...modal.render(86));
+          modal.handleInput?.(ESCAPE);
+        });
       },
     },
-    notifications,
-    getCustomCalls: () => customCalls,
   };
+  return { ctx, notifications, mounts, lines };
 }
 
 function lastNotification(notifications: Notification[]): Notification {
@@ -301,8 +278,7 @@ describe("/permission-system:settings command", () => {
     it("refuses without an interactive UI", async () => {
       const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
       const { definition } = captureCommand({ store });
-      const { ctx, notifications, getCustomCalls } =
-        createCommandContext(false);
+      const { ctx, notifications, mounts } = createCommandContext(false);
 
       await definition.handler("", ctx);
 
@@ -310,137 +286,103 @@ describe("/permission-system:settings command", () => {
         message: "/permission-system:settings requires interactive TUI mode.",
         level: "warning",
       });
-      expect(getCustomCalls()).toBe(0);
-    });
-
-    it("opens the settings modal", async () => {
-      const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
-      const { definition } = captureCommand({ store });
-      const { ctx, getCustomCalls } = createCommandContext(true);
-
-      await definition.handler("", ctx);
-
-      expect(getCustomCalls()).toBe(1);
+      expect(mounts).toEqual([]);
     });
   });
 
   describe("the settings modal", () => {
     async function openModal(
       store: CommandConfigStore,
+      keys: string[],
       autoApprove: SessionAutoApproveToggle = makeAutoApprove(),
-    ): Promise<{
-      list: RecordedSettingsList;
-      ctx: CommandContextStub;
-    }> {
+    ) {
       const { definition } = captureCommand({ store, autoApprove });
-      const { ctx } = createCommandContext(true);
-      settingsLists.length = 0;
-      await definition.handler("", ctx);
-      expect(settingsLists).toHaveLength(1);
-      return { list: settingsLists[0], ctx };
+      const ui = createCommandContext(true, keys);
+      await definition.handler("", ui.ctx);
+      return ui;
     }
 
-    it("lists auto-approve, then the four knobs, with their current values", async () => {
+    it("opens a centered, framed overlay with auto-approve followed by the four current settings", async () => {
       const { store } = makeConfigStore({
         ...DEFAULT_EXTENSION_CONFIG,
         debugLog: true,
+        permissionReviewLog: false,
       });
-      const { list } = await openModal(store, makeAutoApprove(true));
-
+      const { mounts, lines } = await openModal(
+        store,
+        [],
+        makeAutoApprove(true),
+      );
+      expect(mounts).toEqual([
+        {
+          overlay: true,
+          overlayOptions: {
+            anchor: "center",
+            width: 86,
+            maxHeight: "85%",
+            margin: 1,
+          },
+        },
+      ]);
+      expect(lines[2].trim()).toMatch(/^│ +Permission system · Settings +│$/);
       expect(
-        list.items.map(({ id, currentValue }) => [id, currentValue]),
+        lines.slice(4, 9).map((line) => line.trim().replace(/ +/g, " ")),
       ).toEqual([
-        ["autoApprove", "on"],
-        ["permissionReviewLog", "on"],
-        ["debugLog", "on"],
-        ["doublePressToConfirm", "on"],
-        ["projectSaveSummary", "on"],
+        "│ › Auto-approve (this session) on │",
+        "│ Permission review log off │",
+        "│ Debug logging on │",
+        "│ Double-press to confirm on │",
+        "│ Project save summary on │",
       ]);
     });
 
     it("turns this session's auto-approve on and off without writing the file", async () => {
       const { store, save } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
       const autoApprove = makeAutoApprove();
-      const { list, ctx } = await openModal(store, autoApprove);
-
-      list.onChange("autoApprove", "on");
-      list.onChange("autoApprove", "off");
-
+      const { ctx } = await openModal(store, [" ", " "], autoApprove);
       expect(autoApprove.setAll.mock.calls).toEqual([
         [true, ctx],
         [false, ctx],
       ]);
       expect(save).not.toHaveBeenCalled();
-      expect(list.updates.slice(0, 5)).toEqual([
-        ["autoApprove", "on"],
-        ["permissionReviewLog", "on"],
-        ["debugLog", "off"],
-        ["doublePressToConfirm", "on"],
-        ["projectSaveSummary", "on"],
-      ]);
     });
 
-    it("puts a toggle back when the store refuses the save", async () => {
+    it("refreshes the session toggle from its actual state after a change", async () => {
+      const { store } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
+      const autoApprove = makeAutoApprove();
+      autoApprove.setAll.mockImplementationOnce(() => {});
+      const { ctx, lines } = await openModal(store, [" "], autoApprove);
+      expect(autoApprove.setAll).toHaveBeenCalledExactlyOnceWith(true, ctx);
+      expect(lines.find((line) => line.includes("›"))).toMatch(
+        /› Auto-approve \(this session\) +off /,
+      );
+    });
+
+    it("restores the displayed value after the store refuses a save", async () => {
       const { store, save } = makeConfigStore(DEFAULT_EXTENSION_CONFIG, {
         saves: false,
       });
-      const { list } = await openModal(store);
-
-      list.onChange("debugLog", "on");
-
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(list.updates).toEqual([
-        ["autoApprove", "off"],
-        ["permissionReviewLog", "on"],
-        ["debugLog", "off"],
-        ["doublePressToConfirm", "on"],
-        ["projectSaveSummary", "on"],
-      ]);
+      const { ctx, lines } = await openModal(store, [DOWN, DOWN, " "]);
+      expect(save).toHaveBeenCalledExactlyOnceWith({ debugLog: true }, ctx);
+      expect(lines.find((line) => line.includes("›"))).toMatch(
+        /› Debug logging +off /,
+      );
     });
 
-    it("saves a toggled knob and re-syncs the list from the store", async () => {
-      const { store, save } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
-      const { list, ctx } = await openModal(store);
-
-      list.onChange("debugLog", "on");
-
-      expect(save).toHaveBeenCalledWith({ debugLog: true }, ctx);
-      expect(list.updates).toEqual([
-        ["autoApprove", "off"],
-        ["permissionReviewLog", "on"],
-        ["debugLog", "on"],
-        ["doublePressToConfirm", "on"],
-        ["projectSaveSummary", "on"],
-      ]);
-    });
-
-    it("saves none of the knobs it was not asked to change", async () => {
-      // The store's current config is merged: a trusted project may have set
-      // debugLog, and a toggle must not copy that into the global file.
+    // The merged config may contain project overrides. Save only the selected knob.
+    it.each([
+      { keys: [DOWN], knob: "permissionReviewLog" },
+      { keys: [DOWN, DOWN], knob: "debugLog" },
+      { keys: [UP, UP], knob: "doublePressToConfirm" },
+      { keys: [UP], knob: "projectSaveSummary" },
+    ])("saves only $knob", async ({ keys, knob }) => {
       const { store, save } = makeConfigStore({
         ...DEFAULT_EXTENSION_CONFIG,
         debugLog: true,
       });
-      const { list, ctx } = await openModal(store);
-
-      list.onChange("doublePressToConfirm", "off");
-
-      expect(save).toHaveBeenCalledExactlyOnceWith(
-        { doublePressToConfirm: false },
-        ctx,
-      );
-    });
-
-    it("turns the project save summary off, saving only that knob", async () => {
-      const { store, save } = makeConfigStore(DEFAULT_EXTENSION_CONFIG);
-      const { list, ctx } = await openModal(store);
-
-      list.onChange("projectSaveSummary", "off");
-
-      expect(save).toHaveBeenCalledExactlyOnceWith(
-        { projectSaveSummary: false },
-        ctx,
-      );
+      const { ctx, lines } = await openModal(store, [...keys, "\r"]);
+      expect(save).toHaveBeenCalledExactlyOnceWith({ [knob]: false }, ctx);
+      expect(lines.find((line) => line.includes("›"))).toMatch(/ off +│/);
     });
   });
 });
