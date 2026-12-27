@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import type { DiscoveryCache } from "./builtin-formatters";
@@ -45,7 +46,26 @@ export type PromptAutoformatterOptions = {
    * per flush across all chain groups. Defaults to the synchronous PATH walker.
    */
   commandProbe?: CommandProbe;
+  /**
+   * Tests whether a touched file is still there to format at flush time.
+   * Defaults to a filesystem check.
+   */
+  fileExists?: (filePath: string) => boolean;
 };
+
+/**
+ * Only a confirmed absence counts as gone. Any other stat error leaves the
+ * file in the flush, so the formatter reports the problem.
+ */
+function defaultFileExists(filePath: string): boolean {
+  try {
+    statSync(filePath);
+    return true;
+  } catch (error: unknown) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code !== "ENOENT" && code !== "ENOTDIR";
+  }
+}
 
 async function hashFile(filePath: string): Promise<string | undefined> {
   try {
@@ -59,6 +79,7 @@ async function hashFile(filePath: string): Promise<string | undefined> {
 export class PromptAutoformatter {
   private readonly queue: TouchedFilesQueue;
   private readonly commandProbe: CommandProbe;
+  private readonly fileExists: (filePath: string) => boolean;
   /** Session-scoped cache for built-in config-root discovery. */
   private readonly discoveryCache: DiscoveryCache = new Map();
 
@@ -74,6 +95,7 @@ export class PromptAutoformatter {
       handlers: options?.mutationHandlers,
     });
     this.commandProbe = options?.commandProbe ?? defaultCommandProbe;
+    this.fileExists = options?.fileExists ?? defaultFileExists;
   }
 
   recordToolResult(toolName: string, payload: unknown, output = ""): void {
@@ -85,7 +107,8 @@ export class PromptAutoformatter {
   }
 
   async flushPrompt(): Promise<PromptAutoformatterResult> {
-    const touchedFiles = this.queue.flush();
+    // A file can be deleted or moved after it was touched.
+    const touchedFiles = this.queue.flush().filter(this.fileExists);
     const fileGroups = groupFilesByChain(touchedFiles, this.config);
     const groupResults: ChainGroupResult[] = [];
 

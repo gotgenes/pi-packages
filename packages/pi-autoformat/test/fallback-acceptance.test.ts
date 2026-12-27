@@ -43,6 +43,7 @@ describe("fallback chain end-to-end", () => {
     const formatter = new PromptAutoformatter("/repo", config, runner, {
       // biome absent, prettier present.
       commandProbe: (cmd) => cmd === "prettier",
+      fileExists: () => true,
     });
     formatter.addTouchedPath("/repo/src/a.ts");
     formatter.addTouchedPath("/repo/src/b.ts");
@@ -86,6 +87,7 @@ describe("fallback chain end-to-end", () => {
 
     const formatter = new PromptAutoformatter("/repo", config, runner, {
       commandProbe: () => false,
+      fileExists: () => true,
     });
     formatter.addTouchedPath("/repo/src/a.ts");
 

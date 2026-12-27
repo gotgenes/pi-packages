@@ -9,6 +9,9 @@ import type { FormatterConfig } from "#src/formatter-registry";
 import { PromptAutoformatter } from "#src/prompt-autoformatter";
 
 describe("PromptAutoformatter", () => {
+  // Stands in for the disk in tests whose touched paths are made up.
+  const fileExists = (): boolean => true;
+
   const config: FormatterConfig = {
     formatters: {
       prettier: {
@@ -31,7 +34,9 @@ describe("PromptAutoformatter", () => {
       return { exitCode: 0 };
     };
 
-    const formatter = new PromptAutoformatter("/repo", config, runner);
+    const formatter = new PromptAutoformatter("/repo", config, runner, {
+      fileExists,
+    });
     formatter.recordToolResult("write", { path: "assets/logo.png" });
 
     const result = await formatter.flushPrompt();
@@ -47,7 +52,9 @@ describe("PromptAutoformatter", () => {
       return { exitCode: 0 };
     };
 
-    const formatter = new PromptAutoformatter("/repo", config, runner);
+    const formatter = new PromptAutoformatter("/repo", config, runner, {
+      fileExists,
+    });
     formatter.recordToolResult("write", { path: "docs/readme.md" });
     formatter.recordToolResult("edit", { path: "./docs/readme.md" });
 
@@ -69,7 +76,9 @@ describe("PromptAutoformatter", () => {
       return { exitCode: 0 };
     };
 
-    const formatter = new PromptAutoformatter("/repo", config, runner);
+    const formatter = new PromptAutoformatter("/repo", config, runner, {
+      fileExists,
+    });
     formatter.recordToolResult("write", { path: "docs/a.md" });
     formatter.recordToolResult("write", { path: "docs/b.md" });
 
@@ -95,7 +104,9 @@ describe("PromptAutoformatter", () => {
   it("produces one group per distinct chain", async () => {
     const runner: CommandRunner = async () => ({ exitCode: 0 });
 
-    const formatter = new PromptAutoformatter("/repo", config, runner);
+    const formatter = new PromptAutoformatter("/repo", config, runner, {
+      fileExists,
+    });
     formatter.recordToolResult("write", { path: "src/index.ts" });
     formatter.recordToolResult("write", { path: "docs/readme.md" });
 
@@ -115,7 +126,9 @@ describe("PromptAutoformatter", () => {
       return { exitCode: 0 };
     };
 
-    const formatter = new PromptAutoformatter("/repo", config, runner);
+    const formatter = new PromptAutoformatter("/repo", config, runner, {
+      fileExists,
+    });
     formatter.recordToolResult("write", { path: "docs/readme.md" });
 
     const result = await formatter.flushPrompt();
@@ -157,6 +170,7 @@ describe("PromptAutoformatter", () => {
 
     const formatter = new PromptAutoformatter("/repo", fallbackConfig, runner, {
       commandProbe: probe,
+      fileExists,
     });
     formatter.addTouchedPath("/repo/a.ts");
     formatter.addTouchedPath("/repo/b.tsx");
@@ -226,6 +240,7 @@ describe("PromptAutoformatter", () => {
           "/repo",
           builtinConfig,
           runner,
+          { fileExists },
         );
         formatter.addTouchedPath("/repo/a.ts");
         formatter.addTouchedPath("/repo/b.bin");
@@ -277,6 +292,7 @@ describe("PromptAutoformatter", () => {
           "/repo",
           builtinConfig,
           runner,
+          { fileExists },
         );
         formatter.addTouchedPath("/repo/a.ts");
         formatter.addTouchedPath("/repo/b.ts");
@@ -289,6 +305,58 @@ describe("PromptAutoformatter", () => {
       } finally {
         Object.assign(BUILTIN_FORMATTERS.treefmt, original);
       }
+    });
+  });
+
+  describe("files deleted before the flush", () => {
+    let workDir: string;
+
+    beforeEach(() => {
+      workDir = mkdtempSync(join(tmpdir(), "pi-autoformat-deleted-"));
+    });
+
+    afterEach(() => {
+      rmSync(workDir, { recursive: true, force: true });
+    });
+
+    it("formats only the touched files that still exist", async () => {
+      const kept = join(workDir, "kept.ts");
+      const removed = join(workDir, "removed.ts");
+      writeFileSync(kept, "const x = 1;");
+      writeFileSync(removed, "const y = 2;");
+      const calls: string[][] = [];
+      const runner: CommandRunner = async (_command, args) => {
+        calls.push(args);
+        return { exitCode: 0 };
+      };
+
+      const formatter = new PromptAutoformatter(workDir, config, runner);
+      formatter.recordToolResult("write", { path: kept });
+      formatter.recordToolResult("write", { path: removed });
+      rmSync(removed);
+
+      const result = await formatter.flushPrompt();
+
+      expect(calls).toEqual([["--write", kept]]);
+      expect(result.groups[0].files).toEqual([kept]);
+    });
+
+    it("runs no formatter when every touched file is gone", async () => {
+      const calls: string[][] = [];
+      const runner: CommandRunner = async (_command, args) => {
+        calls.push(args);
+        return { exitCode: 2, stderr: "ENOENT: no such file or directory" };
+      };
+
+      const formatter = new PromptAutoformatter(workDir, config, runner);
+      formatter.recordToolResult("write", {
+        path: join(workDir, "gone", "removed.ts"),
+      });
+
+      const result = await formatter.flushPrompt();
+
+      expect(calls).toEqual([]);
+      expect(result).toEqual({ groups: [] });
     });
   });
 

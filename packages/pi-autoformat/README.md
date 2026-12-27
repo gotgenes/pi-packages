@@ -32,6 +32,7 @@ Formatting is **opt-in**: no formatters run until you declare `chains` in your p
 
 Touched files are collected during each agent turn and formatted at `turn_end`, before the agent's next LLM call.
 This means files are already formatted before any subsequent `git commit` command, eliminating pre-commit hook failures.
+A touched file that no longer exists by then, because it was deleted or moved, is skipped.
 
 When formatting actually changes file content or a formatter fails, the extension sends a steering message that the agent sees at the start of its next turn.
 This lets the agent react — for example, amending a commit or fixing a formatter error — without requiring a separate follow-up turn.

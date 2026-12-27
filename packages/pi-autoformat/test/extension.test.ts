@@ -1306,17 +1306,20 @@ describe("createAutoformatExtension", () => {
         ".ts": ["echo-fmt"],
       },
     });
-    const autoformatter = createDefaultAutoformatter("/repo", config);
+    const cwd = mkdtempSync(join(tmpdir(), "pi-autoformat-custom-"));
+    writeFileSync(join(cwd, "generated.ts"), "export {};");
+    const autoformatter = createDefaultAutoformatter(cwd, config);
 
     autoformatter.recordToolResult(
       "my-codegen",
-      { output: "src/generated.ts" },
+      { output: "generated.ts" },
       "",
     );
     const result = await autoformatter.flushPrompt();
+    rmSync(cwd, { recursive: true, force: true });
 
     expect(result.groups.flatMap((g) => g.files)).toEqual([
-      "/repo/src/generated.ts",
+      join(cwd, "generated.ts"),
     ]);
   });
 
