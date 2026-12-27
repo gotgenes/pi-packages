@@ -28,6 +28,7 @@ export const SETTINGS_OVERLAY = {
 /** Frame Pi's list without taking over its selection, hints or toggle handling. */
 export class SettingsModal extends SettingsList {
   private listOrigin = { left: 0, top: 0 };
+  private pressOrigin?: { left: number; top: number };
   private readonly entries: (SettingItem & { fullLabel: string })[];
   private readonly minFrameWidth: number;
 
@@ -136,12 +137,24 @@ export class SettingsModal extends SettingsList {
   }
 
   override handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-    const { left, top } = this.listOrigin;
+    if (event.type === "wheel") return super.handleMouse(event);
+
+    // Pi sends the click in the press frame's coordinates, even if selecting
+    // that row on press changed the description height and moved the list.
+    const { left, top } =
+      event.type === "click" && this.pressOrigin
+        ? this.pressOrigin
+        : this.listOrigin;
+    if (event.type === "press" || event.type === "click")
+      this.pressOrigin = undefined;
     const width = event.width - 2 * left;
     const height = this.entries.length;
     const x = event.x - left;
     const y = event.y - top;
     if (x < 0 || x >= width || y < 0 || y >= height) return undefined;
-    return super.handleMouse({ ...event, x, y, width, height });
+    const result = super.handleMouse({ ...event, x, y, width, height });
+    if (event.type === "press" && result?.handled)
+      this.pressOrigin = this.listOrigin;
+    return result;
   }
 }

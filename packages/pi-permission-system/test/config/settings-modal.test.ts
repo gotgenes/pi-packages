@@ -162,6 +162,41 @@ describe("permission settings overlay", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  it("navigates without toggling when the wheel is over the description", () => {
+    const { modal, change } = openSettings();
+    const lines = modal.render(82);
+    const y = lines.findIndex((line) => line.includes("Never saved"));
+    expect(y).toBeGreaterThan(0);
+    const result = modal.handleMouse({
+      ...click(6, y, 82, lines.length),
+      type: "wheel",
+      button: "none",
+      wheelDelta: 1,
+    });
+    expect(result?.handled).toBe(true);
+    expect(modal.render(82).find((line) => line.includes("›"))).toMatch(
+      /› Debug logging +on/,
+    );
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it("activates the pressed setting when the new description changes the frame before release", () => {
+    const { modal, terminal, change } = openSettings();
+    terminal.rows = 12;
+    const before = modal.render(50);
+    const y = before.findIndex((line) => line.includes("Debug logging"));
+    const point = click(6, y, 50, before.length);
+    modal.handleMouse({ ...point, type: "press" });
+    const after = modal.render(50);
+    expect(
+      after.findIndex((line) => line.includes("› Debug logging")),
+    ).toBeGreaterThan(y);
+    expect(change).not.toHaveBeenCalled();
+    modal.handleMouse({ ...point, type: "release" });
+    modal.handleMouse(point);
+    expect(change).toHaveBeenCalledExactlyOnceWith("debugLog", "off");
+  });
+
   it.each([24, 10])(
     "maps only clicks inside list rows at %i terminal rows",
     (rows) => {
