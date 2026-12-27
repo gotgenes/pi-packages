@@ -369,6 +369,20 @@ describe("/permission-system:settings command", () => {
       );
     });
 
+    it("shows the project's effective value after a successful global save", async () => {
+      const { store, save } = makeConfigStore({
+        ...DEFAULT_EXTENSION_CONFIG,
+        debugLog: true,
+      });
+      // The global write succeeds, but the project still overrides it.
+      save.mockReturnValueOnce(true);
+      const { ctx, lines } = await openModal(store, [DOWN, DOWN, " "]);
+      expect(save).toHaveBeenCalledExactlyOnceWith({ debugLog: false }, ctx);
+      expect(lines.find((line) => line.includes("›"))).toMatch(
+        /› Debug logging +on /,
+      );
+    });
+
     // The merged config may contain project overrides. Save only the selected knob.
     it.each([
       { keys: [DOWN], knob: "permissionReviewLog" },
