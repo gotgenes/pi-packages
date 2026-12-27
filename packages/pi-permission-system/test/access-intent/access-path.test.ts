@@ -337,6 +337,29 @@ describe("AccessPath.forNativeTarget", () => {
       ).toEqual(["/projects/other/x", "../other/x"]);
     });
 
+    test.each([
+      [
+        "src/../secrets/x",
+        "/projects/my-app/secrets/x",
+        ["/projects/my-app/secrets/x", "secrets/x"],
+      ],
+      [
+        "../other/a/../b",
+        "/projects/other/b",
+        ["/projects/other/b", "../other/b"],
+      ],
+    ])(
+      "offers the relative spelling %s only with its `..` resolved",
+      (relativeSpelling, target, expected) => {
+        expect(
+          AccessPath.forNativeTarget(
+            { target, rewritten: false, relativeSpelling },
+            options,
+          ).matchValues(),
+        ).toEqual(expected);
+      },
+    );
+
     test("adds the symlink-resolved alias", () => {
       realpathSync.mockImplementation((p: string) =>
         p.startsWith("/tmp") ? `/private${p}` : p,

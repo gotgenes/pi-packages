@@ -136,26 +136,35 @@ describe("a path rule applies to the file a built-in tool opens", () => {
       },
     );
 
-    it("judges a `..` escape as the file it opens, not its as-typed parent", () => {
-      const file = onDisk("secret.txt");
-      const resolver = makeResolver({
-        permission: {
-          "*": "allow",
-          path: { "*": "allow", [file]: "deny", [`${cwd}/public/*`]: "allow" },
+    describe("a `..` that leaves the directory an allow names", () => {
+      it.each([
+        ["an absolute", () => `${cwd}/public/../secret.txt`],
+        ["a relative", () => "public/../secret.txt"],
+      ])(
+        "judges %s spelling as the file it opens, not its as-typed parent",
+        (_label, spell) => {
+          onDisk("secret.txt");
+          const resolver = makeResolver({
+            permission: {
+              "*": "allow",
+              path: {
+                "*": "deny",
+                "public/*": "allow",
+                [`${cwd}/public/*`]: "allow",
+              },
+            },
+          });
+
+          const result = describePathGate(
+            readCall(spell()),
+            resolver,
+            normalizer,
+          );
+
+          expect(isGateDescriptor(result)).toBe(true);
+          expect((result as GateDescriptor).preCheck?.state).toBe("deny");
         },
-      });
-      const dotDotSpelling = `${cwd}/public/../secret.txt`;
-
-      const result = describePathGate(
-        readCall(dotDotSpelling),
-        resolver,
-        normalizer,
-      ) as GateDescriptor;
-
-      expect(result.preCheck?.state).toBe("deny");
-      expect(
-        normalizer.forToolPath("read", dotDotSpelling).matchValues(),
-      ).not.toContain(dotDotSpelling);
+      );
     });
 
     it("discloses the file a fallback opens in the ask", () => {
