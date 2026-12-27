@@ -31,6 +31,7 @@ export class SettingsModal extends SettingsList {
   private pressOrigin?: { left: number; top: number };
   private readonly entries: (SettingItem & { fullLabel: string })[];
   private readonly minFrameWidth: number;
+  private hintWidth = 0;
 
   constructor(
     items: SettingItem[],
@@ -52,7 +53,11 @@ export class SettingsModal extends SettingsList {
         value: (text, selected) =>
           colors.fg(selected ? "accent" : "muted", text),
         description: (text) => colors.fg("muted", text),
-        hint: (text) => colors.fg("muted", text),
+        hint: (text) => {
+          // Pi supplies the user's keybindings here, before clipping the hint.
+          this.hintWidth = visibleWidth(text);
+          return colors.fg("muted", text);
+        },
       },
       change,
       close,
@@ -74,10 +79,13 @@ export class SettingsModal extends SettingsList {
         Math.floor((rows * HEIGHT_PERCENT) / 100),
       ),
     );
-    const gap = width >= this.minFrameWidth + 2 * SIDE_GAP ? SIDE_GAP : 0;
-    const listWidth = width - 2 * (gap + INSET);
-    if (listWidth >= MIN_LIST_WIDTH) {
+    const gaps =
+      width >= this.minFrameWidth + 2 * SIDE_GAP ? [SIDE_GAP, 0] : [0];
+    for (const gap of gaps) {
+      const listWidth = width - 2 * (gap + INSET);
+      if (listWidth < MIN_LIST_WIDTH) break;
       const lines = this.renderList(listWidth);
+      if (gap > 0 && this.hintWidth > listWidth) continue;
       const body = lines.length + 2 <= height ? lines : lines.filter(Boolean);
       if (body.length + 2 <= height) {
         return this.frame(body, listWidth, height, gap);
@@ -141,20 +149,23 @@ export class SettingsModal extends SettingsList {
 
     // Pi sends the click in the press frame's coordinates, even if selecting
     // that row on press changed the description height and moved the list.
+    if (event.type === "press") this.pressOrigin = this.listOrigin;
     const { left, top } =
-      event.type === "click" && this.pressOrigin
-        ? this.pressOrigin
+      event.type === "click"
+        ? (this.pressOrigin ?? this.listOrigin)
         : this.listOrigin;
-    if (event.type === "press" || event.type === "click")
-      this.pressOrigin = undefined;
+    if (event.type === "click") this.pressOrigin = undefined;
+
+    // SettingsList checks the row, but treats every column as clickable.
     const width = event.width - 2 * left;
-    const height = this.entries.length;
     const x = event.x - left;
-    const y = event.y - top;
-    if (x < 0 || x >= width || y < 0 || y >= height) return undefined;
-    const result = super.handleMouse({ ...event, x, y, width, height });
-    if (event.type === "press" && result?.handled)
-      this.pressOrigin = this.listOrigin;
-    return result;
+    if (x < 0 || x >= width) return undefined;
+    return super.handleMouse({
+      ...event,
+      x,
+      y: event.y - top,
+      width,
+      height: this.entries.length,
+    });
   }
 }

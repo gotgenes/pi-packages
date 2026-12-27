@@ -124,6 +124,16 @@ describe("permission settings overlay", () => {
     expect(change).toHaveBeenCalledExactlyOnceWith("debugLog", "off");
   });
 
+  it("does not clip a complete keyboard hint when widening past the gutter threshold", () => {
+    const { modal } = openSettings();
+    for (const width of [43, 44]) {
+      const hint = modal
+        .render(width)
+        .find((line) => line.includes("to change"));
+      expect(hint).toMatch(/to change .* to cancel +│ *$/);
+    }
+  });
+
   it("shortens labels before hiding a value, then restores them when widened", () => {
     const { modal } = openSettings();
     const narrow = modal.render(35);
