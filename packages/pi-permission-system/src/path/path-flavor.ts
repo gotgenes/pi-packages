@@ -20,7 +20,7 @@ import type { WildcardMatchOptions } from "#src/policy/wildcard-matcher";
  * captures that mapping once so the leaves consume the resolved capability
  * instead of re-interpreting a raw `NodeJS.Platform` string. It owns platform
  * **semantics** — syntax ({@link hasPathSeparator} /
- * {@link lastSeparatorIndex}), token shape
+ * {@link lastSeparatorIndex} / {@link resolveParentSegments}), token shape
  * ({@link bashTokenShape}), and the equivalence relation ({@link fold} /
  * {@link comparable} / {@link isWithin} / {@link matchOptions}); domain policy
  * (lexical cleanup, alias generation, safe-system-path exclusions, rule
@@ -63,6 +63,12 @@ export interface PathFlavor {
    */
   lastSeparatorIndex(value: string): number;
   /**
+   * `value` with its `..` segments resolved in the text, as far as they go
+   * without a base (`src/../x` is `x`, `../x` stays). A value with no `..`
+   * segment is returned unchanged, so a `./` prefix survives.
+   */
+  resolveParentSegments(value: string): string;
+  /**
    * The MSYS/Git-Bash interpretation of a bash-command token. On win32 this
    * carries device / drive-mount / posix-absolute / plain semantics; on POSIX
    * every token is an ordinary path, so the shape is always `{ kind: "plain" }`.
@@ -97,8 +103,9 @@ class PlatformPathFlavor implements PathFlavor {
   readonly matchOptions: WildcardMatchOptions | undefined;
   /**
    * Every separator spelling this platform recognizes. Constraint: the one
-   * alphabet both separator answers read, so {@link hasPathSeparator} and
-   * {@link lastSeparatorIndex} cannot disagree.
+   * alphabet every separator answer reads, so {@link hasPathSeparator},
+   * {@link lastSeparatorIndex}, and {@link resolveParentSegments} cannot
+   * disagree.
    */
   private readonly separators: readonly string[];
 
@@ -154,6 +161,20 @@ class PlatformPathFlavor implements PathFlavor {
     return this.separators.reduce(
       (last, separator) => Math.max(last, value.lastIndexOf(separator)),
       -1,
+    );
+  }
+
+  resolveParentSegments(value: string): string {
+    return this.segmentsOf(value).includes("..")
+      ? this.impl.normalize(value)
+      : value;
+  }
+
+  private segmentsOf(value: string): string[] {
+    return this.separators.reduce(
+      (segments, separator) =>
+        segments.flatMap((segment) => segment.split(separator)),
+      [value],
     );
   }
 

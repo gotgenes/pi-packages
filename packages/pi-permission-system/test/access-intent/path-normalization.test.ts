@@ -238,6 +238,26 @@ describe("getPathPolicyValues", () => {
     ).toEqual(["/projects/my-app/nested/foo.txt", "nested/foo.txt", "foo.txt"]);
   });
 
+  describe("a typed path with a `..` segment", () => {
+    test.each([
+      ["/tmp/../etc/passwd", ["/etc/passwd"]],
+      ["src/../secrets/x", ["/projects/my-app/secrets/x", "secrets/x"]],
+      ["../other/a/../b", ["/projects/other/b", "../other/b"]],
+    ])("offers %s only with the segment resolved", (typed, expected) => {
+      expect(getPathPolicyValues(typed, { cwd }, posixPathFlavor)).toEqual(
+        expected,
+      );
+    });
+  });
+
+  test("keeps a ./ spelling as typed", () => {
+    expect(getPathPolicyValues("./x", { cwd }, posixPathFlavor)).toEqual([
+      "/projects/my-app/x",
+      "x",
+      "./x",
+    ]);
+  });
+
   test("preserves the surface catch-all", () => {
     expect(getPathPolicyValues("*", { cwd }, posixPathFlavor)).toEqual(["*"]);
   });

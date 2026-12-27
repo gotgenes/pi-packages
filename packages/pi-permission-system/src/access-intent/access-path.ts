@@ -45,9 +45,10 @@ export class AccessPath {
    * Pattern-match values for the `external_directory` surface: the lexical
    * alias union plus the canonical alias, so a config pattern on either the
    * typed form (`/tmp/*`) or the symlink-resolved form (`/private/tmp/*`)
-   * matches (#418). On POSIX the canonical alias is also the spelling the
-   * filesystem stores, so a pattern on `Upper.txt` matches a typed `upper.txt`
-   * that APFS opens as that file.
+   * matches (#418). The typed form has its `..` segments resolved wherever the
+   * path has an absolute form. On POSIX the canonical alias is also the
+   * spelling the filesystem stores, so a pattern on `Upper.txt` matches a typed
+   * `upper.txt` that APFS opens as that file.
    *
    * Collapses to the lexical aliases when the canonical equals one of them
    * (e.g. when the path is not a symlink).
@@ -104,7 +105,8 @@ export class AccessPath {
    * - `matchValues()` returns the lexical alias union from `getPathPolicyValues`
    *   plus the canonical alias from `canonicalNormalizePathForComparison`
    *   (#418), so a config pattern on either the typed or symlink-resolved form
-   *   matches.
+   *   matches. A typed `..` is resolved first: `/tmp/../etc/passwd` matches as
+   *   `/etc/passwd`, so a rule on `/tmp/*` does not cover it.
    * - `boundaryValue()` returns
    *   `canonicalNormalizePathForComparison(pathValue, resolveBase)`, which is
    *   win32-lowercased (#382) — do not substitute a raw `canonicalizePath`

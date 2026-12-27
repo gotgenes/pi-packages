@@ -53,8 +53,13 @@ export function normalizePathPolicyLiteral(pathValue: string): string {
  * Return equivalent lookup values for path-policy matching.
  *
  * The first value is the cwd/effective-base normalized absolute path when a
- * base is available. The later values preserve project-relative and raw
- * relative forms so existing rules like `src/*` and `*.env` continue to match.
+ * base is available. The later values are the project-relative form and the
+ * typed form, so existing rules like `src/*` and `*.env` continue to match.
+ *
+ * Constraint: the typed form has its `..` segments resolved, so an allow on
+ * `/tmp/*` does not cover `/tmp/../etc/passwd`. It is resolved rather than
+ * dropped, because for a relative path outside the cwd it is the only form a
+ * deny on `../other/*` can match.
  */
 export function getPathPolicyValues(
   pathValue: string,
@@ -68,7 +73,7 @@ export function getPathPolicyValues(
   return [
     ...new Set([
       ...getAbsolutePathPolicyValues(pathValue, options, flavor),
-      literal,
+      flavor.resolveParentSegments(literal),
     ]),
   ];
 }

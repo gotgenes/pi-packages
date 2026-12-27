@@ -87,6 +87,20 @@ describe("win32PathFlavor", () => {
     }
   });
 
+  describe("resolveParentSegments", () => {
+    it.each([
+      ["dir\\..\\x", "x"],
+      ["C:/tmp/../x", "C:\\x"],
+      ["..\\a/../b", "..\\b"],
+    ])("resolves %s to %s", (value, expected) => {
+      expect(win32PathFlavor.resolveParentSegments(value)).toBe(expected);
+    });
+
+    it("leaves a value with no `..` segment as typed", () => {
+      expect(win32PathFlavor.resolveParentSegments("./x")).toBe("./x");
+    });
+  });
+
   it("classifies bash tokens with MSYS semantics", () => {
     expect(win32PathFlavor.bashTokenShape("/dev/null")).toEqual({
       kind: "device",
@@ -163,6 +177,29 @@ describe("posixPathFlavor", () => {
         posixPathFlavor.lastSeparatorIndex(token) >= 0,
       );
     }
+  });
+
+  describe("resolveParentSegments", () => {
+    it.each([
+      ["src/../secrets/x", "secrets/x"],
+      ["/tmp/../etc/x", "/etc/x"],
+      ["a/../../other/b", "../other/b"],
+      ["src/..", "."],
+    ])("resolves %s to %s", (value, expected) => {
+      expect(posixPathFlavor.resolveParentSegments(value)).toBe(expected);
+    });
+
+    it.each([
+      "../sibling/x",
+      "..",
+      "./x",
+      "a//b",
+      "./HEAD..main",
+      "./...",
+      "dir\\..\\x",
+    ])("leaves %s as typed", (value) => {
+      expect(posixPathFlavor.resolveParentSegments(value)).toBe(value);
+    });
   });
 
   it("treats every bash token as an ordinary path", () => {

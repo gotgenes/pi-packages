@@ -319,6 +319,22 @@ describe("BashProgram", () => {
       );
     });
 
+    it("reads two spellings of one file as one candidate when `..` tells them apart", async () => {
+      const candidatesOf = async (command: string) => {
+        const program = await BashProgram.parse(command, normalizer);
+        return program.pathRuleCandidates().map(({ token, effect, path }) => ({
+          token,
+          effect,
+          values: path.matchValues(),
+        }));
+      };
+
+      const candidates = await candidatesOf("cat lib/x > src/../lib/x");
+
+      expect(candidates).toHaveLength(1);
+      expect(candidates).toEqual(await candidatesOf("cat lib/x > lib/x"));
+    });
+
     it("adds the canonical alias for a symlinked token (#486)", async () => {
       // /projects/my-app/src/foo.ts is a symlink to /vault/foo.ts.
       realpathSync.mockImplementation((p: string) =>

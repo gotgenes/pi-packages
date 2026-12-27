@@ -817,7 +817,7 @@ export class BashPathResolver {
    * rule candidate the same as its forward-slash equivalent (#520); on POSIX
    * `\` is a legal filename character, so the token stays bare there.
    * Pairs each qualifying token with its set of policy values (absolute +
-   * project-relative + raw).
+   * project-relative + typed, with `..` resolved).
    * A token after a non-literal `cd` keeps only its literal value so no
    * spurious absolute rule can match (#393).
    */
