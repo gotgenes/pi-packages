@@ -171,6 +171,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A `..` after a symlink, and a `..` in a path matched only as typed (a POSIX absolute on Windows, or a relative path after a `cd` that cannot be resolved), are gaps in how paths are read from bash commands, which no Phase 16 step touches.
 - [#1234] — filed by #1230's implementation; out of scope for the roadmap (operator decision).
   A backslash or ANSI-C quote that hides a bash path from the path rules is another gap in how paths are read from bash commands.
+- [#1236] — filed by the #1230 retrospective; out of scope for the roadmap (operator decision).
+  A project-local tool that shows what the gates would decide for a policy and a tool call is repo tooling, like [#1159], and unrelated to the channel cause.
 
 ### Deferred tidyings swept
 
@@ -984,3 +986,4 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1232]: https://github.com/gotgenes/pi-packages/issues/1232
 [#1233]: https://github.com/gotgenes/pi-packages/issues/1233
 [#1234]: https://github.com/gotgenes/pi-packages/issues/1234
+[#1236]: https://github.com/gotgenes/pi-packages/issues/1236
