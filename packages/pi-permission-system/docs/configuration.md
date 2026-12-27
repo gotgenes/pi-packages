@@ -1235,7 +1235,10 @@ A `..` in the path is resolved first, in the text, for absolute and relative pat
 Under the policy above, `cat /tmp/../etc/passwd` asks, because it is matched as `/etc/passwd`; likewise an allow on `src/*` does not cover `src/../secrets/x`.
 A leading `..` has nothing before it to resolve, so it stays, and a rule on `../sibling/*` matches `../sibling/x`.
 A rule that names `..` after a directory (`"*/../*": "deny"`) therefore does not match `src/../x` on these surfaces; to refuse the spelling itself, write a [`bash` rule](#bash-surface), which matches the command's text.
-The exceptions are paths that can only be matched as typed, which keep their `..`: a relative path after a `cd` whose target cannot be resolved, and a [POSIX absolute path on Windows](#git-bash--msys-paths-on-windows).
+In a bash command, a path that can only be matched as typed keeps its `..`:
+
+- on the `path` surface, a relative path whose working directory is unknown, for example after a `cd` whose target cannot be resolved or in a part of the command the parser had to recover;
+- on the `path` and `external_directory` surfaces, a [POSIX absolute path on Windows](#git-bash--msys-paths-on-windows).
 
 On macOS and Linux the resolved form is also the spelling the filesystem stores.
 On a case-insensitive, normalization-insensitive volume (APFS, the macOS default), `secret.md` opens `Secret.md` and an NFC-spelled `café.txt` opens an NFD-stored name, so a rule keyed on the on-disk spelling (`~/notes/Secret.md`) matches each such variant, and a case variant of a path inside the working directory counts as inside it.
