@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [58.1.1](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.1.0...pi-permission-system-v58.1.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** an allow on a directory no longer covers a bash or extension-tool path that uses .. to leave it ([0ae1dbd](https://github.com/gotgenes/pi-packages/commit/0ae1dbdf1c2e603183a4bd63a4415923bb104cd2)), closes [#1230](https://github.com/gotgenes/pi-packages/issues/1230)
+* **pi-permission-system:** an allow on a directory no longer covers a file tool's relative path that uses .. to leave it ([2fb8a4e](https://github.com/gotgenes/pi-packages/commit/2fb8a4eed0b0dbe34e23b7667f51688d31882fdf)), closes [#1230](https://github.com/gotgenes/pi-packages/issues/1230)
+
+### Documentation
+
+* **pi-permission-system:** say that path rules see .. resolved ([602ddbc](https://github.com/gotgenes/pi-packages/commit/602ddbc66d9ebbe4d08bb47e655ba8cedf4273e6)), closes [#1230](https://github.com/gotgenes/pi-packages/issues/1230)
+* **pi-permission-system:** name the bash paths whose .. is not resolved ([18a9018](https://github.com/gotgenes/pi-packages/commit/18a901852bfca131d3c967e5037e0a2981573218)), closes [#1230](https://github.com/gotgenes/pi-packages/issues/1230)
+
 ## [58.1.0](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.0.0...pi-permission-system-v58.1.0) (2026-12-25)
 
 
