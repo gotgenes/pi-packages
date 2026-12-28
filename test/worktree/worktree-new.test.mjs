@@ -238,17 +238,23 @@ describe("worktree-new.sh", () => {
         {
           what: "no PR number",
           args: [],
-          message: "PR number must be numeric, got: ",
+          message: "PR number must be a whole number like 42, got: ",
         },
         {
           what: "a PR number that is not a number",
           args: ["build-plan"],
-          message: "PR number must be numeric, got: build-plan",
+          message: "PR number must be a whole number like 42, got: build-plan",
         },
         {
           what: "an issue number that is not a number",
           args: ["93", "build-plan"],
-          message: "issue number must be numeric, got: build-plan",
+          message:
+            "issue number must be a whole number like 42, got: build-plan",
+        },
+        {
+          what: "an issue number with a leading zero",
+          args: ["93", "042"],
+          message: "issue number must be a whole number like 42, got: 042",
         },
         {
           what: "an argument after the issue",
@@ -263,16 +269,22 @@ describe("worktree-new.sh", () => {
       });
     });
 
-    it("refuses an issue that already has a branch, whatever its slug", () => {
+    // The case variant matters where the filesystem ignores case, as on macOS:
+    // git then opens it under the name the script would create.
+    it.each([
+      { which: "with another slug", branch: "issue-42-from-a-contributor" },
+      { which: "that differs only in case", branch: "Issue-42-fix-the-thing" },
+      { which: "nested below its name", branch: "issue-42-fix-the-thing/sub" },
+    ])("refuses an issue that already has a branch $which", ({ branch }) => {
       answer("pr-93", pullUrl(93), issueUrl(42));
       answer("issue-42", "Fix the thing");
-      commitOnBranch("issue-42-from-a-contributor");
+      commitOnBranch(branch);
 
       expect(launch("--pr", "93")).toEqual({
         ...refusal(
-          "a PR review needs a new branch from main, but issue #42 already has: issue-42-from-a-contributor",
+          `a PR review needs a new branch from main, but issue #42 already has: ${branch}`,
         ),
-        branches: ["issue-42-from-a-contributor", "main"],
+        branches: [branch, "main"],
       });
     });
 

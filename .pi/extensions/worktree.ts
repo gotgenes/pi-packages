@@ -75,10 +75,7 @@ export default function (pi: ExtensionAPI) {
       const issue = tokens[0];
 
       if (!issue || !/^[0-9]+$/.test(issue)) {
-        ctx.ui.notify(
-          "Usage: /worktree <issue-number> [initial-command]",
-          "warning",
-        );
+        ctx.ui.notify("Usage: /worktree <issue-number> [command]", "warning");
         return;
       }
 

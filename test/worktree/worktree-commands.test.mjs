@@ -23,7 +23,7 @@ describe("/worktree", () => {
       await run("worktree", args);
 
       expect(notify.mock.calls).toEqual([
-        ["Usage: /worktree <issue-number> [initial-command]", "warning"],
+        ["Usage: /worktree <issue-number> [command]", "warning"],
       ]);
       expect(exec).not.toHaveBeenCalled();
     },

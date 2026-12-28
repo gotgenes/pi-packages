@@ -42,7 +42,8 @@ die() {
 }
 
 require_number() {
-  [[ "$2" =~ ^[0-9]+$ ]] || die "$1 number must be numeric, got: $2"
+  # A leading zero would name everything after a number no other command looks up.
+  [[ "$2" =~ ^[1-9][0-9]*$ ]] || die "$1 number must be a whole number like 42, got: $2"
 }
 
 # Print the one issue a PR links, given the PR's URL and its linked issues'
@@ -127,9 +128,11 @@ worktree="${WORKTREE_PARENT}/issue-${issue}"
   && die "worktree path already exists: ${worktree} — reopen its session with: scripts/worktree-open.sh ${issue}"
 
 # A PR review never reuses a branch: `gh pr checkout` creates one under the
-# contributor's own name for it, which can have this very form.
+# contributor's own name for it, which can have this very form. Case is ignored
+# because macOS filesystems ignore it, so git opens `Issue-42-x` as `issue-42-x`.
 if [[ -n "$pr" ]]; then
-  existing="$(git -C "$repo_root" for-each-ref --format='%(refname:short)' "refs/heads/issue-${issue}-*")"
+  existing="$(git -C "$repo_root" for-each-ref --ignore-case --format='%(refname:short)' \
+    "refs/heads/issue-${issue}-*" "refs/heads/issue-${issue}-*/**")"
   [[ -z "$existing" ]] \
     || die "a PR review needs a new branch from main, but issue #$issue already has: ${existing//$'\n'/, }"
 fi
@@ -144,8 +147,9 @@ else
   base="main"
 fi
 
-# Reuse an existing branch if present; otherwise create it from the base ref.
-if git -C "$repo_root" show-ref --verify --quiet "refs/heads/${branch}"; then
+# Reuse an existing branch if present, but never for a PR review; otherwise
+# create it from the base ref.
+if [[ -z "$pr" ]] && git -C "$repo_root" show-ref --verify --quiet "refs/heads/${branch}"; then
   printf 'branch %s already exists — checking it out into the worktree\n' "$branch"
   git -C "$repo_root" worktree add "$worktree" "$branch"
 else
