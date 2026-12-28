@@ -108,27 +108,21 @@ describe("worktree-new.sh", () => {
     it("refuses a command that carries its own arguments", () => {
       answer("issue-42", "Fix the thing");
 
-      expect(launch("42", "build-plan 42")).toEqual({
-        status: 1,
-        stderr:
-          "error: the command must be one word (the issue number is added to it), got: build-plan 42\n",
-        peer: null,
-        branches: ["main"],
-        worktrees: [],
-      });
+      expect(launch("42", "build-plan 42")).toEqual(
+        refusal(
+          "the command must be one word (the issue number is added to it), got: build-plan 42",
+        ),
+      );
     });
 
     it("refuses an argument after the command", () => {
       answer("issue-42", "Fix the thing");
 
-      expect(launch("42", "build-plan", "42")).toEqual({
-        status: 1,
-        stderr:
-          "error: unexpected argument after the command: 42 (the issue number is added to it)\n",
-        peer: null,
-        branches: ["main"],
-        worktrees: [],
-      });
+      expect(launch("42", "build-plan", "42")).toEqual(
+        refusal(
+          "unexpected argument after the command: 42 (the issue number is added to it)",
+        ),
+      );
     });
   });
 
@@ -152,6 +146,149 @@ describe("worktree-new.sh", () => {
 
       expect(launch("42")).toMatchObject({ status: 0 });
       expect(git(worktree(42), "rev-parse", "HEAD")).toBe(earlier);
+    });
+  });
+
+  describe("--pr", () => {
+    describe("starting a review", () => {
+      it("names everything after the issue the PR links", () => {
+        answer("pr-93", pullUrl(93), issueUrl(42));
+        answer("issue-42", "Fix the thing");
+
+        expect(launch("--pr", "93")).toMatchObject({
+          status: 0,
+          peer: {
+            cwd: worktree(42),
+            command: ["pi", "--approve", "/pr-review 93"],
+          },
+          branches: ["issue-42-fix-the-thing", "main"],
+          worktrees: ["issue-42"],
+        });
+        expect(git(worktree(42), "rev-parse", "HEAD")).toBe(
+          git(inSandbox("origin"), "rev-parse", "main"),
+        );
+      });
+
+      it("takes a named issue over the linked one", () => {
+        answer("pr-93", pullUrl(93), issueUrl(42));
+        answer("issue-42", "Fix the thing");
+        answer("issue-50", "Fix the other thing");
+
+        expect(launch("--pr", "93", "50")).toMatchObject({
+          status: 0,
+          peer: {
+            cwd: worktree(50),
+            command: ["pi", "--approve", "/pr-review 93"],
+          },
+          branches: ["issue-50-fix-the-other-thing", "main"],
+        });
+      });
+
+      it("takes the PR's own number when there is no issue", () => {
+        answer("pr-93", pullUrl(93));
+        answer("issue-93", "Tidy the docs");
+
+        expect(launch("--pr", "93", "93")).toMatchObject({
+          status: 0,
+          peer: {
+            cwd: worktree(93),
+            command: ["pi", "--approve", "/pr-review 93"],
+          },
+          branches: ["issue-93-tidy-the-docs", "main"],
+        });
+      });
+    });
+
+    describe("finding the linked issue", () => {
+      it.each([
+        { links: "no issue", urls: [], count: 0 },
+        {
+          links: "two issues",
+          urls: [issueUrl(42), issueUrl(50)],
+          count: 2,
+        },
+        {
+          links: "only an issue in another repository",
+          urls: ["https://github.com/someone/else/issues/42"],
+          count: 0,
+        },
+      ])("asks for the issue when the PR links $links", ({ urls, count }) => {
+        answer("pr-93", pullUrl(93), ...urls);
+        answer("issue-42", "Fix the thing");
+        answer("issue-50", "Fix the other thing");
+
+        expect(launch("--pr", "93")).toEqual(
+          refusal(
+            `PR #93 links ${count} issues, not one; name the issue: /worktree-pr 93 <issue> (or /worktree-pr 93 93 when there is none)`,
+          ),
+        );
+      });
+    });
+
+    describe("arguments it refuses", () => {
+      it("refuses a number that is not a PR, even with an issue named", () => {
+        answer("issue-42", "Fix the thing");
+
+        expect(launch("--pr", "42", "42")).toEqual(
+          refusal("could not fetch PR #42 via gh (is it a pull request?)"),
+        );
+      });
+
+      it.each([
+        {
+          what: "no PR number",
+          args: [],
+          message: "PR number must be numeric, got: ",
+        },
+        {
+          what: "a PR number that is not a number",
+          args: ["build-plan"],
+          message: "PR number must be numeric, got: build-plan",
+        },
+        {
+          what: "an issue number that is not a number",
+          args: ["93", "build-plan"],
+          message: "issue number must be numeric, got: build-plan",
+        },
+        {
+          what: "an argument after the issue",
+          args: ["93", "42", "build-plan"],
+          message: "unexpected argument after the issue number: build-plan",
+        },
+      ])("refuses $what", ({ args, message }) => {
+        answer("pr-93", pullUrl(93), issueUrl(42));
+        answer("issue-42", "Fix the thing");
+
+        expect(launch("--pr", ...args)).toEqual(refusal(message));
+      });
+    });
+
+    it("refuses an issue that already has a branch, whatever its slug", () => {
+      answer("pr-93", pullUrl(93), issueUrl(42));
+      answer("issue-42", "Fix the thing");
+      commitOnBranch("issue-42-from-a-contributor");
+
+      expect(launch("--pr", "93")).toEqual({
+        ...refusal(
+          "a PR review needs a new branch from main, but issue #42 already has: issue-42-from-a-contributor",
+        ),
+        branches: ["issue-42-from-a-contributor", "main"],
+      });
+    });
+
+    it("names the script that reopens an existing worktree before its branch", () => {
+      answer("pr-93", pullUrl(93), issueUrl(42));
+      answer("issue-42", "Fix the thing");
+      commitOnBranch("issue-42-fix-the-thing");
+      mkdirSync(worktree(42), { recursive: true });
+
+      expect(launch("--pr", "93")).toEqual({
+        ...refusal(
+          `worktree path already exists: ${worktree(42)} — reopen its session with: scripts/worktree-open.sh 42`,
+        ),
+        branches: ["issue-42-fix-the-thing", "main"],
+        worktrees: ["issue-42"],
+      });
     });
   });
 });
@@ -180,6 +317,17 @@ function launch(...args) {
     worktrees: existsSync(env.WORKTREE_PARENT)
       ? readdirSync(env.WORKTREE_PARENT)
       : [],
+  };
+}
+
+/** What `launch` reports when the script stopped before creating anything. */
+function refusal(message) {
+  return {
+    status: 1,
+    stderr: `error: ${message}\n`,
+    peer: null,
+    branches: ["main"],
+    worktrees: [],
   };
 }
 
@@ -218,6 +366,14 @@ function git(cwd, ...args) {
 /** Record what the `gh` stub prints for `issue-<N>` or `pr-<N>`. */
 function answer(name, ...lines) {
   writeFileSync(path.join(env.GH_ANSWERS, name), `${lines.join("\n")}\n`);
+}
+
+function pullUrl(number) {
+  return `https://github.com/gotgenes/pi-packages/pull/${number}`;
+}
+
+function issueUrl(number) {
+  return `https://github.com/gotgenes/pi-packages/issues/${number}`;
 }
 
 function writeStub(name, body) {

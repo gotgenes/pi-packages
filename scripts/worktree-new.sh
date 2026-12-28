@@ -9,6 +9,7 @@
 #
 # Usage:
 #   scripts/worktree-new.sh <issue-number> [command]
+#   scripts/worktree-new.sh --pr <pr-number> [issue-number]
 #
 # This script only *creates*. To reopen a peer session for a worktree that
 # already exists (e.g. its WezTerm tab was closed), use scripts/worktree-open.sh.
@@ -18,6 +19,12 @@
 # different command as the second arg, with or without its slash, and it gets
 # the issue number too: `scripts/worktree-new.sh 42 build-plan` runs
 # `/build-plan 42`. Pass "" to open a bare session.
+#
+# With --pr, the peer runs `/pr-review <PR>` and everything is named after the
+# issue the PR addresses: the one it links, or the one you name when it links
+# none or several. Name the PR's own number when there is no issue at all. The
+# worktree starts from our main, never from the PR's branch, because this
+# script trusts what it checks out and installs its dependencies.
 #
 # Layout:
 #   worktree dir : ~/development/pi/pi-packages-worktrees/issue-<N>
@@ -34,24 +41,55 @@ die() {
   exit 1
 }
 
+require_number() {
+  [[ "$2" =~ ^[0-9]+$ ]] || die "$1 number must be numeric, got: $2"
+}
+
+# Print the one issue a PR links, given the PR's URL and its linked issues'
+# URLs, one per line. A PR can also link issues in other repositories, whose
+# numbers mean nothing here.
+linked_issue() {
+  local pr="$1" urls="$2"
+  local repo="${urls%%/pull/*}" url issue="" count=0
+  while IFS= read -r url; do
+    if [[ "$url" == "$repo"/issues/* ]]; then
+      issue="${url##*/}"
+      count=$((count + 1))
+    fi
+  done <<<"$urls"
+  [[ $count -eq 1 ]] \
+    || die "PR #$pr links $count issues, not one; name the issue: /worktree-pr $pr <issue> (or /worktree-pr $pr $pr when there is none)"
+  printf '%s\n' "$issue"
+}
+
 if [[ $# -lt 1 ]]; then
-  printf 'Usage: %s <issue-number>\n' "$(basename "$0")" >&2
+  name="$(basename "$0")"
+  printf 'Usage: %s <issue-number> [command]\n       %s --pr <pr-number> [issue-number]\n' "$name" "$name" >&2
   exit 1
 fi
 
-issue="$1"
-[[ "$issue" =~ ^[0-9]+$ ]] || die "issue number must be numeric, got: $issue"
-
-# Slash command for the peer session, which gets the issue number.
-# An empty one opens a bare interactive session.
-[[ $# -le 2 ]] || die "unexpected argument after the command: $3 (the issue number is added to it)"
-command="${2-plan-issue}"
-[[ ! "$command" =~ [[:space:]] ]] \
-  || die "the command must be one word (the issue number is added to it), got: $command"
-if [[ -n "$command" ]]; then
-  initial_prompt="/${command#/} $issue"
+if [[ "$1" == "--pr" ]]; then
+  pr="${2:-}"
+  issue="${3:-}"
+  require_number PR "$pr"
+  [[ -z "$issue" ]] || require_number issue "$issue"
+  [[ $# -le 3 ]] || die "unexpected argument after the issue number: $4"
+  initial_prompt="/pr-review $pr"
 else
-  initial_prompt=""
+  pr=""
+  issue="$1"
+  require_number issue "$issue"
+  # Slash command for the peer session, which gets the issue number.
+  # An empty one opens a bare interactive session.
+  [[ $# -le 2 ]] || die "unexpected argument after the command: $3 (the issue number is added to it)"
+  command="${2-plan-issue}"
+  [[ ! "$command" =~ [[:space:]] ]] \
+    || die "the command must be one word (the issue number is added to it), got: $command"
+  if [[ -n "$command" ]]; then
+    initial_prompt="/${command#/} $issue"
+  else
+    initial_prompt=""
+  fi
 fi
 
 command -v gh >/dev/null || die "gh not found on PATH"
@@ -59,6 +97,15 @@ command -v pnpm >/dev/null || die "pnpm not found on PATH"
 
 # Resolve repo root so the script works from any CWD.
 repo_root="$(git rev-parse --show-toplevel)" || die "not inside a git repository"
+
+# Fetch the PR even when the issue is named, so an issue number passed as the PR
+# by mistake fails here rather than in the peer session.
+if [[ -n "$pr" ]]; then
+  pr_urls="$(gh pr view "$pr" --json url,closingIssuesReferences \
+    -q '.url, .closingIssuesReferences[].url' 2>/dev/null)" \
+    || die "could not fetch PR #$pr via gh (is it a pull request?)"
+  [[ -n "$issue" ]] || issue="$(linked_issue "$pr" "$pr_urls")"
+fi
 
 # Derive a slug from the issue title (lowercase, non-alnum -> '-', trimmed, capped).
 title="$(gh issue view "$issue" --json title -q .title 2>/dev/null)" \
@@ -78,6 +125,14 @@ worktree="${WORKTREE_PARENT}/issue-${issue}"
 # operator to reconstruct the wezterm/pi invocation by hand.
 [[ -e "$worktree" ]] \
   && die "worktree path already exists: ${worktree} — reopen its session with: scripts/worktree-open.sh ${issue}"
+
+# A PR review never reuses a branch: `gh pr checkout` creates one under the
+# contributor's own name for it, which can have this very form.
+if [[ -n "$pr" ]]; then
+  existing="$(git -C "$repo_root" for-each-ref --format='%(refname:short)' "refs/heads/issue-${issue}-*")"
+  [[ -z "$existing" ]] \
+    || die "a PR review needs a new branch from main, but issue #$issue already has: ${existing//$'\n'/, }"
+fi
 
 mkdir -p "$WORKTREE_PARENT"
 
