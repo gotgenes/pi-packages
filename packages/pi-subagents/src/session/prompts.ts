@@ -389,9 +389,8 @@ function skillsSectionWrapperStart(
   lines: readonly string[],
   cwdAt: number,
 ): number {
-  let closeAt = cwdAt - 1;
-  while (closeAt >= 0 && lines[closeAt] === "") closeAt--;
-  if (closeAt < 0 || lines[closeAt] !== SKILLS_SECTION_CLOSE) return cwdAt;
+  const closeAt = lastNonBlankLineAbove(lines, cwdAt);
+  if (closeAt === -1 || lines[closeAt] !== SKILLS_SECTION_CLOSE) return cwdAt;
   const openAt = lines.lastIndexOf(SKILLS_SECTION_OPEN, closeAt);
   if (openAt === -1 || lines[openAt + 1] !== SKILLS_SECTION_HEADING) return cwdAt;
   return openAt;
@@ -409,9 +408,8 @@ function skillsSectionWrapperStart(
  * later in the document than the real one — from being taken for it.
  */
 function projectContextStart(lines: readonly string[], tailAt: number): number {
-  let closeAt = tailAt - 1;
-  while (closeAt >= 0 && lines[closeAt] === "") closeAt--;
-  if (closeAt < 0 || lines[closeAt] !== PROJECT_CONTEXT_CLOSE) return -1;
+  const closeAt = lastNonBlankLineAbove(lines, tailAt);
+  if (closeAt === -1 || lines[closeAt] !== PROJECT_CONTEXT_CLOSE) return -1;
   for (
     let openAt = lines.lastIndexOf(PROJECT_CONTEXT_OPEN, closeAt);
     openAt !== -1;
@@ -420,6 +418,13 @@ function projectContextStart(lines: readonly string[], tailAt: number): number {
     if (lines[openAt + 1] === PROJECT_CONTEXT_LEAD_IN) return openAt;
   }
   return -1;
+}
+
+/** Line index of the nearest non-blank line above `at`, or -1 when there is none. */
+function lastNonBlankLineAbove(lines: readonly string[], at: number): number {
+  let index = at - 1;
+  while (index >= 0 && lines[index] === "") index--;
+  return index;
 }
 
 /**
