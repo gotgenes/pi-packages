@@ -137,6 +137,47 @@ describe("/worktree", () => {
   });
 });
 
+describe("/worktree-pr", () => {
+  it.each(["", "build-plan", "93 build-plan", "93 42 7"])(
+    "explains its usage and runs nothing when given %j",
+    async (args) => {
+      await run("worktree-pr", args);
+
+      expect(notify.mock.calls).toEqual([
+        ["Usage: /worktree-pr <pr-number> [issue-number]", "warning"],
+      ]);
+      expect(exec).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { args: "93", scriptArgs: ["--pr", "93"] },
+    { args: "93 42", scriptArgs: ["--pr", "93", "42"] },
+  ])("passes $args to the script that creates worktrees", async (example) => {
+    await run("worktree-pr", example.args);
+
+    expect(exec.mock.calls).toEqual([
+      [
+        "/bin/bash",
+        ["/repo/scripts/worktree-new.sh", ...example.scriptArgs],
+        { cwd: "/repo", timeout: 300_000 },
+      ],
+    ]);
+  });
+
+  it("says what it is doing and what it did", async () => {
+    await run("worktree-pr", "93");
+
+    expect(notify.mock.calls).toEqual([
+      [
+        "Creating worktree to review PR #93 (pnpm install may take a moment)…",
+        "info",
+      ],
+      ["Worktree created to review PR #93.", "info"],
+    ]);
+  });
+});
+
 describe("/worktree-open", () => {
   it.each(["", "latest"])(
     "explains its usage and runs nothing when given %j",

@@ -1,15 +1,22 @@
 /**
- * /worktree, /worktree-open — manage isolated git worktrees + peer Pi sessions.
+ * /worktree, /worktree-pr, /worktree-open — manage isolated git worktrees + peer
+ * Pi sessions.
  *
  * Project-local extension (auto-discovered from `.pi/extensions/`). Registers
- * two slash commands that shell out to `scripts/` via `pi.exec` — no LLM turn,
+ * slash commands that shell out to `scripts/` via `pi.exec` — no LLM turn,
  * they run directly in code.
  *
- * `/worktree <issue> [initial-command]` → `scripts/worktree-new.sh`
+ * `/worktree <issue> [command]` → `scripts/worktree-new.sh`
  *   Creates a branch + worktree under
  *   `~/development/pi/pi-packages-worktrees/issue-<N>`, runs `pnpm install`, and
  *   spawns a new WezTerm tab whose CWD is the worktree, launching Pi with an
- *   initial prompt (default `/plan-issue <N>`) already submitted.
+ *   initial prompt (default `/plan-issue <N>`) already submitted. Another
+ *   command gets the issue number the same way.
+ *
+ * `/worktree-pr <pr> [issue]` → `scripts/worktree-new.sh --pr`
+ *   Does the same to review a PR: the peer session runs `/pr-review <pr>`, and
+ *   the worktree and branch are named after the issue the PR links. The worktree
+ *   starts from our main, not from the PR's branch.
  *
  * `/worktree-open <issue>` → `scripts/worktree-open.sh`
  *   Reopens a peer session for a worktree that already exists, resuming its
@@ -19,6 +26,8 @@
  * Usage:
  *   /worktree 42              → branch issue-42-<slug>, peer session runs /plan-issue 42
  *   /worktree 42 build-plan   → peer session runs /build-plan 42 instead
+ *   /worktree-pr 93           → branch for the issue PR #93 links, peer session runs /pr-review 93
+ *   /worktree-pr 93 42        → the same, on a branch for issue #42
  *   /worktree-open 42         → reopen issue-42's worktree, continuing its session
  */
 
@@ -85,6 +94,39 @@ export default function (pi: ExtensionAPI) {
         args: tokens,
         timeout: CREATE_TIMEOUT_MS,
         done: `Worktree created for issue #${issue}.`,
+      });
+    },
+  });
+
+  pi.registerCommand("worktree-pr", {
+    description:
+      "Create an isolated worktree + peer Pi session to review a PR (usage: /worktree-pr <pr> [issue])",
+    handler: async (args, ctx) => {
+      const numbers = args.trim().split(/\s+/).filter(Boolean);
+      const pr = numbers[0];
+
+      if (
+        !pr ||
+        numbers.length > 2 ||
+        !numbers.every((number) => /^[0-9]+$/.test(number))
+      ) {
+        ctx.ui.notify(
+          "Usage: /worktree-pr <pr-number> [issue-number]",
+          "warning",
+        );
+        return;
+      }
+
+      ctx.ui.notify(
+        `Creating worktree to review PR #${pr} (pnpm install may take a moment)…`,
+        "info",
+      );
+
+      await runWorktreeScript(pi, ctx, {
+        script: CREATE_SCRIPT,
+        args: ["--pr", ...numbers],
+        timeout: CREATE_TIMEOUT_MS,
+        done: `Worktree created to review PR #${pr}.`,
       });
     },
   });
