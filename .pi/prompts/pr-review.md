@@ -13,10 +13,22 @@ Stop after recording the decision and handing off; do not start implementation h
 
 ## Sync with remote (do this first)
 
+Run `git branch --show-current`, then follow the matching case.
+
+On `main`:
+
 1. Run `git pull --ff-only`.
 2. If it fails for **any** reason — uncommitted changes, divergent history, merge conflict, network error, detached HEAD — stop immediately and report the failure.
    Do not stash, rebase, force, or otherwise resolve.
 3. Only proceed on a clean fast-forward (or `Already up to date.`).
+
+On an `issue-*` branch (a `/worktree-pr` peer session):
+
+1. Run `git fetch origin`, then `git merge --ff-only origin/main`.
+2. If the merge says `Not possible to fast-forward`, the branch has commits of its own.
+   List what it is missing with `git log --oneline HEAD..origin/main` and continue.
+   Do not rebase here.
+3. On any other failure, stop and report it.
 
 ## Gather context
 
@@ -38,7 +50,7 @@ Absent checks mean *not run*, never *passed*; do not read `mergeable`/`mergeStat
 Tell them apart with `gh api "repos/gotgenes/pi-packages/actions/runs?head_sha=<sha>" --jq .total_count`: `0` is not-yet-created, and an `action_required` run needs `gh api -X POST repos/gotgenes/pi-packages/actions/runs/<id>/approve`.
 Call `ci_find` with `timeout: 300` on a fork PR, not the 120 s default.
 An already-approved fork runs later pushes automatically, so do not wait on an approval that is not pending.
-Running the checks yourself per the Verify gate below settles it regardless of which reason applies.
+Running the checks yourself (see `Run the checks yourself` below) settles it regardless of which reason applies.
 
 ## Verify the defect (required gate — do this before evaluating the diff)
 
@@ -47,7 +59,8 @@ Most of the cost of a bad review is spent evaluating the implementation of a pro
 Establish the problem is real **on current `main`** before you read the diff for design.
 
 1. **Reproduce it.**
-   Write a throwaway test (or run an existing one) that exercises the claimed defect against current `main` and watch it fail.
+   Write a throwaway test of your own (or run one we already have) that exercises the claimed defect against current `main` and watch it fail.
+   Run nothing from the PR yet, its tests included: you have not read its diff.
    Delete the scratch file afterward; it is evidence, not a deliverable.
    If you cannot make it fail, you have not confirmed the bug — say so plainly and stop before the design evaluation.
 2. **Check whether it is already fixed.**
@@ -69,24 +82,6 @@ Establish the problem is real **on current `main`** before you read the diff for
 
 Record the outcome of this gate in the evaluation, with the commands and results that back it.
 If the defect is unconfirmed, the `ask-user` decision gate below should offer "ask the reporter for version + fresh repro" as a direction.
-
-## Run the checks yourself
-
-Never trust a PR's "all tests pass" claim; it is routinely made without running the repo's full gate.
-
-1. Check the branch out in a scratch worktree so your own tree stays clean:
-
-   ```bash
-   git fetch origin pull/$1/head:pr-$1
-   git worktree add /tmp/pr-$1 pr-$1
-   ```
-
-2. From that worktree, run `pnpm run check`, `pnpm run lint`, and the affected package's tests.
-   `pnpm run lint` catches what a contributor's local run usually misses — Biome's `organizeImports` assist fails on an import appended out of order, which is a CI failure even when every test passes.
-
-3. Tear the worktree down when finished: `git worktree remove /tmp/pr-$1 --force && git branch -D pr-$1`.
-
-4. Report each result concretely (the failing rule, the failing test) rather than "checks fail".
 
 ## Load skills
 
@@ -121,6 +116,29 @@ Separate the **underlying problem** from **this implementation** and judge both:
 
 Write a short, concrete evaluation (cite files and symbols), naming what is valuable (often: the capability + the API shape) and what you would change (often: collapse an over-built abstraction to what is actually consumed).
 
+## Run the checks yourself
+
+Never trust a PR's "all tests pass" claim; it is routinely made without running the repo's full gate.
+
+1. Before checking the branch out, read the whole diff for anything that runs on install or check.
+   That covers `package.json` scripts, `pnpm-workspace.yaml` and the lockfile, `mise.toml`, `prek.toml`, tool and test configs, `scripts/`, `.github/`, everything under `.pi/`, and the source and tests the suite loads.
+   If something there is not explained by the PR's purpose, do not run it; put it to the operator.
+
+2. Check the branch out in a scratch worktree so your own tree stays clean, and install its dependencies there:
+
+   ```bash
+   git fetch origin pull/$1/head:pr-$1
+   git worktree add /tmp/pr-$1 pr-$1
+   pnpm --dir /tmp/pr-$1 install --frozen-lockfile
+   ```
+
+3. From that worktree, run `pnpm run check`, `pnpm run lint`, and the affected package's tests.
+   `pnpm run lint` catches what a contributor's local run usually misses — Biome's `organizeImports` assist fails on an import appended out of order, which is a CI failure even when every test passes.
+
+4. Tear the worktree down when finished: `git worktree remove /tmp/pr-$1 --force && git branch -D pr-$1`.
+
+5. Report each result concretely (the failing rule, the failing test) rather than "checks fail".
+
 ## Decide (third-party gate — required)
 
 Use the `ask-user` skill once to confirm direction.
@@ -130,6 +148,7 @@ Offer at least:
 1. **Adopt the capability, plan a simplified design** — keep what is valuable, drop the over-built parts; use the PR as reference, not the merge target. (Usually the right answer.)
 2. **Adopt the PR mostly as-is** — the approach is already idiomatic and right-sized.
 3. **Decline / defer** — the gap is real but not a priority, or you want to design it yourself later.
+   Say which one: a declined PR is closed, and a deferred one stays open.
 4. **Ask the reporter for version + fresh repro** — offer this whenever the Verify gate could not confirm the defect on current `main`, and lead with it when the archaeology shows it was fixed in an earlier release.
    The PR stays open pending the reply; credit the contributor and show the evidence that it does not reproduce.
 
@@ -154,14 +173,16 @@ Whichever direction is chosen, the contributor gets explicit, durable credit:
 
 Write a triage note so the next stage has the full context.
 Path: `packages/<PKG>/docs/retro/NNNN-<slug>.md` (single-package) or `docs/retro/NNNN-<slug>.md` (cross-package), with `<slug>` derived from the title.
-`NNNN` is the **issue** the PR addresses (read the PR body for `Refs #N` / `Closes #N`), not the PR number — the directory is issue-keyed and `/plan-issue` looks the retro up by issue number.
+On an `issue-*` branch, `NNNN` is the number in the branch name: `/plan-issue` and `/ship` look the note up by it.
+
+On `main`, `NNNN` is the **issue** the PR addresses (read the PR body for `Refs #N` / `Closes #N`), not the PR number — the directory is issue-keyed and `/plan-issue` looks the retro up by issue number.
 Fall back to the PR number only when the PR references no issue.
 If the file does not exist, create it with frontmatter:
 
 ```yaml
 ---
-issue: <the issue the PR addresses; $1 only if it references none>
-issue_title: "<exact issue title>"
+issue: <NNNN>
+issue_title: "<exact title of that issue, or of the PR when there is none>"
 pr: $1
 ---
 ```
@@ -187,16 +208,26 @@ The chosen direction, the agreed scope/non-goals, and the required `Co-authored-
 Wrap code identifiers, filenames, and text containing underscores in backticks in the retro file.
 Append with the `Edit` tool (or `Write` for a new file), not a shell heredoc.
 
+Commit the note before acting on the decision: `git add <retro-file> && git commit -m "docs(pr-review): triage PR #$1 → <decision>"`.
+`<decision>` is one of `adopt-with-simplified-design`, `adopt-as-is`, `adopt-with-maintainer-fixup`, `decline`, `defer`, or `ask-reporter`; `/ship` reads it from the subject.
+
+- On `main`, `git push` it now: a `/worktree` peer branches from `origin/main` and cannot see an unpushed note.
+- On an `issue-*` branch, do not push.
+  `/ship` puts the note on `main` from the root session.
+
 Then hand off based on the decision:
 
-1. **Simplified design** — commit and push the triage note (`docs(pr-review): triage PR #$1 → adopt-with-simplified-design`), then tell the operator to run `/plan-issue #<issue>` — the issue number the note is keyed to, not `#$1`.
+1. **Simplified design** — tell the operator to run `/plan-issue <NNNN>`, the number the note is keyed to, not `$1` when the two differ.
+   On an `issue-*` branch it runs in this same worktree, and the normal steps follow.
    `/plan-issue` reads this retro note as prior context: the direction is already decided here, so its Decide gate is satisfied — it should plan around the recorded decision rather than re-litigate it.
 2. **Adopt as-is** — produce a focused review checklist (correctness, convention fit, test coverage, behavior-change/breaking call-out, attribution), then land it per the operator's call: request changes, merge as-is, or push your own fixes onto the contributor's branch and `gh pr merge --rebase`.
    That third ending needs `gh pr view $1 --json maintainerCanModify` to report `true`; it keeps `main` correct at every commit and preserves per-commit authorship.
    `maintainerCanModify` is the evidence — a `git push --dry-run` reporting `Everything up-to-date` is not.
    Check each contributor commit header for `type(<pkg>):` — an unscoped header ships an unscoped, issue-unlinked changelog entry; reword it on the branch before merging, or merge with `--squash` and a conforming subject plus `Co-authored-by:`.
-3. **Decline / defer** — commit the triage note, then close the PR with a comment that credits `@<login>`, explains the reasoning, and (if the problem is real) points at a tracked follow-up.
+3. **Decline** — close the PR with a comment that credits `@<login>`, explains the reasoning, and (if the problem is real) points at a tracked follow-up.
+4. **Defer, or ask the reporter** — comment on the PR, crediting `@<login>` and saying what it waits for, and leave it open.
 
-Commit and push the triage note before stopping: `git add <retro-file> && git commit -m "docs(pr-review): triage PR #$1 → <decision>" && git push` (e.g. `adopt-as-is`, `decline`), matching the form in direction 1 — a `/worktree` peer branches from `origin/main` and cannot see an unpushed note.
+On an `issue-*` branch, directions 2 to 4 end with the operator running `/ship <NNNN>` in the root session, which puts the note on `main` and removes this worktree.
+For direction 2 that comes after the PR is merged.
 
 Then print a 5-line summary of the evaluation, the chosen direction, and the next step, and stop.
