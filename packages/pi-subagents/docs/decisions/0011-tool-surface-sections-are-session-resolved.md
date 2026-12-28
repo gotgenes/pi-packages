@@ -11,6 +11,9 @@ Accepted.
 Amends [ADR 0006] and [ADR 0008], which stand: a child still inherits the parent prompt's identity region and nothing after it, and that region still guarantees shared parts rather than shared bytes.
 What this record changes is which part of the region counts as identity on a section-shaped prompt.
 
+Note, 2026-12-28: from Pi 1.9.1 a `<model>` section sits between `<skills>` and `<cwd>` in the order below.
+It is cut with the rest of the session-resolved tail before the search for the pair runs, so it is not one of the sections that bound that search, and the excision is unchanged.
+
 ## Context
 
 From Pi 0.86, `buildSystemPrompt` assembles the prompt from tagged sections joined by a blank line.

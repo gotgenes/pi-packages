@@ -21,7 +21,7 @@ Default agents can be **overridden** by creating a `.md` file with the same name
 ## What a child inherits from the parent's prompt
 
 Pi assembles a system prompt in layers.
-Its own preamble comes first, then its `<tools>` and `<rules>` sections, its documentation pointers, any `--append-system-prompt` addendum, your `AGENTS.md` or `CLAUDE.md` project context, the catalogue of available skills, and a `<cwd>` section naming the working directory — and finally whatever sections extensions add each turn.
+Its own preamble comes first, then its `<tools>` and `<rules>` sections, its documentation pointers, any `--append-system-prompt` addendum, your `AGENTS.md` or `CLAUDE.md` project context, the catalogue of available skills, a `<model>` section naming the model (from Pi 1.9.1), and a `<cwd>` section naming the working directory — and finally whatever sections extensions add each turn.
 
 A child inherits only the **stable identity** layers: everything up to, but not including, the skills catalogue.
 The layers after it are resolved against one session, so Pi and the child's own extensions rebuild them for the child rather than the child borrowing the parent's:
@@ -32,6 +32,7 @@ The layers after it are resolved against one session, so Pi and the child's own 
 | `<project_context>`          | inherited byte for byte, unless the child runs in its own directory — then resolved from that directory      |
 | `<tools>` / `<rules>`        | never inherited; stated by the child's own `@gotgenes/pi-permission-system` when installed, otherwise absent |
 | Skills catalogue             | rebuilt by Pi for the child's own directory and tool set                                                     |
+| `<model>`                    | rebuilt by Pi for the child's own model                                                                      |
 | `<cwd>`                      | rebuilt by Pi for the child's own directory                                                                  |
 | Extension-appended blocks    | rebuilt by the child's own extensions                                                                        |
 

@@ -15,6 +15,9 @@ The mechanism below is unchanged: a child still inherits the identity region and
 [ADR 0010] amends where the region *ends* for one population: `<project_context>` names each context file by absolute path, so a child a `WorkspaceProvider` relocated cuts at that block instead and resolves its own ([#918]).
 [ADR 0011] amends what the region *contains* on Pi's section-shaped prompt: the `<tools>` and `<rules>` sections are session-resolved, so they are excised from the identity a child keeps, the one interior span this record's truncation rule does not govern.
 
+Note, 2026-12-28: from Pi 1.9.1 a `<model>` section sits between the catalogue and `<cwd>`, so the catalogue is no longer the section directly above `<cwd>`.
+The section names the session's model, so it is session-resolved like its neighbors, and the cut steps over it to reach the catalogue.
+
 ## Context
 
 `buildAgentPrompt` embeds the parent session's effective system prompt verbatim as the child's leading content.
