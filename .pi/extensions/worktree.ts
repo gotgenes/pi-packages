@@ -24,13 +24,16 @@
 
 import path from "node:path";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+  ExtensionAPI,
+  ExtensionCommandContext,
+} from "@earendil-works/pi-coding-agent";
 
-const SCRIPT_REL_PATH = "scripts/worktree-new.sh";
-const OPEN_SCRIPT_REL_PATH = "scripts/worktree-open.sh";
+const CREATE_SCRIPT = "scripts/worktree-new.sh";
+const OPEN_SCRIPT = "scripts/worktree-open.sh";
 
 // pnpm install dominates the runtime; give it generous headroom.
-const TIMEOUT_MS = 5 * 60 * 1000;
+const CREATE_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Reopening only validates the worktree and spawns a tab — no install, no
 // network — so it has no reason to take more than a moment.
@@ -54,15 +57,6 @@ const SUMMARY_LINE_PATTERNS = [
   /^\s*continuing the most recent session/,
 ];
 
-function extractSummaryLines(stdout: string): string[] {
-  return stdout
-    .split("\n")
-    .filter((line) =>
-      SUMMARY_LINE_PATTERNS.some((pattern) => pattern.test(line)),
-    )
-    .map((line) => line.trim());
-}
-
 export default function (pi: ExtensionAPI) {
   pi.registerCommand("worktree", {
     description:
@@ -79,43 +73,19 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
-      // tokens[1..] become the optional initial-command override for the peer
-      // session (e.g. `build-plan`); the script defaults to `/plan-issue <N>`.
-      const scriptArgs = [issue, ...tokens.slice(1)];
-      const scriptPath = path.join(ctx.cwd, SCRIPT_REL_PATH);
-
       ctx.ui.notify(
         `Creating worktree for issue #${issue} (pnpm install may take a moment)…`,
         "info",
       );
 
-      const result = await pi.exec("/bin/bash", [scriptPath, ...scriptArgs], {
-        cwd: ctx.cwd,
-        timeout: TIMEOUT_MS,
+      // The rest of the tokens go through as they are: the script takes one
+      // command, and refuses anything after it by name.
+      await runWorktreeScript(pi, ctx, {
+        script: CREATE_SCRIPT,
+        args: tokens,
+        timeout: CREATE_TIMEOUT_MS,
+        done: `Worktree created for issue #${issue}.`,
       });
-
-      if (result.code === 0) {
-        // Surface the script's own summary lines (worktree path, branch, launch
-        // confirmation, teardown hint) rather than just the last line — the
-        // script's final printf is the teardown hint alone, which on its own
-        // gives no indication the worktree/session actually got created.
-        const summary = extractSummaryLines(result.stdout);
-        ctx.ui.notify(
-          summary.length > 0
-            ? summary.join("\n")
-            : `Worktree created for issue #${issue}.`,
-          "info",
-        );
-      } else {
-        const detail = (result.stderr || result.stdout)
-          .trim()
-          .split("\n")
-          .pop();
-        ctx.ui.notify(
-          `worktree-new.sh failed (exit ${result.code})${detail ? `: ${detail}` : ""}`,
-          "error",
-        );
-      }
     },
   });
 
@@ -130,34 +100,59 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
-      const scriptPath = path.join(ctx.cwd, OPEN_SCRIPT_REL_PATH);
-
-      const result = await pi.exec("/bin/bash", [scriptPath, issue], {
-        cwd: ctx.cwd,
+      await runWorktreeScript(pi, ctx, {
+        script: OPEN_SCRIPT,
+        args: [issue],
         timeout: OPEN_TIMEOUT_MS,
+        done: `Worktree session reopened for issue #${issue}.`,
       });
-
-      if (result.code === 0) {
-        const summary = extractSummaryLines(result.stdout);
-        ctx.ui.notify(
-          summary.length > 0
-            ? summary.join("\n")
-            : `Worktree session reopened for issue #${issue}.`,
-          "info",
-        );
-      } else {
-        // The script's failures are single-line `error: …` aborts (missing
-        // directory, unregistered worktree), and they name the remedy — so
-        // surface the message itself rather than a generic exit-code notice.
-        const detail = (result.stderr || result.stdout)
-          .trim()
-          .split("\n")
-          .pop();
-        ctx.ui.notify(
-          detail || `worktree-open.sh failed (exit ${result.code})`,
-          "error",
-        );
-      }
     },
   });
+}
+
+interface WorktreeScriptRun {
+  /** Path from the repo root. */
+  script: string;
+  args: string[];
+  timeout: number;
+  /** What to say when the script succeeds without printing a summary. */
+  done: string;
+}
+
+/** Run a worktree script and tell the operator how it went. */
+async function runWorktreeScript(
+  pi: ExtensionAPI,
+  ctx: ExtensionCommandContext,
+  { script, args, timeout, done }: WorktreeScriptRun,
+): Promise<void> {
+  const result = await pi.exec(
+    "/bin/bash",
+    [path.join(ctx.cwd, script), ...args],
+    { cwd: ctx.cwd, timeout },
+  );
+
+  if (result.code === 0) {
+    // The last line alone is the teardown hint, which does not say that
+    // anything was created, so show every line the script itself wrote.
+    const summary = extractSummaryLines(result.stdout);
+    ctx.ui.notify(summary.length > 0 ? summary.join("\n") : done, "info");
+    return;
+  }
+
+  // The scripts abort with one `error: …` line that names the remedy. The last
+  // line can also come from git or pnpm, so say which script it was.
+  const detail = (result.stderr || result.stdout).trim().split("\n").pop();
+  ctx.ui.notify(
+    `${path.basename(script)} failed (exit ${result.code})${detail ? `: ${detail}` : ""}`,
+    "error",
+  );
+}
+
+function extractSummaryLines(stdout: string): string[] {
+  return stdout
+    .split("\n")
+    .filter((line) =>
+      SUMMARY_LINE_PATTERNS.some((pattern) => pattern.test(line)),
+    )
+    .map((line) => line.trim());
 }

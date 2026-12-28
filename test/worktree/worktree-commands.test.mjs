@@ -204,7 +204,10 @@ describe("/worktree-open", () => {
     await run("worktree-open", "42");
 
     expect(notify.mock.calls).toEqual([
-      ["error: no worktree at /trees/issue-42", "error"],
+      [
+        "worktree-open.sh failed (exit 1): error: no worktree at /trees/issue-42",
+        "error",
+      ],
     ]);
   });
 });
