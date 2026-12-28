@@ -15,6 +15,8 @@ When it is empty, derive the number from the newest plan commit (`git log --form
 The lane is detected in step 1 and changes only five things: where the plan is read from (step 2), whether a branch is fast-forward-merged (step 4), the CI-failure recovery rule (step 7), whether a worktree is torn down (step 12), and the session name.
 Every other step is identical.
 
+A worktree branch that holds only a `/pr-review` note is the exception: step 1 sends it to `## Review-only branch` near the end of this file.
+
 Every SHA this run handles is command output, not a value you typed.
 Do not measure its shape (`| wc -c`), re-run the command to double-check, or count its characters — in prose or in reasoning.
 
@@ -24,6 +26,7 @@ Run `git rev-parse --show-toplevel` and `git branch --show-current`.
 
 1. If the branch is not `main`, stop and report.
    On an `issue-<N>-*` branch you are in a peer worktree: run `/sync-worktree $1` here, then `/ship $1` from the root session.
+   A branch that holds only a `/pr-review` note needs no sync: run `/ship $1` from the root session directly.
 2. If the toplevel is not the root checkout, stop and report — the same applies.
 3. Resolve the issue number before step 1.
    With `$1` empty, step 1's glob widens and matches a sibling peer's `issue-<M>-*` branch, which reads as this issue's worktree lane.
@@ -38,9 +41,24 @@ Do this before anything else, so a mis-invocation costs nothing.
      Record the branch: `BRANCH=$(git branch --list "issue-$1-*" | tr -d ' +*')`.
    - Zero matches → **trunk lane**.
    - More than one match → stop and report; the ambiguity is a branch-naming collision the operator must resolve.
+
 2. Fetch the issue title: `gh issue view $1 --json title -q .title`.
+
 3. Call `set_session_name` — trunk lane: `#$1 Ship — <issue title>`; worktree lane: `#$1 Ship (worktree) — <issue title>`.
+
 4. Load the `git-workflow`, `releasing`, and `github-voice` skills now, and the `worktrees` skill in the worktree lane — the merge, the close comment, and the dispatch all sit on rules those carry.
+
+5. In the worktree lane, check whether the branch holds only a review note:
+
+   ```bash
+   BRANCH=$(git branch --list "issue-$1-*" | tr -d ' +*')
+   echo "changed:"; git diff --name-only "origin/main...$BRANCH"
+   echo "outside docs/retro:"; git diff --name-only "origin/main...$BRANCH" | grep -vE '(^|/)docs/retro/'
+   ```
+
+   It does when the first list has a file and the second has none: follow `## Review-only branch` instead of steps 2 to 13.
+   In every other case, continue with step 2.
+   The comparison is with `origin/main`, where the branch started; local `main` can be behind it.
 
 ## 2. Release coordination and close targets (decide before step 3)
 
@@ -302,6 +320,57 @@ Print:
 
 Name `/retro $1` as the single next step.
 Do **not** recommend the next issue to plan here — `/retro` surfaces the next roadmap issue at its end, after the retrospective is written.
+
+## Review-only branch
+
+Step 1 sends a branch here when every file it changes is under a `docs/retro/` directory.
+Its note is copied onto `main` with a cherry-pick, because merging a PR on GitHub moves `main` and the branch can then never fast-forward.
+Code never lands this way.
+Set `BRANCH` again in each call that uses it, as step 1 does.
+
+1. Read the note (`git show "$BRANCH:<path>"`) and the subjects from `git log --format='%s' --grep='^docs(pr-review):' "origin/main..$BRANCH"`.
+   The newest `triage PR #<PR> → <decision>` subject gives the PR number and the decision:
+
+   - `adopt-with-simplified-design`: stop.
+     Nothing is ready to land; the next step is `/plan-issue $1` in the peer session.
+   - `adopt-as-is` or `adopt-with-maintainer-fixup`: the PR was taken.
+     Stop unless `gh api repos/gotgenes/pi-packages/pulls/<PR> --jq .merged` prints `true`.
+   - `decline`: stop unless `gh api repos/gotgenes/pi-packages/pulls/<PR> --jq .state` prints `closed`.
+   - `defer` or `ask-reporter`: continue; the PR stays open.
+   - Anything else, or no such subject: ask the operator which of these it is.
+
+2. Follow section 3.
+
+3. Copy the note, then check the copy:
+
+   ```bash
+   git cherry-pick "main..$BRANCH"
+   git cherry main "$BRANCH"
+   ```
+
+   Every line `git cherry` prints must start with `-`, which means `main` has the same change.
+   On a conflict, run `git cherry-pick --abort`, then stop and report it.
+
+4. Follow sections 5, 6, and 7.
+
+5. For a taken PR, close issue `$1` if it is still open, following section 9's rules for the comment.
+   Cite the PR's commits on `main` (`gh pr view <PR> --json mergeCommit -q .mergeCommit.oid` prints the last one) and credit its author.
+   Then list the packages the PR changed:
+
+   ```bash
+   gh pr view <PR> --json files -q '.files[].path' | sed -n 's#^packages/\([^/]*\)/.*#\1#p' | sort -u
+   ```
+
+   Release them by following section 10 from its second item, and then section 11.
+
+   For any other decision, release nothing, and close the issue only when the note says to.
+
+6. Run `scripts/worktree-rm.sh $1`, then `git branch -D "$BRANCH"`.
+   `-d` refuses here because the copied commit has a new SHA; the `git cherry` output in item 3 is what shows nothing is lost.
+   If the script refuses because the worktree has uncommitted files, stop and report them; do not pass `--force`.
+
+7. Report the note's commit on `main`, the state of the PR and the issue, any release, and the teardown.
+   `/retro $1` is optional after a review.
 
 ## Constraints
 
