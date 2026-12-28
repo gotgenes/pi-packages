@@ -354,6 +354,34 @@ It is deliberately not a `DeprecationWarning`: `--no-deprecation` does not silen
 
 ---
 
+## Companion presenter (interactive TUI only)
+
+An operator can compose a trusted second display into the extension instead of loading the default entry point.
+Load exactly one permission extension, not the default and a wrapper together.
+The default export remains unchanged.
+A presenter receives the bounded plain-text prompt (including evidence), not merely the notification facts.
+Only use a display you trust with this information.
+
+```typescript
+import { withPromptPresenter } from "@gotgenes/pi-permission-system/presenter";
+import { display } from "./my-display";
+
+export default withPromptPresenter(display);
+```
+
+A `PromptPresenter` takes controls and returns a synchronous handle with `update(frame)` and `close()`, or `undefined` to decline.
+Use the supplied action IDs, labels and optional keys rather than assuming a fixed set.
+After painting, call `controls.visible(true)` to condense the inline display, and `controls.visible(false)` on loss of visibility or connection.
+Handle asynchronous errors in the adapter and revoke visibility promptly, for example with a heartbeat.
+A synchronous presenter failure restores inline display.
+
+`controls.select(action)` moves the cursor while visible; it cannot arm a hotkey, engage the timeout, submit text, write a rule or resolve the ask.
+Enter on an externally selected grant first opens full local review.
+Only host input can commit a choice.
+Expansion, editors, scope and save steps stay in the original dialog.
+The handle closes on leaving the step or dismissing the prompt; callbacks from a prior handle have no effect.
+The presenter does not participate in RPC, headless or relay decisions.
+
 ## Event Bus
 
 The extension also emits events on Pi's `pi.events` bus so other extensions can observe permission decisions and integrate with the policy system without importing this package.

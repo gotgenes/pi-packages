@@ -196,6 +196,117 @@ function decisionOptionKeys(captured: { component?: CapturedComponent }) {
 
 // ── Tests ─────────────────────────────────────────────────────────────────
 
+describe("external prompt presenter", () => {
+  it("keeps the inline view until mounted and takes confirmation only from the TUI", async () => {
+    const { view, captured } = makeFakeView(true);
+    const close = vi.fn();
+    const update = vi.fn();
+    let select: (() => void) | undefined;
+    let show: (() => void) | undefined;
+    view.presenter = (controls) => {
+      select = () => {
+        controls.select("deny");
+      };
+      show = () => {
+        controls.visible(true);
+      };
+      return { update, close };
+    };
+    const result = presentInlinePermissionPrompt(view, "Title", ASK);
+    expect(decisionOptionKeys(captured)).toContain("y");
+    show?.();
+    expect(decisionOptionKeys(captured)).toEqual([]);
+    select?.();
+    expect(captured.done).not.toHaveBeenCalled();
+    expect(update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selected: "deny" }),
+    );
+    captured.component?.handleInput(ENTER);
+    expect(await result).toMatchObject({ approved: false });
+    expect(close).toHaveBeenCalledTimes(1);
+    select?.();
+    expect(captured.done).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves a deny-only follow-up and discards unavailable selections", async () => {
+    const { view, captured } = makeFakeView(true);
+    let tryApproval: (() => void) | undefined;
+    view.presenter = (controls) => {
+      tryApproval = () => {
+        controls.visible(true);
+        controls.select("approve");
+      };
+      return { update: vi.fn(), close: vi.fn() };
+    };
+    const result = presentInlinePermissionPrompt(view, "Title", ASK, {
+      restriction: "deny-only",
+    });
+    tryApproval?.();
+    captured.component?.handleInput(ENTER);
+    expect(await result).toMatchObject({ approved: false });
+  });
+
+  it("requires local review of externally selected grants even with single press enabled", async () => {
+    const { view, captured } = makeFakeView(false);
+    let select: (() => void) | undefined;
+    const close = vi.fn();
+    view.presenter = (controls) => {
+      select = () => {
+        controls.visible(true);
+        controls.select("approveSession");
+      };
+      return { update: vi.fn(), close };
+    };
+    const result = presentInlinePermissionPrompt(view, "Title", ASK);
+    select?.();
+    captured.component?.handleInput(ENTER);
+    expect(captured.done).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(captured.component?.render(100).join(" ")).toContain(
+      "/repo/secret.txt",
+    );
+    captured.component?.handleInput(ESCAPE);
+    expect(await result).toMatchObject({ approved: false });
+  });
+
+  it("closes a mounted display on timeout without changing the deadline", async () => {
+    const { view } = makeFakeView(true);
+    const close = vi.fn();
+    view.presenter = () => ({ update: vi.fn(), close });
+    const controller = new AbortController();
+    const result = presentInlinePermissionPrompt(
+      view,
+      "Title",
+      ASK,
+      undefined,
+      {
+        signal: controller.signal,
+        pendingTimeoutMs: 500,
+        engage: vi.fn(),
+      },
+    );
+    controller.abort();
+    expect(await result).toBeUndefined();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores the same dialog if a presenter throws", async () => {
+    const { view, captured } = makeFakeView(true);
+    view.presenter = () => ({
+      update() {
+        throw new Error("unavailable");
+      },
+      close() {
+        throw new Error("disconnected");
+      },
+    });
+    const result = presentInlinePermissionPrompt(view, "Title", ASK);
+    expect(decisionOptionKeys(captured)).toContain("y");
+    captured.component?.handleInput(ESCAPE);
+    expect(await result).toMatchObject({ approved: false });
+  });
+});
+
 describe("presentInlinePermissionPrompt", () => {
   describe("host dialog options", () => {
     it.each(["Permission Required", "Permission Required (Subagent)"])(

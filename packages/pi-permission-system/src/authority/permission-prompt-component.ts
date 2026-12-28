@@ -47,6 +47,7 @@ import {
   saveRows,
   visibleActions,
 } from "./permission-prompt-decision";
+import { CompanionDisplay, type PromptPresenter } from "./prompt-presenter";
 
 /**
  * Inline `ctx.ui.custom` permission dialog for TUI sessions.
@@ -75,6 +76,7 @@ type PromptKeybindings = Pick<KeybindingsManager, "matches">;
 
 /** The resolved presentation context selected once per activation. */
 export interface PermissionPromptView extends PromptPreferences {
+  presenter?: PromptPresenter;
   mode: ExtensionContext["mode"];
   ui: PermissionPromptUi;
   /** What the inline dialog's terminal notification says; the fallback ignores it. */
@@ -246,49 +248,56 @@ export function presentInlinePermissionPrompt(
     editedProposal: options?.editedProposal,
     keys: view.dialogKeys,
   };
-  return view.ui.custom<UnattributedChoice | undefined>(
-    (tui, theme, keybindings, done) => {
-      // The host's `done` is idempotent, so a human answer racing the abort
-      // settles whichever arrives first.
-      clock?.signal?.addEventListener(
-        "abort",
-        () => {
-          done(undefined);
-        },
-        { once: true },
-      );
-      // Constraint: the terminal notification is written here, once per
-      // presented prompt. The factory runs once, as the dialog mounts, which is
-      // the moment the human is being asked; a re-render does not come back
-      // through here.
-      const notification = renderPromptNotification(
-        view.promptNotifications,
-        view.notice,
-      );
-      if (notification) {
-        tui.terminal.write(notification);
-      }
-      return new PermissionPromptComponent(
-        theme,
-        config,
-        title,
-        payload,
-        view.budget,
-        (data) => handleToolsExpandAction(data, keybindings, view.ui),
-        () => {
-          tui.requestRender();
-        },
-        done,
-        clock,
-      );
-    },
-    // Pi 1.5.0+ reports `blocked` (OSC 7501) while the dialog is shown and
-    // restores the previous status when it closes; older Pi ignores the field.
-    // Constraint: the message is the title, which names no command, path, or
-    // target, since the status leaves the dialog for whatever reads the
-    // terminal.
-    { overlay: false, blocked: { kind: "permission", message: title } },
-  );
+  let component: PermissionPromptComponent | undefined;
+  return view.ui
+    .custom<UnattributedChoice | undefined>(
+      (tui, theme, keybindings, done) => {
+        // The host's `done` is idempotent, so a human answer racing the abort
+        // settles whichever arrives first.
+        clock?.signal?.addEventListener(
+          "abort",
+          () => {
+            done(undefined);
+          },
+          { once: true },
+        );
+        // Constraint: the terminal notification is written here, once per
+        // presented prompt. The factory runs once, as the dialog mounts, which is
+        // the moment the human is being asked; a re-render does not come back
+        // through here.
+        const notification = renderPromptNotification(
+          view.promptNotifications,
+          view.notice,
+        );
+        if (notification) {
+          tui.terminal.write(notification);
+        }
+        component = new PermissionPromptComponent(
+          theme,
+          config,
+          title,
+          payload,
+          view.budget,
+          (data) => handleToolsExpandAction(data, keybindings, view.ui),
+          () => {
+            tui.requestRender();
+          },
+          done,
+          clock,
+          view.presenter,
+        );
+        return component;
+      },
+      // Pi 1.5.0+ reports `blocked` (OSC 7501) while the dialog is shown and
+      // restores the previous status when it closes; older Pi ignores the field.
+      // Constraint: the message is the title, which names no command, path, or
+      // target, since the status leaves the dialog for whatever reads the
+      // terminal.
+      { overlay: false, blocked: { kind: "permission", message: title } },
+    )
+    .finally(() => {
+      component?.dispose();
+    });
 }
 
 /** A save's summary as the confirmation shows it: its lines and its file. */
@@ -398,6 +407,8 @@ class PermissionPromptComponent implements Component {
   private editor: Input | undefined;
   /** Whether the operator asked to see the complete request (ADR 0011 §4). */
   private expanded = false;
+  private readonly companion: CompanionDisplay | undefined;
+  private externalSelection = false;
 
   constructor(
     private readonly theme: PromptTheme,
@@ -409,9 +420,70 @@ class PermissionPromptComponent implements Component {
     private readonly requestRender: () => void,
     private readonly done: (choice: UnattributedChoice) => void,
     private readonly clock: DialogClock | undefined,
+    presenter?: PromptPresenter,
   ) {
     this.state = initialPromptState(config);
     this.editor = this.createLineEditor(this.lineEditorFor(this.state));
+    if (presenter) {
+      this.companion = new CompanionDisplay(
+        presenter,
+        requestRender,
+        (action) => {
+          if (
+            this.state.step !== "decision" ||
+            !visibleActions(this.config).includes(action)
+          )
+            return;
+          this.externalSelection =
+            action === "approve" ||
+            action === "approveSession" ||
+            action === "approveSessionBoth";
+          this.state = {
+            ...this.state,
+            highlightedAction: action,
+            armedAction: undefined,
+            hint: "",
+          };
+          this.syncDisplay();
+          this.requestRender();
+        },
+      );
+      this.syncDisplay();
+    }
+  }
+
+  dispose(): void {
+    this.companion?.close();
+  }
+
+  private syncDisplay(): void {
+    if (!this.companion) return;
+    if (
+      this.state.step !== "decision" ||
+      this.expanded ||
+      this.config.banner !== undefined
+    ) {
+      this.companion.close();
+      return;
+    }
+    const { toolName, surface } = this.payload.request;
+    const ask = renderPromptDialog(this.payload, {
+      ...this.budget,
+      width: 120,
+    });
+    this.companion.update({
+      title: this.title,
+      tool: toolName,
+      surface,
+      lines: ask.lines,
+      selected: this.state.highlightedAction,
+      hint: this.state.hint,
+      actions: visibleActions(this.config).map((action) => ({
+        action,
+        key: this.boundKey(action),
+        label: this.labelFor(action),
+      })),
+    });
   }
 
   /**
@@ -546,6 +618,7 @@ class PermissionPromptComponent implements Component {
       // One "expand" for the operator: the host expands its pending tool call
       // and the dialog expands its own render, on the same keystroke.
       this.expanded = !this.expanded;
+      this.syncDisplay();
       this.requestRender();
       return;
     }
@@ -610,6 +683,16 @@ class PermissionPromptComponent implements Component {
   }
 
   private apply(event: PromptEvent): void {
+    // Never let an external cursor movement change what a pending Enter grants.
+    // The first Enter returns an externally selected grant to local review.
+    const review = this.externalSelection && event.type === "confirm";
+    this.externalSelection = false;
+    if (review) {
+      this.companion?.close();
+      this.expanded = true;
+      this.requestRender();
+      return;
+    }
     const outcome = reducePrompt(this.config, this.state, event);
     if (outcome.kind === "decision") {
       this.done(outcome.decision);
@@ -624,11 +707,20 @@ class PermissionPromptComponent implements Component {
       this.editor = this.createLineEditor(next);
     }
     this.state = outcome.state;
+    this.syncDisplay();
     this.requestRender();
   }
 
   private renderDecision(width: number): string[] {
     const ask = this.renderAsk(width);
+    if (this.companion?.visible) {
+      return [
+        this.theme.fg("accent", this.title) +
+          " · " +
+          this.rowText(this.state.highlightedAction),
+        this.state.hint || this.hint(ask),
+      ];
+    }
     const lines = [
       ...(this.config.banner === undefined
         ? []

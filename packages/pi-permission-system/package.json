@@ -7,7 +7,8 @@
     ".": {
       "types": "./dist/public.d.ts",
       "default": "./src/service.ts"
-    }
+    },
+    "./presenter": "./src/index.ts"
   },
   "imports": {
     "#src/*": "./src/*",

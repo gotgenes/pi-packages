@@ -30,6 +30,7 @@ import {
   requestPermissionDecision,
 } from "#src/authority/permission-prompt-component";
 import { PermissionPrompter } from "#src/authority/permission-prompter";
+import type { PromptPresenter } from "#src/authority/prompt-presenter";
 import {
   composeServingAnnouncers,
   getServingSessionRegistry,
@@ -85,7 +86,27 @@ import {
 } from "./handlers";
 import { getPermissionsService, type PermissionsService } from "./service";
 
+export type {
+  PromptControls,
+  PromptDisplay,
+  PromptFrame,
+  PromptPresenter,
+} from "#src/authority/prompt-presenter";
+
+/** Explicit composition: never discover a presenter from a project or the bus. */
+export function withPromptPresenter(
+  presenter: PromptPresenter,
+): (pi: ExtensionAPI) => void {
+  return (pi) => {
+    activate(pi, presenter);
+  };
+}
+
 export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
+  activate(pi);
+}
+
+function activate(pi: ExtensionAPI, presenter?: PromptPresenter): void {
   const agentDir = getAgentDir();
   // getPackageDir() is Pi's own install dir; auto-allow it for read-only tools
   // so the agent can read Pi's bundled docs/examples regardless of layout.
@@ -222,7 +243,13 @@ export default function piPermissionSystemExtension(pi: ExtensionAPI): void {
       promptNotifications: configStore.current().promptNotifications ?? [],
       promptTimeoutMs: configStore.current().promptTimeoutMs,
     }),
-    requestPermissionDecision,
+    requestPermissionDecision: (view, title, payload, options) =>
+      requestPermissionDecision(
+        { ...view, presenter },
+        title,
+        payload,
+        options,
+      ),
     confirmRuleSave,
     forwardingDir: paths.forwardingDir,
     agentDir,
