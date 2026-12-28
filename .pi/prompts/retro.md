@@ -244,9 +244,9 @@ Derive it from the shipped issue's roadmap: read the plan's dependency diagram o
 If a successor exists in the current phase, recommend `/plan-issue #M` (name the step).
 If this issue completed the phase's **last** step, recommend `/finish-phase <PKG>` instead — it archives the phase to `history/` and reconciles the architecture doc; the phase-close is a manual command, never a filed issue — then `/plan-improvements <PKG>` for the next round.
 
-When the roadmap has no successor, read the newest backlog triage (`ls -1 docs/triage/*.md | tail -1`) and recommend its highest-ranked item that is still open, naming its rank and severity.
-Re-check state with `gh` — the ranking is a snapshot, and this ship may have closed items above it.
-An item the triage listed under **Deferred** is not a candidate; recommending one contradicts a recorded decision.
+When the roadmap has no successor, read the newest backlog triage (`ls -1 docs/triage/*.md | tail -1`) and recommend the first item still open in the package's list under **What to start next**.
+Re-check state with `gh`: the list is a snapshot, and this ship may have closed items on it.
+An item the triage holds back is not a candidate; recommending one contradicts a recorded decision.
 If neither the roadmap nor the triage queues anything, say so explicitly.
 
 ## Rules

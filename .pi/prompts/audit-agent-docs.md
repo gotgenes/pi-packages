@@ -121,7 +121,7 @@ These shapes deserve a stated rule rather than case-by-case judgment:
 - **`Refs #N` as syntax, not citation.**
   A template that tells the agent to write `Refs #$1` in a commit body, or to read a PR body for `Refs #N`, is giving an instruction; the rule above does not reach it.
 - **An issue number as data.**
-  A sample row (the `triage-backlog.md` tables), an example of shape, or a pointer to a live artifact the step reads (an open decision the template names) is kept as data — the live pointer only while its artifact is open.
+  A sample row in a template's table, an example of shape, or a pointer to a live artifact the step reads (an open decision the template names) is kept as data — the live pointer only while its artifact is open.
 - **An inline incident narrative** ("#873's plan named `reload()`, but …") is a question-3 `compress` like any other story.
 - **A section that is retro spillover.**
   A section that reads as a session's debugging narrative rather than as guidance (`package-pi-permission-system`'s `## Debugging`, 2,571 words at the first audit) is one `offload → docs/retro` row for the whole section, not a row per line.

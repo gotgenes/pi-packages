@@ -60,7 +60,8 @@ Before investigating the issue, load skills relevant to the change:
    Note whether each is implemented yet — your plan must say what it depends on vs. defers.
    Then search for open issues the body does **not** reference but that touch the same module or symbol (`gh issue list --state open --search "<symbol>"`) — a sibling issue on the same file changes the framing, and the operator should not have to supply it.
    Sweep open PRs the same way (`gh pr list --state open`) — a third-party PR on the same module often carries a diagnosis the issue omits, and it becomes a close target at ship time.
-   Read the newest backlog triage (`ls -1 docs/triage/*.md | tail -1`) for an entry on this issue — it bands the issue with siblings and records shared-cause hypotheses the body omits.
+   Read the newest backlog triage (`ls -1 docs/triage/*.md | tail -1`) for an entry on this issue: it records what the maintainer decided, which issues belong in the same change, and causes the body omits.
+   If it holds this issue back for another decision, stop and ask before planning.
    A triage hypothesis is a lead to verify, not a finding.
    When the diagnosis attributes the defect to an upstream dependency, search that tracker before treating the mechanism as settled (`gh issue list --repo <owner/repo> --state all --search "<mechanism>"`).
    Verifying the source and verifying the maintainer's posture are different claims.
