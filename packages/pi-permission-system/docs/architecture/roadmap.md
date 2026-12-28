@@ -173,6 +173,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A backslash or ANSI-C quote that hides a bash path from the path rules is another gap in how paths are read from bash commands.
 - [#1236] — filed by the #1230 retrospective; out of scope for the roadmap (operator decision).
   A project-local tool that shows what the gates would decide for a policy and a tool call is repo tooling, like [#1159], and unrelated to the channel cause.
+- [#1240] — filed by the review of P4 in `complexity-review.md`; out of scope for the roadmap (operator decision).
+  Withdrawing ADR 0009's completeness guarantee and freezing how paths are read from bash commands touches no Phase 16 step; it is worked from the triage lane, and the freeze lasts until [#892] replaces that reading.
 
 ### Deferred tidyings swept
 
@@ -987,3 +989,4 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1233]: https://github.com/gotgenes/pi-packages/issues/1233
 [#1234]: https://github.com/gotgenes/pi-packages/issues/1234
 [#1236]: https://github.com/gotgenes/pi-packages/issues/1236
+[#1240]: https://github.com/gotgenes/pi-packages/issues/1240
