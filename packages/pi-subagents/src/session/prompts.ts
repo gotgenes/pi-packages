@@ -170,6 +170,12 @@ const SKILLS_SECTION_OPEN = "<skills>";
 /** Closing tag of that section. */
 const SKILLS_SECTION_CLOSE = "</skills>";
 
+/** Opening tag of the section Pi names the session's model in, from 1.9.1. */
+const MODEL_SECTION_OPEN = "<model>";
+
+/** Closing tag of that section. */
+const MODEL_SECTION_CLOSE = "</model>";
+
 /** Opening tag of the section Pi renders the working directory into. */
 const CWD_SECTION_OPEN = "<cwd>";
 
@@ -192,6 +198,10 @@ const RULES_SECTION_CLOSE = "</rules>";
  * Opening tags of the sections Pi renders below `<rules>`, in its
  * order: `<docs>`, the `--append-system-prompt` addendum, project context,
  * the skills catalogue, and the cwd.
+ *
+ * Constraint: `<model>`, which Pi renders above `<cwd>`, stays out. It is
+ * already cut when this set is read, so an entry could only match a `<model>`
+ * line quoted above `</rules>` and leave the parent's tool surface in place.
  */
 const SECTIONS_BELOW_RULES: ReadonlySet<string> = new Set([
   "<docs>",
@@ -215,12 +225,13 @@ const PROJECT_CONTEXT_LEAD_IN = "Project-specific instructions and guidelines:";
  *
  * Pi's `buildSystemPrompt` ends every prompt with sections it resolves per
  * session — the `<available_skills>` catalogue inside a `<skills>` section,
- * then a `<cwd>` section — and extensions add further sections after those
- * from `before_agent_start`, rebuilt on every turn. The child's own session
- * rebuilds all of it against the child's directory, tool set, and extensions,
- * so an inherited copy is a second, stale claim of each: a catalogue naming
- * skills the child may not have (#801), and a working directory that walks a
- * workspace-isolated child back into the parent's (#640).
+ * from 1.9.1 a `<model>` section, then a `<cwd>` section — and extensions add
+ * further sections after those from `before_agent_start`, rebuilt on every
+ * turn. The child's own session rebuilds all of it against the child's
+ * directory, model, tool set, and extensions, so an inherited copy is a
+ * second, stale claim of each: a catalogue naming skills the child may not
+ * have (#801), a model the child may not run on, and a working directory that
+ * walks a workspace-isolated child back into the parent's (#640).
  *
  * Everything from the first such layer onward is therefore dropped. What
  * precedes it is returned byte for byte, so it stays a shared prefix with the
@@ -326,10 +337,10 @@ function sessionResolvedTailStart(
  * Where Pi's per-session layers begin — a line index, or -1 when none is
  * present — and whether the parent's `<cwd>` section anchored them.
  *
- * Pi renders the catalogue's `<skills>` section immediately above the `<cwd>`
- * section, so the cwd section anchors the cut, and the name records that
- * anchor to read apart from the `sessionResolvedTailStart` above it, which
- * extends the cut past it.
+ * Pi renders the catalogue's `<skills>` section above the `<cwd>` section, with
+ * at most a `<model>` section between them, so the cwd section anchors the cut,
+ * and the name records that anchor to read apart from the
+ * `sessionResolvedTailStart` above it, which extends the cut past it.
  *
  * A prompt with no `<cwd>` section naming the parent's directory is not the one
  * Pi rendered: a `before_agent_start` handler returned its own text, which Pi
@@ -342,7 +353,8 @@ function cwdAnchoredTailStart(
 ): AnchoredTail {
   const cwdAt = cwdSectionStart(lines, parentCwd);
   if (cwdAt !== -1) {
-    return { at: skillsSectionWrapperStart(lines, cwdAt), shape: "section" };
+    const modelAt = modelSectionStart(lines, cwdAt);
+    return { at: skillsSectionWrapperStart(lines, modelAt), shape: "section" };
   }
   return { at: unanchoredCatalogueStart(lines), shape: "unanchored" };
 }
@@ -373,26 +385,47 @@ function cwdSectionStart(lines: readonly string[], parentCwd: string): number {
 }
 
 /**
- * Line index of the `<skills>` section's opening tag, or the cwd section's own
- * opening when the parent resolved no skills.
+ * Line index of the `<model>` section's opening tag, or the cwd section's own
+ * opening when Pi wrote no model section.
  *
- * The catalogue section sits immediately below the cwd section in
- * `buildSystemPrompt`'s order, separated only by the section join, so the
- * closing tag on the other side of that join is Pi's own. Its opening is then
- * accepted only when the heading is its first content line, keeping a custom
- * section that merely ends where Pi's does from being taken for it. Cutting at
- * the opening tag — not at the heading inside it — drops the wrapper with the
- * layers it carries, and leaves the previous section's closing tag adjacent
- * to the tail for the project-context anchor.
+ * The section is located by its tags and position alone. An extension can
+ * replace its content and Pi can reword it, so a check on the content would
+ * stop recognizing the section without an error. The cost falls on a Pi that
+ * renders no `<model>`: a custom prompt whose last line is `</model>`, with no
+ * section between it and `<cwd>`, loses its text from the nearest `<model>`
+ * line above. The loss starts higher when a section the later anchors accept
+ * ends directly above that line: `<skills>`, or `<project_context>` for a
+ * child in another directory.
+ */
+function modelSectionStart(lines: readonly string[], cwdAt: number): number {
+  const closeAt = lastNonBlankLineAbove(lines, cwdAt);
+  if (closeAt === -1 || lines[closeAt] !== MODEL_SECTION_CLOSE) return cwdAt;
+  const openAt = lines.lastIndexOf(MODEL_SECTION_OPEN, closeAt);
+  return openAt === -1 ? cwdAt : openAt;
+}
+
+/**
+ * Line index of the `<skills>` section's opening tag, or `tailAt` when the
+ * parent resolved no skills.
+ *
+ * `tailAt` is the opening tag of the section Pi renders directly below the
+ * catalogue's: `<model>`, or `<cwd>` when there is none. Only the section join
+ * separates the two in `buildSystemPrompt`'s order, so the closing tag on the
+ * other side of that join is Pi's own. Its opening is then accepted only when
+ * the heading is its first content line, keeping a custom section that merely
+ * ends where Pi's does from being taken for it. Cutting at the opening tag —
+ * not at the heading inside it — drops the wrapper with the layers it carries,
+ * and leaves the previous section's closing tag adjacent to the tail for the
+ * project-context anchor.
  */
 function skillsSectionWrapperStart(
   lines: readonly string[],
-  cwdAt: number,
+  tailAt: number,
 ): number {
-  const closeAt = lastNonBlankLineAbove(lines, cwdAt);
-  if (closeAt === -1 || lines[closeAt] !== SKILLS_SECTION_CLOSE) return cwdAt;
+  const closeAt = lastNonBlankLineAbove(lines, tailAt);
+  if (closeAt === -1 || lines[closeAt] !== SKILLS_SECTION_CLOSE) return tailAt;
   const openAt = lines.lastIndexOf(SKILLS_SECTION_OPEN, closeAt);
-  if (openAt === -1 || lines[openAt + 1] !== SKILLS_SECTION_HEADING) return cwdAt;
+  if (openAt === -1 || lines[openAt + 1] !== SKILLS_SECTION_HEADING) return tailAt;
   return openAt;
 }
 

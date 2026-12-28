@@ -314,6 +314,10 @@ describe("buildAgentPrompt", () => {
      * formatter, which the renderer trims into the section, so an upstream
      * rewording of its heading fails these tests rather than silently
      * changing which layer the inherited prompt is cut at.
+     *
+     * `<model>` is the exception: the pinned SDK does not render it, so its
+     * shape and its place between `<skills>` and `<cwd>` are copied from Pi
+     * 1.9.1's `buildSystemPromptSections`.
      */
     function parentPrompt(
       layers: {
@@ -323,6 +327,7 @@ describe("buildAgentPrompt", () => {
         docs?: string;
         contextFiles?: ContextFile[];
         skills?: Skill[];
+        model?: string;
         cwd?: string;
         extensionTail?: string;
       } = {},
@@ -351,6 +356,9 @@ describe("buildAgentPrompt", () => {
         sections.push(
           `<skills>\n${formatSkillsForPrompt(layers.skills).trim()}\n</skills>`,
         );
+      }
+      if (layers.model !== undefined) {
+        sections.push(`<model>\n${layers.model}\n</model>`);
       }
       if (layers.cwd !== undefined) {
         sections.push(`<cwd>\n${layers.cwd}\n</cwd>`);
@@ -416,9 +424,8 @@ describe("buildAgentPrompt", () => {
       });
 
       it("cuts at Pi's catalogue, not at a whole one an extension appended", () => {
-        // Pi writes `<cwd>` directly after its own `<skills>` section, so a
-        // second well-formed one appended after `<cwd>` is not the one to
-        // anchor on.
+        // Pi writes its own `<skills>` section above `<cwd>`, so a second
+        // well-formed one appended after `<cwd>` is not the one to anchor on.
         const prompt = buildAgentPrompt(replaceConfig(), "/workspace", env, {
           systemPrompt: parentPrompt({
             skills: [skill("colgrep")],
@@ -498,6 +505,77 @@ describe("buildAgentPrompt", () => {
         expect(
           prompt.startsWith(`${IDENTITY}\n\n<active_agent name="specialist"/>`),
         ).toBe(true);
+      });
+    });
+
+    // From 1.9.1 Pi names the session's model between `<skills>` and `<cwd>`.
+    // The child's own session names the child's model.
+    describe("model section", () => {
+      const MODEL =
+        "You are powered by the model Claude Sonnet 5.6 (id: claude-sonnet-5-6, provider: anthropic).";
+
+      it("cuts at the skills section above it for a child in the parent's directory", () => {
+        const prompt = buildAgentPrompt(replaceConfig(), PARENT_CWD, env, {
+          systemPrompt: parentPrompt({
+            contextFiles: PARENT_CONTEXT,
+            skills: [skill("colgrep")],
+            model: MODEL,
+            cwd: PARENT_CWD,
+          }),
+          cwd: PARENT_CWD,
+        });
+
+        const identity = parentPrompt({ contextFiles: PARENT_CONTEXT });
+        expect(prompt.startsWith(`${identity}\n\n<active_agent`)).toBe(true);
+      });
+
+      it("cuts at the project-context section above both for a relocated child", () => {
+        const prompt = buildAgentPrompt(replaceConfig(), "/workspace", env, {
+          systemPrompt: parentPrompt({
+            contextFiles: PARENT_CONTEXT,
+            skills: [skill("colgrep")],
+            model: MODEL,
+            cwd: PARENT_CWD,
+          }),
+          cwd: PARENT_CWD,
+        });
+
+        expect(prompt.startsWith(`${IDENTITY}\n\n<active_agent`)).toBe(true);
+      });
+
+      it("cuts at the model section when the parent resolved no skills", () => {
+        const prompt = buildAgentPrompt(replaceConfig(), PARENT_CWD, env, {
+          systemPrompt: parentPrompt({ model: MODEL, cwd: PARENT_CWD }),
+          cwd: PARENT_CWD,
+        });
+
+        expect(prompt.startsWith(`${IDENTITY}\n\n<active_agent`)).toBe(true);
+      });
+
+      it("cuts at Pi's own section, not at one a context file quotes", () => {
+        const contextFiles: ContextFile[] = [
+          {
+            path: `${PARENT_CWD}/AGENTS.md`,
+            content: "Pi names the model:\n<model>\nYou are powered by X.\n</model>",
+          },
+        ];
+        const prompt = buildAgentPrompt(replaceConfig(), PARENT_CWD, env, {
+          systemPrompt: parentPrompt({ contextFiles, model: MODEL, cwd: PARENT_CWD }),
+          cwd: PARENT_CWD,
+        });
+
+        const identity = parentPrompt({ contextFiles });
+        expect(prompt.startsWith(`${identity}\n\n<active_agent`)).toBe(true);
+      });
+
+      it("keeps a stray closing tag that no opening tag precedes", () => {
+        const identity = `${IDENTITY}\n</model>`;
+        const prompt = buildAgentPrompt(replaceConfig(), PARENT_CWD, env, {
+          systemPrompt: parentPrompt({ identity, cwd: PARENT_CWD }),
+          cwd: PARENT_CWD,
+        });
+
+        expect(prompt.startsWith(`${identity}\n\n<active_agent`)).toBe(true);
       });
     });
 
@@ -710,6 +788,21 @@ describe("buildAgentPrompt", () => {
 
         const identity = parent.slice(0, parent.indexOf("\n\n<skills>"));
         expect(prompt.startsWith(`${identity}\n\n<active_agent`)).toBe(true);
+      });
+
+      it("drops them when a guideline quotes a <model> section", () => {
+        const prompt = buildAgentPrompt(replaceConfig(), PARENT_CWD, env, {
+          systemPrompt: parentPrompt({
+            tools: TOOLS,
+            rules: "- Quote the section as\n<model>\nname\n</model>",
+            docs: DOCS,
+            cwd: PARENT_CWD,
+          }),
+          cwd: PARENT_CWD,
+        });
+
+        const expectedHead = `${IDENTITY}\n\n<docs>\n${DOCS}\n</docs>\n\n<active_agent`;
+        expect(prompt.slice(0, expectedHead.length)).toBe(expectedHead);
       });
 
       it("keeps a <tools> block that Pi's <rules> does not follow", () => {
