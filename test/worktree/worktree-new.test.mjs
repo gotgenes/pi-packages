@@ -87,6 +87,49 @@ describe("worktree-new.sh", () => {
         peer: { cwd: worktree(42), command: ["pi", "--approve"] },
       });
     });
+
+    it.each(["build-plan", "/build-plan"])(
+      "gives the command %s the issue number",
+      (command) => {
+        answer("issue-42", "Fix the thing");
+
+        expect(launch("42", command)).toMatchObject({
+          status: 0,
+          peer: {
+            cwd: worktree(42),
+            command: ["pi", "--approve", "/build-plan 42"],
+          },
+        });
+      },
+    );
+  });
+
+  describe("arguments it refuses", () => {
+    it("refuses a command that carries its own arguments", () => {
+      answer("issue-42", "Fix the thing");
+
+      expect(launch("42", "build-plan 42")).toEqual({
+        status: 1,
+        stderr:
+          "error: the command must be one word (the issue number is added to it), got: build-plan 42\n",
+        peer: null,
+        branches: ["main"],
+        worktrees: [],
+      });
+    });
+
+    it("refuses an argument after the command", () => {
+      answer("issue-42", "Fix the thing");
+
+      expect(launch("42", "build-plan", "42")).toEqual({
+        status: 1,
+        stderr:
+          "error: unexpected argument after the command: 42 (the issue number is added to it)\n",
+        peer: null,
+        branches: ["main"],
+        worktrees: [],
+      });
+    });
   });
 
   describe("work that already exists", () => {

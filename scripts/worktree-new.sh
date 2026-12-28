@@ -8,15 +8,16 @@
 # the session's CWD, not an outside-CWD path).
 #
 # Usage:
-#   scripts/worktree-new.sh <issue-number> [initial-slash-command]
+#   scripts/worktree-new.sh <issue-number> [command]
 #
 # This script only *creates*. To reopen a peer session for a worktree that
 # already exists (e.g. its WezTerm tab was closed), use scripts/worktree-open.sh.
 #
 # The peer Pi session launches with an initial prompt already submitted —
 # `/plan-issue <N>` by default — so it starts working immediately. Pass a
-# different command (without the leading slash is fine) as the second arg,
-# e.g. `scripts/worktree-new.sh 42 build-plan`. Pass "" to open a bare session.
+# different command as the second arg, with or without its slash, and it gets
+# the issue number too: `scripts/worktree-new.sh 42 build-plan` runs
+# `/build-plan 42`. Pass "" to open a bare session.
 #
 # Layout:
 #   worktree dir : ~/development/pi/pi-packages-worktrees/issue-<N>
@@ -41,15 +42,14 @@ fi
 issue="$1"
 [[ "$issue" =~ ^[0-9]+$ ]] || die "issue number must be numeric, got: $issue"
 
-# Initial slash command for the peer session (default: /plan-issue <N>).
-# An empty second arg opens a bare interactive session.
-if [[ $# -ge 2 ]]; then
-  raw_cmd="$2"
-else
-  raw_cmd="plan-issue $issue"
-fi
-if [[ -n "$raw_cmd" ]]; then
-  initial_prompt="/${raw_cmd#/}"
+# Slash command for the peer session, which gets the issue number.
+# An empty one opens a bare interactive session.
+[[ $# -le 2 ]] || die "unexpected argument after the command: $3 (the issue number is added to it)"
+command="${2-plan-issue}"
+[[ ! "$command" =~ [[:space:]] ]] \
+  || die "the command must be one word (the issue number is added to it), got: $command"
+if [[ -n "$command" ]]; then
+  initial_prompt="/${command#/} $issue"
 else
   initial_prompt=""
 fi
