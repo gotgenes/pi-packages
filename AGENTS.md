@@ -142,7 +142,7 @@ Before you do the thing in the left column, load the skill in the right one.
 | build a reproduction, spike, or probe whose result becomes design input                                     | `reproduction`           |
 | dispatch a subagent, edit `.pi/agents/*.md`, or read a subagent's report                                    | `delegation`             |
 | dispatch a release, publish a package for the first time, add a package, or edit a `files` allowlist        | `releasing`              |
-| `/worktree`, `/sync-worktree`, or a worktree-lane `/ship`                                                   | `worktrees`              |
+| `/worktree`, `/worktree-pr`, `/sync-worktree`, or a worktree-lane `/ship`                                   | `worktrees`              |
 | run or read `fallow`                                                                                        | `fallow`                 |
 | plan an improvement round or edit a roadmap                                                                 | `improvement-discovery`  |
 | decide when an extension flushes, notifies, or intercepts                                                   | `pi-extension-lifecycle` |

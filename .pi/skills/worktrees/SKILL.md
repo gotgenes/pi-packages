@@ -1,15 +1,18 @@
 ---
 name: worktrees
 description: |
-  Load before `/worktree`, `/sync-worktree`, or a worktree-lane `/ship`:
+  Load before `/worktree`, `/worktree-pr`, `/sync-worktree`, or a worktree-lane `/ship`:
   launcher properties, the two-session convergence, and the ordering hazards.
 ---
 
 # Parallel peer sessions (git worktrees)
 
 Run two agents in parallel by giving each its own git worktree and its own interactive Pi session.
-Use `/worktree <issue>` (the project-local `.pi/extensions/worktree.ts` command) or `scripts/worktree-new.sh <issue> [initial-command]` directly.
+Use `/worktree <issue>` (the project-local `.pi/extensions/worktree.ts` command) or `scripts/worktree-new.sh <issue> [command]` directly.
 The launcher creates branch `issue-<N>-<slug>` off `origin/main`, checks out a worktree at `~/development/pi/pi-packages-worktrees/issue-<N>`, runs `pnpm install`, and spawns a new WezTerm tab whose CWD is the worktree, launching `pi --approve "/plan-issue <N>"`.
+A command given as the second argument gets the issue number too: `/worktree 42 build-plan` runs `/build-plan 42`.
+It must be one word, and anything after it is an error.
+To review a third-party PR beside other work, use `/worktree-pr <PR> [issue]` instead; see `Reviewing a PR in a worktree` below.
 
 ## Key properties
 
@@ -40,6 +43,30 @@ The close and release steps are identical in both lanes — no branching at all 
 4. `/ship` ends a worktree-lane run by executing `scripts/worktree-rm.sh <N> --delete-branch`, then names `/retro <N>` as the final step.
 5. Root session — `/retro <N>`: the deliberate, interactive final retrospective, run at the root on `main` after the land (commits straight to `main`, no branch needed) — mirroring the trunk flow's terminal `/retro`.
    Run it on your preferred model; the stage breadcrumbs from the peer session are already on `main` for it to synthesize.
+
+## Reviewing a PR in a worktree
+
+`/worktree-pr <PR> [issue]` (or `scripts/worktree-new.sh --pr <PR> [issue]`) opens a peer session running `/pr-review <PR>`.
+The worktree and branch are named after the issue the PR addresses, so `/plan-issue` and `/ship` find them by that number.
+
+- The issue is the one GitHub lists as closed by the PR.
+  When it lists none or several, the command creates nothing and asks for the number; give the PR's own number when there is no issue.
+- The worktree starts from `origin/main`, never from the contributor's branch, because the launcher trusts what it checks out (`pi --approve`, `mise trust`, `pnpm install`).
+  For the same reason it refuses an issue that already has an `issue-<N>-*` branch: `gh pr checkout` creates a local branch under the contributor's name for it, which can have that form.
+- `/pr-review` commits its note on the branch and does not push it.
+
+What follows depends on the decision:
+
+| Decision                     | In the peer session                                             | Then                        |
+| ---------------------------- | --------------------------------------------------------------- | --------------------------- |
+| Build our own version        | `/plan-issue <N>` in the same worktree                          | The normal steps            |
+| Take the PR                  | Push any fixes to the contributor's branch, and merge on GitHub | `/ship <N>` at the root     |
+| Decline                      | Close the PR with a comment                                     | `/ship <N>` at the root     |
+| Defer, or ask the reporter   | Comment on the PR and leave it open                             | `/ship <N>` at the root     |
+
+A branch that holds only the note skips `/sync-worktree`.
+`/ship` cherry-picks the note onto `main`, because a PR merged on GitHub moves `main` and rules out a fast-forward; anything outside a `docs/retro/` directory still lands by fast-forward only.
+Merging a PR on GitHub is the one way a peer moves `main`; it still never pushes to it.
 
 ## Guardrails
 

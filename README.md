@@ -160,12 +160,17 @@ Every stage can run in its own session; the prompt templates set a stage-encoded
 
 When two issues are independent — ideally in different packages — run them in parallel, each in its own git worktree and interactive Pi session off a short-lived branch.
 `/worktree #N` (or `scripts/worktree-new.sh <issue>`) creates branch `issue-N-<slug>` off `origin/main`, checks out a worktree under `~/development/pi/pi-packages-worktrees/`, runs `pnpm install`, and opens a new terminal tab running `pi --approve "/plan-issue #N"`.
+Another command as the second argument gets the issue number too: `/worktree 42 build-plan` runs `/build-plan 42`.
 The peer session is born in its worktree (CWD set at spawn, never `cd`), so it has the full project config and never trips the `pi-permission-system` external-directory gate on its own files.
 The launcher trusts the new worktree for both Pi (`--approve`) and `mise` (`mise trust`) — each tool gates trust by path, so a fresh worktree would otherwise block on a prompt or silently skip the `mise.toml` `[env]` PATH shims.
 
 Each peer runs the same plan → implement loop as the standard workflow.
 Shipping, though, is split across two sessions: `main` stays linear and has a single writer, so a peer cannot push to `main` directly.
 The root half is the same `/ship #N` the standard workflow ends with — it detects a worktree lane from the presence of an `issue-N-*` branch and fast-forward-merges it, where a trunk ship has nothing to merge.
+
+A third-party PR can be reviewed the same way: `/worktree-pr <PR> [issue]` opens a peer session running `/pr-review <PR>` on a branch named after the issue the PR addresses.
+The worktree starts from our `main`, not from the contributor's branch.
+If the review decides to build our own version, `/plan-issue` continues in that worktree; otherwise `/ship` at the root copies the review note onto `main` and removes the worktree.
 
 ```mermaid
 flowchart TB
@@ -215,6 +220,7 @@ sequenceDiagram
 | Stage            | Command                                      | Session | What happens                                                                                         |
 | ---------------- | -------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
 | Launch           | `/worktree #N`                               | root    | Creates the branch + worktree, installs deps, opens a peer session running `/plan-issue #N`.         |
+| Launch a review  | `/worktree-pr <PR> [issue]`                  | root    | Does the same for a third-party PR; the peer session runs `/pr-review <PR>`.                         |
 | Plan + implement | `/plan-issue` → `/tdd-plan` or `/build-plan` | peer    | The standard loop, inside the worktree.                                                              |
 | Sync             | `/sync-worktree #N`                          | peer    | Lint + `fallow dead-code`, a sync stage note committed on the branch, then rebase onto local `main`. |
 | Ship             | `/ship #N`                                   | root    | ff-merge into `main`, re-run the checks, push, verify CI, close the issue, release, and tear down.   |
