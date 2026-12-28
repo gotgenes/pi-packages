@@ -52,12 +52,14 @@ Do this before anything else, so a mis-invocation costs nothing.
 
    ```bash
    BRANCH=$(git branch --list "issue-$1-*" | tr -d ' +*')
-   echo "changed:"; git diff --name-only "origin/main...$BRANCH"
-   echo "outside docs/retro:"; git diff --name-only "origin/main...$BRANCH" | grep -vE '(^|/)docs/retro/'
+   FILES=$(git log -m --no-renames --name-only --format= "origin/main..$BRANCH" | sort -u)
+   echo "changed:"; echo "$FILES"
+   echo "not a retro note:"; echo "$FILES" | grep -vE '^(packages/[^/]+/)?docs/retro/[^/]+\.md$'
    ```
 
    It does when the first list has a file and the second has none: follow `## Review-only branch` instead of steps 2 to 13.
    In every other case, continue with step 2.
+   This lists the files of every commit rather than the net change, which would hide code that was added and then reverted.
    The comparison is with `origin/main`, where the branch started; local `main` can be behind it.
 
 ## 2. Release coordination and close targets (decide before step 3)
@@ -323,12 +325,16 @@ Do **not** recommend the next issue to plan here — `/retro` surfaces the next 
 
 ## Review-only branch
 
-Step 1 sends a branch here when every file it changes is under a `docs/retro/` directory.
-Its note is copied onto `main` with a cherry-pick, because merging a PR on GitHub moves `main` and the branch can then never fast-forward.
+Step 1 sends a branch here when every file its commits touch is a retro note.
+The note is copied onto `main` with a cherry-pick, because merging a PR on GitHub moves `main` and the branch can then never fast-forward.
 Code never lands this way.
-Set `BRANCH` again in each call that uses it, as step 1 does.
 
-1. Read the note (`git show "$BRANCH:<path>"`) and the subjects from `git log --format='%s' --grep='^docs(pr-review):' "origin/main..$BRANCH"`.
+The peer session may still be open and committing, so everything below works on one recorded commit, `<tip>`, and never on whatever the branch points at by then.
+
+1. Follow section 3, then record the tip: `git rev-parse "$(git branch --list "issue-$1-*" | tr -d ' +*')"`.
+   Paste that SHA wherever `<tip>` appears below.
+
+2. Read the note (`git show "<tip>:<path>"`) and the subjects from `git log --format='%s' --grep='^docs(pr-review):' main..<tip>`.
    The newest `triage PR #<PR> → <decision>` subject gives the PR number and the decision:
 
    - `adopt-with-simplified-design`: stop.
@@ -339,17 +345,24 @@ Set `BRANCH` again in each call that uses it, as step 1 does.
    - `defer` or `ask-reporter`: continue; the PR stays open.
    - Anything else, or no such subject: ask the operator which of these it is.
 
-2. Follow section 3.
-
-3. Copy the note, then check the copy:
+3. Copy the note:
 
    ```bash
-   git cherry-pick "main..$BRANCH"
-   git cherry main "$BRANCH"
+   TIP=<tip>
+   if git log -m --no-renames --name-only --format= "main..$TIP" | grep -vE '^(packages/[^/]+/)?docs/retro/[^/]+\.md$'; then
+     echo "STOP: the branch changes the files above"
+   elif ! git cherry-pick --empty=drop "main..$TIP"; then
+     git cherry-pick --abort
+     echo "STOP: the copy failed and was undone"
+   elif git cherry main "$TIP" | grep '^+'; then
+     echo "STOP: main does not have the commits above"
+   else
+     echo "copied"
+   fi
    ```
 
-   Every line `git cherry` prints must start with `-`, which means `main` has the same change.
-   On a conflict, run `git cherry-pick --abort`, then stop and report it.
+   Continue only when it prints `copied`.
+   On any `STOP`, push nothing and report what it printed.
 
 4. Follow sections 5, 6, and 7.
 
@@ -365,8 +378,16 @@ Set `BRANCH` again in each call that uses it, as step 1 does.
 
    For any other decision, release nothing, and close the issue only when the note says to.
 
-6. Run `scripts/worktree-rm.sh $1`, then `git branch -D "$BRANCH"`.
-   `-d` refuses here because the copied commit has a new SHA; the `git cherry` output in item 3 is what shows nothing is lost.
+6. Remove the worktree and the branch, as long as the branch is still at the recorded commit:
+
+   ```bash
+   BRANCH=$(git branch --list "issue-$1-*" | tr -d ' +*')
+   at_tip() { test "$(git rev-parse "$BRANCH")" = "<tip>" || { echo "STOP: $BRANCH has moved"; false; }; }
+   at_tip && scripts/worktree-rm.sh $1 && at_tip && git branch -D "$BRANCH"
+   ```
+
+   `-d` would refuse because the copied commit has a new SHA; item 3 showed that `main` has everything up to `<tip>`.
+   If the branch has moved, the peer committed after the copy: keep the branch and report `git log --oneline "<tip>..$BRANCH"`.
    If the script refuses because the worktree has uncommitted files, stop and report them; do not pass `--force`.
 
 7. Report the note's commit on `main`, the state of the PR and the issue, any release, and the teardown.

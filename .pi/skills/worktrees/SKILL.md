@@ -65,7 +65,7 @@ What follows depends on the decision:
 | Defer, or ask the reporter   | Comment on the PR and leave it open                             | `/ship <N>` at the root     |
 
 A branch that holds only the note skips `/sync-worktree`.
-`/ship` cherry-picks the note onto `main`, because a PR merged on GitHub moves `main` and rules out a fast-forward; anything outside a `docs/retro/` directory still lands by fast-forward only.
+`/ship` cherry-picks the note onto `main`, because a PR merged on GitHub moves `main` and rules out a fast-forward; a branch with a commit that touches any other file still lands by fast-forward only.
 Merging a PR on GitHub is the one way a peer moves `main`; it still never pushes to it.
 
 ## Guardrails
