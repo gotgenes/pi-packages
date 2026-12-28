@@ -30,5 +30,33 @@ The plan is at `packages/pi-subagents/docs/plans/1231-model-section-tail-anchor.
 - The Tidy-First assessor recommended one extraction, `lastNonBlankLineAbove`, which is step 1.
   It also found that `<model>` directly above `<cwd>` is not conclusive on a Pi older than 1.9.1; the plan accepts that case and asks the doc comment to say so.
 
+## Stage: Implementation — TDD (2026-12-28T08:16:23Z)
+
+### Session summary
+
+Implemented both code steps and the docs step: the shared blank-line walk, the step over `<model>`, and the guide, ADR, and skill updates.
+The suite gained 6 tests: the 5 planned and 1 regression test from the review.
+Every planned mutation killed the tests the plan named.
+
+### Observations
+
+- Deviation from the plan: `<model>` is not in `SECTIONS_BELOW_RULES`.
+  The plan called for the entry and said it changed no output.
+  It did: a tool guideline holding a whole `<model>` line ended the search for `<tools>` and `<rules>` early, so the child inherited both.
+  The constant's comment now says why `<model>` stays out, and a test fails if it is added back.
+- The plan's 324 recorded control prompts showed no difference; the reviewer found this case by generating prompts that quote Pi's sections in every position.
+- Pre-completion reviewer: FAIL in round 1 for that entry, then WARN in round 2.
+  The operator chose to fold the fix into the existing unpushed commits.
+- Reviewer warnings from round 2, both fixed at the operator's request, in the `fix:` commit's comment and message:
+  - The `modelSectionStart` comment understated its false positive.
+    When a Pi-shaped `<skills>` section sits directly above the custom prompt's `<model>`, the loss starts at `<skills>`, and for a relocated child it can start at `<project_context>`.
+  - The body of the `fix:` commit said a prompt without the section gives the same child prompt as before, and omitted that false positive.
+- Outside this issue, also open for the operator: `buildAgentPrompt` never returns when the parent prompt's first line is a `<cwd>` naming another directory.
+  The same happens for a relocated child when the first line is a `<project_context>` without Pi's lead-in sentence that closes directly above the cut.
+  The loops in `cwdSectionStart` and `projectContextStart` pass `-1` to `lastIndexOf`, which counts it from the end of the array and finds line 0 again.
+  Both shapes were reproduced with a control that returned; the loops predate this issue.
+- Live check: run on Pi 1.12.0 with only this extension loaded, on the final code.
+  An `Explore` child under a Sonnet 5.6 parent had one `<available_skills>`, one `<model>` naming Haiku 5.5, and no `<tools>` or `<rules>`.
+
 [#918]: https://github.com/gotgenes/pi-packages/issues/918
 [#1239]: https://github.com/gotgenes/pi-packages/issues/1239
