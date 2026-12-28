@@ -15,10 +15,22 @@ Do **not** start implementation — the next step is `/tdd-plan` (for plans with
 
 Before reading anything, make sure the working tree is up to date with the remote so the plan is written against current `main`:
 
+Run `git branch --show-current`, then follow the matching case.
+
+On `main`:
+
 1. Run `git pull --ff-only`.
 2. If it fails for **any** reason — uncommitted changes, divergent history, merge conflict, network error, detached HEAD — stop immediately and report the failure to the user.
    Do not attempt to stash, rebase, force, or otherwise resolve.
 3. Only proceed once the pull reports a clean fast-forward (or `Already up to date.`).
+
+On an `issue-*` branch (a worktree peer session, which may already hold a `/pr-review` note):
+
+1. Run `git fetch origin`, then `git merge --ff-only origin/main`.
+2. If the merge says `Not possible to fast-forward`, the branch has commits of its own.
+   List what it is missing with `git log --oneline HEAD..origin/main`, plan with those commits in mind, and continue.
+   Do not rebase here; `/sync-worktree` does that.
+3. On any other failure, stop and report it.
 
 ## Load skills
 
