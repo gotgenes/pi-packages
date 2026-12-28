@@ -3,7 +3,7 @@
 ## Status
 
 Research input, recorded 2026-12-13.
-Nothing in this document is decided.
+P4 was decided on 2026-12-27; nothing else in this document is.
 Each proposal ends in a `Status` section that reads `unreviewed` until a review session changes it, and no proposal should be acted on while it reads that way.
 
 ## Why this exists
@@ -422,7 +422,40 @@ Documentation and prompt edits, all reversible.
 
 #### Status
 
-unreviewed
+Accepted with changes, 2026-12-27; carried by [#1240].
+
+**The guarantee is withdrawn.**
+ADR 0009 promises that a path written in one of its listed forms reaches the path rules wherever it appears in a command.
+That is not true today, and following each gap has not made it true.
+A new record replaces ADR 0009's decision and says what the package does instead: it reads the common forms and catches ordinary mistakes, and it does not confine a command.
+The threat model and the README say the same, including that a user without a sandbox has only these best-effort checks.
+
+**Reading paths from bash text is frozen until a sandbox replaces it.**
+A gap is fixed only when one of these holds:
+
+- An outside user reported it, whoever filed the issue.
+- It lets through irreversible loss outside the working tree, in a spelling a cooperative model would ordinarily write.
+  A reproduction that uses `rm` does not qualify by itself.
+
+Traffic alone does not admit work, because it would admit the variable tracking ADR 0009 declined.
+Every other gap goes in one list of known limits that users can read, edited in place without an amendment.
+
+**Two held gaps are fixed first.**
+
+- [#1209]: `rm -rf $HOME` meets the second condition.
+- [#1210]: a one-time exception, because it is small and fails safe.
+  A `cd` operand that starts with `-` makes the directory unknown, and no option is parsed.
+
+A further gap found while fixing either one goes on the list, not into the change.
+
+**[#892] is the replacement and the proposed next phase.**
+Its first question is whether to use an existing sandbox rather than build one, and its September findings on Windows, macOS, and Linux need checking again.
+P2, P3, and [#1181] wait for it.
+A sandbox answers which files a command may reach; whether `git push --force` or `sudo` may run stays with command rules and prompts.
+
+**The freeze lives where gaps are filed and reviewed:** the `roadmap-fit` skill's "Before filing" section, the package skill's priorities, and the `pre-completion-reviewer`, which reports a gap outside the two conditions as a limit rather than a FAIL.
+
+Reopen this if [#892] is declined, since the freeze would then have no end.
 
 ### P5: For forwarding, send grants down instead of facts up
 
@@ -614,3 +647,6 @@ This review could reorder them: P5 with [#1183] is small enough to be its own ph
 [#1186]: https://github.com/gotgenes/pi-packages/issues/1186
 [#1187]: https://github.com/gotgenes/pi-packages/issues/1187
 [#1188]: https://github.com/gotgenes/pi-packages/issues/1188
+[#1209]: https://github.com/gotgenes/pi-packages/issues/1209
+[#1210]: https://github.com/gotgenes/pi-packages/issues/1210
+[#1240]: https://github.com/gotgenes/pi-packages/issues/1240
