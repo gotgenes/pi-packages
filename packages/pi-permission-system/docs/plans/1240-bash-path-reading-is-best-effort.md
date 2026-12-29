@@ -37,6 +37,7 @@ This change withdraws the promise, says plainly what the package does instead, a
 - Fixing [#1209] and [#1210], which have their own plans.
 - Fixing [#1244] (`dd if=`/`of=`) and [#1245] (an escaped space), filed by this session.
   Both meet the second condition, so each gets its own fix.
+  They are out of scope for the Phase 16 roadmap (operator decision) and are worked from the triage lane.
 - Command rules, prompts, and the wrapper floor.
   The freeze covers paths only (operator decision), so [#1057], [#1065], and [#1187] stay open and wait for the review of proposal P1.
 - [#1020] (how a rule is compiled), [#1063] (how wide a session approval is), and [#1182] (forwarding) stay open; none is about reading a path from bash.
@@ -317,8 +318,6 @@ The comment on [#1234] also says that the escaped space moved to [#1245].
 ## Open Questions
 
 - Whether the wrapper half of bash reading should get a freeze of its own; the review of P1 decides.
-- Where [#1244] and [#1245] sit against Phase 16.
-  The proposal put to the operator is out of scope for the roadmap, in the triage lane with [#1209] and [#1210].
 
 [#822]: https://github.com/gotgenes/pi-packages/issues/822
 [#892]: https://github.com/gotgenes/pi-packages/issues/892

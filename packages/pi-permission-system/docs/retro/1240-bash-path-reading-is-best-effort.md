@@ -25,9 +25,9 @@ Ran the ordinary spellings of irreversible commands through the real extension f
 - My addition, not in the issue: the reviewer still reports a FAIL when a change loses a spelling that works today.
 - The definition of irreversible loss is also mine: deleting or overwriting files or disks, and not reads, `chmod`, `chown`, or remote effects.
 - So is treating `rm -rf "${HOME:?}/old"` as computed: it is a spelling shell linters recommend, so it is the closest call on the list.
+- Issues #1244 and #1245 are out of scope for the Phase 16 roadmap (operator decision), recorded in `roadmap.md`.
 
 #### Owed at ship time
 
 - Close #822, #968, #1186, #1200, #1232, #1233, and #1234 as `not_planned`, each linking `docs/known-limits.md`.
   The comment on #1234 names #1245.
-- The operator's answer on where #1244 and #1245 sit against Phase 16 was still pending when this was written; the proposal is out of scope for the roadmap.
