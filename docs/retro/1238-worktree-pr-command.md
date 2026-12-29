@@ -29,7 +29,7 @@ The script change was prototyped and its cases and mutations were run before the
 ### Session summary
 
 All 11 plan steps are done: `--pr` mode in `scripts/worktree-new.sh`, the `/worktree-pr` command, and the matching changes to `/pr-review`, `/plan-issue`, `/ship`, the `worktrees` skill, and the docs.
-Three more commits followed from the pre-completion review.
+Four more commits followed from the pre-completion review.
 The root suite went from 412 to 460 tests.
 
 ### Observations
@@ -44,11 +44,13 @@ The root suite went from 412 to 460 tests.
 - **Vacuous test caught by its mutation:** the third-argument case for `/worktree-pr` used a word, so the number check rejected it and the length check was never tested.
 - **Edits batched with a commit:** two prompt edits sent in the same message as a `git add -u` landed in the script's commit, which had to be split.
 - **Not fixed:** when a worktree directory was deleted by hand but git still has it registered, `git worktree add` fails with git's own message and leaves a new `issue-<N>-*` branch behind.
-- **Pre-completion reviewer:** FAIL, then FAIL on the first fix, then WARN.
-- **Reviewer warnings (open, for the operator):** both are in the copy step of `/ship`'s `## Review-only branch`, and the reviewer tested one change that closes both.
-  - An unfinished multi-commit cherry-pick in the root checkout makes the new one refuse to start, and the `--abort` that follows cancels the old one.
-    That can drop a commit of the old one from local `main`.
-  - A file added with `git add -N` passes the staged-changes check, and the failed copy leaves git's cherry-pick state behind.
+- **Pre-completion reviewer:** four rounds: FAIL, FAIL on the first fix, WARN, WARN.
+- **Reviewer warnings from round 3 (fixed, operator's choice):** both were in the copy step of `/ship`'s `## Review-only branch`.
+  - An unfinished multi-commit cherry-pick in the root checkout made the new one refuse to start, and the `--abort` that followed cancelled the old one, which could drop one of its commits from local `main`.
+  - A file added with `git add -N` passed the staged-changes check, and the failed copy left git's cherry-pick state behind.
+- **Reviewer warning from round 4 (open, for the operator):** the last `STOP` in that step, `main does not have the commits above`, is printed after the cherry-pick succeeded.
+  It happens when `main` changed a line next to the note's edit, so git merges cleanly but the copied change is no longer identical.
+  The copy is then an unpushed commit on local `main`, which the message does not say.
 - **Live check, done:** `scripts/worktree-new.sh --pr 1093` created and removed a real worktree for issue 1059 at `origin/main`, and `/worktree-pr 1143` in a fresh Pi session showed the refusal.
 - **Live check, not run:** a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
   The bash blocks in `/ship` were run in scratch repositories only.
