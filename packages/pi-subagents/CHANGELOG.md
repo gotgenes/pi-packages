@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [27.0.1](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v27.0.0...pi-subagents-v27.0.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **pi-subagents:** stop giving a child its parent's skills list and model name on Pi 1.9.1 and later ([a7c799a](https://github.com/gotgenes/pi-packages/commit/a7c799a4942a57399e4ea0d501fc5863c5058fda)), closes [#1231](https://github.com/gotgenes/pi-packages/issues/1231)
+
+### Documentation
+
+* index completed phases in history/README.md ([#1217](https://github.com/gotgenes/pi-packages/issues/1217)) ([d29a28a](https://github.com/gotgenes/pi-packages/commit/d29a28a8b11ce6e44e2139a386b4a20548e03b9d))
+* **pi-subagents:** describe the model section a child does not inherit ([7f8cf9c](https://github.com/gotgenes/pi-packages/commit/7f8cf9cc655014e238361de785a3a4a0b29c86b6))
+
 ## [27.0.0](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v26.0.2...pi-subagents-v27.0.0) (2026-12-12)
 
 
