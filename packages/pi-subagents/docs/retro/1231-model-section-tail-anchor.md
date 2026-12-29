@@ -51,12 +51,29 @@ Every planned mutation killed the tests the plan named.
   - The `modelSectionStart` comment understated its false positive.
     When a Pi-shaped `<skills>` section sits directly above the custom prompt's `<model>`, the loss starts at `<skills>`, and for a relocated child it can start at `<project_context>`.
   - The body of the `fix:` commit said a prompt without the section gives the same child prompt as before, and omitted that false positive.
-- Outside this issue, also open for the operator: `buildAgentPrompt` never returns when the parent prompt's first line is a `<cwd>` naming another directory.
+- Outside this issue and left unfixed: `buildAgentPrompt` never returns when the parent prompt's first line is a `<cwd>` naming another directory.
   The same happens for a relocated child when the first line is a `<project_context>` without Pi's lead-in sentence that closes directly above the cut.
   The loops in `cwdSectionStart` and `projectContextStart` pass `-1` to `lastIndexOf`, which counts it from the end of the array and finds line 0 again.
   Both shapes were reproduced with a control that returned; the loops predate this issue.
 - Live check: run on Pi 1.12.0 with only this extension loaded, on the final code.
   An `Explore` child under a Sonnet 5.6 parent had one `<available_skills>`, one `<model>` naming Haiku 5.5, and no `<tools>` or `<rules>`.
+
+## Stage: Sync (worktree) (2026-12-29T19:28:10Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` passed before the rebase.
+The plan's marker is `**Release:** ship independently`, so `pi-subagents` can be released at land time.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1231--/2026-12-28T07-49-33-646Z_01a2bba0-494e-73fd-a9fc-a4408c534135.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- No reviewer finding is open.
+- The hang described in the TDD stage does not block landing.
+  The operator called it obscure and did not ask for a fix.
+  The agent offered to describe it in a comment on [#1239], which would rewrite most of that search code; the operator has not answered, and nothing was posted or filed.
+- The issue came from @Nithin745, whose mechanism shipped; the `fix:` commit carries the `Co-authored-by:` line.
 
 [#918]: https://github.com/gotgenes/pi-packages/issues/918
 [#1239]: https://github.com/gotgenes/pi-packages/issues/1239
