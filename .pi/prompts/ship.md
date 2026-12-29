@@ -351,8 +351,10 @@ The peer session may still be open and committing, so everything below works on 
    TIP=<tip>
    if git log -m --no-renames --name-only --format= "main..$TIP" | grep -vE '^(packages/[^/]+/)?docs/retro/[^/]+\.md$'; then
      echo "STOP: the branch changes the files above"
-   elif ! git diff --cached --quiet; then
+   elif ! git diff --cached --ita-visible-in-index --quiet; then
      echo "STOP: this checkout has staged changes, which undoing a failed copy would delete"
+   elif ls -d "$(git rev-parse --git-path sequencer)" "$(git rev-parse --git-path CHERRY_PICK_HEAD)" "$(git rev-parse --git-path REVERT_HEAD)" 2>/dev/null | grep .; then
+     echo "STOP: this checkout has an unfinished cherry-pick or revert, which undoing a failed copy would cancel"
    elif ! git cherry-pick --empty=drop "main..$TIP"; then
      git cherry-pick --abort
      echo "STOP: the copy failed and was undone"
