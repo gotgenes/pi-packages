@@ -23,3 +23,32 @@ The script change was prototyped and its cases and mutations were run before the
   All three of its recommendations are steps 1, 4, and 5.
 - **Not covered by any test:** the prompt edits, and `gh`'s `-q` filter (the stub prints URLs directly).
   Step 7 runs the filter live; the first real review through `/worktree-pr` is the end-to-end check.
+
+## Stage: Implementation — TDD (2026-12-29T01:42:02Z)
+
+### Session summary
+
+All 11 plan steps are done: `--pr` mode in `scripts/worktree-new.sh`, the `/worktree-pr` command, and the matching changes to `/pr-review`, `/plan-issue`, `/ship`, the `worktrees` skill, and the docs.
+Three more commits followed from the pre-completion review.
+The root suite went from 412 to 460 tests.
+
+### Observations
+
+- **Deviation:** `/ship` compares a review-only branch with `origin/main`, not local `main` as planned.
+  Local `main` can be behind the commit the worktree started from, and the planned comparison then listed upstream code as the branch's own.
+- **Deviation:** `/ship` checks the files of every commit instead of the net change, and works on one recorded commit from the check to the branch deletion.
+  The planned version let a rename or a reverted commit hide code, and `git branch -D` could delete a commit the peer made while CI ran.
+- **Deviation:** the branch refusal ignores case and covers nested names, and `--pr` mode never reaches the branch-reuse code.
+  On macOS, git opened `Issue-42-<slug>` under the lowercase name and checked it out.
+- **Deviation:** issue and PR numbers with a leading zero are refused.
+- **Vacuous test caught by its mutation:** the third-argument case for `/worktree-pr` used a word, so the number check rejected it and the length check was never tested.
+- **Edits batched with a commit:** two prompt edits sent in the same message as a `git add -u` landed in the script's commit, which had to be split.
+- **Not fixed:** when a worktree directory was deleted by hand but git still has it registered, `git worktree add` fails with git's own message and leaves a new `issue-<N>-*` branch behind.
+- **Pre-completion reviewer:** FAIL, then FAIL on the first fix, then WARN.
+- **Reviewer warnings (open, for the operator):** both are in the copy step of `/ship`'s `## Review-only branch`, and the reviewer tested one change that closes both.
+  - An unfinished multi-commit cherry-pick in the root checkout makes the new one refuse to start, and the `--abort` that follows cancels the old one.
+    That can drop a commit of the old one from local `main`.
+  - A file added with `git add -N` passes the staged-changes check, and the failed copy leaves git's cherry-pick state behind.
+- **Live check, done:** `scripts/worktree-new.sh --pr 1093` created and removed a real worktree for issue 1059 at `origin/main`, and `/worktree-pr 1143` in a fresh Pi session showed the refusal.
+- **Live check, not run:** a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
+  The bash blocks in `/ship` were run in scratch repositories only.
