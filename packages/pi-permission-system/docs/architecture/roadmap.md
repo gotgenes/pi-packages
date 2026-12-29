@@ -175,6 +175,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   A project-local tool that shows what the gates would decide for a policy and a tool call is repo tooling, like [#1159], and unrelated to the channel cause.
 - [#1240] — filed by the review of P4 in `complexity-review.md`; out of scope for the roadmap (operator decision).
   Withdrawing ADR 0009's completeness guarantee and freezing how paths are read from bash commands touches no Phase 16 step; it is worked from the triage lane, and the freeze lasts until [#892] replaces that reading.
+- [#1244] and [#1245] — filed by [#1240]'s planning; out of scope for the roadmap (operator decision).
+  A path in `dd if=` or `of=`, and a path whose space is escaped with a backslash, are gaps in how paths are read from bash commands, which no Phase 16 step touches; both meet the freeze's second condition, so they are worked from the triage lane with [#1209] and [#1210].
 
 ### Deferred tidyings swept
 
@@ -990,3 +992,5 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1234]: https://github.com/gotgenes/pi-packages/issues/1234
 [#1236]: https://github.com/gotgenes/pi-packages/issues/1236
 [#1240]: https://github.com/gotgenes/pi-packages/issues/1240
+[#1244]: https://github.com/gotgenes/pi-packages/issues/1244
+[#1245]: https://github.com/gotgenes/pi-packages/issues/1245
