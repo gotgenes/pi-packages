@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
+import { agentKey, BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
@@ -20,8 +20,10 @@ type AgentSource = "project" | "global";
  *   1. Project: <cwd>/.pi/agents/*.md
  *   2. Global:  $PI_CODING_AGENT_DIR/agents/*.md (default: ~/.pi/agent/agents/*.md)
  *
- * Project-level agents override global ones with the same name.
+ * Project-level agents override global ones with the same name, ignoring case.
  * Any name is allowed — names matching defaults (e.g. "Explore") override them.
+ *
+ * The map is keyed by `agentKey`; each config's `name` keeps its file's spelling.
  */
 export function loadCustomAgents(cwd: string): Map<string, AgentConfig> {
   const globalDir = join(getAgentDir(), "agents");
@@ -56,7 +58,7 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: Agen
       continue;
     }
 
-    agents.set(name, parseAgentFile(name, content, source));
+    agents.set(agentKey(name), parseAgentFile(name, content, source));
   }
 }
 

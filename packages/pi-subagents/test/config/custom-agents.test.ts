@@ -27,6 +27,12 @@ describe("loadCustomAgents", () => {
     writeFileSync(join(dir, `${name}.md`), content);
   }
 
+  function writeGlobalAgent(name: string, content: string) {
+    const dir = join(tmpDir, ".pi", "agent", "agents");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${name}.md`), content);
+  }
+
   it("returns empty map when .pi/agents/ does not exist", () => {
     const result = loadCustomAgents(tmpDir);
     expect(result.size).toBe(0);
@@ -384,9 +390,20 @@ description: Custom Agent
 Should be loaded.`);
 
     const result = loadCustomAgents(tmpDir);
-    expect(result.has("Explore")).toBe(true);
-    expect(result.get("Explore")!.description).toBe("Custom Explore");
+    expect(result.get("explore")!.name).toBe("Explore");
+    expect(result.get("explore")!.description).toBe("Custom Explore");
     expect(result.has("custom")).toBe(true);
+  });
+
+  it("replaces a global agent with a project one whose name differs only in case", () => {
+    writeGlobalAgent("Auditor", "---\ndescription: Global\n---\n\nGlobal.");
+    writeAgent("auditor", "---\ndescription: Project\n---\n\nProject.");
+
+    const agents = [...loadCustomAgents(tmpDir).values()];
+
+    expect(agents.map(({ name, description }) => ({ name, description }))).toEqual([
+      { name: "auditor", description: "Project" },
+    ]);
   });
 
   it("handles empty body with frontmatter", () => {

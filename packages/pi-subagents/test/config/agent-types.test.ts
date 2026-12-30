@@ -72,6 +72,34 @@ describe("AgentTypeRegistry", () => {
     });
   });
 
+  describe("names that differ only in case", () => {
+    it("replaces a built-in with the user's agent, under the user's spelling", () => {
+      const registry = makeRegistry(
+        new Map([["explore", makeAgentConfig({ name: "explore", description: "Mine" })]])
+      );
+
+      expect(registry.getAvailableTypes()).toEqual(["general-purpose", "explore", "Plan"]);
+      expect(registry.resolveType("Explore")).toBe("explore");
+      expect(registry.resolveAgentConfig("Explore").description).toBe("Mine");
+    });
+
+    it("disables a built-in through the user's agent", () => {
+      const registry = makeRegistry(
+        new Map([["explore", makeAgentConfig({ name: "explore", enabled: false })]])
+      );
+
+      expect(registry.getAvailableTypes()).toEqual(["general-purpose", "Plan"]);
+    });
+
+    it("answers an unknown type with the user's General-Purpose", () => {
+      const registry = makeRegistry(
+        new Map([["General-Purpose", makeAgentConfig({ name: "General-Purpose", description: "Mine" })]])
+      );
+
+      expect(registry.resolveAgentConfig("nonexistent").description).toBe("Mine");
+    });
+  });
+
   describe("resolveAgentConfig", () => {
     it("returns config for a known enabled type", () => {
       const registry = makeRegistry();

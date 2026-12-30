@@ -2,7 +2,7 @@
  * agent-types.ts — Unified agent type registry.
  *
  * Merges embedded default agents with user-defined agents from .pi/agents/*.md.
- * User agents override defaults with the same name. Disabled agents are kept but excluded from spawning.
+ * User agents override defaults with the same name, ignoring case. Disabled agents are kept but excluded from spawning.
  */
 
 import { DEFAULT_AGENTS } from "#src/config/default-agents";
@@ -29,6 +29,7 @@ export interface AgentConfigLookup {
  * call site, keeping this class side-effect-free and easy to test.
  */
 export class AgentTypeRegistry implements AgentConfigLookup {
+  /** Every agent in effect, by `agentKey`. */
   private agents = new Map<string, AgentConfig>();
 
   /** The three embedded default agent names. */
@@ -44,11 +45,11 @@ export class AgentTypeRegistry implements AgentConfigLookup {
    */
   reload(): void {
     this.agents.clear();
-    for (const [name, config] of DEFAULT_AGENTS) {
-      this.agents.set(name, config);
+    for (const config of DEFAULT_AGENTS.values()) {
+      this.agents.set(agentKey(config.name), config);
     }
-    for (const [name, config] of this.loadUserAgents()) {
-      this.agents.set(name, config);
+    for (const config of this.loadUserAgents().values()) {
+      this.agents.set(agentKey(config.name), config);
     }
   }
 
@@ -112,14 +113,13 @@ export class AgentTypeRegistry implements AgentConfigLookup {
   }
 
   private find(type: string): AgentConfig | undefined {
-    const exact = this.agents.get(type);
-    if (exact) return exact;
-    const lower = type.toLowerCase();
-    for (const [name, config] of this.agents) {
-      if (name.toLowerCase() === lower) return config;
-    }
-    return undefined;
+    return this.agents.get(agentKey(type));
   }
+}
+
+/** The key an agent is filed under: names that differ only in case are one agent. */
+export function agentKey(name: string): string {
+  return name.toLowerCase();
 }
 
 /** All known built-in tool names. */
