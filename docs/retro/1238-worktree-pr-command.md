@@ -54,3 +54,19 @@ The root suite went from 412 to 460 tests.
 - **Live check, done:** `scripts/worktree-new.sh --pr 1093` created and removed a real worktree for issue 1059 at `origin/main`, and `/worktree-pr 1143` in a fresh Pi session showed the refusal.
 - **Live check, not run:** a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
   The bash blocks in `/ship` were run in scratch repositories only.
+
+## Stage: Sync (worktree) (2026-12-30T20:41:35Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` passed before the rebase onto local `main`.
+The plan's marker is `**Release:** ship independently`, but no file under `packages/` changed, so there is nothing to release.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1238--/2026-12-28T07-38-41-495Z_01a2bb96-55d6-7011-bdb8-130c37ffe610.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- All reviewer warnings are settled.
+- Two live checks have not run: a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
+  Both need a real PR, so the suggestion to the operator was to ship first and use the next PR review as the test.
+- Restart Pi or run `/reload` at the root before the first `/worktree-pr`.
