@@ -41,8 +41,9 @@ This is the full inventory, with the decision record or design principle each re
 | Disabling the review log by default, or gating `command` behind a flag                                         | [ADR-0010](../decisions/0010-permission-log-secret-exposure.md)                                                                                                      |
 | A downstream log-redactor registry                                                                             | [ADR-0010](../decisions/0010-permission-log-secret-exposure.md)                                                                                                      |
 | Reading ambient host state (`cygpath`, MSYS detection) to interpret paths                                      | [ADR-0003](../decisions/0003-git-bash-posix-path-semantics.md)                                                                                                       |
-| Per-command argument tables in the deterministic bash layer                                                    | [ADR-0009](../decisions/0009-bash-path-projection-completeness-contract.md)                                                                                          |
-| Flooring every unprovable bash token to `ask`                                                                  | [ADR-0009](../decisions/0009-bash-path-projection-completeness-contract.md)                                                                                          |
+| Completeness in reading paths from bash text                                                                   | [ADR-0017](../decisions/0017-bash-path-reading-is-best-effort.md) §1–§2                                                                                              |
+| Per-command argument tables in the deterministic bash layer                                                    | [ADR-0017](../decisions/0017-bash-path-reading-is-best-effort.md) §4                                                                                                 |
+| Flooring every unprovable bash token to `ask`                                                                  | [ADR-0017](../decisions/0017-bash-path-reading-is-best-effort.md) §4                                                                                                 |
 | Making the permission manager path-aware                                                                       | [ADR-0002](../decisions/0002-path-values-string-boundary.md), lint-guarded                                                                                           |
 | Making an LLM call, or holding model provider/prompt/threshold config                                          | [ADR-0007](../decisions/0007-model-judge-authorizer-chain-adr.md) §5                                                                                                 |
 | Letting an authorizer link `allow` on `external_directory` or a secret-shaped `path`                           | [ADR-0007](../decisions/0007-model-judge-authorizer-chain-adr.md) §5; the operator may lift the cap per link ([ADR-0016](../decisions/0016-policy-channels.md) §5)   |
@@ -412,8 +413,9 @@ This is ADR 0012 decision 1's fact-shaping clause: an extractor produces a fact 
 `getToolInputPath` reports which of the three sources answered, and a decision resolved from an ancestor carries `extractorSource: "inherited"` in its review-log context.
 The authorizer registry has no such fallback, and `PermissionsService` deliberately exposes no reader for it — a link returns a verdict, so live authority stays converged at the adjudicating node (ADR 0007 §7).
 
-On the bash side, which argument tokens count as filesystem operands is settled by [ADR 0009](../decisions/0009-bash-path-projection-completeness-contract.md): candidacy comes from the filesystem (a bare token is a path candidate iff it names an existing entry), the decision comes from explicit rules or the external boundary, and the ADR names both what the projection guarantees and which gaps are accepted residuals rather than bugs.
-A plain `$HOME` / `${HOME}` / `$PWD` / `${PWD}` reference is resolved at token collection, upstream of classification, so an expanded token is gated exactly as its literal spelling; the resolvable set is closed at those two names by the same ADR.
+On the bash side, reading paths out of a command is best-effort ([ADR 0017](../decisions/0017-bash-path-reading-is-best-effort.md)): it reads the common forms, `docs/known-limits.md` lists what it misses, and it is not extended except under that record's two conditions.
+Candidacy comes from the filesystem (a bare token is a path candidate iff it names an existing entry), and the decision comes from explicit rules or the external boundary; [ADR 0009](../decisions/0009-bash-path-projection-completeness-contract.md), though superseded, still describes how the forms are read.
+A plain `$HOME` / `${HOME}` / `$PWD` / `${PWD}` reference is resolved at token collection, upstream of classification, so an expanded token is gated exactly as its literal spelling; the resolvable set is closed at those two names by ADR 0017 §4.
 
 ## Session approvals: the cache-miss model
 
@@ -894,7 +896,7 @@ The model's provider/prompt/threshold live in the downstream extension's own con
 
 This is the principled successor to the per-command argument-position work deferred from [#509].
 The bash path projection surfaces a bare token that names a real file ([#645]) and deliberately accepts a fail-safe false positive (`grep id_rsa secrets.txt` prompts when an `id_rsa` file happens to exist); that false positive lives on the *ask-producing* side of `evaluate()`, and the model link dismisses it on the *ask-consuming* side without hard-coding per-command file-argument tables.
-This split is the layering principle of [ADR 0009](../decisions/0009-bash-path-projection-completeness-contract.md): the deterministic layer biases toward surfacing because over-suppression is unrecoverable, and the judge absorbs the surplus.
+This split is the layering principle ADR 0009 set and [ADR 0017](../decisions/0017-bash-path-reading-is-best-effort.md) §4 keeps: the deterministic layer biases toward surfacing because over-suppression is unrecoverable, and the judge absorbs the surplus.
 The two compose cleanly because a promoted token emits the same structured descriptor a prefixed path does, so a link needs no promotion-specific knowledge.
 
 **Dogfooded:** a first-party monorepo package (`packages/pi-permission-model-judge`) implements the deny-first typo-path reviewer against the real seam, so `registerAuthorizer` is born consumed (the [#267] vacant-surface guard).
@@ -1208,7 +1210,7 @@ A new module goes to the directory named here when it is written — not when a 
 | `config/`             | Reading, validating, holding, and reflecting configuration                  | Deciding anything from it                         |
 | `policy/`             | The rule model and the composition that turns configuration into a decision | File I/O, or any gate                             |
 | `session/`            | State scoped to one session's lifetime                                      | Anything a second session could share             |
-| `access-intent/`      | Turning `(toolName, input)` into what is being accessed                     | Any verdict; it is policy-free (ADR 0009)         |
+| `access-intent/`      | Turning `(toolName, input)` into what is being accessed                     | Any verdict; it is policy-free (ADR 0017)         |
 | `access-intent/bash/` | The bash decomposition and its lookup tables                                | Anything importing `handlers/`                    |
 | `path/`               | The platform's path language and the derivations over it                    | A `process.platform` read (lint-guarded)          |
 | `handlers/`           | The Pi event handlers and their narrow injection                            | Domain logic                                      |

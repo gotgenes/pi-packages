@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded
 date: 2026-07-24
 amended: 2026-12-22
 ---
@@ -8,7 +8,11 @@ amended: 2026-12-22
 
 ## Status
 
-Accepted, as amended 2026-12-22.
+Superseded 2026-12-30 by [ADR 0017](0017-bash-path-reading-is-best-effort.md).
+What follows is no longer a promise: a path in one of the listed forms may still be missed, and a gap inside the list is not by itself a bug.
+The mechanisms described below still describe the code, and ADR 0017 §4 names the decisions that stay in force.
+
+Before that it was accepted, as amended 2026-12-22.
 This decision states the contract the bash path projection upholds, and settles how a "the gate missed my path" report is triaged.
 It is the framing for [#645], which closes two gaps the contract names as in-scope; it composes with `docs/decisions/0003-git-bash-posix-path-semantics.md` (win32 token shapes) and `docs/decisions/0007-model-judge-authorizer-chain-adr.md` (the judge that absorbs false positives).
 

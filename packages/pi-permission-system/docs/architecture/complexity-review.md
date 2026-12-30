@@ -422,7 +422,7 @@ Documentation and prompt edits, all reversible.
 
 #### Status
 
-Accepted with changes, 2026-12-27; carried by [#1240].
+Accepted with changes, 2026-12-27; carried by [#1240] and recorded in [ADR 0017](../decisions/0017-bash-path-reading-is-best-effort.md).
 
 **The guarantee is withdrawn.**
 ADR 0009 promises that a path written in one of its listed forms reaches the path rules wherever it appears in a command.
@@ -434,11 +434,15 @@ The threat model and the README say the same, including that a user without a sa
 A gap is fixed only when one of these holds:
 
 - An outside user reported it, whoever filed the issue.
-- It lets through irreversible loss outside the working tree, in a spelling a cooperative model would ordinarily write.
+- It lets through irreversible loss outside the working tree, in a spelling a cooperative model would ordinarily write, and the path is written in the command itself.
   A reproduction that uses `rm` does not qualify by itself.
 
 Traffic alone does not admit work, because it would admit the variable tracking ADR 0009 declined.
+The last clause of the second condition was added while planning [#1240], for the same reason: `D=~/old; rm -rf "$D"` is an ordinary spelling.
 Every other gap goes in one list of known limits that users can read, edited in place without an amendment.
+
+The freeze covers paths only.
+Which command a wrapper runs ([#1057], [#1187]) stays open for the review of P1.
 
 **Two held gaps are fixed first.**
 
@@ -447,6 +451,9 @@ Every other gap goes in one list of known limits that users can read, edited in 
   A `cd` operand that starts with `-` makes the directory unknown, and no option is parsed.
 
 A further gap found while fixing either one goes on the list, not into the change.
+
+**Two more meet the second condition.**
+Running ordinary irreversible commands through the gate while planning [#1240] turned up [#1244] (a path in `dd if=` or `of=`) and [#1245] (a space escaped with a backslash).
 
 **[#892] is the replacement and the proposed next phase.**
 Its first question is whether to use an existing sandbox rather than build one, and its September findings on Windows, macOS, and Linux need checking again.
@@ -650,3 +657,5 @@ This review could reorder them: P5 with [#1183] is small enough to be its own ph
 [#1209]: https://github.com/gotgenes/pi-packages/issues/1209
 [#1210]: https://github.com/gotgenes/pi-packages/issues/1210
 [#1240]: https://github.com/gotgenes/pi-packages/issues/1240
+[#1244]: https://github.com/gotgenes/pi-packages/issues/1244
+[#1245]: https://github.com/gotgenes/pi-packages/issues/1245
