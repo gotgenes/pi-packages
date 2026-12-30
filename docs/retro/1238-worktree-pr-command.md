@@ -29,7 +29,7 @@ The script change was prototyped and its cases and mutations were run before the
 ### Session summary
 
 All 11 plan steps are done: `--pr` mode in `scripts/worktree-new.sh`, the `/worktree-pr` command, and the matching changes to `/pr-review`, `/plan-issue`, `/ship`, the `worktrees` skill, and the docs.
-Four more commits followed from the pre-completion review.
+Five more commits followed from the pre-completion review.
 The root suite went from 412 to 460 tests.
 
 ### Observations
@@ -48,9 +48,9 @@ The root suite went from 412 to 460 tests.
 - **Reviewer warnings from round 3 (fixed, operator's choice):** both were in the copy step of `/ship`'s `## Review-only branch`.
   - An unfinished multi-commit cherry-pick in the root checkout made the new one refuse to start, and the `--abort` that followed cancelled the old one, which could drop one of its commits from local `main`.
   - A file added with `git add -N` passed the staged-changes check, and the failed copy left git's cherry-pick state behind.
-- **Reviewer warning from round 4 (open, for the operator):** the last `STOP` in that step, `main does not have the commits above`, is printed after the cherry-pick succeeded.
+- **Reviewer warning from round 4 (fixed, operator's choice; wording only, so not reviewed again):** the last `STOP` in that step said `main does not have the commits above`, although the cherry-pick had succeeded.
   It happens when `main` changed a line next to the note's edit, so git merges cleanly but the copied change is no longer identical.
-  The copy is then an unpushed commit on local `main`, which the message does not say.
+  The copy is then an unpushed commit on local `main`, which the message now says.
 - **Live check, done:** `scripts/worktree-new.sh --pr 1093` created and removed a real worktree for issue 1059 at `origin/main`, and `/worktree-pr 1143` in a fresh Pi session showed the refusal.
 - **Live check, not run:** a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
   The bash blocks in `/ship` were run in scratch repositories only.
