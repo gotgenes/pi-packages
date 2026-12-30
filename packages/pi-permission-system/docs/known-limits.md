@@ -43,19 +43,23 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
   `cat /et\c/passwd` gets past a `path` deny on `/etc/passwd`.
   Ordinary quotes are understood, so `cat /et'c'/passwd` is denied.
 
-- **Braces that produce `..`.**
-  `cat {..,y}/z` reads `../z`, and `external_directory` does not see it.
-  Braces after a plain `..` are caught: `cat ../{x,z}`.
+- **Braces that hold the start of a path.**
+  `cat {..,y}/z` reads `../z`, and `rm -rf {/tmp/a,/tmp/b}` deletes both; `external_directory` sees neither.
+  Braces later in a path are caught by a rule on everything outside the working directory: `cat ../{x,z}`.
 
-- **A wildcard, against a rule that names one file.**
-  `cat .e*` gets past a `path` deny on `.env`.
-  The rule is compared with the wildcard as typed, not with the files it matches.
+- **A wildcard or braces, against a rule that names one path.**
+  `cat .e*` and `cat .{env,foo}` get past a `path` deny on `.env`, and `rm -rf ~/ol*` gets past one on `~/old`.
+  The rule is compared with the text as typed, not with the files it stands for.
+  With `"external_directory": "deny"`, `rm -rf ~/ol*` is denied.
 
 - **A value attached to a short option.**
   `tar -f/tmp/x -t` is not checked, while `tar -f /tmp/x -t` and `tar --file=/tmp/x -t` are.
 
 - **A `name=path` argument.**
   `make PREFIX=/usr/local install`
+
+- **A `file://` URL.**
+  `curl file:///etc/passwd`
 
 ## Paths that lead somewhere else
 
@@ -67,8 +71,13 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
   After a `cd` to a directory the extension cannot work out, and for a path such as `/tmp/../x` on Windows, a path is compared as typed.
   With `path` allowing `src/*`, `cd "$D" && cat src/../secrets/x` is allowed.
 
+- **A directory change that is not followed.**
+  A `cd` inside `if`, a loop, or `$(…)`, a `pushd`, and an option such as `tar -C` do not change where later paths are looked up.
+  `if true; then cd /etc; cat ./passwd; fi`, `pushd /etc && cat ./passwd`, and `tar -C /etc -cf - passwd` get past a `path` deny on `/etc/passwd`.
+  With `"external_directory": "deny"`, naming `/etc` is denied in each.
+
 - **A `cd` that fails or is skipped.**
-  Every `cd` is taken to succeed.
+  A `cd` that is followed is taken to succeed.
   `false && cd build; cat ../x` reads a file outside the working directory, and is checked as if it ran in `build`.
 
 - **A `cd` to a computed directory.**
@@ -86,7 +95,7 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
   With `"~/old/*": "deny"` under `path`, `rm -rf ~/old/cache` is denied, and `rm -rf ~/old` is not.
   Write both `"~/old": "deny"` and `"~/old/*": "deny"`.
   A command on a parent, such as `rm -rf ~` or `grep -r key ~`, is still not covered, and neither is the `grep` tool run on one.
-  A rule on `external_directory` covers a parent outside the working directory.
+  A deny on everything outside the working directory (`"external_directory": "deny"`) covers a parent there; one that names only `~/old` does not.
 
 - **Behind a wrapper, a search pattern is read as a path.**
   `grep /foo f` runs, but `time grep /foo f` is denied, because `/foo` is taken for a path outside the working directory.

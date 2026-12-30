@@ -20,7 +20,7 @@ Corrections and additions are welcome as an [issue](https://github.com/gotgenes/
 ## Where this package sits
 
 This package decides with deterministic rules.
-It parses each bash command, applies your rules to every command in it, and checks the paths a command names against your `path` and `external_directory` rules.
+It parses each bash command, applies your rules to every command in it, and checks the paths it can read from the command against your `path` and `external_directory` rules, which is best-effort ([Known limits](known-limits.md)).
 It forwards a subagent's asks to the session that can answer them.
 It makes no model call, and it is a decision layer rather than a sandbox.
 The README's [Scope and non-goals](../README.md#scope-and-non-goals) section says what it leaves to other tools.

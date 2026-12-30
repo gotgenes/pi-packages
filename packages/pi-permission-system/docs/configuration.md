@@ -1042,6 +1042,7 @@ For a symlinked skill, write the same two rules for its real folder as well: a `
 ### `path` Surface
 
 Cross-cutting gate that applies to **all** file access — built-in Pi tools (`read`, `write`, `edit`, `find`, `grep`, `ls`), bash commands, MCP calls (via `input.arguments.path`), and extension tools (via `input.path` or a registered access extractor).
+For bash it covers the paths the extension can read from the command, which is best-effort ([Known limits](known-limits.md)).
 A `path` deny cannot be overridden by a per-tool allow.
 Extension and MCP path tools are gated by default — no registration needed — so a `path` deny protects sensitive files from every path-aware tool, not just the built-in six.
 
@@ -1095,7 +1096,7 @@ Four orthogonal layers compose with most-restrictive-wins:
 | `bash` command patterns | Is this command ok?                     | Bash only        |
 
 **Which surface for "allow this directory"?**
-Use `path` to **deny** sensitive files everywhere (`.env`, `~/.ssh/*`); use `external_directory` to **allow** a directory outside the working tree (a cache, a sibling project).
+Use `path` to **deny** sensitive files wherever they are (`.env`, `~/.ssh/*`); use `external_directory` to **allow** a directory outside the working tree (a cache, a sibling project).
 Because the layers compose with most-restrictive-wins, a `path` allow cannot loosen an `external_directory: ask` boundary — `ask` is more restrictive than `allow`, so the prompt still fires.
 Adding `"~/.cargo/registry": "allow"` to the `path` surface therefore does **not** stop the outside-CWD prompt; put the rule on `external_directory` instead (see below).
 

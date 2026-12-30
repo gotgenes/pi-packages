@@ -99,6 +99,7 @@ The terms of the second condition:
   A reproduction that uses `rm` does not qualify by itself: `rm -rf /et\c` is not an ordinary spelling.
 - **Written in the command itself** means literal text, `~`, `$HOME`, or `$PWD` at the point of use.
   A value held by another variable, a substitution, or a script is not, and neither is a form with an operator, such as `"${HOME:?}/old"`.
+  A path with a wildcard or braces is not either, although `rm -rf ~/ol*` is an ordinary spelling: the shell works out the names, and for a wildcard it reads the disk to do it.
 
 The last clause keeps out variable tracking.
 `D=~/old; rm -rf "$D"` is an ordinary way to write a deletion, so without the clause the condition would admit following a variable from its assignment to its use, which ADR 0009 declined and this record still declines.
@@ -120,13 +121,19 @@ A change that stops checking a path the package checks today is a regression, no
 These decisions are still in force.
 ADR 0009 holds the reasoning and the measurements behind them, and still describes how the code works.
 
-- A bare word is a candidate path when it names an existing file or directory; the rules then decide.
+- Whether a word is a path is decided without looking at the rules.
+  A bare word is a candidate when it names an existing file or directory.
+- The rules then decide what happens to a candidate.
+  One that no explicit `path` rule matches is left unrestricted by that surface, so the universal `"*"` does not prompt for every word.
 - `HOME` and `PWD` are the only variables resolved, and only while the command does not reassign them.
   Adding a third amends this record.
-- `PATTERN_FIRST_COMMANDS` is the only table of how a command's arguments are laid out, within the bounds ADR 0009 gives it.
+- `PATTERN_FIRST_COMMANDS` is the only table used to tell which of a command's arguments are paths, within the bounds ADR 0009 gives it.
 - A word that cannot be proven safe is not turned into an `ask`.
 - When the code does read a word, it leans toward checking it.
   A judge or a human can dismiss a needless ask, and nobody sees a path that was dropped.
+
+Positional invariance stays as behavior: the code still looks for a path in every position it does today, without promising to find it.
+Source comments that cite ADR 0009 for that, or for the closed set of variables, describe the code correctly and now rest on this section.
 
 ## Rejected alternatives
 
