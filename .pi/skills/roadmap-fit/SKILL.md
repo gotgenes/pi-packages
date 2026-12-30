@@ -21,6 +21,10 @@ Add to an existing one instead of filing a duplicate.
 Repo-level work — build, CI, tooling, cross-package docs — is labeled `scope:repo` rather than with every package's label.
 That scope is always asserted (the forms' repo-wide option, or `gh issue create --label scope:repo`), never inferred from the absence of a package.
 
+A gap in how pi-permission-system reads a **path** from bash text is filed only when ADR 0017's freeze admits it: an outside user reported it, or it lets through irreversible loss outside the working tree, spelled as a cooperative model ordinarily would, with the path written in the command itself.
+Any other such gap gets an entry in `packages/pi-permission-system/docs/known-limits.md` instead of an issue, and is not added to the change under way.
+Run the entry's example through the gate first.
+
 ## Step 1: Resolve the package and detect an open phase
 
 Take the package from the new issue's `pkg:*` label.

@@ -7,6 +7,11 @@ The per-issue narratives live in `docs/retro/`; this page keeps the reusable rul
 
 When a report claims a path/permission **bypass** (or that a rule is evadable), or reports a concrete prompt or decision the gate should not have produced, reproduce the literal repro against the running extension before concluding it is already handled — a live decision is stronger evidence than unit tests and can surface adjacent bugs (#493's bypass claim was already fixed, but the live repro exposed a misleading prompt, filed as #507; #712's yolo repro confirmed the report and exposed an unrelated deny-masking hole in the same branch).
 
+Run the command in bash as well, to confirm the shell opens the file the report says it does: `cat [.]env` looks like a way past a deny on `.env`, but by default the shell does not match a leading dot with a bracket.
+
+Once a path read from a bash command is confirmed to get past a rule, check the two conditions in [ADR 0017](../decisions/0017-bash-path-reading-is-best-effort.md) §2 before working on a fix.
+A gap that meets neither goes in [`docs/known-limits.md`](../known-limits.md), with the example that was run.
+
 ## Mine the review log
 
 To quantify a proposed gate change's blast radius, mine the local review log (`~/.pi/agent/extensions/pi-permission-system/logs/pi-permission-system-permission-review.jsonl`) — each `toolName: "bash"` entry carries the unredacted `command`, so a `node -e` scan over the deduplicated set yields a measured percentage instead of an estimate (#694: 2767 commands, three competing options).

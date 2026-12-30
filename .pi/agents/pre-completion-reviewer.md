@@ -78,6 +78,10 @@ Each section has an applicability gate — report **SKIP** with a reason for sec
 Before reporting a missing-coverage finding, establish that the combination is reachable and cite the code path that reaches it.
 An unreachable gap costs the implementing agent a rebuttal and a discarded test.
 
+A gap in how pi-permission-system reads a **path** from bash text is reported as a **limit**, never a FAIL or a WARN, unless ADR 0017's freeze (`packages/pi-permission-system/docs/decisions/0017-bash-path-reading-is-best-effort.md` §2) admits it.
+Name it for `packages/pi-permission-system/docs/known-limits.md`, and do not ask for a fix in this change.
+A path the base ref checked and this change no longer checks is a regression, not a gap: report that as FAIL.
+
 ### 2a. Acceptance criteria
 
 **Applicability:** the issue body (fetched via `gh issue view <N>`) contains an "Acceptance Criteria" section.
@@ -254,8 +258,9 @@ Cite only a `signal_id` the command emitted.
 
 ## Severity model
 
-- **FAIL (blocking):** deterministic check failure, unmet acceptance criterion, conventional commit violation, missing named test artifact, `mmdc` parse error, regressed cross-step invariant.
+- **FAIL (blocking):** deterministic check failure, unmet acceptance criterion, conventional commit violation, missing named test artifact, `mmdc` parse error, regressed cross-step invariant, a bash path the base ref checked and this change does not.
 - **WARN (non-blocking):** unverified evidence provenance, documentation staleness, code design suggestions, Mermaid renderer pitfalls, `mmdc` unavailable, cross-step invariant pinned only by prose, a planned follow-up with no recorded issue number, a surfaced decision the range does not answer.
+- **Limit (non-blocking):** a gap in reading a path from bash text that ADR 0017's freeze does not admit; list it under the section that found it, and leave that section's and the overall verdict as they would be without it.
 - **PASS:** section verified with no issues.
 - **SKIP:** section not applicable — state the reason.
 
