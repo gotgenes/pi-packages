@@ -183,7 +183,7 @@ The result is broader coverage (paths detected in any command, not just a curate
 3. **Rename search surfaces**: `glob` → `find`, `list` → `ls`.
 
 4. **Add `.env` rules manually** if you relied on OpenCode's built-in protection.
-   The `path` surface is the recommended approach — it covers all tools and bash in one rule:
+   The `path` surface is the recommended approach — it covers all tools in one rule, and bash on a best-effort basis (see [Known limits](known-limits.md)):
 
     ```jsonc
     {

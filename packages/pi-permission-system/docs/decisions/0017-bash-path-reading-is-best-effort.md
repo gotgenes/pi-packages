@@ -88,7 +88,7 @@ A gap in reading a path from bash text is fixed only when one of these holds:
 2. It lets through irreversible loss outside the working tree, in a spelling a cooperative model would ordinarily write, and the path is written in the command itself.
 
 Every other gap is a known limit.
-It gets an entry in `docs/known-limits.md`, which is edited in place, and no issue.
+It gets an entry in [`docs/known-limits.md`](../known-limits.md), which is edited in place, and no issue.
 
 The terms of the second condition:
 

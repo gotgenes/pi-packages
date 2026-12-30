@@ -51,11 +51,16 @@ A `path` of `null` means the scope has no location, such as the project scopes w
 - Agent calling tools it shouldn't use (e.g., `write`, dangerous `bash`)
 - Tool switching attempts (calling non-existent tool names)
 - Accidental escalation via skill loading
-- Unapproved path-bearing tool access outside the active working directory when `external_directory` is `ask` or `deny`
+- A file tool reaching outside the active working directory when `external_directory` is `ask` or `deny`
+- A `bash` command doing the same, when its path is written in one of the common ways (best-effort; see below)
 
 **Limitations:**
 
 - If a dangerous action is possible via an allowed tool, policy must explicitly restrict it
+- A rule over bash text is not a boundary.
+  The extension reads paths out of a command and checks them, which catches ordinary mistakes, but a shell can reach a file in ways its text does not show.
+  Without a sandbox, these best-effort checks are all there is between an allowed `bash` call and your files.
+  [Known limits](known-limits.md) lists what gets through, and [ADR 0017] says which gaps are fixed.
 - This is a permission decision layer, not a sandbox — for true isolation see [Agent Sandboxes](https://engine.build/lab/agent-sandboxes).
   The two are complementary rather than alternatives: a sandbox enforces which paths are in scope and in which direction, while this package decides whether a particular action on an in-scope path may proceed.
   [ADR 0013] §8 records that division and the seam that exports this package's scope decisions to a sandbox launcher.
@@ -67,3 +72,4 @@ A `path` of `null` means the scope has no location, such as the project scopes w
 
 [ADR 0010]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0010-permission-log-secret-exposure.md
 [ADR 0013]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0013-permission-policy-model.md
+[ADR 0017]: https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0017-bash-path-reading-is-best-effort.md

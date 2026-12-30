@@ -17,8 +17,8 @@ Permission enforcement extension for the [Pi](https://pi.mariozechner.at/) codin
 - **Enforces allow / ask / deny** at tool-call time with UI confirmation dialogs
 - **Controls bash commands** with wildcard pattern matching (`git *: ask`, `rm -rf *: deny`)
 - **Gates MCP and skill access** at server, tool, and skill-name granularity — Pi's built-in MCP tools and the `mcp` proxy alike
-- **Protects sensitive file patterns** — cross-cutting `path` rules deny `.env`, `~/.ssh/*`, etc. across all tools and bash at once, matching both the path as referenced and its resolved form (symlinks followed, and on macOS the on-disk spelling) so a deny cannot be evaded through a symlink alias or a case variant
-- **Guards external paths** — prompts before file tools or bash commands reach outside `cwd`
+- **Protects sensitive file patterns** — cross-cutting `path` rules deny `.env`, `~/.ssh/*`, etc. for every file tool, matching both the path as referenced and its resolved form (symlinks followed, and on macOS the on-disk spelling) so a symlink alias or a case variant does not get a file tool past a deny; for bash commands the same rules apply to the paths the extension can read from the command, which is best-effort ([Known limits](docs/known-limits.md))
+- **Guards external paths** — prompts before a file tool reaches outside `cwd`, and before a bash command does when the path can be read from the command
 - **Fails closed** — an internal gate error blocks the tool (with a `gate_error` review-log entry and a matching `permissions:decision` broadcast), and a bash command the parser could not resolve, in whole or in part — or an indirection wrapper that hides the gated command (`bash -c`/`eval`, `sudo`, `env`, `xargs`, `find -exec`, …) — prompts (`ask`) rather than passing silently, unless the wrapped command is a pure reader whose direction is provable whatever it is fed (`xargs grep -l foo`), and a `deny` on the wrapped command denies the wrapper too (`sudo rm x` under `rm *: deny`); where a partial parse failure's own region re-parses cleanly on its own, the commands and paths it holds are recovered and gated rather than merely prompted for
 - **Protects its own policy** — an agent's edit to this extension's config files, an agent definition, or the subagent forwarding directory, and its launch of `pi --auto-approve`, `--unrestricted`, or `--no-extensions`, asks a human whatever your rules say; no judge or auto-approve can answer it ([Self-protection](docs/configuration.md#self-protection))
 - **Shows every rule in effect** — `/permission-system:rules` lists the default, each config scope, and this session's approvals in evaluation order, narrowed as you type, and there a session rule can be removed or changed to allow, ask, or deny, and a config rule suspended for this session, in memory and on the review log ([Managing session rules](docs/session-approvals.md#managing-session-rules))
@@ -81,6 +81,7 @@ Run `/permission-system:rules` to see every rule in effect, this session's appro
 
 The `path` surface is a cross-cutting gate that applies to **all** file access — Pi tools, bash commands, MCP calls, and extension tools alike.
 Extension and MCP tools that operate on paths (via `input.path`, MCP's `input.arguments.path`, or a registered access extractor) are gated by default, so a `path` deny cannot be overridden by a per-tool allow — making it the right place to protect sensitive files like `.env` or `~/.ssh/*` from every tool at once.
+For bash it is best-effort: a rule over bash text catches ordinary mistakes and is not a boundary, and [docs/known-limits.md](docs/known-limits.md) lists what gets through.
 A `path` pattern matches both the path as the agent references it and its canonical (symlink-resolved) form, so a deny still fires when a symlink aliases a sensitive target.
 On macOS and Linux the canonical form is also the spelling the filesystem stores, so on a case-insensitive volume (APFS, the macOS default) a deny on `~/notes/Secret.md` also fires for `secret.md`; key a path rule on the spelling `ls` shows.
 For Pi's built-in file tools, "the path as the agent references it" is the file the tool actually opens: Pi's resolver decodes a `file://` URL, turns Unicode spaces into spaces, and for `read` falls back to macOS's curly-quote and screenshot spellings, so a deny on the file on disk fires however the path was spelled.
@@ -304,6 +305,8 @@ This package routes your attention to those, and turns each ruling into determin
 
 **In scope.**
 Hardening the gates against bypass, fail-closed corrections (breaking ones included), named opt-in extension seams for downstream packages, and structural work backed by a written decision record.
+Hardening stops at reading more forms of paths out of bash text: a gap there is fixed when a user reports it, or when an ordinary command with the path written in it can destroy something outside the working directory.
+The rest are [known limits](docs/known-limits.md), until a sandbox can decide which files a command may reach.
 
 **Non-goals.**
 
@@ -311,6 +314,7 @@ Hardening the gates against bypass, fail-closed corrections (breaking ones inclu
   This is a decision layer — it decides and records; a sandbox contains.
   The two are complementary: a sandbox settles which paths are in scope and in which direction, and this package decides whether a particular action on an in-scope path may proceed.
   If a dangerous action is reachable through an allowed tool, policy has to restrict it explicitly.
+  Without a sandbox, the checks here are all there is between an allowed bash command and your files, and they are best-effort.
 - _Deciding project trust._
   A policy enforcer, not a trust oracle: whether a project is trusted is Pi's decision and yours, and this package observes it.
 - _Permissive defaults, trust profiles, or workflow presets._
@@ -348,6 +352,7 @@ A different trade-off altogether → [docs/alternatives.md](docs/alternatives.md
 | [docs/glossary.md](docs/glossary.md)                                                                                           | The package's terms (surface, gate, chain, link, envelope, node, …) and what each means here                                                   |
 | [docs/domain-model.md](docs/domain-model.md)                                                                                   | How the terms compose, from a rule to a decision, with a worked example and a comparison to other authorization systems                        |
 | [docs/configuration.md](docs/configuration.md)                                                                                 | Full policy reference, runtime knobs, per-agent overrides, recipes                                                                             |
+| [docs/known-limits.md](docs/known-limits.md)                                                                                   | What the path rules do not catch in a bash command, with a rule to write where one helps                                                       |
 | [docs/session-approvals.md](docs/session-approvals.md)                                                                         | Session-scoped rules, pattern suggestions, bash arity table                                                                                    |
 | [docs/cross-extension-api.md](docs/cross-extension-api.md)                                                                     | Cross-extension service accessor, event bus integration, prompt and decision broadcasts                                                        |
 | [docs/subagent-integration.md](docs/subagent-integration.md)                                                                   | The subagent adapter convention, permission forwarding, coexistence with subagent extensions                                                   |

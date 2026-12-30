@@ -615,7 +615,7 @@ Only a human may approve it:
 Self-protection is best-effort, and these are outside it:
 
 - a write from inside an interpreter (`python -c`, a heredoc fed to `node`), which the bash analysis does not read;
-- a write inside an inline-shell or `eval` payload (`bash -c 'echo x > .pi/agents/a.md'`), which gets the ordinary wrapper-floor ask instead, one an authorizer link or auto-approve may answer ([#1200](https://github.com/gotgenes/pi-packages/issues/1200));
+- a write inside an inline-shell or `eval` payload (`bash -c 'echo x > .pi/agents/a.md'`), which gets the ordinary wrapper-floor ask instead, one an authorizer link or auto-approve may answer ([known limit](known-limits.md#how-rules-behave));
 - a path the bash analysis cannot pin down before the command runs: a token after a non-literal `cd` (`cd "$DIR" && echo x > a.md`), one spelled through a variable (`echo x > $D/a.md`), or one handed over through `xargs`;
 - a launch whose program name is computed (`$PI_BIN --auto-approve`), that runs Pi's entry script directly (`node …/cli.js --auto-approve`), that names Pi's package by a tarball or URL (`npx https://…/pi-coding-agent-1.6.1.tgz -ne`), or that names a Windows shim (`pi.cmd`, `pi.exe`);
 - a bash token naming a directory above a protected one (`rm -rf .pi`), which would otherwise prompt on every `cd` into the repository;
@@ -776,7 +776,7 @@ These exceptions are matched as typed:
 - a command line `parallel`, `rush`, `rust-parallel`, or `watch` hands to a shell or a template, whose words are not run as written;
 - the command's name, as for the bare command.
 
-One difference remains: behind a wrapper, the pattern argument of `grep`, `rg`, `sed`, `awk`, and the like is spelled as a path too, which the bare command's is not ([issue #1186](https://github.com/gotgenes/pi-packages/issues/1186)).
+One difference remains: behind a wrapper, the pattern argument of `grep`, `rg`, `sed`, `awk`, and the like is spelled as a path too, which the bare command's is not ([known limit](known-limits.md#how-rules-behave)).
 
 A leading environment-variable assignment prefix is stripped before matching, so the rule gates the underlying command rather than the prefix.
 So `AWS_PROFILE=prod aws ec2 …` is matched as `aws ec2 …` — a `aws *` rule applies even though the invocation begins with `AWS_PROFILE=`.
@@ -838,7 +838,8 @@ A bare `"deny"` string is unchanged and carries no reason.
 
 #### Fail-closed behavior
 
-The bash gate fails closed: when in doubt it blocks or prompts, never silently allows.
+The bash gate fails closed: a command it cannot parse, or one that hides another command, prompts or is blocked rather than passing silently.
+This does not extend to paths: one the gate cannot read from a command is not checked, and nothing prompts for it ([Known limits](known-limits.md)).
 
 - If the permission gate throws an internal error (for example a transient tree-sitter parser-init failure), the tool call is **blocked** rather than passed ungated, and a `gate_error` entry is written to the review log naming the failure.
 - A non-empty command that cannot be parsed into command units resolves to **`ask`** (the synthetic `<unparseable-bash-command>` pattern in the review log) instead of falling through to a permissive top-level `*`.
@@ -1061,7 +1062,8 @@ Extension and MCP path tools are gated by default — no registration needed —
 The path gate runs before the external-directory and tool gates.
 If it denies, the command is blocked without reaching subsequent gates — no wasted prompts.
 
-Path patterns match both the path **as the agent references it** and its canonical (symlink-resolved and, on POSIX, on-disk-spelled) form, so a deny on a sensitive spelling cannot be evaded through a symlink alias (see Symlinked paths below).
+Path patterns match both the path **as the agent references it** and its canonical (symlink-resolved and, on POSIX, on-disk-spelled) form, so a symlink alias does not get past a deny (see Symlinked paths below).
+In a bash command, a symlink followed by `..` is an exception ([known limit](known-limits.md#paths-that-lead-somewhere-else)).
 
 For Pi's built-in file tools (`read`, `write`, `edit`, `ls`, `find`, `grep`), the path the agent references is the file the tool opens, not the literal argument.
 Pi resolves that argument itself before touching the disk: it decodes a `file://` URL, turns Unicode spaces into ordinary spaces, translates a Git Bash, Cygwin, or WSL drive path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) on Windows, and for `read` alone falls back to the macOS screenshot (`\u202FPM`), NFD, and curly-quote (`’`) spellings of a name that does not exist.
@@ -1128,6 +1130,7 @@ Deny all env files but allow the example template:
 
 This denies `.env`, `.env.local`, `.env.production`, and `src/.env`, but allows `.env.example`.
 Bash commands like `cat .env`, `cp .env .env.backup`, and `echo secret > .env` (redirect targets) are all caught.
+Other spellings can get through, `cat .e*` among them; see [Known limits](known-limits.md).
 
 #### Composition with per-tool rules
 
@@ -1191,7 +1194,8 @@ The pattern is stored and displayed as written (`~/.cargo/registry/*`) in logs a
 For caches you only ever **read**, `piInfrastructureReadPaths` is a lighter alternative — it auto-allows read-only tools (`read`, `find`, `grep`, `ls`) and bypasses the gate entirely, but it does not cover `write`/`edit` or bash.
 Use `external_directory` when the allowance must apply to every tool.
 
-Bash commands are also covered: the extension parses the command and applies the same gate to every token that resolves outside `ctx.cwd`.
+Bash commands are covered on a best-effort basis: the extension parses the command and applies the same gate to each path it can read there that resolves outside `ctx.cwd`.
+That catches ordinary mistakes and is not a boundary; [Known limits](known-limits.md) lists what gets through.
 Quoting is understood, so `ls "$HOME/x"` and `ls $HOME/x` are treated alike.
 
 What the bash projection resolves:
@@ -1208,7 +1212,7 @@ Quote the part that needs it to keep the directory known: `cd ~/"my dir"`.
 A `cd` is taken to run and succeed, so after one that fails or is skipped (`true || cd ~/x; cat ../y`), relative tokens are resolved against the directory it named rather than the one the shell stayed in.
 A `HOME` reassigned through a wrapper (`command export HOME=…`) is not noticed, so a later `~` is still read as the original home directory.
 Commands whose payload is opaque (`bash -c`, `eval`, `sudo`, `xargs`) are floored to `ask` instead of projected.
-The governing record is [ADR 0009](https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0009-bash-path-projection-completeness-contract.md), which states what the projection guarantees and which gaps are accepted residuals rather than bugs.
+None of this is a guarantee, and it is not being extended: [ADR 0017](https://github.com/gotgenes/pi-packages/blob/main/packages/pi-permission-system/docs/decisions/0017-bash-path-reading-is-best-effort.md) says which gaps are still fixed.
 
 (The separate `bash` command-pattern surface does evaluate commands nested inside substitutions and subshells; see that section.) OS device paths (`/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr`) are always excluded.
 
@@ -1228,8 +1232,8 @@ This matters on macOS, where `/tmp` is a symlink to `/private/tmp`: a rule keyed
 }
 ```
 
-The same dual-form matching protects the `path` surface and the per-tool file patterns: a `path` (or `read`/`write`/`edit`/`grep`/`find`/`ls`) deny on `~/.ssh/*` or `*.env` also catches a symlink whose resolved target matches the pattern, so a sensitive file cannot be reached through an aliasing symlink.
-For `external_directory`, the decision of whether a path is outside the working directory always uses the resolved form, so the gate still fires for every outside-CWD access; only which allow/deny/ask pattern matches considers both forms.
+The same dual-form matching protects the `path` surface and the per-tool file patterns: a `path` (or `read`/`write`/`edit`/`grep`/`find`/`ls`) deny on `~/.ssh/*` or `*.env` also catches a symlink whose resolved target matches the pattern, so an aliasing symlink does not get past it.
+For `external_directory`, the decision of whether a path is outside the working directory always uses the resolved form, so a symlink inside it that points outside still fires the gate; only which allow/deny/ask pattern matches considers both forms.
 
 A `..` in the path is resolved first, in the text, for absolute and relative paths alike.
 Under the policy above, `cat /tmp/../etc/passwd` asks, because it is matched as `/etc/passwd`; likewise an allow on `src/*` does not cover `src/../secrets/x`.
