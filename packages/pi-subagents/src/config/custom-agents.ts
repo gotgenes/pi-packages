@@ -11,6 +11,9 @@ import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-lev
 import { debugLog } from "#src/debug";
 import type { AgentConfig } from "#src/types";
 
+/** Which of the two agent directories a file came from. */
+type AgentSource = "project" | "global";
+
 /**
  * Scan for custom agent .md files from multiple locations.
  * Discovery hierarchy (higher priority wins):
@@ -31,7 +34,7 @@ export function loadCustomAgents(cwd: string): Map<string, AgentConfig> {
 }
 
 /** Load agent configs from a directory into the map. */
-function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "project" | "global"): void {
+function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: AgentSource): void {
   if (!existsSync(dir)) return;
 
   let files: string[];
@@ -53,25 +56,29 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: "pro
       continue;
     }
 
-    const { frontmatter: fm, body } = parseFrontmatter(content);
-
-    agents.set(name, {
-      name,
-      displayName: str(fm.display_name),
-      description: str(fm.description) ?? name,
-      toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
-      model: str(fm.model),
-      thinking: thinkingLevel(fm.thinking, name),
-      maxTurns: nonNegativeInt(fm.max_turns),
-      systemPrompt: body.trim(),
-      promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
-      inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
-      runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
-      locked: lockDeclaration(fm.locked, name),
-      enabled: fm.enabled !== false,  // default true; explicitly false disables
-      source,
-    });
+    agents.set(name, parseAgentFile(name, content, source));
   }
+}
+
+/** Read an agent's configuration from the text of its file. */
+function parseAgentFile(name: string, content: string, source: AgentSource): AgentConfig {
+  const { frontmatter: fm, body } = parseFrontmatter(content);
+  return {
+    name,
+    displayName: str(fm.display_name),
+    description: str(fm.description) ?? name,
+    toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
+    model: str(fm.model),
+    thinking: thinkingLevel(fm.thinking, name),
+    maxTurns: nonNegativeInt(fm.max_turns),
+    systemPrompt: body.trim(),
+    promptMode: fm.prompt_mode === "replace" ? "replace" : "append",
+    inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
+    runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
+    locked: lockDeclaration(fm.locked, name),
+    enabled: fm.enabled !== false,  // default true; explicitly false disables
+    source,
+  };
 }
 
 // ---- Field parsers ----
