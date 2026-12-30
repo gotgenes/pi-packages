@@ -11,9 +11,9 @@ describe("AgentTypeRegistry", () => {
   describe("construction and reload", () => {
     it("loads default agents on construction", () => {
       const registry = makeRegistry();
-      expect(registry.isValidType("general-purpose")).toBe(true);
-      expect(registry.isValidType("Explore")).toBe(true);
-      expect(registry.isValidType("Plan")).toBe(true);
+      expect(registry.resolveType("general-purpose")).toBe("general-purpose");
+      expect(registry.resolveType("Explore")).toBe("Explore");
+      expect(registry.resolveType("Plan")).toBe("Plan");
     });
 
     it("does not call loadUserAgents until construction", () => {
@@ -32,24 +32,24 @@ describe("AgentTypeRegistry", () => {
       let userAgents = new Map<string, AgentConfig>();
       const registry = new AgentTypeRegistry(() => userAgents);
 
-      expect(registry.isValidType("auditor")).toBe(false);
+      expect(registry.resolveType("auditor")).toBeUndefined();
 
       userAgents = new Map([["auditor", makeAgentConfig({ name: "auditor" })]]);
       registry.reload();
 
-      expect(registry.isValidType("auditor")).toBe(true);
+      expect(registry.resolveType("auditor")).toBe("auditor");
     });
 
     it("reload clears previous user agents", () => {
       const userAgents = new Map([["auditor", makeAgentConfig({ name: "auditor" })]]);
       const registry = new AgentTypeRegistry(() => userAgents);
-      expect(registry.isValidType("auditor")).toBe(true);
+      expect(registry.resolveType("auditor")).toBe("auditor");
 
       userAgents.clear();
       registry.reload();
 
-      expect(registry.isValidType("auditor")).toBe(false);
-      expect(registry.isValidType("general-purpose")).toBe(true);
+      expect(registry.resolveType("auditor")).toBeUndefined();
+      expect(registry.resolveType("general-purpose")).toBe("general-purpose");
     });
   });
 
@@ -261,8 +261,8 @@ describe("AgentTypeRegistry", () => {
       const r1 = makeRegistry(new Map([["auditor", makeAgentConfig({ name: "auditor" })]]));
       const r2 = makeRegistry();
 
-      expect(r1.isValidType("auditor")).toBe(true);
-      expect(r2.isValidType("auditor")).toBe(false);
+      expect(r1.resolveType("auditor")).toBe("auditor");
+      expect(r2.resolveType("auditor")).toBeUndefined();
     });
   });
 });
