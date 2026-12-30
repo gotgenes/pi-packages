@@ -173,6 +173,19 @@ describe("SubagentManager", () => {
         expect(manager.getRecord(id)!.type).toBe("general-purpose");
       });
 
+      it("throws for an unknown type when general-purpose is disabled, and creates no record", () => {
+        ({ manager } = createManager({ registry: registryWith("general-purpose", { enabled: false }) }));
+
+        expect(() =>
+          manager.spawn(STUB_SNAPSHOT, "no-such-agent", "test", {
+            description: "d",
+            background: { kind: "explicit", isBackground: true },
+          }),
+        ).toThrow('Agent type "general-purpose" is disabled');
+
+        expect(manager.listAgents()).toEqual([]);
+      });
+
       it("throws for a known-but-disabled type", () => {
         ({ manager } = createManager({ registry: registryWith("Plan", { enabled: false }) }));
 

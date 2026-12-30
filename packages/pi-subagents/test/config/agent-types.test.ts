@@ -190,30 +190,24 @@ describe("AgentTypeRegistry", () => {
     });
   });
 
-  describe("isValidType", () => {
-    it("returns true for enabled defaults", () => {
+  describe("spawnRefusal", () => {
+    it("is undefined for an enabled agent", () => {
       const registry = makeRegistry();
-      expect(registry.isValidType("general-purpose")).toBe(true);
-      expect(registry.isValidType("Explore")).toBe(true);
+      expect(registry.spawnRefusal("general-purpose")).toBeUndefined();
+      expect(registry.spawnRefusal("explore")).toBeUndefined();
     });
 
-    it("returns true case-insensitively", () => {
-      const registry = makeRegistry();
-      expect(registry.isValidType("explore")).toBe(true);
-      expect(registry.isValidType("PLAN")).toBe(true);
-    });
-
-    it("returns false for disabled agents", () => {
+    it("says a disabled agent is disabled, in the agent's own spelling", () => {
       const registry = makeRegistry(
         new Map([["Plan", makeAgentConfig({ name: "Plan", enabled: false })]])
       );
-      expect(registry.isValidType("Plan")).toBe(false);
+      expect(registry.spawnRefusal("plan")).toBe('Agent type "Plan" is disabled');
     });
 
-    it("returns false for unknown types", () => {
+    it("is undefined for a name no agent answers to", () => {
       const registry = makeRegistry();
-      expect(registry.isValidType("nonexistent")).toBe(false);
-      expect(registry.isValidType("")).toBe(false);
+      expect(registry.spawnRefusal("nonexistent")).toBeUndefined();
+      expect(registry.spawnRefusal("")).toBeUndefined();
     });
   });
 

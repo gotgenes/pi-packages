@@ -79,10 +79,10 @@ export class AgentTypeRegistry implements AgentConfigLookup {
       .map((config) => config.name);
   }
 
-  /** Check if a type is valid and enabled (case-insensitive). */
-  isValidType(type: string): boolean {
+  /** Why a type `resolveType` found may not be spawned. Undefined when it may, and for a name it does not know. */
+  spawnRefusal(type: string): string | undefined {
     const config = this.find(type);
-    return config !== undefined && config.enabled !== false;
+    return config?.enabled === false ? `Agent type "${config.name}" is disabled` : undefined;
   }
 
   /**

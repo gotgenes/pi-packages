@@ -36,7 +36,7 @@ import type { AgentConfig, CompactionInfo, ParentSessionInfo, SubagentType, Thin
  */
 export interface SpawnTypeResolver {
   resolveType(name: string): string | undefined;
-  isValidType(type: string): boolean;
+  spawnRefusal(type: string): string | undefined;
   resolveAgentConfig(type: string): AgentConfig;
 }
 
@@ -296,7 +296,8 @@ export class SubagentManager {
    * Spawn an agent and return its ID immediately (for background use).
    * If the concurrency limit is reached, the agent is queued.
    *
-   * Throws when the named agent type is disabled.
+   * Throws when the agent that would run is disabled: the named one, or
+   * general-purpose for an unknown name.
    */
   spawn(
     snapshot: ParentSnapshot,
@@ -315,7 +316,7 @@ export class SubagentManager {
    * The caller holds the result, which is a delivery commitment: the agent must
    * not be queued and must not be announced, whatever its frontmatter declares.
    *
-   * Rejects when the named agent type is disabled.
+   * Rejects when the agent that would run is disabled, as `spawn` throws.
    */
   async spawnAndWait(
     snapshot: ParentSnapshot,
@@ -338,14 +339,15 @@ export class SubagentManager {
 
   /**
    * Stamp the invariants every front door shares: a canonical agent type, a
-   * rejection for a disabled one, and the effective background mode.
+   * rejection for one that may not be spawned, and the effective background mode.
+   *
+   * An unknown name resolves to its fallback before the check, so the fallback
+   * is refused on the same terms as an agent named directly.
    */
   private resolveSpawn(type: string, background: BackgroundRequest): ResolvedSpawn {
-    const canonical = this.registry.resolveType(type);
-    if (canonical !== undefined && !this.registry.isValidType(canonical)) {
-      throw new Error(`Agent type "${canonical}" is disabled`);
-    }
-    const resolvedType = canonical ?? "general-purpose";
+    const resolvedType = this.registry.resolveType(type) ?? "general-purpose";
+    const refusal = this.registry.spawnRefusal(resolvedType);
+    if (refusal !== undefined) throw new Error(refusal);
     const agentConfig = this.registry.resolveAgentConfig(resolvedType);
     return { type: resolvedType, isBackground: resolveBackgroundMode(agentConfig, background) };
   }

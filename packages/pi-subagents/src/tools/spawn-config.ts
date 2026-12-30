@@ -91,8 +91,8 @@ export function resolveSpawnConfig(
   const rawType = params.subagent_type as SubagentType;
   const resolved = registry.resolveType(rawType);
 
-  // A disabled type is rejected by SubagentManager.resolveSpawn, the choke point
-  // every front door shares.
+  // A type that may not be spawned, this fallback included, is rejected by
+  // SubagentManager.resolveSpawn, the choke point every front door shares.
   const subagentType = resolved ?? "general-purpose";
   const fellBack = resolved === undefined;
 
