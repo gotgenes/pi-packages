@@ -39,7 +39,8 @@ For a permission ask, drive the gate's decision (`resolveBashAdvisoryCheck` shar
 ## A prototype's measurement expires when the implementation diverges
 
 A number measured against a prototype covers only the mechanisms the prototype had.
-Re-measure against the real pre- and post-change code whenever the implementation later gained one it lacked — the stale number still reads true, so nothing surfaces the expiry.
+Re-measure whenever the plan or the implementation gains an edit the prototype lacked, including one expected to change no output — the stale number still reads true, so nothing surfaces the expiry.
+Once the change is implemented, measure the real pre- and post-change code.
 Diff the full input→output mapping, not a count of changed inputs: a count cannot see one input leaving the set as another enters.
 
 ## Read the report for what contradicts you

@@ -75,5 +75,48 @@ The plan's marker is `**Release:** ship independently`, so `pi-subagents` can be
   The agent offered to describe it in a comment on [#1239], which would rewrite most of that search code; the operator has not answered, and nothing was posted or filed.
 - The issue came from @Nithin745, whose mechanism shipped; the `fix:` commit carries the `Co-authored-by:` line.
 
+## Stage: Final Retrospective (2026-12-30T20:25:32Z)
+
+### Session summary
+
+The fix shipped in pi-subagents 27.0.1: a child no longer inherits its parent's skills list, model name, or (when relocated) project context on Pi 1.9.1 and later.
+It took one planning session, one TDD and sync session in the worktree, and one ship at the root, with one review FAIL fixed before anything was pushed.
+
+### Observations
+
+#### What went well
+
+- Asked to re-derive the invariants, the round 1 reviewer rendered prompts with Pi's own `buildSystemPrompt` at three tags and compared old and new `buildAgentPrompt` on 32,256 combinations per tag.
+  That found a regression the tests, the planned mutations, and the live check had all passed over.
+- Measuring real parent prompts at planning time exposed the [#918] symptom the issue did not mention, before the scope gate.
+
+#### What caused friction
+
+- `judgment` (reviewer-caught): the plan listed a `<model>` entry for `SECTIONS_BELOW_RULES` that its prototype never contained, and said the entry changes no output.
+  The Tidy-First assessor had suggested the entry with the same claim, after the prototype was measured.
+  The planning session's own reasoning named the hazard (the entry could block the `<tools>` and `<rules>` removal) and added it for accuracy anyway.
+  The TDD note above says the 324 control prompts showed no difference; they could not have, because the code they ran lacked the entry.
+  The `reproduction` skill's rule on expired prototype measurements was loaded, but it speaks only of an implementation that later diverges, not of a plan that does.
+  `packages/pi-permission-system/docs/retro/0923-inline-shell-payload-secret-redaction.md` records the same call: a number carried from a prototype that lacked shipped mechanisms.
+  Impact: a FAIL, one fix with a new test folded into two commits, a second live check, and a second review round.
+- `rule-ignored` (self-identified here): `/sync-worktree` step 1 says to settle an open operator decision with `ask_user` before syncing.
+  The peer wrote the unanswered [#1239] comment question into the sync note instead.
+  Its last message had said the bug stays recorded if the operator declines, so going ahead was defensible, but the note still called the question open.
+  Impact: the question was repeated in the sync and ship reports; no rework.
+- `rule-ignored` (mechanism fired): a package path bound to a shell variable was denied four times (planning, its assessor, TDD, this retro, once each), `cd packages/…` once in TDD, and `ask_user` was blocked once in TDD for a message with no text.
+  Impact: one retry each.
+
+#### What the operator steered
+
+- `steer:choice`: "I don't know what to do with 3.
+  That seems obscure.", after the agent recommended fixing the older `buildAgentPrompt` hang in this branch; reach unstated.
+  The briefing gave the triggers but not how unlikely they are, which the agent supplied only after this reply.
+  No earlier `steer:choice` states the same choice; `packages/pi-permission-system/docs/retro/1028-config-file-read-once.md` and `packages/pi-permission-system/docs/retro/1127-strict-frontmatter-permission-block.md` record the opposite one, filing a side finding the agent would have left as a note.
+- The other gate answers (planning scope, folding in the FAIL fix, WARN findings 1 and 2) took the recommended option.
+
+### Changes made
+
+1. `.pi/skills/reproduction/SKILL.md`: a prototype's measurement now also expires when the plan gains an edit the prototype lacked, including one expected to change no output.
+
 [#918]: https://github.com/gotgenes/pi-packages/issues/918
 [#1239]: https://github.com/gotgenes/pi-packages/issues/1239
