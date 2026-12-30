@@ -359,7 +359,7 @@ The peer session may still be open and committing, so everything below works on 
      git cherry-pick --abort
      echo "STOP: the copy failed and was undone"
    elif git cherry main "$TIP" | grep '^+'; then
-     echo "STOP: main does not have the commits above"
+     echo "STOP: the note was copied to local main, but not as an identical change; check it before pushing"
    else
      echo "copied"
    fi
