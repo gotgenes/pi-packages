@@ -135,15 +135,6 @@ describe("AgentTypeRegistry", () => {
     });
   });
 
-  describe("getAllTypes", () => {
-    it("includes disabled agents", () => {
-      const registry = makeRegistry(
-        new Map([["Plan", makeAgentConfig({ name: "Plan", enabled: false })]])
-      );
-      expect(registry.getAllTypes()).toContain("Plan");
-    });
-  });
-
   describe("getDefaultAgentNames", () => {
     it("returns only default agents", () => {
       const registry = makeRegistry(

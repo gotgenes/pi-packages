@@ -52,42 +52,36 @@ export class AgentTypeRegistry implements AgentConfigLookup {
     }
   }
 
-  /** Resolve a type name case-insensitively. Returns the canonical key or undefined. */
+  /** Resolve a type name case-insensitively. Returns the agent's own name or undefined. */
   resolveType(name: string): string | undefined {
-    return this.resolveKey(name);
+    return this.find(name)?.name;
   }
 
   /** Get all enabled type names (for spawning and tool descriptions). */
   getAvailableTypes(): string[] {
-    return [...this.agents.entries()]
-      .filter(([_, config]) => config.enabled !== false)
-      .map(([name]) => name);
-  }
-
-  /** Get all type names including disabled (for UI listing). */
-  getAllTypes(): string[] {
-    return [...this.agents.keys()];
+    return [...this.agents.values()]
+      .filter((config) => config.enabled !== false)
+      .map((config) => config.name);
   }
 
   /** Get names of default agents currently in the registry. */
   getDefaultAgentNames(): string[] {
-    return [...this.agents.entries()]
-      .filter(([_, config]) => config.isDefault === true)
-      .map(([name]) => name);
+    return [...this.agents.values()]
+      .filter((config) => config.isDefault === true)
+      .map((config) => config.name);
   }
 
   /** Get names of user-defined agents (non-defaults) currently in the registry. */
   getUserAgentNames(): string[] {
-    return [...this.agents.entries()]
-      .filter(([_, config]) => config.isDefault !== true)
-      .map(([name]) => name);
+    return [...this.agents.values()]
+      .filter((config) => config.isDefault !== true)
+      .map((config) => config.name);
   }
 
   /** Check if a type is valid and enabled (case-insensitive). */
   isValidType(type: string): boolean {
-    const key = this.resolveKey(type);
-    if (!key) return false;
-    return this.agents.get(key)?.enabled !== false;
+    const config = this.find(type);
+    return config !== undefined && config.enabled !== false;
   }
 
   /**
@@ -103,12 +97,8 @@ export class AgentTypeRegistry implements AgentConfigLookup {
 
   /** Resolve agent config with guaranteed non-null return. Falls back: unknown → general-purpose → absolute fallback. */
   resolveAgentConfig(type: string): AgentConfig {
-    const key = this.resolveKey(type);
-    const config = key ? this.agents.get(key) : undefined;
+    const config = this.find(type) ?? this.find("general-purpose");
     if (config) return config;
-
-    const gp = this.agents.get("general-purpose");
-    if (gp) return gp;
 
     // Absolute fallback (should never happen in practice)
     return {
@@ -121,11 +111,12 @@ export class AgentTypeRegistry implements AgentConfigLookup {
     };
   }
 
-  private resolveKey(name: string): string | undefined {
-    if (this.agents.has(name)) return name;
-    const lower = name.toLowerCase();
-    for (const key of this.agents.keys()) {
-      if (key.toLowerCase() === lower) return key;
+  private find(type: string): AgentConfig | undefined {
+    const exact = this.agents.get(type);
+    if (exact) return exact;
+    const lower = type.toLowerCase();
+    for (const [name, config] of this.agents) {
+      if (name.toLowerCase() === lower) return config;
     }
     return undefined;
   }
