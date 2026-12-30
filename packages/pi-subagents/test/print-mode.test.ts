@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#src/lifecycle/create-subagent-session", async () => {
   const actual = await vi.importActual<typeof import("#src/lifecycle/create-subagent-session")>(
@@ -64,6 +67,7 @@ function makeHeadlessCtx() {
     ui: {
       setStatus: vi.fn(),
       setWidget: vi.fn(),
+      notify: vi.fn(),
     },
     cwd: "/tmp",
     model: undefined,
@@ -75,6 +79,7 @@ function makeHeadlessCtx() {
       getSessionId: vi.fn(() => "session-1"),
       getSessionFile: vi.fn(() => "/sessions/parent.jsonl"),
       getBranch: vi.fn(() => []),
+      getHeader: vi.fn(() => ({ type: "session", id: "session-1" })),
     },
     getSystemPrompt: vi.fn(() => "parent prompt"),
     isProjectTrusted: vi.fn(() => true),
@@ -82,7 +87,17 @@ function makeHeadlessCtx() {
 }
 
 describe("print mode background notifications", () => {
+  /** An empty global agent directory, so a file on the host cannot change a result. */
+  let agentDir: string;
+
+  beforeEach(() => {
+    agentDir = mkdtempSync(join(tmpdir(), "pi-print-agent-dir-"));
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+  });
+
   afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(agentDir, { recursive: true, force: true });
     vi.restoreAllMocks();
     vi.useRealTimers();
   });

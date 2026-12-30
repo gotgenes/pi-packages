@@ -65,6 +65,19 @@ import { getSubagentsService } from "#src/service/service";
 import { createSettingsDirs, type SettingsDirs } from "#test/helpers/tmp-settings-dirs";
 import { createMockSession, createSubagentSessionStub, toSubagentSession } from "./helpers/mock-session";
 
+/** An empty global agent directory, so a file on the host cannot change a result. */
+let agentDir: string;
+
+beforeEach(() => {
+  agentDir = mkdtempSync(join(tmpdir(), "pi-root-agent-dir-"));
+  vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(agentDir, { recursive: true, force: true });
+});
+
 function makePi() {
   const tools = new Map<string, any>();
   const handlers = new Map<string, any[]>();
@@ -121,7 +134,7 @@ function makeParentRegistry() {
 
 /** A UI context that records what the widget registers on it. */
 function makeRecordingUI() {
-  return { setStatus: vi.fn(), setWidget: vi.fn() };
+  return { setStatus: vi.fn(), setWidget: vi.fn(), notify: vi.fn() };
 }
 
 /** The session context Pi hands a `session_start` handler. */
@@ -140,6 +153,7 @@ function makeSessionStartCtx(
       getSessionId: vi.fn(() => "session-1"),
       getSessionFile: vi.fn(() => "/sessions/parent.jsonl"),
       getBranch: vi.fn(() => []),
+      getHeader: vi.fn(() => ({ type: "session", id: "session-1" })),
     },
     getSystemPrompt: vi.fn(() => "parent prompt"),
     isProjectTrusted: vi.fn(() => true),
@@ -153,7 +167,8 @@ async function captureSessionFactoryIO(parentRegistry: unknown) {
   );
   const { pi, tools, fire } = makePi();
   subagentsExtension(pi);
-  await fire("session_start", {}, makeSessionStartCtx(parentRegistry, makeRecordingUI()));
+  const ctx = makeSessionStartCtx(parentRegistry, makeRecordingUI());
+  await fire("session_start", {}, ctx);
 
   await tools.get("subagent").execute(
     "tool-call-1",
@@ -165,6 +180,7 @@ async function captureSessionFactoryIO(parentRegistry: unknown) {
     },
     undefined,
     undefined,
+    ctx,
   );
 
   expect(createSubagentSession).toHaveBeenCalled();
@@ -377,7 +393,8 @@ describe("composition root: prompt-inheritance wiring", () => {
     );
     const { pi, tools, fire } = makePi();
     subagentsExtension(pi);
-    await fire("session_start", {}, makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI()));
+    const ctx = makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI());
+    await fire("session_start", {}, ctx);
     if (systemPromptOptions !== undefined) {
       await fire("before_agent_start", { systemPromptOptions });
     }
@@ -392,6 +409,7 @@ describe("composition root: prompt-inheritance wiring", () => {
       },
       undefined,
       undefined,
+      ctx,
     );
 
     return vi.mocked(createSubagentSession).mock.calls[0];
@@ -477,12 +495,14 @@ describe("composition root: parent tool list", () => {
     );
     const { pi, tools, fire } = makePi();
     subagentsExtension(pi);
-    await fire("session_start", {}, makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI()));
+    const ctx = makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI());
+    await fire("session_start", {}, ctx);
     await tools.get("subagent").execute(
       "tool-call-1",
       { prompt: "hi", description: "child", subagent_type: "general-purpose", run_in_background: true },
       undefined,
       undefined,
+      ctx,
     );
     const [, deps] = vi.mocked(createSubagentSession).mock.calls[0];
 
@@ -514,6 +534,7 @@ describe("composition root: child project trust", () => {
       { prompt: "hi", description: "child", subagent_type: "general-purpose", run_in_background: true },
       undefined,
       undefined,
+      ctx,
     );
 
     return vi.mocked(createSubagentSession).mock.calls[0];
