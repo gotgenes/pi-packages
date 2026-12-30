@@ -1204,6 +1204,7 @@ What the bash projection resolves:
 - Absolute, home-relative (`~/`), parent-traversal (`../`), and separator-bearing tokens, plus redirect targets (`> out.txt`, including a file the redirect creates) and values embedded in long options (`--file=/tmp/patterns`).
 - The plain shell variables `$HOME` / `${HOME}` and `$PWD` / `${PWD}`, so `$HOME/x` is gated exactly as `~/x` and the literal absolute spelling, whether or not the target exists, as long as the command does not reassign them.
 - Relative tokens, against the working directory produced by folding current-shell `cd` commands whose target is literal or names the home directory: `cd ~`, `cd ~/x`, `cd $HOME`, `cd "$HOME/x"`, or a bare `cd`.
+  A `cd` inside `if` or a loop is not followed ([known limit](known-limits.md#paths-that-lead-somewhere-else)).
 - A bare token (`cat id_rsa`) when it names an existing filesystem entry.
 
 What it deliberately does not resolve: any other variable (`$CONFIG_DIR`), a command substitution (`$(cmd)`), an expansion carrying an operator (`${HOME:-/tmp}`), a variable reached through an assignment (`CURRENT="$HOME"; ls "$CURRENT"`), and `$HOME`, `$PWD`, or a leading `~` in a command that reassigns the variable anywhere (`HOME=/etc; cat "$HOME/shadow"`), including through `read`, `unset`, `eval`, or `source`.

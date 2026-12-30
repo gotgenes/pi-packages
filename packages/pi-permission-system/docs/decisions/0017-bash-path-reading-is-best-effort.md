@@ -127,7 +127,7 @@ ADR 0009 holds the reasoning and the measurements behind them, and still describ
   One that no explicit `path` rule matches is left unrestricted by that surface, so the universal `"*"` does not prompt for every word.
 - `HOME` and `PWD` are the only variables resolved, and only while the command does not reassign them.
   Adding a third amends this record.
-- `PATTERN_FIRST_COMMANDS` is the only table used to tell which of a command's arguments are paths, within the bounds ADR 0009 gives it.
+- `PATTERN_FIRST_COMMANDS` is the only built-in table used to tell which of a command's arguments are paths, within the bounds ADR 0009 gives it.
 - A word that cannot be proven safe is not turned into an `ask`.
 - When the code does read a word, it leans toward checking it.
   A judge or a human can dismiss a needless ask, and nobody sees a path that was dropped.

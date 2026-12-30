@@ -43,9 +43,9 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
   `cat /et\c/passwd` gets past a `path` deny on `/etc/passwd`.
   Ordinary quotes are understood, so `cat /et'c'/passwd` is denied.
 
-- **Braces that hold the start of a path.**
-  `cat {..,y}/z` reads `../z`, and `rm -rf {/tmp/a,/tmp/b}` deletes both; `external_directory` sees neither.
-  Braces later in a path are caught by a rule on everything outside the working directory: `cat ../{x,z}`.
+- **Braces that decide where a path leads.**
+  Braces are not expanded, so a path that leaves the working directory only because of what is inside them is not seen by `external_directory`: `cat {..,y}/z`, `cat src/{../../x,y}`, `rm -rf {/tmp/a,/tmp/b}`.
+  When the part before the braces already leads outside, as in `cat ../{x,z}`, a rule on everything outside the working directory catches it.
 
 - **A wildcard or braces, against a rule that names one path.**
   `cat .e*` and `cat .{env,foo}` get past a `path` deny on `.env`, and `rm -rf ~/ol*` gets past one on `~/old`.
