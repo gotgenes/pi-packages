@@ -197,5 +197,105 @@ describe("ConcurrencyLimiter", () => {
 
 			await expect(scheduled).resolves.toBeUndefined();
 		});
+
+		it("drops and settles high-priority pending tasks too", async () => {
+			const limiter = new ConcurrencyLimiter(() => 1);
+			const running = makeTask();
+			running.task.mockImplementation(() => new Promise<void>(() => {}));
+			const normalPending = makeTask();
+			const highPending = makeTask();
+
+			void limiter.schedule(running.task);
+			const normalPromise = limiter.schedule(normalPending.task);
+			const highPromise = limiter.schedule(highPending.task, "high");
+
+			limiter.clear();
+
+			await expect(normalPromise).resolves.toBeUndefined();
+			await expect(highPromise).resolves.toBeUndefined();
+			expect(normalPending.task).not.toHaveBeenCalled();
+			expect(highPending.task).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("priority scheduling", () => {
+		function makeLabeledTask(label: string, order: string[]) {
+			const gate = makeTask();
+			const task = vi.fn(() => {
+				order.push(label);
+				return gate.task();
+			});
+			return { task, resolve: gate.resolve };
+		}
+
+		it("runs a high-priority task ahead of previously queued normal tasks", async () => {
+			const limiter = new ConcurrencyLimiter(() => 1);
+			const order: string[] = [];
+			const running = makeLabeledTask("running", order);
+			const normal = makeLabeledTask("normal", order);
+			const high = makeLabeledTask("high", order);
+
+			void limiter.schedule(running.task);
+			void limiter.schedule(normal.task);
+			void limiter.schedule(high.task, "high");
+			expect(order).toEqual(["running"]);
+
+			running.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(order).toEqual(["running", "high"]);
+
+			high.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(order).toEqual(["running", "high", "normal"]);
+		});
+
+		it("runs multiple queued high-priority tasks in FIFO order ahead of normal tasks", async () => {
+			const limiter = new ConcurrencyLimiter(() => 1);
+			const order: string[] = [];
+			const running = makeLabeledTask("running", order);
+			const normal = makeLabeledTask("normal", order);
+			const high1 = makeLabeledTask("high-1", order);
+			const high2 = makeLabeledTask("high-2", order);
+
+			void limiter.schedule(running.task);
+			void limiter.schedule(normal.task);
+			void limiter.schedule(high1.task, "high");
+			void limiter.schedule(high2.task, "high");
+
+			running.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(order).toEqual(["running", "high-1"]);
+
+			high1.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(order).toEqual(["running", "high-1", "high-2"]);
+
+			high2.resolve();
+			await Promise.resolve();
+			await Promise.resolve();
+			expect(order).toEqual(["running", "high-1", "high-2", "normal"]);
+		});
+
+		it("admits high-priority tasks before normal tasks when recheck() grows the limit", () => {
+			let limit = 1;
+			const limiter = new ConcurrencyLimiter(() => limit);
+			const running = makeTask();
+			const normal = makeTask();
+			const high = makeTask();
+
+			void limiter.schedule(running.task);
+			void limiter.schedule(normal.task);
+			void limiter.schedule(high.task, "high");
+
+			limit = 2;
+			limiter.recheck();
+
+			expect(high.task).toHaveBeenCalledOnce();
+			expect(normal.task).not.toHaveBeenCalled();
+		});
 	});
 });
