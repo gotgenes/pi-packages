@@ -57,9 +57,12 @@ The `pi-subagents` suite went from 2283 to 2327 tests, and every mutation the pl
 - **Environment.**
   A `brew upgrade` during step 5 removed `node` for a moment, and the checks that failed then passed unchanged when re-run.
 
-#### Pre-completion reviewer: WARN
+#### Pre-completion reviewer, round 1: WARN, settled
 
-Reviewer warnings, each reproduced or confirmed in the code, and all open:
+The operator chose to fix all three findings, in `fix(pi-subagents-worktrees): isolate a listed agent whatever the case of its name` and `fix(pi-subagents)!: refuse an agent file whose frontmatter is misplaced or tagged as another type`.
+The first adds a second package to release with this change.
+Issue #1248 holds the matching gap in `pi-permission-system`, and its roadmap disposition is open.
+As found:
 
 1. **Worktree isolation can be lost.**
    `packages/pi-subagents-worktrees/src/workspace-provider.ts` compares `worktreeAgents` with the agent's name exactly.
@@ -73,4 +76,22 @@ Reviewer warnings, each reproduced or confirmed in the code, and all open:
 
 The reviewer also noted two smaller things.
 A queued agent whose file is deleted, not broken, before it starts still runs as `general-purpose`, as it did before.
-`---tools: read` loads with all seven tools, because Pi drops the character after the opening `---`.
+`---tools: read` loads with all seven tools, because Pi drops the character after the opening `---`; the second fix covers it.
+
+#### Pre-completion reviewer, round 2: WARN, open
+
+This round covered the two fixes.
+The `pi-subagents` suite is now at 2339 tests, and `pi-subagents-worktrees` went from 74 to 76.
+
+1. **A global agent's permission rules can be lost on a case-sensitive file system.**
+   `AgentFileLocator` in `pi-permission-system` opens `<name>.md` in both agent directories, using the spelling the agent reports.
+   With a global `Explore.md` and a project `explore.md`, a call to `Explore` now runs as `explore`, so the global file's `permission:` block is not found.
+   Read from the code, not run.
+2. **A `---` line inside the block ends it early.**
+   A `tools:` line below a divider such as `--- # tools` becomes prompt text, and the agent gets all seven tools.
+   Reproduced through the real loader.
+   None of the 1,426 frontmatter blocks checked has anything but whitespace after its closing `---`.
+3. **Smaller points.**
+   The docs row for a misplaced `---` does not say to remove a rule that opens a prompt.
+   The breaking-change note says "invisible characters", but only whitespace and Unicode format characters are covered.
+   Auto-approval scoped to an agent by name in `pi-permission-system` compares case exactly, which can only leave an ask in place.
