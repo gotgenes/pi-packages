@@ -97,6 +97,7 @@ The reasoning is recorded in [ADR 0009](decisions/0009-portable-inheritance-is-p
 Define custom agent types by creating `.md` files.
 The filename becomes the agent type name.
 Any name is allowed — using a default agent's name overrides it.
+Names ignore case, so `explore.md` overrides `Explore`, and the agent is then listed as `explore`.
 
 Agents are discovered from two locations (higher priority wins):
 
@@ -105,7 +106,7 @@ Agents are discovered from two locations (higher priority wins):
 | 1 (highest) | `.pi/agents/<name>.md`                                                           | Project — per-repo agents     |
 | 2           | `$PI_CODING_AGENT_DIR/agents/<name>.md` (default `~/.pi/agent/agents/<name>.md`) | Global — available everywhere |
 
-Project-level agents override global ones with the same name, so you can customize a global agent for a specific project.
+Project-level agents override global ones with the same name, ignoring case, so you can customize a global agent for a specific project.
 The global location follows the upstream `PI_CODING_AGENT_DIR` env var — set it to relocate all pi-coding-agent state (agents, skills, settings) to a custom directory.
 
 ### Example: `.pi/agents/auditor.md`
@@ -156,6 +157,33 @@ All fields are optional — sensible defaults for everything.
 
 The caller decides, and the agent file fills the gaps.
 A `subagent` tool parameter wins over the agent file's value for `model`, `thinking`, `max_turns`, `inherit_context`, and `run_in_background`; the agent file supplies whichever of those the caller left unset.
+
+### Files that cannot be loaded
+
+An agent whose file cannot be loaded is refused until you fix the file, and every other agent loads as usual.
+A file cannot be loaded when Pi cannot read it, or cannot read its frontmatter as a YAML mapping:
+
+| Problem                           | Example                                       | Fix                                                                            |
+| --------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| The frontmatter is not valid YAML | `description: Review: code`                   | Quote a value that contains a colon and a space, or a key that starts with `*` |
+| The frontmatter is not a mapping  | `tools:read`                                  | Put a space after each key's colon                                             |
+| The frontmatter never closes      | a first line of `---` and no later `---` line | Close the block, or remove a `---` rule that opens a file with no frontmatter  |
+
+A call to the agent returns the file and the reason:
+
+```text
+Agent type "reviewer" is unavailable: /repo/.pi/agents/reviewer.md could not be loaded: the frontmatter must be a YAML mapping
+```
+
+Pi shows you the same message as a warning when the session starts, and again when a later `subagent` call finds a file that has broken since.
+A session with no UI, such as `pi -p`, writes it to stderr.
+Line numbers in a YAML message count from the line after the opening `---`.
+
+The name stays taken while the file is broken.
+It does not fall back to `general-purpose`, to the default agent it overrides, or to the global agent it overrides, because any of those could hold tools your file withholds.
+A broken global file has no effect in a project whose own file overrides it, so nothing is reported there.
+
+The next `subagent` call rereads the files, so a fixed agent works without a restart.
 
 ### Locking fields against callers
 

@@ -237,6 +237,8 @@ classDiagram
     class AgentTypeRegistry {
         +resolveType(type): string
         +resolveAgentConfig(type): AgentConfig
+        +spawnRefusal(type): string | undefined
+        +loadFailures(): string[]
         +reload()
         +getToolNamesForType(type): string[]
     }
@@ -446,6 +448,7 @@ src/
 │   └── transcript-content.ts       transcript rows: per-message component blocks, width-cached, collapsible blocks mounted in the pane's expansion state (settles incrementally against Pi's state-before-listeners ordering, #689)
 │
 └── handlers/                       event handlers
+    ├── agent-file-warnings.ts      tells the operator about each agent file that could not be loaded
     ├── index.ts                    barrel re-export
     ├── interrupt.ts                turn_start handler — abort all subagents on parent interrupt (ESC), when policy allows
     ├── lifecycle.ts                session_start, session_before_switch, session_shutdown (aborts, then leaves the shutdown notice)

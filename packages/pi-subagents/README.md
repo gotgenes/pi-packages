@@ -24,8 +24,9 @@ Run them in foreground or background, steer them mid-run, resume completed sessi
 - **Ask-back** — an agent that needs information only you have calls `ask_parent` and ends its turn, and every result surfaces the question with the exact `resume` call that answers it; once that agent can no longer be resumed, the result says so and why instead of naming a call that would be refused
 - **Mid-run updates** — an agent that finds something material calls `notify_parent` and keeps working; the message arrives on its own while you are idle and that agent is still running, and otherwise rides that agent's own result, so you never hear it twice and never as a stale prompt to steer an agent that has finished (resuming an agent before collecting its result supersedes that result, updates included)
 - **Turn budgets** — `max_turns` is a hard ceiling, and an agent is told how many turns it has left while it still has room to wrap up, so it answers instead of being cut off
-- **Case-insensitive agent types** — `"explore"`, `"Explore"`, `"EXPLORE"` all work.
+- **Case-insensitive agent types** — `"explore"`, `"Explore"`, `"EXPLORE"` all work, and an `explore.md` of your own replaces the built-in `Explore`.
   Unknown types fall back to general-purpose with a note
+- **Broken agent files are contained** — an agent whose file cannot be loaded is refused with the file and the reason, you are warned about it, and every other agent still loads; see [Files that cannot be loaded](./docs/configuration.md#files-that-cannot-be-loaded)
 - **Fuzzy model selection** — specify models by name (`"haiku"`, `"sonnet"`) instead of full IDs, with automatic filtering to only available/configured models
 - **Context inheritance** — optionally fork the parent conversation into a sub-agent so it knows what's been discussed
 - **Styled completion notifications** — background agent results render as themed, compact notification boxes (icon, stats, result preview) instead of raw XML.
@@ -361,14 +362,18 @@ See `src/service/service.ts` for the full `SubagentsService` interface and the `
 Use `getRecord(id)` to poll, `steer` to send a message, and the `subagents:completed` event to learn when it finished.
 
 The agent type is canonicalized, so `"explore"` and `"Explore"` reach the same agent.
-An unrecognized type falls back to `general-purpose` rather than throwing, matching the `subagent` tool's behavior.
+An unrecognized type falls back to `general-purpose`, matching the `subagent` tool's behavior.
 
-It throws in four cases:
+It throws when:
 
 - there is no active session, so there is no parent to spawn from;
 - a `model` string does not resolve against the session's model registry;
 - a `thinkingLevel` is not one of `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`;
-- the named agent type exists but is disabled (`enabled: false`).
+- the agent that would run, `general-purpose` for an unrecognized type, is disabled (`enabled: false`);
+- that agent's [file could not be loaded](./docs/configuration.md#files-that-cannot-be-loaded).
+
+Agent files are read when the extension loads and again on every `subagent` tool call, not on `spawn`.
+After a file is fixed, `spawn` keeps refusing its agent until the next `subagent` call or `/reload`.
 
 Agent frontmatter never overrides an option you pass.
 It fills `model`, `thinkingLevel`, and `maxTurns` when you omit them; `inheritContext` is the exception, and defaults to `false` whatever the agent file declares.
