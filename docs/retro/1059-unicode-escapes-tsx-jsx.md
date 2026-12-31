@@ -39,7 +39,7 @@ Two gaps remained in the PR:
 - The first run of the PR's script over the Pi files was void: it was invoked through `/tmp`, a symlink to `/private/tmp` on macOS.
   The scripts under `scripts/lint/` compare `process.argv[1]` with `fileURLToPath(import.meta.url)` before running, so through a symlinked path they do nothing and exit 0.
   The numbers above come from the rerun through `/private/tmp`.
-  That silent pass is a separate defect with no issue filed.
+  That silent pass is a separate defect, filed as issue #1247.
 
 ### Decision and attribution
 
