@@ -25,3 +25,28 @@ The plan adds one predicate, `WordReader.isReadableArgument`, and routes the pat
 - The tidy-first assessor recommended both `refactor:` steps, and moved the gate rows to `bash-effect-invariants.test.ts`, which already runs both gates over a real `PermissionManager`.
 - For the live check, use `ls $HOME`, never the destructive command from the issue.
 - The first `ask_user` call was blocked because the briefing was not in visible text; it went out as a plain message instead.
+
+## Stage: Implementation — TDD (2026-12-31T05:53:03Z)
+
+### Session summary
+
+All four plan steps landed: two `refactor:` commits, the `fix:`, and the `docs:`.
+`WordReader.isReadableArgument` now decides which words the path collectors read, so an unquoted `$HOME` or `$PWD` is checked like its quoted spelling.
+The package went from 7,921 to 7,957 tests.
+
+### Observations
+
+- Pre-completion reviewer: PASS, with no warnings.
+  It compared 596 unquoted and quoted pairs of its own against the base source and found no difference and no lost path.
+- Live check: run in a real `pi -p` session with only this package loaded, `external_directory` denied, and a scratch cwd.
+  `ls $HOME` and `ls "$HOME"` were denied with the same message, and the control `ls -a .` ran.
+- The plan's comparisons were re-run on the real change, with the source at the planning commit as the control.
+  All 200 synthetic pairs agree (172 differed before), and no quoted or unresolvable spelling changed.
+  Of 99,968 distinct logged commands, the 534 that mention the variables were parsed, and the same 2 change as in the prototype.
+- Deviation: `biome.json` was not in the plan.
+  `bash-effect-invariants.test.ts` joined the existing `noTemplateCurlyInString` override, because its new `${HOME}` commands raised two warnings, which `pnpm run lint` passes with exit 0.
+- Deviation: in the pattern-first collector, `isArgNode` was renamed `isReadable`, since a word it rejects is still an argument.
+- One mutation killed less than the plan said: dropping `isComputed` leaves the `rm -rf $DIR` gate row green, because the classifiers reject the `$DIR` spelling too.
+  The row stays as the control for the denies, and making `DIR` resolvable turns it red.
+- The `ls 2>/dev/null $HOME` row also collects `/dev/null`, which the plan did not mention.
+- The roadmap still describes this issue as an open gap in its list of out-of-scope issues; that entry records an operator decision, so it was left alone.
