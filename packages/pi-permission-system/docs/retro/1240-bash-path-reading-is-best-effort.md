@@ -31,3 +31,38 @@ Ran the ordinary spellings of irreversible commands through the real extension f
 
 - Close #822, #968, #1186, #1200, #1232, #1233, and #1234 as `not_planned`, each linking `docs/known-limits.md`.
   The comment on #1234 names #1245.
+
+## Stage: Implementation — Build (2026-12-31T04:30:42Z)
+
+### Session summary
+
+All three plan steps are done: ADR 0017 supersedes ADR 0009, `docs/known-limits.md` lists what bash path rules miss and the user docs point at it, and the freeze is in `roadmap-fit`, the package skill, the `pre-completion-reviewer`, and `investigating-a-report.md`.
+Three more `docs:` commits answer the review.
+Nothing under `src/`, `test/`, or `schemas/` changed.
+
+### Observations
+
+- The page's command examples were run through the real `tool_call` handler with a disposable test, since deleted.
+  The `nohup` session offer was checked by calling `suggestBashPattern`, and the Windows half of the `..` entry was not run.
+- The plan and #822 use `cat [.]env` as a way past a deny on `.env`.
+  The gate does allow it, but bash does not match a leading dot with a bracket, so it never opens the file; the page uses `cat .e*`.
+- The operator decided that a path with a wildcard or braces does not count as written in the command itself, so both are known limits (ADR 0017 §2).
+  `rm` with a wildcard on a path outside or absolute is ordinary: 142 uses in 98,153 distinct commands, against none with braces.
+- The planned #1186 entry said the wrapped pattern matters only to `bash` rules.
+  It also reaches the path rules: `time grep /foo f` is denied where `grep /foo f` runs.
+- Additions beyond the plan: `alternatives.md` and `opencode-compatibility.md` gained the caveat, and the page gained entries for `pushd`, a `cd` inside `if` or a loop, `tar -C`, and `file://`.
+- The reviewer reports a limit as neither FAIL nor WARN; the plan said only "never a FAIL".
+- Source comments still name ADR 0009, by the plan's non-goals; ADR 0017 §4 says they now rest on it.
+- General sentences about braces were wrong twice in review.
+  The entry now claims only the commands that were run.
+
+#### Pre-completion reviewer
+
+The verdict was WARN in all three rounds, with no FAIL.
+
+- Round 1: a false `external_directory` sentence, the wildcard and brace question, decisions missing from ADR 0017 §4, and missing caveats.
+- Round 2: a false brace sentence, "only table" in §4, and a `cd` sentence in `configuration.md`.
+- Round 3: the brace sentence again.
+
+Every finding is fixed.
+The last fix (`0a6f751c9`) uses the reviewer's suggested wording and was not reviewed again.
