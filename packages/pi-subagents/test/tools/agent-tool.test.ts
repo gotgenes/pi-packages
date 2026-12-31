@@ -20,7 +20,14 @@ function makeCtx(overrides: Record<string, unknown> = {}) {
 }
 
 function makeTool(deps: ReturnType<typeof createToolDeps>) {
-	return new AgentTool(deps.manager, deps.runtime, deps.settings, deps.registry, deps.agentDir);
+	return new AgentTool(
+		deps.manager,
+		deps.runtime,
+		deps.settings,
+		deps.registry,
+		deps.agentDir,
+		deps.agentFileWarnings,
+	);
 }
 
 async function execute(
@@ -104,6 +111,28 @@ describe("AgentTool", () => {
 		});
 		expect(reloadSpy).toHaveBeenCalledOnce();
 		reloadSpy.mockRestore();
+	});
+
+	it("reports broken agent files with its context, once the files are reread", async () => {
+		const steps: string[] = [];
+		const report = vi.fn(() => {
+			steps.push("report");
+		});
+		const registry = new AgentTypeRegistry(() => {
+			steps.push("read files");
+			return new Map();
+		});
+		steps.length = 0;
+		const ctx = makeCtx();
+
+		await execute(
+			createToolDeps({ registry, agentFileWarnings: { report } }),
+			{ prompt: "test", description: "test", subagent_type: "general-purpose" },
+			ctx,
+		);
+
+		expect(report).toHaveBeenCalledExactlyOnceWith(ctx);
+		expect(steps).toEqual(["read files", "report"]);
 	});
 
 });

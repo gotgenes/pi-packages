@@ -25,7 +25,12 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { AgentTypeRegistry } from "#src/config/agent-types";
 import { loadCustomAgents } from "#src/config/custom-agents";
-import { InterruptHandler, SessionLifecycleHandler, WidgetEventsHandler } from "#src/handlers/index";
+import {
+  AgentFileWarnings,
+  InterruptHandler,
+  SessionLifecycleHandler,
+  WidgetEventsHandler,
+} from "#src/handlers/index";
 import { createChildLifecyclePublisher } from "#src/lifecycle/child-lifecycle";
 import { ConcurrencyLimiter } from "#src/lifecycle/concurrency-limiter";
 import { createSubagentSession, type SubagentSessionDeps } from "#src/lifecycle/create-subagent-session";
@@ -71,6 +76,7 @@ export default function (pi: ExtensionAPI) {
   );
 
   const registry = new AgentTypeRegistry(() => loadCustomAgents(process.cwd()));
+  const agentFileWarnings = new AgentFileWarnings(registry, (message) => console.warn(message));
 
   // ---- Runtime: all mutable extension state in one place ----
   const runtime = createSubagentRuntime();
@@ -226,6 +232,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", (event, ctx) => lifecycle.handleSessionStart(event, ctx));
   pi.on("session_start", (event, ctx) => widgetEvents.handleSessionStart(event, ctx));
+  pi.on("session_start", (_event, ctx) => agentFileWarnings.report(ctx));
   pi.on("session_before_switch", () => lifecycle.handleSessionBeforeSwitch());
   pi.on("session_shutdown", (event) => lifecycle.handleSessionShutdown(event));
   // Registered after the lifecycle handler on purpose. Pi awaits an extension's
@@ -250,7 +257,9 @@ export default function (pi: ExtensionAPI) {
 
   // ---- Agent tool ----
 
-  pi.registerTool(new AgentTool(manager, runtime, settings, registry, getAgentDir()).toToolDefinition());
+  pi.registerTool(
+    new AgentTool(manager, runtime, settings, registry, getAgentDir(), agentFileWarnings).toToolDefinition(),
+  );
 
   // ---- get_subagent_result tool ----
 

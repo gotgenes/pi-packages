@@ -649,6 +649,76 @@ describe("composition root: child project trust", () => {
   });
 });
 
+describe("composition root: agent files that cannot be loaded", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    projectDir = mkdtempSync(join(tmpdir(), "pi-root-agents-"));
+    mkdirSync(join(projectDir, ".pi", "agents"), { recursive: true });
+    // The root reads project agents from process.cwd(), so point it at the fixture.
+    vi.spyOn(process, "cwd").mockReturnValue(projectDir);
+  });
+
+  afterEach(() => {
+    vi.mocked(process.cwd).mockRestore();
+    rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  /** Write an agent file whose frontmatter is not a mapping, and return the warning it earns. */
+  function writeBrokenAgent(name: string): string {
+    const path = join(projectDir, ".pi", "agents", `${name}.md`);
+    writeFileSync(path, "---\ntools:read\n---\n\nPrompt.\n");
+    return `Agent type "${name}" is unavailable: ${path} could not be loaded: the frontmatter must be a YAML mapping`;
+  }
+
+  it("loads the extension, and warns at session start", async () => {
+    const warning = writeBrokenAgent("reviewer");
+    const { pi, fire } = makePi();
+    subagentsExtension(pi);
+    const ui = makeRecordingUI();
+
+    await fire("session_start", {}, makeSessionStartCtx(makeParentRegistry().registry, ui, true));
+
+    expect(ui.notify).toHaveBeenCalledExactlyOnceWith(warning, "warning");
+  });
+
+  it("warns about a file that broke during the session on the next subagent call, which it refuses", async () => {
+    const { pi, tools, fire } = makePi();
+    subagentsExtension(pi);
+    const ui = makeRecordingUI();
+    const ctx = makeSessionStartCtx(makeParentRegistry().registry, ui, true);
+    await fire("session_start", {}, ctx);
+    expect(ui.notify).not.toHaveBeenCalled();
+
+    const warning = writeBrokenAgent("reviewer");
+    const result = await tools.get("subagent").execute(
+      "tool-call-1",
+      { prompt: "hi", description: "child", subagent_type: "reviewer" },
+      undefined,
+      undefined,
+      ctx,
+    );
+
+    expect(ui.notify).toHaveBeenCalledExactlyOnceWith(warning, "warning");
+    expect(result.content).toEqual([{ type: "text", text: warning }]);
+  });
+
+  it("warns on stderr when the session has no UI", async () => {
+    const warning = writeBrokenAgent("reviewer");
+    const { pi, fire } = makePi();
+    subagentsExtension(pi);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      await fire("session_start", {}, makeSessionStartCtx(makeParentRegistry().registry, makeRecordingUI()));
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(`[pi-subagents] ${warning}`);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 /** Write a minimal skill named `name` under `skillsDir`. */
 function writeSkill(skillsDir: string, name: string): void {
   mkdirSync(join(skillsDir, name), { recursive: true });

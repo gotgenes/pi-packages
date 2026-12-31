@@ -4,6 +4,7 @@ import type { ParentSnapshot } from "#src/lifecycle/parent-snapshot";
 import type { Subagent } from "#src/lifecycle/subagent";
 import type { ResumeRefusalReason } from "#src/lifecycle/subagent-manager";
 import {
+	type AgentToolFileWarnings,
 	type AgentToolManager,
 	type AgentToolRuntime,
 	type AgentToolSettings,
@@ -17,7 +18,7 @@ const defaultRegistry = new AgentTypeRegistry(() => new Map());
 
 /**
  * Fixture shape returned by `createToolDeps`.
- * Contains the five `AgentTool` constructor params as separate fields so tests
+ * Contains the six `AgentTool` constructor params as separate fields so tests
  * can construct the class directly or use individual pieces for spawner/runner tests.
  */
 export type AgentToolFixture = {
@@ -27,6 +28,7 @@ export type AgentToolFixture = {
 	settings: AgentToolSettings;
 	registry: AgentTypeRegistry;
 	agentDir: string;
+	agentFileWarnings: AgentToolFileWarnings;
 };
 
 /**
@@ -62,6 +64,7 @@ export function createToolDeps(overrides: Partial<AgentToolFixture> = {}): Agent
 		settings: { defaultMaxTurns: undefined as number | undefined, maxConcurrent: 4 },
 		registry: defaultRegistry,
 		agentDir: "/home/user/.pi",
+		agentFileWarnings: { report: vi.fn() },
 		...overrides,
 	};
 }
