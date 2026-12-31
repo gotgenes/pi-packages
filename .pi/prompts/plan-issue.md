@@ -244,7 +244,8 @@ Then an H1 title (e.g., `# <short descriptive title>`) — required by markdownl
   (3) which existing tests must stay as-is because they genuinely exercise the layer being extracted?
   For a prompt or skill change, the shell commands the new text prescribes are its testable surface: dry-run each at planning time and record the expected output, so `/build-plan` can re-run them as verification.
   When the plan introduces a parser or matcher, its testable surface is the input domain rather than the inputs you can picture.
-  Run the candidate over every real sample available, and include this repo's own authoring conventions among the shapes it must survive, such as `markdown-conventions`' four-backtick fence.
+  Run the candidate over every real sample available to find false alarms, including this repo's own authoring conventions such as `markdown-conventions`' four-backtick fence.
+  Real samples seldom hold broken input, so find misses by generating every combination of the input's parts, as a committed test in the step that adds the parser.
   When a prototype exists, run each case and killing mutation the TDD Order names through it, and record the outcome it produced rather than the one you expect.
   When the change's goal is a token's **absence** from output, apply that predicate to every literal the plan specifies, and assert it across the whole variant set rather than one example.
 

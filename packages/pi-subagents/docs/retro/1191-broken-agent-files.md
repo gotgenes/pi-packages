@@ -132,3 +132,66 @@ The plan's marker is `**Release:** ship independently`: `pi-subagents` takes a m
 - The last open decision, where #1249 goes in the `pi-permission-system` roadmap, was settled here: a new step after #1248.
 - The live check predates the fixes made in review, which tests alone cover.
 - The branch adds two steps to `pi-permission-system`'s `roadmap.md`; that package's source is unchanged, and it needs no release.
+
+## Stage: Final Retrospective (2026-12-31T06:07:35Z)
+
+### Session summary
+
+Shipped #1191 with #1196 as `pi-subagents` 28.0.0 and `pi-subagents-worktrees` 0.3.4; CI and the release run passed the first time.
+The planned work went smoothly, and most of the friction was four review rounds on one function, `delimiterProblem`.
+
+### Observations
+
+#### What went well
+
+- The case-sensitivity gap in #1249 was confirmed by running `FilePolicyLoader` on a case-sensitive disk image, which macOS can create without a Linux host.
+- The `tidy-first-assessor` found two design errors before the plan was written: a queued agent resolves its config again when it starts, and Pi sets `parentSession` on forks too.
+- `/ship` had nothing to repair: the merge fast-forwarded, and the sync note named both packages and the second issue to close.
+
+#### What caused friction
+
+- `rule-ignored` (reviewer-caught): the plan tested 17 hand-picked frontmatter shapes and 1,555 real files.
+  `.pi/prompts/plan-issue.md` says a parser's testable surface is its input domain "rather than the inputs you can picture", but the step it then gives is to run real samples.
+  Real samples show false alarms, and every defect here was a miss.
+  After round 1 the sweep covered only the opening line, so round 2 found the closing line.
+  Earlier retros with the same cause: `packages/pi-permission-system/docs/retro/1064-bare-env-runs-no-command.md`, `1083-fold-home-prefixed-cd-target.md`, `1128-wrapper-inner-command-spellings.md`, and `1218-skill-rules-cover-reads.md` beside it, and `docs/retro/1190-run-tests-tool.md`.
+  Impact: three extra review rounds, two extra breaking `fix:` commits, and three history rewrites.
+- `rule-ignored` (self-identified, in this retro): the sweeps behind the counts in these notes were spike files, deleted after each run.
+  The #1083, #1201, and #1218 retros record the same deletion.
+  Impact: nothing in the suite would notice if Pi's parser changed, which the package skill lists as a silent break.
+- `fact` (operator-caught): `mktemp -d` creates its directory under `/var/folders`, where the permission policy asks; it allows `/tmp`.
+  Planning used `/tmp/pi1191.XXXX` and was never asked.
+  Impact: six prompts in the TDD session, which waited about 25 minutes in total (measured from the permission log), and one denied command.
+- `rule-ignored` (self-identified, in this retro): the sync note said the live check predated the review fixes, and `/ship` reported that at the end instead of asking first.
+  Impact: the misplaced, tagged, and divider refusals shipped without a live run.
+  Run in this retro against the shipped source, `pi -p` refused the misplaced and divider files with their reasons, warned about all three, and ran a healthy agent.
+- `slip` (self-identified): a denied command held step 2's commit, and the next call in the same message committed step 2's test change under step 3's subject.
+  Impact: one repair call, nothing pushed.
+- `rule-ignored` (mechanism fired): `cd packages/…` was denied once in planning and twice in TDD, a package path bound to a variable once in each, and a search pattern once in this retro; `ask_user` was blocked once in TDD and once in sync for having no text block.
+  Impact: re-sent calls only.
+
+Two interruptions came from outside the work: a Homebrew upgrade that removed `node` for a moment, and a network outage that stopped TDD from 23:43 to 04:17.
+
+#### What the operator steered
+
+- `steer:fact`: "We did a brew upgrade", while the agent was working out why `node` had vanished.
+- `steer:choice`: "Use /tmp as the path.", denying a command on a `/var/folders` disk image; reach unstated.
+  `docs/retro/1217-split-architecture-docs-by-purpose.md` records a denied scratch location too, but for a script under `~/.cache`.
+
+Every gate answer took the recommendation.
+
+### Diagnostic details
+
+- **Model-performance correlation:** the main sessions, the assessor, and all four reviewer rounds ran on `claude-opus-5-6`.
+  The reviewer's generated inputs are what found the defects.
+- **Escalation-delay tracking:** `delimiterProblem` changed after each of rounds 1 to 3; the first WARN was the point to generate every combination.
+- **Feedback-loop gap analysis:** tests, types, and mutations ran at every step.
+  The gap was the missing sweep at step 7, where the check was written.
+
+### Changes made
+
+1. `packages/pi-subagents/test/config/agent-file-sweep.test.ts`: 84,672 generated agent files, read through Pi's own parser; none may load with every built-in tool.
+   It passes on the shipped check, and fails on the versions rounds 1 and 2 reviewed and with round 3's opening-line rule restored.
+2. `.pi/prompts/plan-issue.md`: a plan that adds a parser or matcher includes a generated sweep as a committed test; real samples are for false alarms.
+3. `.pi/skills/shell-traps/SKILL.md`: scratch directories are created under `/tmp`.
+   The live-check recipe in `.pi/skills/package-pi-permission-system/SKILL.md` now does the same.
