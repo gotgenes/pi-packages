@@ -26,7 +26,7 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
 - **A path the shell computes.**
   `rm -rf "$(cat list.txt)"`, `cat ${HOME:-/tmp}/x`, `rm -rf "${HOME:?}/old"`
 
-  Plain `$HOME/x` and `$PWD/x` are read.
+  Plain `$HOME` and `$PWD` are read, alone or in front of a path (`$HOME/x`).
   The `rm *$*` rule above asks for the two deletions here as well.
 
 - **A path inside another program.**
@@ -113,7 +113,6 @@ An entry leaves this list when its fix ships.
 
 Paths:
 
-- `rm -rf $HOME`, with no quotes and nothing after it, gets past an `external_directory` deny; `rm -rf "$HOME"` does not ([#1209]).
 - `cd -P /etc && cat ./passwd` gets past a `path` deny on `/etc/passwd` ([#1210]).
 - A path in `dd if=` or `of=` is never checked ([#1244]).
   Until it is, `"dd *": "ask"` under `bash` asks about every `dd`.
@@ -129,7 +128,6 @@ Which command a wrapper runs:
 [#1057]: https://github.com/gotgenes/pi-packages/issues/1057
 [#1065]: https://github.com/gotgenes/pi-packages/issues/1065
 [#1187]: https://github.com/gotgenes/pi-packages/issues/1187
-[#1209]: https://github.com/gotgenes/pi-packages/issues/1209
 [#1210]: https://github.com/gotgenes/pi-packages/issues/1210
 [#1244]: https://github.com/gotgenes/pi-packages/issues/1244
 [#1245]: https://github.com/gotgenes/pi-packages/issues/1245

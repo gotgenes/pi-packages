@@ -1197,12 +1197,12 @@ Use `external_directory` when the allowance must apply to every tool.
 
 Bash commands are covered on a best-effort basis: the extension parses the command and applies the same gate to each path it can read there that resolves outside `ctx.cwd`.
 That catches ordinary mistakes and is not a boundary; [Known limits](known-limits.md) lists what gets through.
-Quoting is understood, so `ls "$HOME/x"` and `ls $HOME/x` are treated alike.
+Quoting is understood, so `ls "$HOME/x"` and `ls $HOME/x` are treated alike, and so are `ls "$HOME"` and `ls $HOME`.
 
 What the bash projection resolves:
 
 - Absolute, home-relative (`~/`), parent-traversal (`../`), and separator-bearing tokens, plus redirect targets (`> out.txt`, including a file the redirect creates) and values embedded in long options (`--file=/tmp/patterns`).
-- The plain shell variables `$HOME` / `${HOME}` and `$PWD` / `${PWD}`, so `$HOME/x` is gated exactly as `~/x` and the literal absolute spelling, whether or not the target exists, as long as the command does not reassign them.
+- The plain shell variables `$HOME` / `${HOME}` and `$PWD` / `${PWD}`, as a whole argument or at the start of one, so `$HOME/x` is gated exactly as `~/x` and the literal absolute spelling, whether or not the target exists, as long as the command does not reassign them.
 - Relative tokens, against the working directory produced by folding current-shell `cd` commands whose target is literal or names the home directory: `cd ~`, `cd ~/x`, `cd $HOME`, `cd "$HOME/x"`, or a bare `cd`.
   A `cd` inside `if` or a loop is not followed ([known limit](known-limits.md#paths-that-lead-somewhere-else)).
 - A bare token (`cat id_rsa`) when it names an existing filesystem entry.
