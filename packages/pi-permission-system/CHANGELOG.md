@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [58.1.3](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.1.2...pi-permission-system-v58.1.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** check an unquoted $HOME against the path rules ([#1209](https://github.com/gotgenes/pi-packages/issues/1209)) ([2c4cfe3](https://github.com/gotgenes/pi-packages/commit/2c4cfe3d6acdace90d679314a2716b3c777a7ed3)), closes [#1209](https://github.com/gotgenes/pi-packages/issues/1209)
+
+### Documentation
+
+* **pi-permission-system:** drop the bare $HOME gap from the known limits ([#1209](https://github.com/gotgenes/pi-packages/issues/1209)) ([10c1447](https://github.com/gotgenes/pi-packages/commit/10c14476ebaae64bbfb959c6133bd398d8eec85e))
+
 ## [58.1.2](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.1.1...pi-permission-system-v58.1.2) (2026-12-31)
 
 
