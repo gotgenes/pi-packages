@@ -35,3 +35,42 @@ The plan has four preparatory commits, four behavior commits, and one docs commi
 #### Deferred tidyings
 
 - `packages/pi-subagents/src/config/agent-types.ts`: `AgentTypeRegistry.DEFAULT_AGENT_NAMES` has no `src/` consumer, only tests.
+
+## Stage: Implementation — TDD (2026-12-31T04:52:10Z)
+
+### Session summary
+
+Completed all nine steps of the plan: four preparatory commits, four behavior commits, and one docs commit.
+The `pi-subagents` suite went from 2283 to 2327 tests, and every mutation the plan named was killed.
+
+### Observations
+
+- **Live check: run, in Pi 1.12.0, in a temporary project with one valid and one broken agent file.**
+  `pi -p` started, wrote one warning to stderr, refused `reviewer` with the file and reason, and ran the valid agent.
+  Interactive `pi` showed the warning once and nothing more when a child ran.
+  A probe extension confirmed that the child loaded project extensions, so its silence was not for want of the package.
+- **One more mutation than planned.**
+  Keying the registry's overlay by `config.name` left two of the three case tests green, because `explore` is already lowercase.
+  Keying the built-in side by `config.name` kills those two.
+- **Parser message.**
+  Pi's parser reports an unquoted `*` key as `Unexpected scalar at node end`, so the tests pin only how each message opens and that the offending line is quoted.
+- **Environment.**
+  A `brew upgrade` during step 5 removed `node` for a moment, and the checks that failed then passed unchanged when re-run.
+
+#### Pre-completion reviewer: WARN
+
+Reviewer warnings, each reproduced or confirmed in the code, and all open:
+
+1. **Worktree isolation can be lost.**
+   `packages/pi-subagents-worktrees/src/workspace-provider.ts` compares `worktreeAgents` with the agent's name exactly.
+   With `worktreeAgents: ["Explore"]` and a user `explore.md`, a call to `Explore` now resolves to `explore`, misses the list, and runs in the parent's directory without a notice.
+   The case-insensitive names commit introduces this.
+2. **A block that does not start the file is ignored.**
+   A blank line or a space before the opening `---` still loads the agent with all seven tools, because Pi reads such a file as having no frontmatter.
+   This was so before the change, and it has the same effect as #1196.
+3. **Tagged YAML roots pass the mapping check.**
+   A root tagged `!!omap`, `!!set`, `!!binary`, or `!!timestamp` is an object but not a plain one, so it loads with all seven tools.
+
+The reviewer also noted two smaller things.
+A queued agent whose file is deleted, not broken, before it starts still runs as `general-purpose`, as it did before.
+`---tools: read` loads with all seven tools, because Pi drops the character after the opening `---`.
