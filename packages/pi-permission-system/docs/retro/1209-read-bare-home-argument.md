@@ -64,3 +64,57 @@ The plan's marker is `**Release:** ship independently`, so `/ship` can release `
 
 - The live check is done, and no reviewer warning or follow-up is open.
 - The close comment should say that a command that only mentions the variable, such as `echo $HOME`, is now checked as naming the home directory.
+
+## Stage: Final Retrospective (2026-12-31T06:24:06Z)
+
+### Session summary
+
+The fix went from planning to release in one evening and shipped as `pi-permission-system` 58.1.3.
+The ship ran every step without a stop, and no later stage had to correct an earlier one.
+
+### Observations
+
+#### What went well
+
+- The prototype was measured before the planning gate, so the breaking-or-ordinary question came with a real count (2 of 99,804 logged commands) and two precedents, and one short answer settled it.
+  The same measurement on the finished change found the same 2 commands.
+- The reviewer loaded the base source from git into memory beside the current source, and compared 596 pairs of its own without touching the checkout.
+  That tested the plan's claim independently instead of repeating its examples.
+
+#### What caused friction
+
+- `fact` (self-identified in this retro): the `package-pi-permission-system` skill is 71,228 bytes, and one `Read` returns at most 50 KB, so it takes two calls to see all of it.
+  Of the 34 sessions that read it with `Read` since 2026-12-15, 11 never asked for the rest, which holds the end of Testing, Debugging, Windows, and Notes for Agents.
+  Impact: no rework here, since TDD, the reviewer, and this retro each made the second call; planning did not see most of the skill (next item).
+- `rule-ignored` (self-identified in this retro): planning loaded five skills in one `codemode` call, against the `AGENTS.md` rule to use parallel `Read` calls.
+  The output was cut from 29,442 tokens, and only the first 28% of the package skill survived.
+  Planning re-read `testing` and `code-design`, but not the package skill.
+  Impact: two extra reads, and a plan written without the package's Testing section; no rework followed.
+  The rule mostly holds: 3 of 137 sessions since it landed loaded skills this way, and 2 of those were cut.
+- `rule-ignored` (mechanism fired): `cd packages/…` was denied three times (planning, TDD, the reviewer), and a package path bound to a variable twice (planning, sync).
+  A search pattern containing `=packages/` was denied once in this retro.
+  Impact: one repeated call each.
+- `rule-ignored` (mechanism fired): planning's `ask_user` was blocked because its briefing was only in reasoning.
+  Impact: one extra turn; the plain-text version was answered with "1".
+- `fact` (self-identified): the reviewer's comparison script took three tries, about 6,000 characters each.
+  The first was one of the `cd` denials, and the second failed because `vite` cannot be imported from a package here.
+  `createViteServer` from `vitest/node` works.
+  Impact: about a minute.
+
+#### What the operator steered
+
+Nothing.
+The one gate answer ("1", an ordinary `fix:`) took the recommended option.
+
+### Diagnostic details
+
+- **Model-performance correlation**: every stage and the reviewer ran on `claude-opus-5-6`; the live check ran its three fixed commands on `claude-sonnet-5-6`.
+  Both fit the work.
+- **Feedback-loop gap analysis**: tests and type checks ran after each source step, and killing mutations ran before the first `refactor:` commit and the `fix:` commit.
+
+### Changes made
+
+1. Filed [#1250] to make the `package-pi-permission-system` skill fit in one `Read`, with a check that keeps it there.
+   It is labeled `scope:repo`, so it gets no Phase 16 disposition.
+
+[#1250]: https://github.com/gotgenes/pi-packages/issues/1250
