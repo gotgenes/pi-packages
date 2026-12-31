@@ -91,6 +91,7 @@ The reasoning is recorded in [ADR 0009](decisions/0009-portable-inheritance-is-p
 [#883]: https://github.com/gotgenes/pi-packages/issues/883
 [#901]: https://github.com/gotgenes/pi-packages/issues/901
 [#918]: https://github.com/gotgenes/pi-packages/issues/918
+[#1249]: https://github.com/gotgenes/pi-packages/issues/1249
 
 ## Custom Agents
 
@@ -107,6 +108,8 @@ Agents are discovered from two locations (higher priority wins):
 | 2           | `$PI_CODING_AGENT_DIR/agents/<name>.md` (default `~/.pi/agent/agents/<name>.md`) | Global — available everywhere |
 
 Project-level agents override global ones with the same name, ignoring case, so you can customize a global agent for a specific project.
+Give both files the same spelling if you use `@gotgenes/pi-permission-system` on a case-sensitive file system, as on most Linux systems.
+It reads an agent's `permission:` rules only from files spelled exactly like the winning one, so a global `Explore.md` loses its rules to a project `explore.md` ([#1249]).
 The global location follows the upstream `PI_CODING_AGENT_DIR` env var — set it to relocate all pi-coding-agent state (agents, skills, settings) to a custom directory.
 
 ### Example: `.pi/agents/auditor.md`
@@ -161,16 +164,24 @@ A `subagent` tool parameter wins over the agent file's value for `model`, `think
 ### Files that cannot be loaded
 
 An agent whose file cannot be loaded is refused until you fix the file, and every other agent loads as usual.
-A file cannot be loaded when Pi cannot read it, or cannot read its frontmatter as a YAML mapping:
+A file cannot be loaded when Pi cannot read it, or when its frontmatter has one of these problems:
 
-| Problem                           | Example                                                | Fix                                                                            |
-| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| The frontmatter is not valid YAML | `description: Review: code`                            | Quote a value that contains a colon and a space, or a key that starts with `*` |
-| The frontmatter is not a mapping  | `tools:read`                                           | Put a space after each key's colon                                             |
-| The frontmatter never closes      | a first line of `---` and no later `---` line          | Close the block, or remove a `---` rule that opens a file with no frontmatter  |
-| The opening `---` is misplaced    | a blank line or a space before it, or `---tools: read` | Make `---` the first line of the file, with nothing before it and no key on it |
+| Problem                                | Example                                                        | Fix                                                                                        |
+| -------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The frontmatter is not valid YAML      | `description: Review: code`                                    | Quote a value that contains a colon and a space, or a key that starts with `*`             |
+| The frontmatter is not a mapping       | `tools:read`                                                   | Put a space after each key's colon                                                         |
+| The frontmatter never closes           | a first line of `---` and no later `---` line                  | Close the block                                                                            |
+| The opening `---` is misplaced         | a blank line or a space before it, `---tools: read`, or `----` | Make `---` the first line of the file, with nothing before it and nothing else on it       |
+| The closing `---` has more on its line | a divider such as `--- # tools` inside the block               | Leave only `---` on the line that closes the block; remove any other, or start it with `#` |
 
-A file with any other text before its first `---` has no frontmatter: the whole file is the agent's prompt, and the agent gets every default, including all seven built-in tools.
+If the file is only a prompt, and the `---` is a rule at its top, remove the rule: Pi reads it as the start of frontmatter.
+
+Two mistakes cannot be told from a file that is meant that way, so the agent loads:
+
+- A file with any other text before its first `---` has no frontmatter.
+  The whole file is the agent's prompt, and the agent gets every default, including all seven built-in tools.
+- The first line that is only `---` closes the block.
+  Fields below it are prompt text, so a `tools:` line there restricts nothing.
 
 A call to the agent returns the file and the reason:
 

@@ -118,16 +118,22 @@ function parseAgentFile(name: string, content: string, source: AgentSource): Age
  * block that is unclosed, or does not start the file, as no frontmatter at all,
  * and returns the same empty object for a closed, empty one, so its result
  * cannot tell them apart. It also drops the character after the opening `---`,
- * which costs a key written there its first letter.
+ * which costs a key written there its first letter, and closes the block at the
+ * first line that starts with `---`, so the fields below a divider such as
+ * `--- # tools` become prompt text.
+ *
+ * An opening `----` is refused although Pi reads it correctly: with a key after
+ * it, one stray character would lose that key.
  */
 function delimiterProblem(content: string): string | undefined {
   const text = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (/^[\s\p{Cf}]+---/u.test(text)) return "the frontmatter's opening '---' must be the very start of the file";
-  if (/^---[^\s-]/.test(text)) return "the frontmatter's opening '---' must be on a line of its own";
-  if (text.startsWith("---") && !text.includes("\n---", 3)) {
-    return "the frontmatter opened with '---' has no closing '---'";
-  }
-  return undefined;
+  if (/^---\S/.test(text)) return "the frontmatter's opening '---' must be on a line of its own";
+  if (!text.startsWith("---")) return undefined;
+  const close = text.indexOf("\n---", 3);
+  if (close === -1) return "the frontmatter opened with '---' has no closing '---'";
+  const [closingLine] = text.slice(close + 1).split("\n", 1);
+  return closingLine.trim() === "---" ? undefined : "the frontmatter's closing '---' must be on a line of its own";
 }
 
 /**

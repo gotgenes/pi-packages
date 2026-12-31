@@ -495,12 +495,26 @@ Should be loaded.`);
       });
     });
 
-    it("reports a key on the opening line, whose first character Pi would drop", () => {
-      writeAgent("broken", "---tools: read\n---\n\nBroken.");
+    it.for(["---tools: read", "----tools: read", "------ tools: read", "-----\ntools: read"])("reports an opening line with more than --- on it: %j", (opening) => {
+      writeAgent("broken", `${opening}\n---\n\nBroken.`);
 
       expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({
         path: agentPath("broken"),
         reason: "the frontmatter's opening '---' must be on a line of its own",
+      });
+    });
+
+    it.for([
+      ["a divider with a comment", "---\ndescription: x\n--- # tools\ntools: read\n---\n\nBroken."],
+      ["a longer rule", "---\ndescription: x\n-------\ntools: read\n---\n\nBroken."],
+      ["a key", "---\ndescription: x\n---tools: read\n---\n\nBroken."],
+      ["CRLF line endings", "---\r\ndescription: x\r\n--- # tools\r\ntools: read\r\n---\r\n\r\nBroken."],
+    ] as const)("reports a closing line with more than --- on it: %s", ([, content]) => {
+      writeAgent("broken", content);
+
+      expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({
+        path: agentPath("broken"),
+        reason: "the frontmatter's closing '---' must be on a line of its own",
       });
     });
 
@@ -521,6 +535,7 @@ Should be loaded.`);
       ["CR line endings", "---\rdescription: x\r---\r\rPrompt."],
       ["a byte order mark", "\uFEFF---\ndescription: x\n---\n\nPrompt."],
       ["a space after the opening ---", "--- \ndescription: x\n---\n\nPrompt."],
+      ["spaces after the closing ---", "---\ndescription: x\n---  \n\nPrompt."],
       ["a comment after the opening ---", "--- # an agent\ndescription: x\n---\n\nPrompt."],
     ] as const)("loads a file with %s", ([, content]) => {
       writeAgent("fine", content);
@@ -530,6 +545,16 @@ Should be loaded.`);
       expect(agent.loadProblem).toBeUndefined();
       expect(agent.enabled).toBe(true);
       expect(agent.systemPrompt).toBe("Prompt.");
+    });
+
+    it("loads a file whose prompt holds rules of its own", () => {
+      writeAgent("fine", "---\ntools: read\n---\n\nFirst.\n\n-----\n\n--- Second ---");
+
+      const agent = loadBesideHealthy().get("fine")!;
+
+      expect(agent.loadProblem).toBeUndefined();
+      expect(agent.toolNames).toEqual(["read"]);
+      expect(agent.systemPrompt).toBe("First.\n\n-----\n\n--- Second ---");
     });
 
     it("hides a valid global agent behind a broken project one", () => {
