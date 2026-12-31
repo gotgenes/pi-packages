@@ -5,6 +5,7 @@ import type { WorkspaceProvider } from "#src/lifecycle/workspace";
 import type { SubagentsService } from "#src/service/service";
 import type { ServiceRuntimeLike, SubagentManagerLike } from "#src/service/service-adapter";
 import { SubagentsServiceAdapter, toSubagentRecord } from "#src/service/service-adapter";
+import { resolveModel as resolveModelReal } from "#src/session/model-resolver";
 import { type SessionContext, Subagent } from "#src/types";
 import { makeModel } from "#test/helpers/make-model";
 import { createTestSubagent, makeStubExecution } from "#test/helpers/make-subagent";
@@ -333,7 +334,32 @@ describe("SubagentsServiceAdapter — spawn", () => {
       makeRuntimeStub({ currentCtx: { ...makeStubCtx(), modelRegistry: registry } }),
     );
     svc.spawn("Explore", "check TODOs", { model: "haiku" });
-    expect(resolveModel).toHaveBeenCalledWith("haiku", registry);
+    expect(resolveModel).toHaveBeenCalledWith("haiku", registry, undefined);
+  });
+
+  it("passes the active session model's provider to resolveModel", () => {
+    const parentModel = makeModel({ id: "claude-opus-4-6", provider: "proxy" });
+    const anthropicSonnet = makeModel({ id: "claude-sonnet-4", name: "Claude Sonnet 4", provider: "anthropic" });
+    const proxySonnet = makeModel({ id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", provider: "proxy" });
+    const models = [anthropicSonnet, proxySonnet];
+    const registry = {
+      find: (provider: string, id: string) => models.find((m) => m.provider === provider && m.id === id),
+      getAll: () => models,
+      getAvailable: () => models,
+    };
+    const mgr = createManagerStub();
+    const svc = new SubagentsServiceAdapter(
+      mgr,
+      resolveModelReal,
+      makeRuntimeStub({ currentCtx: { ...makeStubCtx(), model: parentModel, modelRegistry: registry } }),
+    );
+    svc.spawn("Explore", "check TODOs", { model: "sonnet" });
+    expect(mgr.spawn).toHaveBeenCalledWith(
+      expect.anything(),
+      "Explore",
+      "check TODOs",
+      expect.objectContaining({ model: proxySonnet }),
+    );
   });
 
   it("throws on model resolution failure", () => {

@@ -204,6 +204,43 @@ describe("resolveModel", () => {
       expect(result).toContain("Model not found");
     });
   });
+
+  describe("preferredProvider", () => {
+    const MULTI_PROVIDER_MODELS = [
+      makeModel({ id: "claude-sonnet-4", name: "Claude Sonnet 4", provider: "anthropic" }),
+      makeModel({ id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5", provider: "anthropic" }),
+      makeModel({ id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", provider: "proxy" }),
+      makeModel({ id: "gpt-4o", name: "GPT-4o", provider: "openai" }),
+    ];
+
+    it("prefers models from preferredProvider over earlier or tighter matches on other providers", () => {
+      const result = resolveModel("sonnet", makeRegistry(MULTI_PROVIDER_MODELS), "proxy");
+      expect(result).toEqual(MULTI_PROVIDER_MODELS[2]);
+    });
+
+    it("falls back to other providers when preferredProvider has no match", () => {
+      const result = resolveModel("gpt-4o", makeRegistry(MULTI_PROVIDER_MODELS), "proxy");
+      expect(result).toEqual(MULTI_PROVIDER_MODELS[3]);
+    });
+
+    it("honors explicit other-provider/ prefix over preferredProvider", () => {
+      const models = [
+        makeModel({ id: "claude-haiku-4-5", name: "Anthropic Claude Haiku 4.5", provider: "proxy" }),
+        makeModel({ id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5", provider: "anthropic" }),
+      ];
+      const result = resolveModel("anthropic/haiku", makeRegistry(models), "proxy");
+      expect(result).toEqual(models[1]);
+    });
+
+    it("stays on preferredProvider when a slash is part of a model id rather than an available provider", () => {
+      const models = [
+        makeModel({ id: "meta-llama/llama-3.3-70b", name: "Llama 3.3 70B", provider: "together" }),
+        makeModel({ id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct", provider: "openrouter" }),
+      ];
+      const result = resolveModel("meta-llama/llama-3.3-70b", makeRegistry(models), "openrouter");
+      expect(result).toEqual(models[1]);
+    });
+  });
 });
 
 describe("resolveInvocationModel", () => {
@@ -287,6 +324,35 @@ describe("resolveInvocationModel", () => {
     it("does not require a registry when modelInput is unset", () => {
       const result = resolveInvocationModel(parentModel, undefined, false, undefined);
       expect(result).toEqual({ model: parentModel });
+    });
+  });
+
+  describe("parent provider preference", () => {
+    const proxyParent = makeModel({ id: "claude-opus-4-6", provider: "proxy" });
+    const multiProviderModels = [
+      makeModel({ id: "claude-sonnet-4", name: "Claude Sonnet 4", provider: "anthropic" }),
+      makeModel({ id: "claude-haiku-4-5", name: "Anthropic Claude Haiku 4.5", provider: "proxy" }),
+      makeModel({ id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5", provider: "anthropic" }),
+      makeModel({ id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6", provider: "proxy" }),
+      makeModel({ id: "gpt-4o", name: "GPT-4o", provider: "openai" }),
+    ];
+
+    it("prefers parentModel.provider when multiple providers serve matching models", () => {
+      const result = resolveInvocationModel(proxyParent, "sonnet", true, makeRegistry(multiProviderModels));
+      expect(result).toEqual({ model: multiProviderModels[3] });
+    });
+
+    it("allows cross-provider resolution when parentModel.provider has no match", () => {
+      const result = resolveInvocationModel(proxyParent, "gpt-4o", true, makeRegistry(multiProviderModels));
+      expect(result).toEqual({ model: multiProviderModels[4] });
+    });
+
+    it("honors explicit other-provider/ prefix over parentModel.provider", () => {
+      const exact = resolveInvocationModel(proxyParent, "openai/gpt-4o", true, makeRegistry(multiProviderModels));
+      expect(exact).toEqual({ model: multiProviderModels[4] });
+
+      const fuzzy = resolveInvocationModel(proxyParent, "anthropic/haiku", true, makeRegistry(multiProviderModels));
+      expect(fuzzy).toEqual({ model: multiProviderModels[2] });
     });
   });
 });

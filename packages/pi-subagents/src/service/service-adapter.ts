@@ -47,7 +47,11 @@ export interface ServiceRuntimeLike {
 export class SubagentsServiceAdapter implements SubagentsService {
   constructor(
     private readonly manager: SubagentManagerLike,
-    private readonly resolveModel: (input: string, registry: ModelRegistry) => Model<any> | string,
+    private readonly resolveModel: (
+      input: string,
+      registry: ModelRegistry,
+      preferredProvider?: string,
+    ) => Model<any> | string,
     private readonly runtime: ServiceRuntimeLike,
   ) {}
 
@@ -147,11 +151,12 @@ export class SubagentsServiceAdapter implements SubagentsService {
   /** Resolve an optional model-string override against the current session's registry. */
   private resolveModelOption(modelInput: string | undefined): Model<any> | undefined {
     if (!modelInput) return undefined;
-    const registry = this.runtime.currentCtx?.modelRegistry;
+    const ctx = this.runtime.currentCtx;
+    const registry = ctx?.modelRegistry;
     if (!registry) {
       throw new Error("No model registry available.");
     }
-    const resolved = this.resolveModel(modelInput, registry);
+    const resolved = this.resolveModel(modelInput, registry, ctx.model?.provider);
     if (typeof resolved === "string") {
       throw new Error(resolved);
     }
