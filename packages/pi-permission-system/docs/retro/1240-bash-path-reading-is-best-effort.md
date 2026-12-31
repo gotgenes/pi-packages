@@ -80,3 +80,67 @@ The plan says **Release:** ship independently; the `docs:` commits to the README
 
 - Seven more issues need closing once `docs/known-limits.md` is on `main`: see "Owed at ship time" in the planning entry.
 - The change edits the package skill, `roadmap-fit`, and the `pre-completion-reviewer`, so a root session that already read them holds old copies.
+
+## Stage: Final Retrospective (2026-12-31T04:55:10Z)
+
+### Session summary
+
+The change landed through the worktree lane as a clean fast-forward, CI passed, and `pi-permission-system` 58.1.2 was released.
+Issue #1240 closed as completed, and #822, #968, #1186, #1200, #1232, #1233, and #1234 closed as not planned, each linking its entry in `docs/known-limits.md`.
+
+### Observations
+
+#### What went well
+
+- Planning ran 171 command spellings through the real extension before writing the freeze.
+  That showed the issue's second condition would have admitted variable tracking, which P4 rules out, so the operator could narrow it before the record existed.
+- The build ran the page's examples in bash as well as through the gate.
+  That showed `cat [.]env`, the example in #822 and in the plan, never opens `.env`; the plan had checked only what the gate decides.
+- The planning entry's "Owed at ship time" list gave `/ship` its seven extra closes without a question to the operator.
+
+#### What caused friction
+
+- `other` (a written rule misfired, reviewer-caught): the brace entry in `docs/known-limits.md` was wrong in two review rounds.
+  Round 2 found a false general sentence.
+  The `pre-completion` skill says to replace a list with "the property that decides membership", so the fix stated one, and round 3 found that false too.
+  The agent had run seven examples on both sides of the property, but had not read `classifyTokenAsPathCandidate`, where the reviewer found the misses (`~{/old,/older}`, `..{/a,/b}`).
+  Claiming only the commands that were run ended it.
+  The rule came from `1230-resolve-parent-segments-in-typed-paths.md`, where naming the property did work; `1201-suspend-config-rule-for-session.md` records two more general claims that review found false.
+  Impact: one more review round and one more commit.
+- `fact`: the reviewer checked how bash expands braces with `bash -c 'echo …'`, which always asks the operator, in three of its four runs.
+  The `bash` tool already runs bash (5.3.20 here), and plain `echo` printed the same expansions with no prompt.
+  Impact: the review log shows waits of 18 s, 516 s, and 536 s for an answer; an earlier one, on 2026-10-17, waited 592 s.
+- `rule-ignored` (mechanism fired): `cd packages/…` was denied three times across planning and build, and a package path bound to a variable four times: once each in planning, build, and ship, and once in this retro for a search pattern that contained `=packages/`.
+  Impact: one repeated call each.
+- `rule-ignored` (self-identified, in this retro): ship's last check bound the roadmap path with `R=$(git ls-files …)`.
+  The deny rule does not match that spelling, but its reason forbids it, and the denial had already been read in that session.
+  Impact: none; the command only read the file.
+- `rule-ignored` (mechanism fired): `ask_user` was blocked twice in planning and once in the build because the briefing was only in reasoning.
+  Impact: each question was asked again in plain text and answered there.
+- `rule-ignored` (self-identified): planning's second gate put overlapping questions together, so "paths only" kept #1057 open while "as in the table" closed it.
+  `clarification-gates` says to bundle only choices that need no explanation.
+  Impact: one more question to the operator.
+- `slip`: one entry of a multi-entry `Edit` on `pre-completion-reviewer.md` did not match.
+  Impact: one repeated call.
+- `other` (environment): the third review's test run hit its 1,200 s limit, and that review then died on a network error.
+  `pmset -g log` shows `Clamshell Sleep` at 23:16:30Z, 53 seconds after the review started, so the laptop was asleep; the next run of the same suite took 49 s.
+  `1201-suspend-config-rule-for-session.md` traced the same cause.
+
+#### What the operator steered
+
+- `steer:choice`: "No, paths only", at planning's second gate, against the recommended "Yes, same two conditions" for commands hidden in wrappers.
+  Reach unstated, and no earlier `steer:choice` states the same choice.
+- `steer:choice`: "1.
+  Correct the pre-completion rule", at this retro's gate, leaving out the recommended second proposal: a line telling the reviewer to print expansions with plain `echo`.
+  Reach unstated.
+- Every other gate answer took the recommended option.
+
+### Diagnostic details
+
+- **Model-performance correlation:** both peer sessions and all four reviewer runs used `claude-opus-5-6`.
+  The reviewer did judgment work and found every false sentence, so there is no mismatch.
+- **Feedback-loop gap analysis:** no gap; lint ran before each commit, and the page's examples ran through the gate before they were committed.
+
+### Changes made
+
+1. `.pi/skills/pre-completion/SKILL.md`: the property that replaces a list in the docs is read from the code that decides it, and when no short property is true, only the cases that were run are claimed.

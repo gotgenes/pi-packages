@@ -77,7 +77,8 @@ When putting a finding to the operator, recommend fixing it if the fix is a sing
 
 When a WARN names stale references to a deleted symbol or module, grep the flagged file (and its sibling docs) exhaustively for every instance of that symbol before fixing — fixing only the named instances invites a second WARN round.
 When a finding is an input the code mishandles, sweep that input's whole domain (every field or operator, against many values) and fix what turns up before re-dispatching; fixing only the reported example invites another round.
-When a finding is a case missing from a list in the docs, replace the list with the property that decides membership, plus examples; adding the named case invites another round.
+When a finding is a case missing from a list in the docs, replace the list with the property that decides membership, read from the code that decides it, plus examples; adding the named case invites another round.
+When no short property is true, claim only the cases you ran.
 After fixing WARN findings, re-dispatch scoped to the **delta** — name the new commits and the rounds already reviewed, as the FAIL path does.
 A delta dispatch never states the dispatcher's own check results; a reviewer handed "green at <sha>" reports it instead of running its Step 1.
 
