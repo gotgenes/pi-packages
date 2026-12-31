@@ -70,7 +70,8 @@
         "packages/pi-permission-system/src/path/expand-home.ts",
         "packages/pi-permission-system/src/access-intent/bash/**",
         "packages/pi-permission-system/test/path/expand-home.test.ts",
-        "packages/pi-permission-system/test/access-intent/bash/**"
+        "packages/pi-permission-system/test/access-intent/bash/**",
+        "packages/pi-permission-system/test/handlers/gates/bash-effect-invariants.test.ts"
       ],
       "linter": {
         "rules": {

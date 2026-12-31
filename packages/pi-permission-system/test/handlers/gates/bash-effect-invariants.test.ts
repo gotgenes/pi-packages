@@ -179,6 +179,46 @@ describe("a bare-family config keeps its meaning once a token is proven", () => 
   });
 });
 
+describe("an unquoted home reference that is a whole argument", () => {
+  it.each(["rm -rf $HOME", "rm -rf ${HOME}"])(
+    "is denied by an external_directory deny (%s)",
+    async (command) => {
+      const result = await externalDirectoryGate(command, {
+        "*": "allow",
+        external_directory: "deny",
+      });
+
+      expect(resolvedState(result)).toBe("deny");
+    },
+  );
+
+  it.each(["rm -rf $HOME", "rm -rf ${HOME}"])(
+    "is denied by a path deny on the home directory (%s)",
+    async (command) => {
+      const result = await pathGate(command, {
+        "*": "allow",
+        path: { "~": "deny" },
+      });
+
+      expect(resolvedState(result)).toBe("deny");
+    },
+  );
+
+  it("leaves a variable the command does not settle to the other gates", async () => {
+    const command = "rm -rf $DIR";
+
+    expect(
+      await externalDirectoryGate(command, {
+        "*": "allow",
+        external_directory: "deny",
+      }),
+    ).toBeNull();
+    expect(
+      await pathGate(command, { "*": "allow", path: { "*": "deny" } }),
+    ).toBeNull();
+  });
+});
+
 describe("a directional grant covers only its own direction", () => {
   const readAllowed = { external_directory_read: { "/outside/*": "allow" } };
 

@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { WordReader } from "#src/access-intent/bash/node-text";
 import type { TSNode } from "#src/access-intent/bash/parser";
@@ -395,6 +396,31 @@ describe("collectCommandTokens — pattern-first commands", () => {
     });
   });
 
+  describe("an unquoted $HOME that is a whole argument", () => {
+    it("is an operand after the pattern", async () => {
+      expect(await tokensOf("grep pat $HOME")).toEqual([homedir()]);
+    });
+
+    it("spends the pattern slot when it comes first", async () => {
+      expect(await tokensOf("grep $HOME /etc/passwd")).toEqual(["/etc/passwd"]);
+    });
+
+    it("is the script file a flag names", async () => {
+      expect(await tokensOf("grep -f $HOME /etc/passwd")).toEqual([
+        homedir(),
+        "/etc/passwd",
+      ]);
+    });
+
+    it("is sed's script, not the suffix of the -i before it", async () => {
+      expect(await tokensOf("sed -i $HOME /etc/hosts")).toEqual(["/etc/hosts"]);
+    });
+
+    it("leaves an unresolvable reference in its place uncollected", async () => {
+      expect(await tokensOf("grep pat $DIR")).toEqual([]);
+    });
+  });
+
   describe("an execution hosted in a quoted positional or operand (#945)", () => {
     // A quoted substitution parses as a `string`, which the walker claims as a
     // positional or an operand and reads for its text alone. The command
@@ -749,6 +775,32 @@ describe("collectCommandTokens — generic commands", () => {
     expect(await tokensOf("ls")).toEqual([]);
   });
 
+  describe("an unquoted variable that is a whole argument", () => {
+    it.each([
+      ["$HOME", "ls $HOME", homedir()],
+      ["${HOME}", "ls ${HOME}", homedir()],
+      // The marker the resolver places at the directory in force there.
+      ["$PWD", "ls $PWD", "."],
+      ["${PWD}", "ls ${PWD}", "."],
+    ])("collects %s as the path it names", async (_label, command, path) => {
+      expect(await tokensOf(command)).toEqual([path]);
+    });
+
+    it("collects $HOME written after a redirect", async () => {
+      expect(await tokensOf("ls 2>/dev/null $HOME")).toEqual([
+        "/dev/null",
+        homedir(),
+      ]);
+    });
+
+    it.each([
+      ["another variable", "ls $DIR"],
+      ["an operator on $HOME", "ls ${HOME:-/tmp}"],
+    ])("collects nothing for %s", async (_label, command) => {
+      expect(await tokensOf(command)).toEqual([]);
+    });
+  });
+
   describe("a command hosted in a prefix position (#742)", () => {
     // `command_name` and `variable_assignment` are skipped as operands — the
     // head word is not one, and a prefix assignment's value is assigned rather
@@ -1022,6 +1074,16 @@ describe("statement operands", () => {
       ]);
     });
 
+    it("collects an unquoted $HOME as the path it names", async () => {
+      expect(await textsOf("for d in $HOME; do echo; done")).toEqual([
+        homedir(),
+      ]);
+    });
+
+    it("leaves an unresolvable reference uncollected", async () => {
+      expect(await textsOf("for d in $DIRS; do echo; done")).toEqual([]);
+    });
+
     it("leaves the loop variable uncollected", async () => {
       // `f` is the name being bound, not a path the loop touches; a walker
       // reading every child on the operand side would emit it. Asserted as a
@@ -1082,6 +1144,12 @@ describe("statement operands", () => {
     it("removes quotes from a quoted subject", async () => {
       expect(await textsOf('case "/etc/shadow" in a) true;; esac')).toEqual([
         "/etc/shadow",
+      ]);
+    });
+
+    it("collects an unquoted $HOME as the path it names", async () => {
+      expect(await textsOf("case $HOME in a) true;; esac")).toEqual([
+        homedir(),
       ]);
     });
 
@@ -1452,6 +1520,13 @@ describe("token role", () => {
       ]);
     });
 
+    it("is a redirect destination when it is an unquoted $HOME", async () => {
+      expect(await rolesOf("echo x > $HOME")).toEqual([
+        { token: "x", role: "operand" },
+        { token: homedir(), role: "redirect-destination" },
+      ]);
+    });
+
     it("is a redirect destination for an input redirect", async () => {
       expect(await rolesOf("sort < in.txt")).toEqual([
         { token: "in.txt", role: "redirect-destination" },
@@ -1464,6 +1539,12 @@ describe("token role", () => {
       expect(await rolesOf('echo hi > "$OUT"')).toEqual([
         { token: "hi", role: "operand" },
         { token: "$OUT", role: "operand" },
+      ]);
+    });
+
+    it("contributes nothing when the target is an unquoted unresolvable variable", async () => {
+      expect(await rolesOf("echo x > $DIR")).toEqual([
+        { token: "x", role: "operand" },
       ]);
     });
 

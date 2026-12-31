@@ -165,6 +165,7 @@ describe("BashProgram", () => {
         ['export HOME=/etc; cat "$HOME/shadow"', "a declaration"],
         ['unset HOME; cat "$HOME/shadow"', "unset, which empties it"],
         ['cat "$HOME/shadow"; HOME=/etc', "an assignment after the reference"],
+        ["HOME=/etc; ls $HOME", "an unquoted reference on its own"],
         ['PWD=/; cat "$PWD/../shadow"', "an assignment to PWD"],
         [
           "HOME=/etc; cat ~/shadow",
@@ -639,6 +640,13 @@ describe("BashProgram", () => {
         ).toEqual([homedir()]);
       });
 
+      it.each(["ls $HOME", "ls ${HOME}"])(
+        "flags a bare unquoted reference (%s)",
+        async (command) => {
+          expect(await externalValuesOf(command)).toEqual([homedir()]);
+        },
+      );
+
       it("flags ${HOME}/…", async () => {
         const program = await BashProgram.parse(
           'ls "${HOME}/somewhere"',
@@ -699,6 +707,25 @@ describe("BashProgram", () => {
         expect(
           program.externalAccesses().map(({ path }) => path.value()),
         ).toEqual(["/etc", "/etc/passwd"]);
+      });
+
+      it("resolves a bare unquoted $PWD to the cd-folded base", async () => {
+        const program = await BashProgram.parse(
+          "cd /etc && ls $PWD",
+          normalizer,
+        );
+        // The `cd` target alone would be recorded as a verbatim path; the mark
+        // is the reference naming the same directory by a relative spelling.
+        expect(
+          program.externalAccesses().map(({ path, unlocated }) => ({
+            path: path.value(),
+            unlocated,
+          })),
+        ).toEqual([{ path: "/etc", unlocated: "not-verbatim" }]);
+      });
+
+      it("does not flag a bare unquoted $PWD under an unknown effective base", async () => {
+        expect(await externalValuesOf('cd "$D" && ls $PWD')).toEqual([]);
       });
 
       it("does not flag a $PWD token that stays inside the working directory", async () => {
@@ -1531,14 +1558,18 @@ describe("BashProgram", () => {
           ]);
         });
 
-        it.each(["cd && cat id_rsa", "cd $HOME && cat id_rsa"])(
-          "is projected by `%s`",
-          async (command) => {
-            expect(await externalValuesOf(command)).toEqual([
-              join(home, "id_rsa"),
-            ]);
-          },
-        );
+        it("is projected with the home directory after `cd $HOME`", async () => {
+          expect(await externalValuesOf("cd $HOME && cat id_rsa")).toEqual([
+            home,
+            join(home, "id_rsa"),
+          ]);
+        });
+
+        it("is projected alone after a bare `cd`", async () => {
+          expect(await externalValuesOf("cd && cat id_rsa")).toEqual([
+            join(home, "id_rsa"),
+          ]);
+        });
       });
 
       describe("on a win32 host", () => {

@@ -127,14 +127,17 @@ export class WordReader {
 
   /**
    * Whether the node is an argument whose text a path can be read from: a
-   * literal or quoted word.
+   * literal or quoted word, or a bare reference that resolves (`$HOME`).
    *
    * Constraint: a word this answers false for (`$opt`, `$(cmd)`, `3`) is still
    * an argument the program receives, so a collector that counts words counts
    * it; there is only no text to read.
    */
   isReadableArgument(node: TSNode): boolean {
-    return ARG_NODE_TYPES.has(node.type);
+    return (
+      ARG_NODE_TYPES.has(node.type) ||
+      (VARIABLE_EXPANSION_TYPES.has(node.type) && !this.isComputed(node))
+    );
   }
 
   /** Whether a collected token is spelled from a rebound `HOME` ({@link ShellVariables.spellsReboundHome}). */

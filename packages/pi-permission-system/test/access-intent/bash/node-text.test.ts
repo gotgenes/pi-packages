@@ -227,6 +227,33 @@ describe("WordReader.isComputed", () => {
   });
 });
 
+describe("WordReader.isReadableArgument", () => {
+  function firstArgumentIsReadable(program: string): Promise<boolean> {
+    return readArgument(program, (reader, node) =>
+      reader.isReadableArgument(node),
+    );
+  }
+
+  it.each([
+    ["a bare word", "echo out.txt"],
+    ["a quoted home reference", 'echo "$HOME"'],
+    ["an unquoted home reference", "echo $HOME"],
+    ["an unquoted braced working directory", "echo ${PWD}"],
+  ])("answers true for %s (%s)", async (_label, program) => {
+    expect(await firstArgumentIsReadable(program)).toBe(true);
+  });
+
+  it.each([
+    ["a variable the source does not settle", "echo $DIR"],
+    ["an operator on $HOME", "echo ${HOME:-/tmp}"],
+    ["a command substitution", "echo $(cmd)"],
+    ["a number", "echo 3"],
+    ["a home reference once HOME is rebound", "HOME=/tmp; echo $HOME"],
+  ])("answers false for %s (%s)", async (_label, program) => {
+    expect(await firstArgumentIsReadable(program)).toBe(false);
+  });
+});
+
 describe("WordReader.exactValue", () => {
   beforeEach(() => {
     vi.stubEnv("HOME", "/home/me");
