@@ -74,6 +74,23 @@ describe("WorktreeWorkspaceProvider", () => {
     workspace?.dispose({ status: "completed", description: "test" });
   });
 
+  it.for([
+    ["Explore", "explore"],
+    ["refactorer", "Refactorer"],
+  ] as const)(
+    "isolates an agent listed as %s and named %s",
+    async ([listed, agentType]) => {
+      const provider = makeProvider(new ActiveWorktrees(), [listed]);
+      const workspace = await provider.prepare(
+        ctx({ agentType, baseCwd: repoDir }),
+      );
+      expect(workspace).toBeDefined();
+      expect(workspace?.cwd).not.toBe(repoDir);
+      // Clean up the worktree created by this test.
+      workspace?.dispose({ status: "completed", description: "test" });
+    },
+  );
+
   it("throws for an opted-in agent when the base dir is not a git repo", async () => {
     const nonRepo = mkdtempSync(join(tmpdir(), "pi-wt-nonrepo-"));
     const provider = makeProvider();

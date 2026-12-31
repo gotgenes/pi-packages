@@ -76,7 +76,7 @@ export class WorktreeWorkspaceProvider implements WorkspaceProvider {
 
   // eslint-disable-next-line @typescript-eslint/require-await -- the seam contract is async; worktree creation is synchronous, but staying async ensures failures reject the returned promise rather than throwing synchronously at the call site
   async prepare(ctx: WorkspacePrepareContext): Promise<Workspace | undefined> {
-    if (!this.config.worktreeAgents.includes(ctx.agentType)) return undefined;
+    if (!this.isIsolated(ctx.agentType)) return undefined;
 
     const info = createWorktree(ctx.baseCwd, ctx.agentId);
     if (!info) {
@@ -88,5 +88,17 @@ export class WorktreeWorkspaceProvider implements WorkspaceProvider {
     }
     this.live.add(info.path);
     return new WorktreeWorkspace(ctx.baseCwd, info, this.live);
+  }
+
+  /**
+   * Constraint: the comparison ignores case, as pi-subagents does. An agent
+   * reports its own file's spelling, so an `explore.md` that replaces the
+   * built-in `Explore` must still match a list that says `Explore`.
+   */
+  private isIsolated(agentType: string): boolean {
+    const name = agentType.toLowerCase();
+    return this.config.worktreeAgents.some(
+      (listed) => listed.toLowerCase() === name,
+    );
   }
 }

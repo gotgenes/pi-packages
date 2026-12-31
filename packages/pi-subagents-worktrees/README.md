@@ -37,6 +37,7 @@ List the agent types that should run in a worktree in a `subagents-worktrees.jso
 }
 ```
 
+Names ignore case, so `Explore` also covers an agent defined in your own `explore.md`.
 An agent type not in `worktreeAgents` runs in the parent working directory, exactly as if this extension were not installed.
 
 ## Behavior
