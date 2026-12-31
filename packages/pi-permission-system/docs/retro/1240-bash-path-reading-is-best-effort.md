@@ -65,4 +65,18 @@ The verdict was WARN in all three rounds, with no FAIL.
 - Round 3: the brace sentence again.
 
 Every finding is fixed.
-The last fix (`0a6f751c9`) uses the reviewer's suggested wording and was not reviewed again.
+The last fix ("claim only the brace cases that were run") uses the reviewer's suggested wording and was not reviewed again.
+
+## Stage: Sync (worktree) (2026-12-31T04:35:20Z)
+
+### Session summary
+
+`pnpm run lint` and `pnpm fallow dead-code` passed before the rebase.
+The plan says **Release:** ship independently; the `docs:` commits to the README and `docs/*.md` cut a patch release of `pi-permission-system`.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1240--/2026-12-29T19-29-36-738Z_01a2c347-8fe2-7132-ab22-bb8c57e74410.jsonl` (read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time).
+
+### Observations
+
+- Seven more issues need closing once `docs/known-limits.md` is on `main`: see "Owed at ship time" in the planning entry.
+- The change edits the package skill, `roadmap-fit`, and the `pre-completion-reviewer`, so a root session that already read them holds old copies.
