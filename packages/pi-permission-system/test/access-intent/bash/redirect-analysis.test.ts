@@ -93,8 +93,9 @@ function allDestinationEffects(
  *
  * Transcribed from `redirect-analysis.ts`'s private set, because neither
  * production caller ever hands one of these to `redirectEffectForDestination`
- * — both filter to {@link ARG_NODE_TYPES} first — so only a direct call reaches
- * the branch that answers for them.
+ * — the token collector keeps only what `WordReader.isReadableArgument` accepts,
+ * and `redirectMayWriteFile` skips a descriptor itself — so only a direct call
+ * reaches the branch that answers for them.
  */
 const DESCRIPTOR_NODE_TYPES: ReadonlySet<string> = new Set([
   "file_descriptor",

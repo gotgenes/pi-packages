@@ -7,12 +7,7 @@ import {
 import { attributeCommandOperands } from "./command-effects";
 import type { OperandAttribution } from "./declared-command-effects";
 import { EXECUTION_HOST_TYPES, forEachExecutionIn } from "./nested-execution";
-import {
-  ARG_NODE_TYPES,
-  type ArgWord,
-  SKIP_SUBTREE_TYPES,
-  type WordReader,
-} from "./node-text";
+import { type ArgWord, SKIP_SUBTREE_TYPES, type WordReader } from "./node-text";
 import type { TSNode } from "./parser";
 import {
   REDIRECT_NODE_TYPES,
@@ -217,7 +212,7 @@ export function collectRedirectTokens(
   for (let i = 0; i < node.childCount; i++) {
     const child = node.child(i);
     if (!child) continue;
-    if (ARG_NODE_TYPES.has(child.type)) {
+    if (words.isReadableArgument(child)) {
       const effect = redirectEffectForDestination(node, child);
       if (effect) {
         const token = words.text(child);
@@ -312,10 +307,11 @@ type OperandSide = "before-in" | "after-in";
  *    not to nothing. That is what keeps the `do_group` reaching the loop body's
  *    commands; searching it for hosted executions alone would silently drop
  *    every ordinary body command.
- * 2. Constraint: an operand-side child outside {@link ARG_NODE_TYPES} falls
- *    through the same way, so a bare substitution in the word list is descended
- *    for its command as before and its operands keep that command's own
- *    attribution (#807) instead of the statement's.
+ * 2. Constraint: an operand-side child that is not a readable argument
+ *    ({@link WordReader.isReadableArgument}) falls through the same way, so a
+ *    bare substitution in the word list is descended for its command as before
+ *    and its operands keep that command's own attribution (#807) instead of the
+ *    statement's.
  * 3. An operand-side argument node is read *and* searched for hosted
  *    executions, since a `concatenation` can be both — the pairing
  *    {@link collectRedirectTokens} already performs on a destination.
@@ -345,7 +341,7 @@ function collectStatementOperandTokens(
       continue;
     }
     const side: OperandSide = seenIn ? "after-in" : "before-in";
-    if (side !== operandSide || !ARG_NODE_TYPES.has(child.type)) {
+    if (side !== operandSide || !words.isReadableArgument(child)) {
       tokens.push(...collectPathCandidateTokens(child, words, declared));
       continue;
     }
@@ -412,9 +408,10 @@ export function extractCommandWord(
  * a guard fires on an *option* (`find -delete`) and no collector emits one.
  *
  * Every named child but the prefix and a hosted redirect is a word, including
- * a bare `$opt` or `$(cmd)` outside {@link ARG_NODE_TYPES}: such a word
- * reaches the program as an argument too, and a proof that never saw it could
- * not know it might spell `-i`.
+ * a bare `$opt` or `$(cmd)` that no collector reads a path from
+ * ({@link WordReader.isReadableArgument}): such a word reaches the program as an
+ * argument too, and a proof that never saw it could not know it might spell
+ * `-i`.
  */
 function commandArgumentWords(node: TSNode, words: WordReader): ArgWord[] {
   const argWords: ArgWord[] = [];
@@ -481,7 +478,7 @@ function collectEmbeddedOptionValues(
     const child = node.child(i);
     if (!child) continue;
     if (COMMAND_PREFIX_TYPES.has(child.type)) continue;
-    if (!ARG_NODE_TYPES.has(child.type)) continue;
+    if (!words.isReadableArgument(child)) continue;
 
     const value = OPTION_VALUE_PATTERN.exec(words.text(child))?.[1];
     if (value !== undefined) {
@@ -895,29 +892,29 @@ function collectPatternCommandTokens(
       continue;
     }
 
-    const isArgNode = ARG_NODE_TYPES.has(child.type);
+    const isReadable = words.isReadableArgument(child);
     const text = words.text(child);
 
     // An argument is read for its text below, and its text alone — but a
     // quoted substitution sitting there really runs, and its own operands are
     // candidates wherever it sits (ADR 0009's positional invariance). The
-    // unquoted spelling reaches the nested command through the `!isArgNode`
+    // unquoted spelling reaches the nested command through the `!isReadable`
     // recursions below; the quoted one parses as a `string` and would
     // otherwise stop here, whichever role the argument turns out to have
     // (#945).
-    if (isArgNode)
+    if (isReadable)
       tokens.push(...collectHostedExecutionTokens(child, words, declared));
 
     // Handle the argument a previous flag consumed. Constraint: the consumption
-    // discharges on whatever node type follows, not only on an ARG_NODE_TYPES
-    // one. A bare number (`-A 3`), an expansion (`-A $N`), and a substitution
+    // discharges on whatever node type follows, not only on a readable one.
+    // A bare number (`-A 3`), an expansion (`-A $N`), and a substitution
     // (`-A $(echo 3)`) are all this flag's argument, and carrying the pending
     // skip past them lands it on the *pattern* — shifting the positional count
     // by one and eating the command's real file operand (#823).
     if (pendingConsumption !== null) {
       const consumption = pendingConsumption;
       pendingConsumption = null;
-      if (!isArgNode) {
+      if (!isReadable) {
         // Contributes no operand text of its own, but may host a nested
         // execution whose operands are candidates (#741).
         tokens.push(...collectPathCandidateTokens(child, words, declared));
@@ -933,7 +930,7 @@ function collectPatternCommandTokens(
       if (discharge.consumed) continue;
     }
 
-    // Constraint: a node outside ARG_NODE_TYPES is still one word the shell
+    // Constraint: a node that is not readable is still one word the shell
     // passes as an argument (`grep 42 f`, `grep $PATTERN f`, `grep $(cmd) f`),
     // so it spends a pattern positional even though no reliable operand text
     // can be read from it. Counting only argument nodes left a numeric or
@@ -945,7 +942,7 @@ function collectPatternCommandTokens(
     // operand token. The exclusion is narrow on purpose: miscounting an
     // argument as a redirect drops an operand, while the reverse only
     // over-surfaces.
-    if (!isArgNode) {
+    if (!isReadable) {
       if (
         !EXECUTION_HOST_TYPES.has(child.type) &&
         !hasExplicitScript &&
@@ -1096,7 +1093,7 @@ function collectGenericCommandTokens(
       continue;
     }
 
-    if (!ARG_NODE_TYPES.has(child.type)) {
+    if (!words.isReadableArgument(child)) {
       // Has no text to read, but may hold a nested command (an unquoted
       // command_substitution).
       tokens.push(...collectPathCandidateTokens(child, words, declared));

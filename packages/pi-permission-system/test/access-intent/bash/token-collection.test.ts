@@ -315,7 +315,7 @@ describe("collectCommandTokens — pattern-first commands", () => {
 
     // Quoting the substitution wraps it in a `string`, which the walker reads
     // as the flag's argument and — before #945 — never descended. The
-    // unquoted cases above reach the nested command through the `!isArgNode`
+    // unquoted cases above reach the nested command through the `!isReadable`
     // recursion, so each pair differs only in the quotes.
     it("projects a quoted substitution's operands past a script flag", async () => {
       expect(await tokensOf('sed -e "$(cat /etc/shadow)" f.txt')).toEqual([

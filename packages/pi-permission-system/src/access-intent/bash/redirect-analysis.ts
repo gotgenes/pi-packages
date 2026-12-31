@@ -218,8 +218,9 @@ function namedChildIndexAfter(node: TSNode, after: number): number | undefined {
  * Destination node types that name a file descriptor rather than a file, so
  * `>&` / `<&` duplicate a stream instead of touching the filesystem.
  *
- * Neither type is in {@link ARG_NODE_TYPES}, so `2>&1`'s `1` is already never
- * collected; the check is what keeps that true if the argument set widens.
+ * Neither type is one `WordReader.isReadableArgument` accepts, so `2>&1`'s `1`
+ * is already never collected; the check is what keeps that true if it accepts
+ * more.
  */
 const DESCRIPTOR_NODE_TYPES: ReadonlySet<string> = new Set([
   "file_descriptor",
