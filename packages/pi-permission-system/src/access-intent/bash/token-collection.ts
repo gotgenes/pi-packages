@@ -1096,28 +1096,27 @@ function collectGenericCommandTokens(
       continue;
     }
 
+    if (!ARG_NODE_TYPES.has(child.type)) {
+      // Has no text to read, but may hold a nested command (an unquoted
+      // command_substitution).
+      tokens.push(...collectPathCandidateTokens(child, words, declared));
+      continue;
+    }
+
     // Read for its text below — but a quoted substitution among these
     // arguments really runs, and its own operands are candidates wherever it
     // sits (ADR 0009's positional invariance, #945). The unquoted spelling
-    // reaches the nested command through the trailing recursion.
-    if (ARG_NODE_TYPES.has(child.type))
-      tokens.push(...collectHostedExecutionTokens(child, words, declared));
+    // reaches the nested command through the recursion above.
+    tokens.push(...collectHostedExecutionTokens(child, words, declared));
 
     // If there was no explicit command_name node, the first word-like
     // child is the command name itself — skip it.
-    if (!seenCommandName && ARG_NODE_TYPES.has(child.type)) {
+    if (!seenCommandName) {
       seenCommandName = true;
       continue;
     }
 
-    // Argument nodes: resolve their text and collect.
-    if (ARG_NODE_TYPES.has(child.type)) {
-      tokens.push(wholeArgumentToken(child, words.text(child), operand));
-      continue;
-    }
-
-    // Recurse into other children (e.g. command_substitution nested in args)
-    tokens.push(...collectPathCandidateTokens(child, words, declared));
+    tokens.push(wholeArgumentToken(child, words.text(child), operand));
   }
 
   return tokens;
