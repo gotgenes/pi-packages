@@ -1207,32 +1207,36 @@ function recordExternal(
   };
 }
 
+/** The argument a `cd` command moves to, or `null` when it is given none. */
+function cdOperand(commandNode: TSNode): TSNode | null {
+  const words = cdArguments(commandNode);
+  const first = words.at(0);
+  // Skip the `--` end-of-flags marker; the next argument is the target.
+  const endsOptions = first?.type === "word" && first.text === "--";
+  return (endsOptions ? words.at(1) : first) ?? null;
+}
+
 /**
- * The argument a `cd` command moves to, or `null` when it is given none.
+ * The arguments a `cd` command is given, in order.
  *
  * An unnamed node counts as an argument: the grammar reads a lone `$` as one,
  * and `cd $` is not a bare `cd`.
  */
-function cdOperand(commandNode: TSNode): TSNode | null {
-  let optionsEnded = false;
+function cdArguments(commandNode: TSNode): TSNode[] {
+  const words: TSNode[] = [];
   for (let i = 0; i < commandNode.childCount; i++) {
     const child = commandNode.child(i);
     if (!child) continue;
     if (COMMAND_PREFIX_TYPES.has(child.type)) continue;
-    // A redirect is not cd's operand, wherever it sits (`2>/dev/null cd a`).
+    // A redirect is not cd's argument, wherever it sits (`2>/dev/null cd a`).
     if (REDIRECT_NODE_TYPES.has(child.type)) continue;
-    // Skip the `--` end-of-flags marker; the next argument is the target.
-    if (!optionsEnded && child.type === "word" && child.text === "--") {
-      optionsEnded = true;
-      continue;
-    }
     // `$"…"` is a string bash may translate; the grammar splits its `$` off.
     if (child.type === "$" && opensStringAt(commandNode.child(i + 1), child)) {
       continue;
     }
-    return child;
+    words.push(child);
   }
-  return null;
+  return words;
 }
 
 /** Whether `next` is a word that opens with a `"` right where `node` ends. */
