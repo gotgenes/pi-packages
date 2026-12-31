@@ -148,6 +148,8 @@ Non-path tokens flagged per month (unmeasured at close) is **superseded**: re-ru
   Pi's `parseFrontmatter` reads an agent file whose frontmatter opens with `---` and never closes as having no frontmatter, so it loads no rules and reports nothing; it is the one malformed shape [#1127]'s strictness does not reach, and [#1127] is complete.
 - [#1248] — filed by #1191's implementation; becomes a new step after [#1194] (operator decision).
   It is the same defect as [#1194] in the shapes that step does not reach: an opening `---` that is misplaced, a divider that ends the block early, or a root tagged as something other than a mapping, still loads no rules and reports nothing.
+- [#1249] — filed by #1191's implementation; becomes a new step after [#1248] (operator decision).
+  On a case-sensitive file system an agent file's rules are not found when its name differs only in case from the name the agent reports; it is the same silent loss of rules as [#1248], in how the file is found and not how it is read, and #1191 makes it easier to hit.
 - [#1197] — filed by [#1119]'s planning; deferred to a later phase (operator decision).
   ADR 0016 §6's provisional out-of-process clause for unrestricted, which no implementation would call yet: `@gotgenes/pi-subagents` spawns in-process, and neither known subprocess implementation sets `PI_SUBAGENT_PARENT_SESSION`.
 - [#1201] — filed by [#1103]'s planning; becomes a new step after [#1103] (operator decision).
@@ -637,6 +639,19 @@ Release: independent
 
 Release: independent
 
+### [#1249] An agent file is found whatever the case of its name
+
+**Cause:** `AgentFileLocator.fileFor` joins the agent's reported name to each agent directory, so on a case-sensitive file system a global `Explore.md` is not found for an agent that reports `explore`, and its scope is empty with nothing reported (ADR 0016 K3).
+
+- **Smell:** Category C (a fail-open read on a channel that can only tighten by being read).
+- **Target:** `src/config/policy-loader.ts` (`AgentFileLocator`, the scope's cache stamp); `src/authority/auto-approval.ts` (`scopeKey`); `docs/configuration.md` (agent files).
+- **Soft dependency:** [#1248].
+- **Design question the step must settle:** what to do with two files in one directory whose names differ only in case, since dropping either one's rules silently is the wrong direction.
+- **Outcome:** the global and project files of one agent both contribute their rules whatever the case of their names, and a file that appears or is renamed is noticed at the next check.
+- **Commit type:** `fix!:` — rules that were not found will apply.
+
+Release: independent
+
 ### ✅ [#1119] An unrestricted mode that allows everything and stays engaged
 
 **Cause:** the deny-overriding operation the authority model anticipates has no name of its own, so "yolo" is asked to mean it; ADR 0016 §6 names it and keeps it out of every file.
@@ -799,6 +814,7 @@ flowchart TD
     S1127["✅ #1127<br/>Strict frontmatter block"]
     S1194["✅ #1194<br/>Unclosed frontmatter fails closed"]
     S1248["#1248<br/>Misplaced frontmatter fails closed"]
+    S1249["#1249<br/>Agent file found in any case"]
     S1119["✅ #1119<br/>Unrestricted mode"]
     S1121["✅ #1121<br/>Self-protection"]
     S1103["✅ #1103<br/>Rules view and namespace"]
@@ -834,6 +850,7 @@ flowchart TD
     S1122 -.soft.-> S1124
     S1120 -.soft.-> S1123
     S1201 -.soft.-> S1204
+    S1248 -.soft.-> S1249
     S1134 -.soft.-> S1127
     S1119 -.soft.-> S1121
     S1115 -.soft.-> S1121
@@ -843,7 +860,7 @@ flowchart TD
 
 ## Parallel tracks
 
-- **Track A — scope order and strictness:** [#1133] → [#1134] → [#1108], then [#1127] → [#1194] → [#1248].
+- **Track A — scope order and strictness:** [#1133] → [#1134] → [#1108], then [#1127] → [#1194] → [#1248] → [#1249].
   Owns `src/policy/scope-composition.ts`, the scope list in `src/config/policy-loader.ts`, and `test/policy/`.
 - **Track B — one read, one write:** [#1102], and [#1126] → [#1028] → [#1125], converging on [#1122] → [#1165] → [#1124] → [#1123].
   Owns `src/config/config-store.ts`, `config-loader.ts`, and `config-modal.ts`; it meets Track A at [#1122], which needs [#1108] landed.
@@ -862,7 +879,7 @@ flowchart TD
 There is no batch: every step releases on its own, and the README commits each breaking change to its own release.
 The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `refactor:` are hidden changelog types that cut no release, and [#780]'s records sit under `docs/decisions/`, outside the package's release scope.
 
-- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1248] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
+- Independently releasable: [#1133] (no release), [#1102] (`fix:`), [#1134] (`feat!:`), [#1108] (`fix!:`), [#1067] (`fix:`), [#1115] (`fix:`), [#1118] (`feat!:`), [#1126] (`feat!:`), [#1028] (no release), [#1125] (`fix:`), [#1122] (`feat:`), [#1165] (`docs:`), [#1124] (`feat!:`), [#1120] (`fix!:`), [#1172] (`feat:`), [#1174] (`fix:`), [#1164] (`fix!:`), [#1176] (`fix!:`), [#1178] (`fix!:`), [#1123] (`feat:`), [#1127] (`fix!:`), [#1194] (`fix!:`), [#1248] (`fix!:`), [#1249] (`fix!:`), [#1119] (`feat:`), [#1121] (`feat!:`), [#1103] (`feat!:`), [#1201] (`feat:`), [#1204] (`feat:`), [#1202] (`feat:`), [#1110] (`feat:`), [#780] (no release).
 
 [#603]: https://github.com/gotgenes/pi-packages/issues/603
 [#604]: https://github.com/gotgenes/pi-packages/issues/604
@@ -1012,3 +1029,4 @@ The `fix:`, `feat:`, and breaking steps are the release vehicles; `test:` and `r
 [#1244]: https://github.com/gotgenes/pi-packages/issues/1244
 [#1245]: https://github.com/gotgenes/pi-packages/issues/1245
 [#1248]: https://github.com/gotgenes/pi-packages/issues/1248
+[#1249]: https://github.com/gotgenes/pi-packages/issues/1249
