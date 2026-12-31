@@ -50,3 +50,17 @@ The package went from 7,921 to 7,957 tests.
   The row stays as the control for the denies, and making `DIR` resolvable turns it red.
 - The `ls 2>/dev/null $HOME` row also collects `/dev/null`, which the plan did not mention.
 - The roadmap still describes this issue as an open gap in its list of out-of-scope issues; that entry records an operator decision, so it was left alone.
+
+## Stage: Sync (worktree) (2026-12-31T06:14:51Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` pass on the branch before the rebase.
+The plan's marker is `**Release:** ship independently`, so `/ship` can release `pi-permission-system` on its own.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1209--/2026-12-31T05-19-25-043Z_01a2ca89-e773-7111-bfda-dcb1d4ffdb3c.jsonl` — read with `read_session_file({ path: "/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1209--/2026-12-31T05-19-25-043Z_01a2ca89-e773-7111-bfda-dcb1d4ffdb3c.jsonl" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The live check is done, and no reviewer warning or follow-up is open.
+- The close comment should say that a command that only mentions the variable, such as `echo $HOME`, is now checked as naming the home directory.
