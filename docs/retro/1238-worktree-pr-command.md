@@ -70,3 +70,58 @@ The plan's marker is `**Release:** ship independently`, but no file under `packa
 - Two live checks have not run: a whole review through `/worktree-pr`, and a `/ship` of a review-only branch.
   Both need a real PR, so the suggestion to the operator was to ship first and use the next PR review as the test.
 - Restart Pi or run `/reload` at the root before the first `/worktree-pr`.
+
+## Stage: Final Retrospective (2026-12-31T04:21:48Z)
+
+### Session summary
+
+Planning, TDD, and sync ran in the peer worktree; the root landed the branch by fast-forward, closed the issue, and removed the worktree.
+Nothing was released, because no file under `packages/` changed.
+The ship waited on CI for most of its length: the run sat in GitHub's queue from 20:54 to 23:41 UTC during an Actions incident, then passed in about two and a half minutes.
+
+### Observations
+
+#### What went well
+
+- The TDD session tested a prompt's shell by reading the fenced blocks out of `.pi/prompts/ship.md` and running them against scratch repositories, so it tested the text an agent will actually paste.
+  The reviewer did the same in rounds 2 to 4.
+- The planning session prototyped the script and measured its mutations before writing the plan.
+  The script had one round of review findings, and none after the fix.
+
+#### What caused friction
+
+- `judgment` (reviewer-caught): the plan put git logic that can delete work into bash blocks inside `/ship`'s prompt, where no test can be committed for it.
+  Every finding about behavior in review rounds 2 to 4 was in the block that copies the note.
+  The script half of the same change got 48 committed tests, counting those for the extension, and had no findings after round 1.
+  The harnesses that exercised the blocks were written four times in the TDD session and again by the reviewer, and none was kept.
+  Impact: four review rounds, four follow-up `docs(prompts):` commits, and a next edit to those blocks that starts with no tests.
+- `rule-ignored` (self-identified): a `git add -u` and commit went out in the same message as two prompt edits, so the edits landed in the script's commit.
+  `AGENTS.md` says never to batch an edit with a call that reads the same file.
+  `packages/pi-permission-system/docs/retro/1083-fold-home-prefixed-cd-target.md` and `packages/pi-permission-system/docs/retro/1127-strict-frontmatter-permission-block.md` record the same batching.
+  Impact: one reset and re-commit.
+- `rule-ignored` (mechanism fired): `ask_user` was blocked once in TDD and once in this ship because the briefing had gone into a thinking block.
+  Impact: two blocked calls; both gates went out as chat text.
+- `fact` (self-identified): no typecheck covers `.pi/extensions/*.ts`, which the plan said, but nothing says how to check one by hand.
+  Impact: three attempts at a temporary `tsconfig.json`; the commit that extracted `runWorktreeScript` landed after the first had failed with `Command "tsc" not found`.
+- `other`: GitHub's runner incident held CI for 2 h 47 min, and the network dropped during the wait.
+  The agent checked GitHub's status page after the first 10-minute timeout, then watched for another 30 minutes although the incident gave no finish time.
+  Impact: about 160 identical `queued` lines, and the operator had to restart the ship twice.
+
+#### What the operator steered
+
+Nothing.
+Every gate answer ("A", "Fix both.", "A", and "A" at the ship) took the recommended option, and "Try again." and "We got disconnected again." only resumed the ship.
+
+### Diagnostic details
+
+- **Model-performance correlation:** every assistant turn in the three sessions, the `tidy-first-assessor`, and all four reviewer rounds ran on `anthropic/claude-opus-5-6`.
+  The reviewer's findings needed that level of reasoning.
+- **Feedback-loop gap analysis:** the gates ran after each step.
+  The gap was the prompt's shell: the planning and TDD dry runs covered the expected sequence, and hostile inputs (a rename, a revert, staged files, an unfinished cherry-pick) first came from the reviewer.
+
+### Changes made
+
+1. Filed [#1246]: move the three review-only bash blocks in `.pi/prompts/ship.md` into a script with committed tests.
+   It is repo-level work, so no roadmap disposition applies.
+
+[#1246]: https://github.com/gotgenes/pi-packages/issues/1246
