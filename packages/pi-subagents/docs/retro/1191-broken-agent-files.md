@@ -61,7 +61,7 @@ The `pi-subagents` suite went from 2283 to 2327 tests, and every mutation the pl
 
 The operator chose to fix all three findings, in `fix(pi-subagents-worktrees): isolate a listed agent whatever the case of its name` and `fix(pi-subagents)!: refuse an agent file whose frontmatter is misplaced or tagged as another type`.
 The first adds a second package to release with this change.
-Issue #1248 holds the matching gap in `pi-permission-system`, and its roadmap disposition is open.
+Issue #1248 holds the matching gap in `pi-permission-system`; the operator made it a new step of that package's Phase 16, after #1194.
 As found:
 
 1. **Worktree isolation can be lost.**
@@ -78,15 +78,17 @@ The reviewer also noted two smaller things.
 A queued agent whose file is deleted, not broken, before it starts still runs as `general-purpose`, as it did before.
 `---tools: read` loads with all seven tools, because Pi drops the character after the opening `---`; the second fix covers it.
 
-#### Pre-completion reviewer, round 2: WARN, open
+#### Pre-completion reviewer, round 2: WARN, settled
 
 This round covered the two fixes.
-The `pi-subagents` suite is now at 2339 tests, and `pi-subagents-worktrees` went from 74 to 76.
+The operator chose to file the first finding as #1249 and name the risk in the docs and the breaking-change note, and to fix the second.
+The fix is `fix(pi-subagents)!: refuse an agent file whose frontmatter ends early at a divider`.
+As found:
 
 1. **A global agent's permission rules can be lost on a case-sensitive file system.**
    `AgentFileLocator` in `pi-permission-system` opens `<name>.md` in both agent directories, using the spelling the agent reports.
    With a global `Explore.md` and a project `explore.md`, a call to `Explore` now runs as `explore`, so the global file's `permission:` block is not found.
-   Read from the code, not run.
+   Confirmed afterwards by running `FilePolicyLoader` on a case-sensitive disk image.
 2. **A `---` line inside the block ends it early.**
    A `tools:` line below a divider such as `--- # tools` becomes prompt text, and the agent gets all seven tools.
    Reproduced through the real loader.
@@ -95,3 +97,23 @@ The `pi-subagents` suite is now at 2339 tests, and `pi-subagents-worktrees` went
    The docs row for a misplaced `---` does not say to remove a rule that opens a prompt.
    The breaking-change note says "invisible characters", but only whitespace and Unicode format characters are covered.
    Auto-approval scoped to an agent by name in `pi-permission-system` compares case exactly, which can only leave an ask in place.
+
+#### Pre-completion reviewer, rounds 3 and 4: WARN, settled
+
+Round 3 found that an opening line of five or more dashes still lost a key, and that the docs gave the wrong fix for some closing lines.
+Sweeping every character after three to nine dashes turned up two more such openings, so the rule became the plain one: only whitespace may directly follow the opening `---`.
+Round 4 compared the check with Pi's parser on about 2.6 million short strings and found no defect in the code.
+Its four findings were wording, plus shapes missing from #1248, and all are fixed; those last edits had no review of their own.
+
+The suites ended at 2348 tests for `pi-subagents` (from 2283) and 76 for `pi-subagents-worktrees` (from 74).
+
+#### For `/sync-worktree` and `/ship`
+
+- Release both `pi-subagents` and `pi-subagents-worktrees`, and close #1196 with #1191.
+- `origin/main` also added a link definition at the end of `pi-permission-system`'s `roadmap.md`, so expect a small conflict there; keep both lines.
+- The roadmap disposition of #1249 is still to be decided by the operator.
+
+#### Lesson
+
+Three rounds each found another way to lose a `tools:` line at a `---` line.
+Sweeping every character at each position of the delimiter lines before the first review would have found them together.
