@@ -111,9 +111,24 @@ The suites ended at 2348 tests for `pi-subagents` (from 2283) and 76 for `pi-sub
 
 - Release both `pi-subagents` and `pi-subagents-worktrees`, and close #1196 with #1191.
 - `origin/main` also added a link definition at the end of `pi-permission-system`'s `roadmap.md`, so expect a small conflict there; keep both lines.
-- The roadmap disposition of #1249 is still to be decided by the operator.
+- The operator made #1249 a new step of `pi-permission-system`'s Phase 16, after #1248.
 
 #### Lesson
 
 Three rounds each found another way to lose a `tools:` line at a `---` line.
 Sweeping every character at each position of the delimiter lines before the first review would have found them together.
+
+## Stage: Sync (worktree) (2026-12-31T05:54:34Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` passed before the rebase.
+The plan's marker is `**Release:** ship independently`: `pi-subagents` takes a major release and `pi-subagents-worktrees` a patch, and #1196 closes with #1191.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1191--/2026-12-30T22-58-37-171Z_01a2c92d-45f2-71c2-84f0-2906de60796e.jsonl` — read with `read_session_file({ path: "/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1191--/2026-12-30T22-58-37-171Z_01a2c92d-45f2-71c2-84f0-2906de60796e.jsonl" })` for message-level verification at land/retro time.
+
+### Observations
+
+- The last open decision, where #1249 goes in the `pi-permission-system` roadmap, was settled here: a new step after #1248.
+- The live check predates the fixes made in review, which tests alone cover.
+- The branch adds two steps to `pi-permission-system`'s `roadmap.md`; that package's source is unchanged, and it needs no release.
