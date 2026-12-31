@@ -296,8 +296,8 @@ export class SubagentManager {
    * Spawn an agent and return its ID immediately (for background use).
    * If the concurrency limit is reached, the agent is queued.
    *
-   * Throws when the agent that would run is disabled: the named one, or
-   * general-purpose for an unknown name.
+   * Throws when the agent that would run is disabled, or its file could not be
+   * loaded: the named one, or general-purpose for an unknown name.
    */
   spawn(
     snapshot: ParentSnapshot,
@@ -316,7 +316,7 @@ export class SubagentManager {
    * The caller holds the result, which is a delivery commitment: the agent must
    * not be queued and must not be announced, whatever its frontmatter declares.
    *
-   * Rejects when the agent that would run is disabled, as `spawn` throws.
+   * Rejects when the agent that would run may not be spawned, as `spawn` throws.
    */
   async spawnAndWait(
     snapshot: ParentSnapshot,

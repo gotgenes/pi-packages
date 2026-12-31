@@ -67,6 +67,12 @@ export interface AgentPromptConfig {
   systemPrompt: string;
 }
 
+/** Why an agent's file could not be loaded. */
+export interface AgentLoadProblem {
+  readonly path: string;
+  readonly reason: string;
+}
+
 /** Unified agent configuration — used for both default and user-defined agents. */
 export interface AgentConfig extends AgentIdentity, AgentPromptConfig {
   /** The agent's tool allowlist. Entries name built-in or extension-registered tools; omitted means every built-in. */
@@ -88,6 +94,8 @@ export interface AgentConfig extends AgentIdentity, AgentPromptConfig {
   enabled?: boolean;
   /** Where this agent was loaded from */
   source?: "default" | "project" | "global";
+  /** Present when the file could not be loaded. Such an agent is disabled, and has no tools and no prompt. */
+  loadProblem?: AgentLoadProblem;
 }
 
 export interface AgentInvocation {

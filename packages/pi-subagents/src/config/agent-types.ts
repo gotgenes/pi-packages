@@ -2,7 +2,8 @@
  * agent-types.ts — Unified agent type registry.
  *
  * Merges embedded default agents with user-defined agents from .pi/agents/*.md.
- * User agents override defaults with the same name, ignoring case. Disabled agents are kept but excluded from spawning.
+ * User agents override defaults with the same name, ignoring case. Disabled agents are kept but excluded from spawning,
+ * and an agent whose file could not be loaded is a disabled one that says why.
  */
 
 import { DEFAULT_AGENTS } from "#src/config/default-agents";
@@ -82,7 +83,13 @@ export class AgentTypeRegistry implements AgentConfigLookup {
   /** Why a type `resolveType` found may not be spawned. Undefined when it may, and for a name it does not know. */
   spawnRefusal(type: string): string | undefined {
     const config = this.find(type);
-    return config?.enabled === false ? `Agent type "${config.name}" is disabled` : undefined;
+    if (config?.enabled !== false) return undefined;
+    return loadFailure(config) ?? `Agent type "${config.name}" is disabled`;
+  }
+
+  /** One sentence per agent in effect whose file could not be loaded. */
+  loadFailures(): string[] {
+    return [...this.agents.values()].map(loadFailure).filter((failure) => failure !== undefined);
   }
 
   /**
@@ -120,6 +127,13 @@ export class AgentTypeRegistry implements AgentConfigLookup {
 /** The key an agent is filed under: names that differ only in case are one agent. */
 export function agentKey(name: string): string {
   return name.toLowerCase();
+}
+
+/** The sentence for an agent whose file could not be loaded, or undefined for any other. */
+export function loadFailure(config: AgentConfig): string | undefined {
+  const problem = config.loadProblem;
+  if (problem === undefined) return undefined;
+  return `Agent type "${config.name}" is unavailable: ${problem.path} could not be loaded: ${problem.reason}`;
 }
 
 /** All known built-in tool names. */

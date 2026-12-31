@@ -120,6 +120,25 @@ describe("assembleSessionConfig — default agent shape", () => {
   });
 });
 
+describe("assembleSessionConfig — an agent whose file could not be loaded", () => {
+  it("throws the load failure instead of assembling a child with no prompt and no tools", () => {
+    // A queued agent resolves its config again when its run starts, so its file
+    // can break after the spawn was accepted.
+    mockResolveAgentConfig.mockReturnValueOnce(
+      makeAgentConfig({
+        name: "reviewer",
+        enabled: false,
+        loadProblem: { path: "/agents/reviewer.md", reason: "the reason" },
+      }),
+    );
+
+    expect(() => assembleSessionConfig("reviewer", ctx, {}, mockEnv, mockAgentLookup, mockIO)).toThrow(
+      'Agent type "reviewer" is unavailable: /agents/reviewer.md could not be loaded: the reason',
+    );
+    expect(mockBuildAgentPrompt).not.toHaveBeenCalled();
+  });
+});
+
 describe("assembleSessionConfig — model resolution", () => {
   it("returns undefined model when no option, no config model, no parent", () => {
     const result = assembleSessionConfig("Explore", ctx, {}, mockEnv, mockAgentLookup, mockIO);

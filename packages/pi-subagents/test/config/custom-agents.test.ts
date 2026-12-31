@@ -406,6 +406,123 @@ Should be loaded.`);
     ]);
   });
 
+  describe("files that cannot be loaded", () => {
+    const MAPPING = "the frontmatter must be a YAML mapping";
+    const UNCLOSED = "the frontmatter opened with '---' has no closing '---'";
+
+    function agentPath(name: string): string {
+      return join(tmpDir, ".pi", "agents", `${name}.md`);
+    }
+
+    /** Load the project's agents with a valid `healthy.md` beside whatever the test wrote. */
+    function loadBesideHealthy() {
+      writeAgent("healthy", "---\ndescription: Healthy\ntools: read\n---\n\nHealthy.");
+      const agents = loadCustomAgents(tmpDir);
+      expect(agents.get("healthy")).toMatchObject({ description: "Healthy", enabled: true });
+      expect(agents.get("healthy")!.loadProblem).toBeUndefined();
+      return agents;
+    }
+
+    it("stands in for the agent with a disabled entry that has no tools and no prompt", () => {
+      writeAgent("Reviewer", "---\ntools:read\n---\n\nReview.");
+
+      expect(loadBesideHealthy().get("reviewer")).toEqual({
+        name: "Reviewer",
+        description: "Reviewer",
+        toolNames: [],
+        systemPrompt: "",
+        promptMode: "append",
+        enabled: false,
+        source: "project",
+        loadProblem: { path: agentPath("Reviewer"), reason: MAPPING },
+      });
+    });
+
+    // The parser's message is Pi's to word, so each row pins how it opens and that
+    // the code frame, which quotes the offending line, survives.
+    it.for([
+      ["an unquoted colon in a value", "description: Review: code", "Nested mappings are not allowed in compact mappings"],
+      ["a duplicate key", "tools: read\ntools: write", "Map keys must be unique"],
+      ["an unquoted * key", "permission:\n  *: ask", "Unexpected scalar at node end"],
+    ] as const)("reports the parser's message for %s", ([, yaml, opening]) => {
+      writeAgent("broken", `---\n${yaml}\n---\n\nBroken.`);
+
+      const problem = loadBesideHealthy().get("broken")!.loadProblem!;
+
+      expect(problem.path).toBe(agentPath("broken"));
+      expect(problem.reason.startsWith(opening)).toBe(true);
+      expect(problem.reason).toContain(yaml.split("\n").at(-1));
+      expect(problem.reason).toBe(problem.reason.trim());
+    });
+
+    it.for([
+      ["a key with no space after its colon", "tools:read"],
+      ["a list", "- read\n- grep"],
+    ] as const)("reports frontmatter that is not a mapping: %s", ([, yaml]) => {
+      writeAgent("broken", `---\n${yaml}\n---\n\nBroken.`);
+
+      expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({ path: agentPath("broken"), reason: MAPPING });
+    });
+
+    it.for([
+      ["LF line endings", "---\ntools: read\n\nBroken."],
+      ["CRLF line endings", "---\r\ntools: read\r\n\r\nBroken."],
+      ["a byte order mark", "\uFEFF---\ntools: read\n\nBroken."],
+      ["an indented closing line", "---\ntools: read\n  ---\n\nBroken."],
+      ["a prompt that opens with a rule", "---\n\nYou review code."],
+    ] as const)("reports frontmatter that never closes: %s", ([, content]) => {
+      writeAgent("broken", content);
+
+      expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({ path: agentPath("broken"), reason: UNCLOSED });
+    });
+
+    it("reports a file that cannot be read", () => {
+      mkdirSync(agentPath("broken"), { recursive: true });
+
+      const problem = loadBesideHealthy().get("broken")!.loadProblem!;
+
+      expect(problem.path).toBe(agentPath("broken"));
+      expect(problem.reason).toContain("EISDIR");
+    });
+
+    it.for([
+      ["comments only", "---\n# tools: read\n---\n\nPrompt."],
+      ["an empty block", "---\n---\n\nPrompt."],
+      ["no frontmatter", "Prompt."],
+      ["CRLF line endings", "---\r\ndescription: x\r\n---\r\n\r\nPrompt."],
+      ["CR line endings", "---\rdescription: x\r---\r\rPrompt."],
+      ["a byte order mark", "\uFEFF---\ndescription: x\n---\n\nPrompt."],
+    ] as const)("loads a file with %s", ([, content]) => {
+      writeAgent("fine", content);
+
+      const agent = loadBesideHealthy().get("fine")!;
+
+      expect(agent.loadProblem).toBeUndefined();
+      expect(agent.enabled).toBe(true);
+      expect(agent.systemPrompt).toBe("Prompt.");
+    });
+
+    it("hides a valid global agent behind a broken project one", () => {
+      writeGlobalAgent("reviewer", "---\ntools: read\n---\n\nGlobal.");
+      writeAgent("reviewer", "---\ntools:read\n---\n\nProject.");
+
+      const agent = loadBesideHealthy().get("reviewer")!;
+
+      expect(agent.enabled).toBe(false);
+      expect(agent.loadProblem).toEqual({ path: agentPath("reviewer"), reason: MAPPING });
+    });
+
+    it("hides a broken global agent behind a valid project one", () => {
+      writeGlobalAgent("reviewer", "---\ntools:read\n---\n\nGlobal.");
+      writeAgent("reviewer", "---\ntools: read\n---\n\nProject.");
+
+      const agent = loadBesideHealthy().get("reviewer")!;
+
+      expect(agent.loadProblem).toBeUndefined();
+      expect(agent.systemPrompt).toBe("Project.");
+    });
+  });
+
   it("handles empty body with frontmatter", () => {
     writeAgent("nobody", `---
 description: No body

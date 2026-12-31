@@ -38,6 +38,16 @@ function registryWith(name: string, overrides: Partial<AgentConfig>): AgentTypeR
   return new AgentTypeRegistry(() => new Map([[name, makeAgentConfig({ name, ...overrides })]]));
 }
 
+/** Registry in which `name`'s file could not be loaded, as the loader reports it. */
+function registryWithBroken(name: string): AgentTypeRegistry {
+  return registryWith(name, {
+    toolNames: [],
+    systemPrompt: "",
+    enabled: false,
+    loadProblem: { path: `/agents/${name}.md`, reason: "the reason" },
+  });
+}
+
 /** Test helper: construct an SubagentManager with injected stubs. */
 function createManager(overrides?: {
   createSubagentSession?: SessionFactory;
@@ -197,6 +207,32 @@ describe("SubagentManager", () => {
         ).toThrow('Agent type "Plan" is disabled');
       });
 
+      it("throws the load failure for a type whose file could not be loaded", () => {
+        ({ manager } = createManager({ registry: registryWithBroken("reviewer") }));
+
+        expect(() =>
+          manager.spawn(STUB_SNAPSHOT, "reviewer", "test", {
+            description: "d",
+            background: { kind: "explicit", isBackground: true },
+          }),
+        ).toThrow('Agent type "reviewer" is unavailable: /agents/reviewer.md could not be loaded: the reason');
+
+        expect(manager.listAgents()).toEqual([]);
+      });
+
+      it("throws the load failure of general-purpose for an unknown type", () => {
+        ({ manager } = createManager({ registry: registryWithBroken("general-purpose") }));
+
+        expect(() =>
+          manager.spawn(STUB_SNAPSHOT, "no-such-agent", "test", {
+            description: "d",
+            background: { kind: "explicit", isBackground: true },
+          }),
+        ).toThrow(
+          'Agent type "general-purpose" is unavailable: /agents/general-purpose.md could not be loaded: the reason',
+        );
+      });
+
       it("reports the canonical casing in the disabled-agent error for case-insensitive input", () => {
         ({ manager } = createManager({ registry: registryWith("Plan", { enabled: false }) }));
 
@@ -317,6 +353,16 @@ describe("SubagentManager", () => {
         await expect(
           manager.spawnAndWait(STUB_SNAPSHOT, "Plan", "test", { description: "d" }),
         ).rejects.toThrow('Agent type "Plan" is disabled');
+      });
+
+      it("rejects with the load failure for a type whose file could not be loaded", async () => {
+        ({ manager } = createManager({ registry: registryWithBroken("reviewer") }));
+
+        await expect(
+          manager.spawnAndWait(STUB_SNAPSHOT, "reviewer", "test", { description: "d" }),
+        ).rejects.toThrow(
+          'Agent type "reviewer" is unavailable: /agents/reviewer.md could not be loaded: the reason',
+        );
       });
     });
 

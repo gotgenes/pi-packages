@@ -2,6 +2,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentTypeRegistry } from "#src/config/agent-types";
 import { AgentTool } from "#src/tools/agent-tool";
+import { makeAgentConfig } from "#test/helpers/make-agent-config";
 import {
 	createToolDeps,
 	createToolDepsWithDisabledBuiltInAgents,
@@ -226,6 +227,34 @@ describe("AgentTool — resume path", () => {
 			});
 
 			expect(deps.manager.startResume).toHaveBeenCalledExactlyOnceWith("agent-1", "continue", foregroundStart);
+			expect(textOf(result)).toContain("Resumed output.");
+		});
+
+		it("resumes in a call that names a type whose file could not be loaded", async () => {
+			const deps = createToolDeps({
+				registry: new AgentTypeRegistry(
+					() =>
+						new Map([
+							[
+								"reviewer",
+								makeAgentConfig({
+									name: "reviewer",
+									enabled: false,
+									loadProblem: { path: "/agents/reviewer.md", reason: "the reason" },
+								}),
+							],
+						]),
+				),
+			});
+			mockResumeStart(deps, { result: "Resumed output." });
+
+			const result = await execute(deps, {
+				prompt: "continue",
+				description: "resume",
+				subagent_type: "reviewer",
+				resume: "agent-1",
+			});
+
 			expect(textOf(result)).toContain("Resumed output.");
 		});
 

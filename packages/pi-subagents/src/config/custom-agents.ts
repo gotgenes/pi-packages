@@ -9,7 +9,7 @@ import { agentKey, BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
-import type { AgentConfig } from "#src/types";
+import type { AgentConfig, AgentLoadProblem } from "#src/types";
 
 /** Which of the two agent directories a file came from. */
 type AgentSource = "project" | "global";
@@ -22,6 +22,9 @@ type AgentSource = "project" | "global";
  *
  * Project-level agents override global ones with the same name, ignoring case.
  * Any name is allowed — names matching defaults (e.g. "Explore") override them.
+ *
+ * A file that cannot be loaded is kept as a disabled agent carrying its `loadProblem`,
+ * and takes part in overriding as any other file does.
  *
  * The map is keyed by `agentKey`; each config's `name` keeps its file's spelling.
  */
@@ -49,22 +52,47 @@ function loadFromDir(dir: string, agents: Map<string, AgentConfig>, source: Agen
 
   for (const file of files) {
     const name = basename(file, ".md");
-
-    let content: string;
-    try {
-      content = readFileSync(join(dir, file), "utf-8");
-    } catch (err) {
-      debugLog("readFileSync agent file", err);
-      continue;
-    }
-
-    agents.set(agentKey(name), parseAgentFile(name, content, source));
+    agents.set(agentKey(name), loadAgentFile(join(dir, file), name, source));
   }
 }
 
-/** Read an agent's configuration from the text of its file. */
+/**
+ * Load one agent file, or the entry that stands in for it when it cannot be loaded.
+ *
+ * Constraint: a broken file keeps its name. A name no agent answers to runs as
+ * general-purpose with every built-in tool, so dropping the file would give its
+ * callers more access than its author wrote.
+ */
+function loadAgentFile(path: string, name: string, source: AgentSource): AgentConfig {
+  try {
+    return parseAgentFile(name, readFileSync(path, "utf-8"), source);
+  } catch (err) {
+    const reason = (err instanceof Error ? err.message : String(err)).trim();
+    return brokenAgent(name, source, { path, reason });
+  }
+}
+
+/** A disabled agent with no tools and no prompt, holding its name until the file is fixed. */
+function brokenAgent(name: string, source: AgentSource, loadProblem: AgentLoadProblem): AgentConfig {
+  return {
+    name,
+    description: name,
+    toolNames: [],
+    systemPrompt: "",
+    promptMode: "append",
+    enabled: false,
+    source,
+    loadProblem,
+  };
+}
+
+/** Read an agent's configuration from the text of its file. Throws when its frontmatter cannot be read as one. */
 function parseAgentFile(name: string, content: string, source: AgentSource): AgentConfig {
+  if (hasUnclosedFrontmatter(content)) {
+    throw new Error("the frontmatter opened with '---' has no closing '---'");
+  }
   const { frontmatter: fm, body } = parseFrontmatter(content);
+  if (!isMapping(fm)) throw new Error("the frontmatter must be a YAML mapping");
   return {
     name,
     displayName: str(fm.display_name),
@@ -81,6 +109,23 @@ function parseAgentFile(name: string, content: string, source: AgentSource): Age
     enabled: fm.enabled !== false,  // default true; explicitly false disables
     source,
   };
+}
+
+/**
+ * Whether a file opens its frontmatter and never closes it.
+ *
+ * Constraint: this finds the block as Pi's `parseFrontmatter` does. Pi reads an
+ * unclosed block as no frontmatter at all, and returns the same empty object for
+ * a closed, empty one, so its result cannot tell the two apart.
+ */
+function hasUnclosedFrontmatter(content: string): boolean {
+  const text = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  return text.startsWith("---") && !text.includes("\n---", 3);
+}
+
+/** Pi types frontmatter as a mapping, but returns whatever root the YAML has. */
+function isMapping(frontmatter: unknown): boolean {
+  return typeof frontmatter === "object" && frontmatter !== null && !Array.isArray(frontmatter);
 }
 
 // ---- Field parsers ----

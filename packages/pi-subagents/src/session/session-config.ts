@@ -11,7 +11,7 @@
  */
 
 import type { Model } from "@earendil-works/pi-ai";
-import type { AgentConfigLookup } from "#src/config/agent-types";
+import { type AgentConfigLookup, loadFailure } from "#src/config/agent-types";
 import type { EnvInfo } from "#src/session/env";
 import type { ModelRegistry } from "#src/session/model-resolver";
 import type { ProjectContextLoader } from "#src/session/project-context";
@@ -154,6 +154,10 @@ function resolveDefaultModel(
  * parameter. The caller is responsible for resolving `EnvInfo` beforehand
  * via `detectEnv()`.
  *
+ * Throws when the agent's file could not be loaded. A queued agent resolves its
+ * config again when its run starts, so its file can break after the spawn was
+ * accepted, and the entry left in its place has no prompt and no tools.
+ *
  * @param type       The subagent type name (case-insensitive registry lookup).
  * @param ctx        Narrow context from the parent session.
  * @param options    Per-call overrides (cwd, model, thinkingLevel).
@@ -170,6 +174,8 @@ export function assembleSessionConfig(
   io: AssemblerIO,
 ): SessionConfig {
   const agentConfig = registry.resolveAgentConfig(type);
+  const failure = loadFailure(agentConfig);
+  if (failure !== undefined) throw new Error(failure);
 
   const effectiveCwd = options.cwd ?? ctx.cwd;
 

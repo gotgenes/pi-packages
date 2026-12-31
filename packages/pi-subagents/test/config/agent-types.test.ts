@@ -211,6 +211,43 @@ describe("AgentTypeRegistry", () => {
     });
   });
 
+  describe("agents whose files could not be loaded", () => {
+    function brokenConfig(name: string): AgentConfig {
+      return makeAgentConfig({
+        name,
+        toolNames: [],
+        systemPrompt: "",
+        enabled: false,
+        loadProblem: { path: `/agents/${name}.md`, reason: "the reason" },
+      });
+    }
+
+    it.for(["reviewer", "Explore"])("refuses %s, naming the file and the reason", (name) => {
+      const registry = makeRegistry(new Map([[name, brokenConfig(name)]]));
+
+      expect(registry.spawnRefusal(name)).toBe(
+        `Agent type "${name}" is unavailable: /agents/${name}.md could not be loaded: the reason`,
+      );
+      expect(registry.getToolNamesForType(name)).toEqual([]);
+    });
+
+    it("lists one failure per agent, and none for a disabled or healthy one", () => {
+      const registry = makeRegistry(
+        new Map([
+          ["reviewer", brokenConfig("reviewer")],
+          ["healthy", makeAgentConfig({ name: "healthy" })],
+          ["plan", makeAgentConfig({ name: "Plan", enabled: false })],
+          ["explore", brokenConfig("Explore")],
+        ])
+      );
+
+      expect(registry.loadFailures()).toEqual([
+        'Agent type "Explore" is unavailable: /agents/Explore.md could not be loaded: the reason',
+        'Agent type "reviewer" is unavailable: /agents/reviewer.md could not be loaded: the reason',
+      ]);
+    });
+  });
+
   describe("getToolNamesForType", () => {
     it("returns all built-in tools for general-purpose", () => {
       const registry = makeRegistry();
