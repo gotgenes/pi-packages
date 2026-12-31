@@ -1,9 +1,8 @@
-import {
-  type ExtensionAPI,
-  type ExtensionCommandContext,
-  getSettingsListTheme,
+import type {
+  ExtensionAPI,
+  ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
-import { type SettingItem, SettingsList } from "@earendil-works/pi-tui";
+import type { SettingItem, SettingsList } from "@earendil-works/pi-tui";
 import type { CommandConfigStore } from "./config-store";
 import {
   DEFAULT_EXTENSION_CONFIG,
@@ -13,6 +12,7 @@ import {
   type RuntimeKnobValues,
   runtimeKnobValues,
 } from "./extension-config";
+import { SETTINGS_OVERLAY, SettingsModal } from "./settings-modal";
 
 /**
  * This session's auto-approve, as the modal drives it: on means this session's
@@ -166,20 +166,13 @@ async function openSettingsModal(
   ctx: ExtensionCommandContext,
   controller: PermissionSystemConfigController,
 ): Promise<void> {
-  const overlayOptions = {
-    anchor: "center" as const,
-    width: 82,
-    maxHeight: "85%" as const,
-    margin: 1,
-  };
-
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- ctx.ui.custom<void> is valid; rule does not allow void in generic fn call type args
   await ctx.ui.custom<void>(
-    (_tui, _theme, _keybindings, done) => {
-      const settingsList = new SettingsList(
+    (tui, theme, _keybindings, done) => {
+      const settingsList = new SettingsModal(
         buildSettingItems(controller.config.current(), controller.autoApprove),
-        10,
-        getSettingsListTheme(),
+        theme,
+        tui.terminal,
         (id, newValue) => {
           applyChange(controller, ctx, id, newValue);
           syncSettingValues(
@@ -193,7 +186,7 @@ async function openSettingsModal(
 
       return settingsList;
     },
-    { overlay: true, overlayOptions },
+    { overlay: true, overlayOptions: SETTINGS_OVERLAY },
   );
 }
 
