@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [28.0.0](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v27.0.1...pi-subagents-v28.0.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* **pi-subagents:** **breaking:** treat agent names that differ only in case as one agent ([fb87c2d](https://github.com/gotgenes/pi-packages/commit/fb87c2defb1c0cf78b70caf6d0dd959b6bb547fa)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191)
+* **pi-subagents:** **breaking:** refuse an unknown agent type when general-purpose is disabled ([cbc2aee](https://github.com/gotgenes/pi-packages/commit/cbc2aee8a4075b28d6f90d1ce4181ee7aada58bd)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191)
+* **pi-subagents:** **breaking:** refuse an agent whose file cannot be loaded instead of failing to start ([955fee4](https://github.com/gotgenes/pi-packages/commit/955fee4474865cc1a4e4b6d98f8edee4463a8a46)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191), closes [#1196](https://github.com/gotgenes/pi-packages/issues/1196)
+* **pi-subagents:** warn about each agent file that could not be loaded ([8357848](https://github.com/gotgenes/pi-packages/commit/83578483b9813f8c2b16053dd02940ec1b102c9d)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191)
+* **pi-subagents:** **breaking:** refuse an agent file whose frontmatter is misplaced or tagged as another type ([0198a89](https://github.com/gotgenes/pi-packages/commit/0198a894269f4aad413ee3c1a371f7db22ca644a)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191), closes [#1196](https://github.com/gotgenes/pi-packages/issues/1196)
+* **pi-subagents:** **breaking:** refuse an agent file whose frontmatter ends early at a divider ([38ccf80](https://github.com/gotgenes/pi-packages/commit/38ccf80d71709ba58362958cf7e7b00d079076f3)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191), closes [#1196](https://github.com/gotgenes/pi-packages/issues/1196)
+
+### Documentation
+
+* **pi-subagents:** document agent files that cannot be loaded ([4173958](https://github.com/gotgenes/pi-packages/commit/4173958f6e3d74b132f449ed585146dbe71e9770)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191)
+
 ## [27.0.1](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v27.0.0...pi-subagents-v27.0.1) (2026-12-29)
 
 

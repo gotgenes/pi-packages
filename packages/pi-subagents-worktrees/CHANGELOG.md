@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.4](https://github.com/gotgenes/pi-packages/compare/pi-subagents-worktrees-v0.3.3...pi-subagents-worktrees-v0.3.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **pi-subagents-worktrees:** isolate a listed agent whatever the case of its name ([1d23f89](https://github.com/gotgenes/pi-packages/commit/1d23f897486be5d4a586ff40a4904ebfe401ecb9)), closes [#1191](https://github.com/gotgenes/pi-packages/issues/1191)
+
 ## [0.3.3](https://github.com/gotgenes/pi-packages/compare/pi-subagents-worktrees-v0.3.2...pi-subagents-worktrees-v0.3.3) (2026-09-05)
 
 
