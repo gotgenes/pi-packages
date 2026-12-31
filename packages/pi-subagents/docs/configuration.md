@@ -163,11 +163,14 @@ A `subagent` tool parameter wins over the agent file's value for `model`, `think
 An agent whose file cannot be loaded is refused until you fix the file, and every other agent loads as usual.
 A file cannot be loaded when Pi cannot read it, or cannot read its frontmatter as a YAML mapping:
 
-| Problem                           | Example                                       | Fix                                                                            |
-| --------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| The frontmatter is not valid YAML | `description: Review: code`                   | Quote a value that contains a colon and a space, or a key that starts with `*` |
-| The frontmatter is not a mapping  | `tools:read`                                  | Put a space after each key's colon                                             |
-| The frontmatter never closes      | a first line of `---` and no later `---` line | Close the block, or remove a `---` rule that opens a file with no frontmatter  |
+| Problem                           | Example                                                | Fix                                                                            |
+| --------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| The frontmatter is not valid YAML | `description: Review: code`                            | Quote a value that contains a colon and a space, or a key that starts with `*` |
+| The frontmatter is not a mapping  | `tools:read`                                           | Put a space after each key's colon                                             |
+| The frontmatter never closes      | a first line of `---` and no later `---` line          | Close the block, or remove a `---` rule that opens a file with no frontmatter  |
+| The opening `---` is misplaced    | a blank line or a space before it, or `---tools: read` | Make `---` the first line of the file, with nothing before it and no key on it |
+
+A file with any other text before its first `---` has no frontmatter: the whole file is the agent's prompt, and the agent gets every default, including all seven built-in tools.
 
 A call to the agent returns the file and the reason:
 

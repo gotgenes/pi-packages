@@ -88,9 +88,8 @@ function brokenAgent(name: string, source: AgentSource, loadProblem: AgentLoadPr
 
 /** Read an agent's configuration from the text of its file. Throws when its frontmatter cannot be read as one. */
 function parseAgentFile(name: string, content: string, source: AgentSource): AgentConfig {
-  if (hasUnclosedFrontmatter(content)) {
-    throw new Error("the frontmatter opened with '---' has no closing '---'");
-  }
+  const problem = delimiterProblem(content);
+  if (problem !== undefined) throw new Error(problem);
   const { frontmatter: fm, body } = parseFrontmatter(content);
   if (!isMapping(fm)) throw new Error("the frontmatter must be a YAML mapping");
   return {
@@ -112,20 +111,35 @@ function parseAgentFile(name: string, content: string, source: AgentSource): Age
 }
 
 /**
- * Whether a file opens its frontmatter and never closes it.
+ * What is wrong with the `---` lines around a file's frontmatter, or undefined
+ * when Pi reads the block the author wrote, or there is none.
  *
- * Constraint: this finds the block as Pi's `parseFrontmatter` does. Pi reads an
- * unclosed block as no frontmatter at all, and returns the same empty object for
- * a closed, empty one, so its result cannot tell the two apart.
+ * Constraint: this finds the block as Pi's `parseFrontmatter` does. Pi reads a
+ * block that is unclosed, or does not start the file, as no frontmatter at all,
+ * and returns the same empty object for a closed, empty one, so its result
+ * cannot tell them apart. It also drops the character after the opening `---`,
+ * which costs a key written there its first letter.
  */
-function hasUnclosedFrontmatter(content: string): boolean {
+function delimiterProblem(content: string): string | undefined {
   const text = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  return text.startsWith("---") && !text.includes("\n---", 3);
+  if (/^[\s\p{Cf}]+---/u.test(text)) return "the frontmatter's opening '---' must be the very start of the file";
+  if (/^---[^\s-]/.test(text)) return "the frontmatter's opening '---' must be on a line of its own";
+  if (text.startsWith("---") && !text.includes("\n---", 3)) {
+    return "the frontmatter opened with '---' has no closing '---'";
+  }
+  return undefined;
 }
 
-/** Pi types frontmatter as a mapping, but returns whatever root the YAML has. */
+/**
+ * Pi types frontmatter as a mapping, but returns whatever root the YAML has. A
+ * tagged root (`!!omap`, `!!set`, `!!binary`) is an object that holds no fields.
+ */
 function isMapping(frontmatter: unknown): boolean {
-  return typeof frontmatter === "object" && frontmatter !== null && !Array.isArray(frontmatter);
+  return (
+    typeof frontmatter === "object" &&
+    frontmatter !== null &&
+    Object.getPrototypeOf(frontmatter) === Object.prototype
+  );
 }
 
 // ---- Field parsers ----

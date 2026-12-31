@@ -458,6 +458,10 @@ Should be loaded.`);
     it.for([
       ["a key with no space after its colon", "tools:read"],
       ["a list", "- read\n- grep"],
+      ["an ordered map", "!!omap\n- tools: read"],
+      ["a set", "!!set\n? tools"],
+      ["binary data", "!!binary aGk="],
+      ["a timestamp", "!!timestamp 2020-01-01"],
     ] as const)("reports frontmatter that is not a mapping: %s", ([, yaml]) => {
       writeAgent("broken", `---\n${yaml}\n---\n\nBroken.`);
 
@@ -476,6 +480,30 @@ Should be loaded.`);
       expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({ path: agentPath("broken"), reason: UNCLOSED });
     });
 
+    it.for([
+      ["a blank line", "\n---\ntools: read\n---\n\nBroken."],
+      ["a CRLF blank line", "\r\n---\r\ntools: read\r\n---\r\n\r\nBroken."],
+      ["a space", " ---\ntools: read\n---\n\nBroken."],
+      ["a second byte order mark", "\uFEFF\uFEFF---\ntools: read\n---\n\nBroken."],
+      ["a zero-width space", "\u200B---\ntools: read\n---\n\nBroken."],
+    ] as const)("reports frontmatter that does not start the file: %s before it", ([, content]) => {
+      writeAgent("broken", content);
+
+      expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({
+        path: agentPath("broken"),
+        reason: "the frontmatter's opening '---' must be the very start of the file",
+      });
+    });
+
+    it("reports a key on the opening line, whose first character Pi would drop", () => {
+      writeAgent("broken", "---tools: read\n---\n\nBroken.");
+
+      expect(loadBesideHealthy().get("broken")!.loadProblem).toEqual({
+        path: agentPath("broken"),
+        reason: "the frontmatter's opening '---' must be on a line of its own",
+      });
+    });
+
     it("reports a file that cannot be read", () => {
       mkdirSync(agentPath("broken"), { recursive: true });
 
@@ -492,6 +520,8 @@ Should be loaded.`);
       ["CRLF line endings", "---\r\ndescription: x\r\n---\r\n\r\nPrompt."],
       ["CR line endings", "---\rdescription: x\r---\r\rPrompt."],
       ["a byte order mark", "\uFEFF---\ndescription: x\n---\n\nPrompt."],
+      ["a space after the opening ---", "--- \ndescription: x\n---\n\nPrompt."],
+      ["a comment after the opening ---", "--- # an agent\ndescription: x\n---\n\nPrompt."],
     ] as const)("loads a file with %s", ([, content]) => {
       writeAgent("fine", content);
 
