@@ -219,6 +219,41 @@ describe("an unquoted home reference that is a whole argument", () => {
   });
 });
 
+describe("a relative path after a cd given an option", () => {
+  it.each(["cd -P /etc && cat ./passwd", "cd -L /etc && cat ./passwd"])(
+    "is denied by a path deny on the file it names (%s)",
+    async (command) => {
+      const result = await pathGate(command, {
+        "*": "allow",
+        path: { "/etc/passwd": "deny" },
+      });
+
+      expect(resolvedState(result)).toBe("deny");
+    },
+  );
+
+  it.each(["cd -P /etc && cat ./passwd", "cd -L /etc && cat ./passwd"])(
+    "is denied by an external_directory deny on the file it names (%s)",
+    async (command) => {
+      const result = await externalDirectoryGate(command, {
+        "*": "allow",
+        external_directory: { "*": "allow", "/etc/passwd": "deny" },
+      });
+
+      expect(resolvedState(result)).toBe("deny");
+    },
+  );
+
+  it("is allowed when it leads back inside the working directory", async () => {
+    const result = await externalDirectoryGate(
+      "cd -P sub/deep && cat ../../n",
+      { "*": "allow", external_directory: "deny" },
+    );
+
+    expect(resolvedState(result)).toBe("allow");
+  });
+});
+
 describe("a directional grant covers only its own direction", () => {
   const readAllowed = { external_directory_read: { "/outside/*": "allow" } };
 

@@ -1013,6 +1013,25 @@ describe("BashProgram", () => {
         );
         expect(program.externalAccesses()).toHaveLength(0);
       });
+
+      describe("a cd given an option", () => {
+        it.each([
+          "-P",
+          "-L",
+          "-e",
+          "-PL",
+          "-P -L",
+          '"-P"',
+          "'-P'",
+          "-P --",
+          '"--"',
+          "2>/dev/null -P",
+        ])("moves to the directory after it (%s)", async (option) => {
+          expect(
+            await externalValuesOf(`cd ${option} /etc && cat ./passwd`),
+          ).toEqual(["/etc", "/etc/passwd"]);
+        });
+      });
     });
 
     it("flags an absolute in-cwd path that resolves externally via a symlink, returning the typed form", async () => {
@@ -1399,6 +1418,7 @@ describe("BashProgram", () => {
         'cd "${HOME}/work"',
         'cd $HOME"/work"',
         "cd -- ~/work",
+        "cd -P ~/work",
         "cd 2>/dev/null ~/work",
       ])("resolves a traversal beneath home after `%s`", async (cd) => {
         expect(await externalValuesOf(`${cd} && cat ../notes.txt`)).toEqual([
@@ -1414,6 +1434,7 @@ describe("BashProgram", () => {
         "cd ${HOME}",
         "cd",
         "cd --",
+        "cd -P",
         "cd 2>/dev/null",
         "cd >/dev/null 2>&1",
       ])("resolves a traversal out of home after `%s`", async (cd) => {
@@ -1435,9 +1456,14 @@ describe("BashProgram", () => {
         expect(performance.now() - started).toBeLessThan(1000);
       });
 
-      it("folds a directory named like the end of the options", async () => {
-        expect(await externalValuesOf("cd -- -- && cat ../n")).toEqual([]);
-      });
+      it.each(["--", "-P", "-x"])(
+        "folds a directory named like an option after `--` (%s)",
+        async (name) => {
+          expect(await externalValuesOf(`cd -- ${name} && cat ../n`)).toEqual(
+            [],
+          );
+        },
+      );
 
       it("folds a target that is a plain number", async () => {
         expect(await externalValuesOf("cd 2024 && cat ../n")).toEqual([]);
@@ -1467,7 +1493,19 @@ describe("BashProgram", () => {
           ["the previous directory ahead of a redirect", "- 2>/dev/null"],
           ["the previous directory ahead of `2>&1`", "-- - 2>&1"],
           ["the previous directory ahead of a home target", "- 2>/dev/null ~"],
+          ["the previous directory, quoted", '"-"'],
+          ["the previous directory after an option", "-P -"],
+          [
+            "the previous directory after an option, ahead of a redirect",
+            "-P - 2>/dev/null",
+          ],
           ["an option quoted in part", '-"P"'],
+          ["an option cd does not have", "-x sub"],
+          ["an option cd does not have beside one it has", "-Px sub"],
+          ["an option cd does not have after one it has", "-P -x sub"],
+          ["the extended-attributes option", "-@ sub"],
+          ["a long option", "--help"],
+          ["an option running into its directory", "-P/etc"],
           ["a descriptor the grammar reads as a target", "0</dev/null /etc"],
           ["a descriptor ahead of a home target", "0</dev/null ~root"],
           ["an escaped space after a redirect", "2>/dev/null \\ "],
