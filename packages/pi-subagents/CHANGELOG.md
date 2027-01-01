@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [29.0.0](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v28.0.0...pi-subagents-v29.0.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* **pi-subagents:** **breaking:** give children powershell where the parent uses it instead of bash ([6409c75](https://github.com/gotgenes/pi-packages/commit/6409c7555c9d6afdca9893f56578f105e20490f4)), closes [#1189](https://github.com/gotgenes/pi-packages/issues/1189), closes [#1185](https://github.com/gotgenes/pi-packages/issues/1185)
+* **pi-subagents:** **breaking:** refuse a subagent that can write files but lost every tool that reads them ([c6ca42b](https://github.com/gotgenes/pi-packages/commit/c6ca42bd034f78cf82da89b142a153bfcfa9d6a2)), closes [#1185](https://github.com/gotgenes/pi-packages/issues/1185)
+
 ## [28.0.0](https://github.com/gotgenes/pi-packages/compare/pi-subagents-v27.0.1...pi-subagents-v28.0.0) (2026-12-31)
 
 
