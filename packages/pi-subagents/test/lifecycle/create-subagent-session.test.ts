@@ -43,6 +43,21 @@ function defaultDeps() {
   return createSubagentSessionDeps({ io, exec, registry: mockAgentLookup });
 }
 
+/** Deps for an agent that lists `toolNames`, under a parent that has `registered` tools. */
+function depsDeclaring(
+  toolNames: string[],
+  options: { registered?: string[]; lifecycle?: ReturnType<typeof createChildLifecycleMock> } = {},
+) {
+  const registered = options.registered ?? [];
+  return createSubagentSessionDeps({
+    io,
+    exec,
+    registry: createAgentLookup({ toolNames }),
+    lifecycle: options.lifecycle,
+    parentTools: { registeredNames: () => registered, activeNames: () => [] },
+  });
+}
+
 describe("createSubagentSession — assembly", () => {
   let session: ReturnType<typeof createFactorySession>;
 
@@ -576,21 +591,12 @@ describe("createSubagentSession — the parent's shell", () => {
 describe("createSubagentSession — MCP tool patterns", () => {
   const PARENT_TOOLS = ["read", "mcp__github__a", "mcp__github__b", "mcp__gitlab__c"];
 
-  function depsDeclaring(toolNames: string[], registered: string[]) {
-    return createSubagentSessionDeps({
-      io,
-      exec,
-      registry: createAgentLookup({ toolNames }),
-      parentTools: { registeredNames: () => registered, activeNames: () => [] },
-    });
-  }
-
   it("admits the parent's tools a pattern matches, and loads MCP for them", async () => {
     arrangeFactory();
 
     await createSubagentSession(
       { snapshot: STUB_SNAPSHOT, type: "Explore" },
-      depsDeclaring(["read", "mcp__github__*"], PARENT_TOOLS),
+      depsDeclaring(["read", "mcp__github__*"], { registered: PARENT_TOOLS }),
     );
 
     expect(io.createSession).toHaveBeenCalledWith(
@@ -604,7 +610,7 @@ describe("createSubagentSession — MCP tool patterns", () => {
 
     await createSubagentSession(
       { snapshot: STUB_SNAPSHOT, type: "Explore" },
-      depsDeclaring(["read", "mcp__github__*"], ["read", "mcp__gitlab__c"]),
+      depsDeclaring(["read", "mcp__github__*"], { registered: ["read", "mcp__gitlab__c"] }),
     );
 
     expect(io.createSession).toHaveBeenCalledWith(expect.objectContaining({ tools: ["read"] }));

@@ -103,7 +103,7 @@ describe("createAgentLookup", () => {
 });
 
 describe("createFactorySession", () => {
-	it("returns a stub with all eight session methods", () => {
+	it("returns a stub with every session method the factory calls", () => {
 		const session = createFactorySession();
 		expect(Array.isArray(session.messages)).toBe(true);
 		expect(typeof session.subscribe).toBe("function");
@@ -112,15 +112,18 @@ describe("createFactorySession", () => {
 		expect(typeof session.steer).toBe("function");
 		expect(typeof session.dispose).toBe("function");
 		expect(typeof session.getActiveToolNames).toBe("function");
+		expect(typeof session.getCallableToolNames).toBe("function");
 		expect(typeof session.setActiveToolsByName).toBe("function");
 		expect(typeof session.bindExtensions).toBe("function");
 	});
 
-	it("getActiveToolNames returns ['read'] before and after bind", async () => {
+	it("reports ['read'] as active and callable before and after bind", async () => {
 		const session = createFactorySession();
 		expect(session.getActiveToolNames()).toEqual(["read"]);
+		expect(session.getCallableToolNames()).toEqual(["read"]);
 		await session.bindExtensions();
 		expect(session.getActiveToolNames()).toEqual(["read"]);
+		expect(session.getCallableToolNames()).toEqual(["read"]);
 	});
 
 	it("stubs retain Mock methods (vi.fn())", () => {

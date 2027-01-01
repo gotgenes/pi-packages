@@ -133,8 +133,8 @@ export { DEFAULT_AGENT_CONFIG };
  * Shared mock session for createSubagentSession tests.
  *
  * Layers the createSubagentSession factory facet (`prompt`/`abort`/
- * `bindExtensions`/`setActiveToolsByName`/`getActiveToolNames`) on top of the
- * shared `createMockSession` core, which supplies the `messages`/`subscribe`/
+ * `bindExtensions`/`setActiveToolsByName`/`getActiveToolNames`/
+ * `getCallableToolNames`) on top of the shared `createMockSession` core, which supplies the `messages`/`subscribe`/
  * `emit`/`steer`/`dispose`/`sessionManager` base (a working event bus).
  *
  * Builds the session stub that createSubagentSession's IO resolves
@@ -149,6 +149,7 @@ export function createFactorySession() {
 		prompt: vi.fn().mockResolvedValue(undefined),
 		abort: vi.fn(),
 		getActiveToolNames: vi.fn((): string[] => ["read"]),
+		getCallableToolNames: vi.fn((): string[] => ["read"]),
 		setActiveToolsByName: vi.fn(),
 		bindExtensions: vi.fn(async (): Promise<void> => undefined),
 	};
