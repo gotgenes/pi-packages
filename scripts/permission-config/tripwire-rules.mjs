@@ -25,7 +25,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 /** The `reason` length the permission schema caps at. */
 export const MAX_REASON_LENGTH = 500;
@@ -169,7 +169,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { root } = parseArgs(process.argv.slice(2));
   const config = loadProjectPermissionConfig(root);
   const problems = findConfigProblems(config);

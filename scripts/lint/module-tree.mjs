@@ -10,7 +10,7 @@
 // There is no `--fix`: shortening an entry means deciding where its text goes.
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 const ARCHITECTURE_DOCUMENT =
   "packages/pi-permission-system/docs/architecture/architecture.md";
@@ -82,7 +82,7 @@ function locateTree(lines) {
   return end === -1 ? null : { start: fence + 1, end };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { lines, exitCode } = run(ARCHITECTURE_DOCUMENT, {
     readFile: readFileSync,
   });

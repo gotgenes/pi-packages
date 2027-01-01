@@ -13,7 +13,7 @@
 // Usage: node scripts/agent-docs/doc-growth.mjs [--since YYYY-MM-DD] [--every-days N]
 
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 const DAY_MS = 86_400_000;
 const COLUMNS = ["agents_md", "skills", "prompts", "subagent_defs"];
@@ -87,7 +87,7 @@ export function measure(sha, run) {
   return totals;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { since, everyDays } = parseArgs(process.argv.slice(2));
   process.stdout.write(`date,sha,${COLUMNS.join(",")},total\n`);
 
