@@ -19,7 +19,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 import { countWords } from "./doc-growth.mjs";
 import { frontmatterDescription } from "./frontmatter.mjs";
@@ -56,7 +56,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { root } = parseArgs(process.argv.slice(2));
   const skillsDir = path.join(root, ".pi", "skills");
   const skillDescriptions = readdirSync(skillsDir)

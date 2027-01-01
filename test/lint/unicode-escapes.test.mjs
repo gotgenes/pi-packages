@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +14,31 @@ import {
   UnparseableSourceError,
 } from "../../scripts/lint/unicode-escapes.mjs";
 import { memoryIo } from "../helpers/memory-io.mjs";
+
+it("reports findings when invoked through a linked directory", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "unicode-escapes-"));
+  try {
+    const link = path.join(dir, "lint");
+    symlinkSync(
+      path.resolve(import.meta.dirname, "../../scripts/lint"),
+      link,
+      "junction",
+    );
+    const sample = path.join(dir, "sample.md");
+    writeFileSync(sample, "an escape \\u2014 in prose\n");
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(link, "unicode-escapes.mjs"), sample],
+      { encoding: "utf8" },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("sample.md:1:11: literal escape \\u2014");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 // Every expected character is built from its code point, so no line of this
 // file depends on a non-ASCII glyph surviving the edit that wrote it.

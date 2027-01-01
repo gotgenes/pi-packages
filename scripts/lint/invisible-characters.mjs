@@ -21,7 +21,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 /**
  * Every code point from `first` to `last`, inclusive.
@@ -285,7 +285,7 @@ function parseArgs(argv) {
   return options;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { fix, paths } = parseArgs(process.argv.slice(2));
   const { lines, exitCode } = run(
     { paths: paths.length > 0 ? paths : trackedFiles(), fix },

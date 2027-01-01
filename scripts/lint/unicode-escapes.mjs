@@ -24,7 +24,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 /**
  * Every literal Unicode escape in the prose of `text`, in reading order.
@@ -553,7 +553,7 @@ function blankOut(text) {
   return text.replace(/[^\n]/g, " ");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const { fix, paths } = parseArgs(process.argv.slice(2));
   const { lines, exitCode } = run(
     { paths: paths.length > 0 ? paths : trackedFiles(), fix },

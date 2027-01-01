@@ -32,7 +32,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 import { countWords } from "./doc-growth.mjs";
 import { markdownBody } from "./frontmatter.mjs";
@@ -245,7 +245,7 @@ function corpusFiles(root) {
   ];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const options = parseArgs(process.argv.slice(2));
   const window = { since: options.since, until: options.until };
   const events = transcriptPaths(options).flatMap((transcript) => [

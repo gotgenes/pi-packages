@@ -19,7 +19,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../lib/is-main.mjs";
 
 // Pi encodes a session store's directory name from the cwd it was launched in.
 export const DEFAULT_SESSIONS_DIR = join(homedir(), ".pi", "agent", "sessions");
@@ -123,7 +123,7 @@ export function accumulateLines(rows, sessionId, lines) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta)) {
   const options = parseArgs(process.argv.slice(2));
   const rows = new Map();
   for (const path of transcriptPaths(options)) {
