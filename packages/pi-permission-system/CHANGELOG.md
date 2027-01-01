@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [58.1.4](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.1.3...pi-permission-system-v58.1.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **pi-permission-system:** resolve paths after cd -P and cd -L where the shell reads them ([#1210](https://github.com/gotgenes/pi-packages/issues/1210)) ([8cf9048](https://github.com/gotgenes/pi-packages/commit/8cf9048a4a40d61a1fa1267b209932d8216c1921))
+
+### Documentation
+
+* **pi-permission-system:** drop the cd -P gap from the known limits ([#1210](https://github.com/gotgenes/pi-packages/issues/1210)) ([030c89f](https://github.com/gotgenes/pi-packages/commit/030c89fe87f6919a7110c99e9e80ca0625aa4748))
+
 ## [58.1.3](https://github.com/gotgenes/pi-packages/compare/pi-permission-system-v58.1.2...pi-permission-system-v58.1.3) (2026-12-31)
 
 
