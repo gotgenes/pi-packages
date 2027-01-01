@@ -287,6 +287,39 @@ Two other settings interact with this list:
 - When [`@gotgenes/pi-permission-system`](https://github.com/gotgenes/pi-packages/tree/main/packages/pi-permission-system) is installed, its `permission:` frontmatter narrows the set further, per turn.
   Use it to deny a tool; use `tools` to decide what the agent has in the first place.
 
+#### Agents that can write files but not read them
+
+An extension can turn off Pi's own file and shell tools and register replacements under other names.
+An agent whose list names only Pi's tools then loses `read` and `bash`, does not get the replacements, and keeps `edit` and `write`.
+Such an agent can overwrite a file while trying to look at it, so it is refused before its first turn:
+
+```text
+Agent "general-purpose" was not run: it can write files but cannot read them. It asked for read, bash, grep, find, ls, which its session does not provide. If an extension replaces those tools, name the replacements in the `tools:` list of the agent's file.
+```
+
+To fix it, name the replacement tools in the agent's file.
+For a default agent, add a file with the same name.
+This `.pi/agents/general-purpose.md` suits an extension that replaces `read` and `bash` with `ctx_read` and `ctx_shell`:
+
+```markdown
+---
+description: General-purpose agent for complex, multi-step tasks
+tools: ctx_read, ctx_shell, edit, write
+---
+```
+
+The check runs once, when the child starts, after its extensions have handled `session_start`:
+
+- It applies only to an agent that asked for a tool that can read files.
+  One that lists only `edit` or `write` runs.
+- `grep`, `find`, and `ls` do not count as reading a file, and neither do `codemode` and `tool_search`, which only reach other tools.
+  Any other tool counts, including every extension tool, because there is no way to tell what it does.
+- A tool counts only if the agent can use it at that moment, either directly or through a `codemode` or `tool_search` it also has.
+  One that an extension registers later counts as missing.
+- [MCP tools](#codemode-tool_search-and-mcp-tools) are exempt from that rule, because their servers connect after the check.
+  One the agent lists by its full name, or by a pattern that matched one of your session's tools, always counts as present.
+- A tool that `@gotgenes/pi-permission-system` denies is hidden after this check, so denying `read` does not refuse the agent.
+
 #### Codemode, `tool_search`, and MCP tools
 
 Pi supplies `codemode`, `tool_search`, and MCP tools through built-in extensions.
@@ -300,7 +333,8 @@ A child loads one only when its `tools` list names a tool that extension supplie
 
 A child that names none of them loads none of them.
 That matters for MCP, which starts every enabled server in your `mcp.json` when it loads, whether or not the child can reach that server's tools.
-A built-in you disabled in your Pi settings (for example `"extensions": ["-builtin:mcp"]`) stays disabled in children, and an extension that replaces a built-in in your session replaces it in children too.
+A built-in extension you disabled in your Pi settings (for example `"extensions": ["-builtin:mcp"]`) stays disabled in children, and an extension that replaces one of these three in your session replaces it in children too.
+An extension that replaces a tool such as `read` does so in children only if it keeps the tool's name; otherwise the agent must [list the replacement](#agents-that-can-write-files-but-not-read-them).
 
 Pi names each MCP tool `mcp__<server>__<tool>`, where `<server>` is the server's key in `mcp.json`.
 Characters other than letters, digits, and `_` become `_`, and a name longer than 64 characters, or one that collides with another tool's, gets a hash suffix; a pattern saves you writing those by hand.

@@ -4,7 +4,8 @@
  * `createSubagentSession()` does the assembly portion that the old runner's
  * `runAgent()` did up front: detect the environment, assemble the session config,
  * create the SDK session (with the recursion guard as a tool denylist), publish
- * `spawning`/`session-created`, and bind extensions. It returns a fully usable
+ * `spawning`/`session-created`, bind extensions, and refuse a child they left able
+ * to write files but not read them. It returns a fully usable
  * `SubagentSession` — `Subagent` then only coordinates (turn loop, steer, dispose).
  *
  * The factory takes a resolved `cwd` value, never the WorkspaceProvider: `cwd`
@@ -25,12 +26,13 @@ import type { ChildLifecyclePublisher } from "#src/lifecycle/child-lifecycle";
 import type { ParentSnapshot } from "#src/lifecycle/parent-snapshot";
 import { SubagentSession } from "#src/lifecycle/subagent-session";
 import { resolveTurnLimits, type TurnLimitRequest } from "#src/lifecycle/turn-limits";
-import { AskParentTool, type QuestionRecorder } from "#src/session/ask-parent-tool";
-import { builtinExtensionsFor } from "#src/session/builtin-extensions";
+import { ASK_PARENT_TOOL_NAME, AskParentTool, type QuestionRecorder } from "#src/session/ask-parent-tool";
+import { blindWriteRefusal } from "#src/session/blind-write";
+import { builtinExtensionsFor, isMcpTool } from "#src/session/builtin-extensions";
 import type { EnvInfo } from "#src/session/env";
-import { expandMcpToolPatterns } from "#src/session/mcp-tool-patterns";
+import { type ExpandedTools, expandMcpToolPatterns } from "#src/session/mcp-tool-patterns";
 import type { ModelRegistry } from "#src/session/model-resolver";
-import { NotifyParentTool, type UpdateAnnouncer } from "#src/session/notify-parent-tool";
+import { NOTIFY_PARENT_TOOL_NAME, NotifyParentTool, type UpdateAnnouncer } from "#src/session/notify-parent-tool";
 import { type AssemblerIO, assembleSessionConfig } from "#src/session/session-config";
 import type {
   ParentSessionInfo,
@@ -48,6 +50,16 @@ import type {
  * after `bindExtensions` would be undone by that rebuild (#725).
  */
 const EXCLUDED_TOOL_NAMES = ["subagent", "get_subagent_result", "steer_subagent"];
+
+/**
+ * Names whose presence in a child this package decides, whatever its agent lists.
+ * Both child tools are here even in a run that installs only one of them.
+ */
+const CORE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  ...EXCLUDED_TOOL_NAMES,
+  ASK_PARENT_TOOL_NAME,
+  NOTIFY_PARENT_TOOL_NAME,
+]);
 
 // ── IO boundary ───────────────────────────────────────────────────────────────
 
@@ -222,7 +234,10 @@ function buildChildTools(params: CreateSubagentSessionParams): ToolDefinition[] 
 
 /**
  * Build a born-complete SubagentSession: assemble config, create the SDK
- * session, publish lifecycle events, bind extensions, apply the recursion guard.
+ * session, publish lifecycle events, bind extensions.
+ *
+ * Throws when the child's extensions failed to bind, or left it able to write
+ * files but not read them.
  */
 export async function createSubagentSession(
   params: CreateSubagentSessionParams,
@@ -258,11 +273,9 @@ export async function createSubagentSession(
     deps.io.assemblerIO,
   );
 
-  const { toolNames, unmatchedPatterns } = expandMcpToolPatterns(
-    cfg.toolNames,
-    deps.parentTools.registeredNames(),
-  );
-  for (const pattern of unmatchedPatterns) {
+  const expandedTools = expandMcpToolPatterns(cfg.toolNames, deps.parentTools.registeredNames());
+  const { toolNames } = expandedTools;
+  for (const pattern of expandedTools.unmatchedPatterns) {
     debugNote(`agent ${type}: tools pattern ${pattern} matched no tool the parent has`);
   }
 
@@ -337,18 +350,59 @@ export async function createSubagentSession(
   try {
     // Bind extensions so that session_start fires and extensions can initialize.
     await session.bindExtensions({});
+    const refusal = boundChildRefusal(type, expandedTools, session);
+    if (refusal !== undefined) throw new Error(refusal);
   } catch (err) {
-    // Binding failed after session-created — dispose (child session_shutdown +
-    // session.dispose() + emit disposed) before rethrowing so neither the
-    // registration nor a partially-initialized extension's resources leak.
+    // Binding failed, or the child was refused, after session-created — dispose
+    // (child session_shutdown + session.dispose() + emit disposed) before
+    // rethrowing so neither the registration nor an initialized extension's resources leak.
     await subagentSession.dispose();
     throw err;
   }
 
   // Every child session_start handler has now run, so this is the first — and
   // only — moment a parent can observe what the child's extensions installed.
-  // Deliberately outside the try above: a child whose binding threw never ran.
+  // Deliberately outside the try above: a child whose binding threw, or that was
+  // refused, never ran.
   deps.lifecycle.bound({ sessionId, parentSessionId });
 
   return subagentSession;
+}
+
+/**
+ * Why a child whose extensions have bound must not run, or undefined when it may.
+ *
+ * Constraint: read the session's tools only after `bindExtensions` resolves. An
+ * extension turns tools off in `session_start`, and they stay registered, so
+ * neither an earlier read nor `getAllTools()` shows the loss.
+ *
+ * An MCP tool counts as held: Pi's MCP extension connects its servers after
+ * `session_start` returns. A pattern that matched nothing is in no allowlist, so
+ * no later connection can supply it.
+ */
+function boundChildRefusal(
+  agent: string,
+  { toolNames, unmatchedPatterns }: ExpandedTools,
+  session: Pick<AgentSession, "getActiveToolNames" | "getCallableToolNames">,
+): string | undefined {
+  const capabilities = toolNames.filter((name) => !CORE_TOOL_NAMES.has(name));
+  const reachable = reachableToolNames(session);
+  return blindWriteRefusal(
+    agent,
+    [...capabilities, ...unmatchedPatterns],
+    capabilities.filter((name) => reachable.has(name) || isMcpTool(name)),
+  );
+}
+
+/**
+ * The tools a session's model can use, directly or through another tool. Pi
+ * reports a tool kept from the model as callable even in a session without
+ * `codemode` or `tool_search`, the two that reach it.
+ */
+function reachableToolNames(
+  session: Pick<AgentSession, "getActiveToolNames" | "getCallableToolNames">,
+): ReadonlySet<string> {
+  const active = session.getActiveToolNames();
+  const reachesOthers = active.includes("codemode") || active.includes("tool_search");
+  return new Set(reachesOthers ? [...active, ...session.getCallableToolNames()] : active);
 }

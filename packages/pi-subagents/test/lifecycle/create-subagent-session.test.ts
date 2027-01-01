@@ -381,6 +381,98 @@ describe("createSubagentSession — dispose on creation failure", () => {
   });
 });
 
+describe("createSubagentSession — a child that can write files but not read them", () => {
+  const BUILTINS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
+
+  /** Arrange a child session that can reach `active`, and `callable` only through another tool. */
+  function arrangeReaching(active: string[], callable: string[] = []) {
+    const session = arrangeFactory();
+    session.getActiveToolNames.mockReturnValue(active);
+    session.getCallableToolNames.mockReturnValue([...active, ...callable]);
+    return session;
+  }
+
+  /** The refusal of a `worker` agent that lacks the `missing` tools. */
+  function refusal(missing: string) {
+    return new Error(
+      'Agent "worker" was not run: it can write files but cannot read them. ' +
+        `It asked for ${missing}, which its session does not provide. ` +
+        "If an extension replaces those tools, name the replacements in the `tools:` list of the agent's file.",
+    );
+  }
+
+  function createWorker(deps: ReturnType<typeof depsDeclaring>) {
+    return createSubagentSession({ snapshot: STUB_SNAPSHOT, type: "worker" }, deps);
+  }
+
+  it("is refused and disposed, and never reported as bound", async () => {
+    const session = arrangeReaching(["edit", "write"]);
+    const lifecycle = createChildLifecycleMock();
+
+    await expect(createWorker(depsDeclaring(BUILTINS, { lifecycle }))).rejects.toThrow(
+      refusal("read, bash, grep, find, ls"),
+    );
+
+    expect(session.dispose).toHaveBeenCalledTimes(1);
+    expect(lifecycle.disposed).toHaveBeenCalledTimes(1);
+    expect(lifecycle.bound).not.toHaveBeenCalled();
+  });
+
+  it("is judged by the tools its extensions left it, not those it started with", async () => {
+    const session = arrangeReaching(BUILTINS);
+    session.bindExtensions.mockImplementation(async () => {
+      session.getActiveToolNames.mockReturnValue(["edit", "write"]);
+      session.getCallableToolNames.mockReturnValue(["edit", "write"]);
+    });
+
+    await expect(createWorker(depsDeclaring(BUILTINS))).rejects.toThrow(refusal("read, bash, grep, find, ls"));
+  });
+
+  it("names an MCP pattern that matched nothing among the missing tools", async () => {
+    arrangeReaching(["edit"]);
+
+    await expect(createWorker(depsDeclaring(["mcp__files__*", "edit"]))).rejects.toThrow(refusal("mcp__files__*"));
+  });
+
+  it.for(["codemode", "tool_search"])("runs when it can read through a tool that %s reaches", async (caller) => {
+    arrangeReaching([caller, "edit"], ["ctx_read"]);
+
+    await expect(createWorker(depsDeclaring([caller, "ctx_read", "edit"]))).resolves.toBeInstanceOf(SubagentSession);
+  });
+
+  it("is refused when its only reader needs a codemode or tool_search it does not have", async () => {
+    arrangeReaching(["edit"], ["ctx_read"]);
+
+    await expect(createWorker(depsDeclaring(["read", "ctx_read", "edit"]))).rejects.toThrow(
+      refusal("read, ctx_read"),
+    );
+  });
+
+  it.for(["mcp__files__read", "read_mcp_resource", "list_mcp_resources", "list_mcp_resource_templates"])(
+    "runs when it names %s, which MCP registers once a server connects",
+    async (mcpTool) => {
+      arrangeReaching(["edit"]);
+
+      await expect(createWorker(depsDeclaring([mcpTool, "edit"]))).resolves.toBeInstanceOf(SubagentSession);
+    },
+  );
+
+  it.for(["subagent", "get_subagent_result", "steer_subagent", "ask_parent", "notify_parent"])(
+    "runs when the only other tool it listed is the core's own %s",
+    async (coreTool) => {
+      arrangeReaching(["edit"]);
+
+      await expect(createWorker(depsDeclaring([coreTool, "edit"]))).resolves.toBeInstanceOf(SubagentSession);
+    },
+  );
+
+  it("is still refused when it holds one of the core's own tools", async () => {
+    arrangeReaching(["ask_parent", "edit"]);
+
+    await expect(createWorker(depsDeclaring(["read", "ask_parent", "edit"]))).rejects.toThrow(refusal("read"));
+  });
+});
+
 describe("createSubagentSession — recursion guard", () => {
   // A child loads this extension too, so it registers the spawn tools during
   // bindExtensions. They are denied at the SDK boundary, which holds for the

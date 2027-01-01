@@ -39,6 +39,11 @@ export function builtinExtensionsFor(toolNames: readonly string[]): BuiltinExten
   }));
 }
 
+/** Whether Pi's MCP extension supplies `toolName`. It registers its tools only once a server connects. */
+export function isMcpTool(toolName: string): boolean {
+  return toolName.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(toolName);
+}
+
 /** MCP's resource tools, which MCP registers alongside the server tools. */
 const MCP_RESOURCE_TOOLS: ReadonlySet<string> = new Set([
   "list_mcp_resources",
@@ -60,6 +65,6 @@ const BUILTINS: readonly {
   {
     name: "mcp",
     factory: createMcpExtension(),
-    supplies: (tool) => tool.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(tool),
+    supplies: isMcpTool,
   },
 ];
