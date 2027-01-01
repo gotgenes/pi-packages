@@ -32,3 +32,28 @@ The tool lists this package supplies use `powershell` where the parent uses it i
 
 - `packages/pi-subagents/test/lifecycle/create-subagent-session.test.ts`: flat sibling `createSubagentSession — …` describes, which the `testing` skill would nest under one.
 - `packages/pi-subagents/src/config/default-agents.ts`: Explore and Plan repeat the same "Tool Usage" text.
+
+## Stage: Implementation — TDD (2027-01-01T21:53:20Z)
+
+### Session summary
+
+All seven committed steps of the plan landed, and Step 8's live check was run.
+A child that asked for a reader, can reach none once its extensions have started, and still holds `edit` or `write` is refused; supplied tool lists use `powershell` where the parent does and has no `bash`.
+The package's tests went from 2349 to 2395.
+
+### Observations
+
+- Pre-completion reviewer: FAIL, then WARN, then PASS.
+- The FAIL was a gap in the plan: it exempted only `mcp__` names from the check, but MCP also registers `read_mcp_resource`, `list_mcp_resources`, and `list_mcp_resource_templates` after `session_start`.
+  `builtin-extensions.ts` already held the full rule, so both now share `isMcpTool`.
+- The same round found that `getCallableToolNames()` names `codemode`- and `deferred`-exposure tools even in a child with neither `codemode` nor `tool_search`, so a blind writer could still run.
+  The plan took that getter at its name; `reachableToolNames` now counts those tools only when one of the two is active.
+- The operator chose to fix both, and the fixes were folded into the unpushed refusal and docs commits.
+- The WARN was two doc sentences that were too broad; both are corrected, and no finding is open.
+- Deviation: the sentence in `docs/configuration.md` that the issue quotes was about Pi's built-in extensions, and true of them, so it was made specific and a sentence on replaced tools was added beside it.
+- Live check: run in fresh `pi -p` sessions (Pi 1.12.0) with this package and `pi-lean-ctx` 3.12.17 in `replace` mode, before the two review fixes.
+  `general-purpose` was refused with the expected message and the file was unchanged; with an agent file listing `ctx_read, ctx_shell, edit, write` it ran.
+  With `defaultTools` naming `powershell` and not `bash`, `general-purpose` and `Plan` got `powershell`; `Explore` kept `bash` because the operator's global `Explore.md` names it.
+  After the fixes, the reviewer ran the real factory against Pi 1.0.0 in-memory sessions over 4608 cases with no mismatch.
+- Not checked: a child running a PowerShell command.
+  Pi's tool refuses to run anywhere but Windows, so installing `pwsh` on macOS does not help; ask the reporter of #1189 to confirm after the release.
