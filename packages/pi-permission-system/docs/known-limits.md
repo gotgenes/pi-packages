@@ -76,6 +76,10 @@ If one of these affects you, [open an issue](https://github.com/gotgenes/pi-pack
   `if true; then cd /etc; cat ./passwd; fi`, `pushd /etc && cat ./passwd`, and `tar -C /etc -cf - passwd` get past a `path` deny on `/etc/passwd`.
   With `"external_directory": "deny"`, naming `/etc` is denied in each.
 
+- **A `cd` with a `{name}` redirect before its directory.**
+  `cd {fd}</dev/null /etc && cat ./passwd` gets past a `path` deny on `/etc/passwd`, because `{fd}` is taken for the directory.
+  With `"external_directory": "deny"`, naming `/etc` is denied.
+
 - **A `cd` that fails or is skipped.**
   A `cd` that is followed is taken to succeed.
   `false && cd build; cat ../x` reads a file outside the working directory, and is checked as if it ran in `build`.
