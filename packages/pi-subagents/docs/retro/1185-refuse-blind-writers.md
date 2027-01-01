@@ -57,3 +57,17 @@ The package's tests went from 2349 to 2395.
   After the fixes, the reviewer ran the real factory against Pi 1.0.0 in-memory sessions over 4608 cases with no mismatch.
 - Not checked: a child running a PowerShell command.
   Pi's tool refuses to run anywhere but Windows, so installing `pwsh` on macOS does not help; ask the reporter of #1189 to confirm after the release.
+
+## Stage: Sync (worktree) (2027-01-01T21:53:57Z)
+
+### Session summary
+
+Root lint and `pnpm fallow dead-code` passed before the rebase.
+The plan's marker is `**Release:** ship independently`, and both `fix!` commits make it a major.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1185--/2027-01-01T20-08-48-692Z_01a2d2de-8734-736f-8c23-5bb8036d59d1.jsonl` (read with `read_session_file({ path: "/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1185--/2027-01-01T20-08-48-692Z_01a2d2de-8734-736f-8c23-5bb8036d59d1.jsonl" })`) for message-level verification at land/retro time.
+
+### Observations
+
+- `/ship` closes #1189 as well as #1185, and asks #1189's reporter to confirm a PowerShell command runs in a child on Windows.
+- No reviewer finding or operator decision is open.
