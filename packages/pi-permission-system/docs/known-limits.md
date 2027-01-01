@@ -113,7 +113,6 @@ An entry leaves this list when its fix ships.
 
 Paths:
 
-- `cd -P /etc && cat ./passwd` gets past a `path` deny on `/etc/passwd` ([#1210]).
 - A path in `dd if=` or `of=` is never checked ([#1244]).
   Until it is, `"dd *": "ask"` under `bash` asks about every `dd`.
 - `rm -rf ~/My\ Files` gets past a `path` deny on `~/My Files`; `rm -rf ~/"My Files"` does not ([#1245]).
@@ -128,6 +127,5 @@ Which command a wrapper runs:
 [#1057]: https://github.com/gotgenes/pi-packages/issues/1057
 [#1065]: https://github.com/gotgenes/pi-packages/issues/1065
 [#1187]: https://github.com/gotgenes/pi-packages/issues/1187
-[#1210]: https://github.com/gotgenes/pi-packages/issues/1210
 [#1244]: https://github.com/gotgenes/pi-packages/issues/1244
 [#1245]: https://github.com/gotgenes/pi-packages/issues/1245

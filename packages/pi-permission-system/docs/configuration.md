@@ -755,7 +755,7 @@ An absolute `allow` written *before* the broader `ask` still loses to it.
 
 Some arguments get no absolute spelling and are matched as typed only:
 
-- an argument after a `cd` whose target is not literal (`cd "$DIR"`, `cd -`) or is a home path the shell rewrites (`cd ~/a*`, `cd ~/my\ dir`), since the directory is not known;
+- an argument after a `cd` whose target is not literal (`cd "$DIR"`, `cd -`) or is a home path the shell rewrites (`cd ~/a*`, `cd ~/my\ dir`), or that has an option other than `-L`, `-P`, and `-e`, since the directory is not known;
 - an argument holding a glob (`*`, `?`, `[`), quoted or not;
 - an argument a variable or substitution computes (`$DIR/x`, `$(pwd)/x`);
 - a bare name such as `config.json` that names nothing on disk;
@@ -1204,6 +1204,7 @@ What the bash projection resolves:
 - Absolute, home-relative (`~/`), parent-traversal (`../`), and separator-bearing tokens, plus redirect targets (`> out.txt`, including a file the redirect creates) and values embedded in long options (`--file=/tmp/patterns`).
 - The plain shell variables `$HOME` / `${HOME}` and `$PWD` / `${PWD}`, as a whole argument or at the start of one, so `$HOME/x` is gated exactly as `~/x` and the literal absolute spelling, whether or not the target exists, as long as the command does not reassign them.
 - Relative tokens, against the working directory produced by folding current-shell `cd` commands whose target is literal or names the home directory: `cd ~`, `cd ~/x`, `cd $HOME`, `cd "$HOME/x"`, or a bare `cd`.
+  The options `-L`, `-P`, and `-e` ahead of the target are read, so `cd -P /etc` moves to `/etc`.
   A `cd` inside `if` or a loop is not followed ([known limit](known-limits.md#paths-that-lead-somewhere-else)).
 - A bare token (`cat id_rsa`) when it names an existing filesystem entry.
 
@@ -1211,6 +1212,7 @@ What it deliberately does not resolve: any other variable (`$CONFIG_DIR`), a com
 A non-literal `cd` (`cd "$DIR"`) makes the working directory unknown, after which relative tokens are kept literal rather than resolved against a guess.
 So does a `cd` to another user's home (`~user`), to `~+`, `~-`, `-`, or `$PWD`, to a home path holding an escape, glob, or brace (`cd ~/my\ dir`), or to any home spelling in a command that visibly reassigns `HOME`.
 Quote the part that needs it to keep the directory known: `cd ~/"my dir"`.
+A `cd` with any option other than `-L`, `-P`, and `-e` (`cd -@ x`) also makes it unknown; after `--`, a name such as `-x` is a directory.
 A `cd` is taken to run and succeed, so after one that fails or is skipped (`true || cd ~/x; cat ../y`), relative tokens are resolved against the directory it named rather than the one the shell stayed in.
 A `HOME` reassigned through a wrapper (`command export HOME=…`) is not noticed, so a later `~` is still read as the original home directory.
 Commands whose payload is opaque (`bash -c`, `eval`, `sudo`, `xargs`) are floored to `ask` instead of projected.
