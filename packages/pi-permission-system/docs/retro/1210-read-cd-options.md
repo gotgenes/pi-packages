@@ -27,3 +27,22 @@ The plan is one `refactor:` that splits the argument loop, one `fix:`, and one `
 - The sweep takes about 160 seconds alone, so a re-run needs its own test timeout and must stay out of a full-suite run.
   Two runs here were lost to that.
 - The first round of killing mutations was discarded: a denied shell call left an old spike file in place, and every mutation read as killed because that file always failed.
+
+## Stage: Implementation — TDD (2027-01-01T20:07:41Z)
+
+### Session summary
+
+All three steps landed as planned: the `refactor:` that lists a `cd`'s arguments, the `fix:` that reads `-L`, `-P`, and `-e`, and the `docs:`.
+The package suite went from 7,957 to 7,985 tests.
+
+### Observations
+
+- Every killing mutation turned red the rows the plan named, and the gate rows went red under the third one.
+- Two rows were added beyond the plan: `'-P'` among the accepted options and `-P -x sub` among the unknown ones.
+- `CD_OPTIONS` was compared with real bash over 160 option words: no disagreement with bash 5, and only the forms holding `-e` with bash 3.2, as the plan says.
+- `docs/configuration.md` got one edit the plan did not list: the `bash` surface's list of arguments with no absolute spelling also says when a `cd` leaves the directory unknown.
+- Live check: run in a real `pi -p` session with only this package loaded and a `path` deny on one scratch file.
+  `cd -P <dir> && cat ./secret.txt` was denied, and the same command on a file the deny does not name ran.
+- Pre-completion reviewer: PASS, with no warnings.
+  It compared old and new code with real bash over its own sweeps and found no `cd` that succeeds in bash 5.3 and now resolves to a wrong directory.
+- The reviewer noted one gap that predates this change and has no entry in `docs/known-limits.md`: `cd {fd}</dev/null -x /etc` takes `{fd}` as the directory.
