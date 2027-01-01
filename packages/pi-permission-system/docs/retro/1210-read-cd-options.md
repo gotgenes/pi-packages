@@ -60,3 +60,54 @@ The plan's marker is `**Release:** ship independently`, and the package to relea
 
 - No follow-up issue was filed.
   The `{fd}</dev/null` gap in the stage above was reported to the operator and left as it is.
+
+## Stage: Final Retrospective (2027-01-01T20:33:10Z)
+
+### Session summary
+
+The fix shipped as `pi-permission-system` 58.1.4, with no stage correcting the code of an earlier one.
+The ship ran every step without a stop.
+This retro found that the `{fd}<` gap noted during TDD is a working bypass, not the harmless case the notes describe.
+
+### Observations
+
+#### What went well
+
+- The pre-completion reviewer used real bash as the judge: it ran its own `cd` commands through the old source, the new source, and bash 5.3, and compared where each ended up.
+  That tested the plan's claim on inputs the plan never listed, and it is what turned up the `{fd}<` gap.
+- The tidy-first assessor predicted from a hand count that the fix would fail the `fallow audit --staged` commit hook.
+  Planning measured it, and the extraction became step 1, so TDD never met that failure.
+
+#### What caused friction
+
+- `rule-ignored` (self-identified in this retro): ADR 0017 and the package skill give every unfixed path gap an entry in `docs/known-limits.md`, with its example run through the gate first.
+  TDD, sync, and ship each reported the `{fd}<` gap as an open offer, and none added the entry or ran an example.
+  The recorded example, `cd {fd}</dev/null -x /etc`, hid how much it matters, because bash rejects `-x` and does not move.
+  Without `-x`, bash 5.3 moves to `/etc`, and `cd {fd}</dev/null /etc && cat ./passwd` is checked as `/projects/my-app/{fd}/passwd`, so a `path` deny on `/etc/passwd` misses it.
+  Bash 3.2 does not have this redirect form, and `external_directory` still sees `/etc`.
+  Impact: the gap went undocumented through three stages and a release.
+- `slip` (self-identified): planning sent the command that wrote its spike test in one message with a test run and six `mutate` calls that needed it.
+  The command was denied, the old spike stayed, and it failed on every run, so all six mutations reported `killed`.
+  Impact: the spike was written again and seven calls were repeated.
+- `rule-ignored` (mechanism fired): seven commands were denied for a package path bound to a variable, or for a search pattern that looked like one: two in planning, two in the tidy-first assessor, and one each in TDD, ship, and this retro.
+  Impact: one repeated call each, apart from the planning denial above.
+  The rule is working: since it landed on 2026-12-19 it has denied 81 calls in 58 sessions, about 1.7% of the `bash` calls on those days, where commit `75229fefd` measured 33% of December's calls opening with such a binding before it.
+- `slip` (self-identified): planning left its 160-second sweep in the package's test folder, so a full-suite run included it and hit the 10-minute limit.
+  The next command removed it with an `rm` placed after the sweep, which timed out first, so the following full-suite run included it too.
+  Impact: two full-suite runs and one sweep lost.
+
+#### What the operator steered
+
+Nothing in words.
+During sync the operator denied one `bash` call, a leftover assignment that did nothing.
+
+### Diagnostic details
+
+- **Model-performance correlation**: every stage and both subagents ran on `claude-opus-5-6`, and the live check ran its two fixed commands on `claude-sonnet-5-6`.
+  Both fit the work.
+- **Feedback-loop gap analysis**: tests and type checks ran after each source step, and killing mutations ran before each source commit.
+
+### Changes made
+
+1. `packages/pi-permission-system/docs/known-limits.md`: an entry for a `cd` with a `{name}` redirect before its directory.
+   Its example was run through both gates first: the `path` deny misses it, and `external_directory` denies it.
