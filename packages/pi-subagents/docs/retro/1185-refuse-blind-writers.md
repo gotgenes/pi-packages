@@ -71,3 +71,60 @@ The plan's marker is `**Release:** ship independently`, and both `fix!` commits 
 
 - `/ship` closes #1189 as well as #1185, and asks #1189's reporter to confirm a PowerShell command runs in a child on Windows.
 - No reviewer finding or operator decision is open.
+
+## Stage: Final Retrospective (2027-01-01T22:10:07Z)
+
+### Session summary
+
+The change was planned, built, and synced in a worktree, then shipped from the root as a major release that closed #1185 and #1189.
+The plan's check had two gaps that the pre-completion reviewer found before anything was pushed.
+This retro found that the #1185 close comment claims more than the live check showed.
+
+### Observations
+
+#### What went well
+
+- Planning ran the published `pi-lean-ctx` tarball through Pi's own session code on two Pi versions.
+  That showed the tools are turned off in `session_start` and stay registered, which put the check after `bindExtensions` and ruled out reading `getAllTools()`.
+- The reviewer ran the real factory over 4608 generated cases on Pi 1.0.0 once the two gaps were fixed, and found no mismatch.
+
+#### What caused friction
+
+- `judgment` (reviewer-caught): planning's reasoning noted that `codemode` tools need `codemode` active and `deferred` ones need `tool_search`, and that the MCP resource tools can read.
+  The plan carried neither point: it counted every callable tool as held, and exempted only `mcp__` names.
+  It also listed `builtin-extensions.ts`, which holds the full list of MCP names, as unchanged.
+  Impact: a FAIL, a fix folded into two unpushed commits, and two more review rounds.
+- `rule-ignored` (self-identified, in this retro): the #1185 close comment says the `ctx_read, ctx_shell` workaround "does work" and that the refusal was seen "with your setup".
+  The live check had no `lean-ctx` binary, so `ctx_read` failed with `spawn lean-ctx ENOENT` and the child read the file with `cat` through the shell.
+  It also ran before the two review fixes, which the comment does not say.
+  The TDD stage note says only that the child "ran", and `/ship` wrote the comment from that note without opening the run.
+  `AGENTS.md` principle 2 (state what you checked, not what you conclude) covers it.
+  Impact: a published claim to the reporter that needs correcting.
+- `rule-unloaded` (operator-caught): planning made its scratch directory with a bare `mktemp -d`, and the operator denied the read under `/var/folders`.
+  The `shell-traps` skill already says to use `/tmp`, added by the #1191 retro, but planning never read the skill and `/plan-issue` does not list it.
+  Impact: one denied call and a second download.
+- `rule-ignored` (mechanism fired): `cd packages/…` was denied once in planning and three times in one TDD message, a package path in a variable once in sync, and a search pattern holding `=packages/` once in this retro.
+  `ask_user` was blocked once in TDD for a briefing that was only in reasoning.
+  Impact: added friction but no rework.
+- `rule-ignored` (self-identified): `/ship` says to ask the operator about a check the stage notes say has not run.
+  The ship session instead read the peer transcript, where the operator had been offered a Windows check and moved on, and treated that as the answer.
+  Impact: none; the check cannot run on this machine.
+
+#### What the operator steered
+
+- `steer:fact`: "/var/folders doesn't match a temp path like /tmp does.", denying planning's read of the unpacked tarball.
+  `packages/pi-subagents/docs/retro/1191-broken-agent-files.md` records the same steer as a `steer:choice` ("Use /tmp as the path.").
+- `steer:choice`: "opaque command.", denying a planning call that joined eight commands, a path variable, and nested `git log` substitutions.
+  Reach unstated, and no earlier `steer:choice` states it.
+- Both planning gate answers and the reviewer-FAIL answer ("A") took the recommended option.
+
+### Diagnostic details
+
+- **Model-performance correlation:** both peer sessions, the tidy-first assessor, and the reviewer ran on `claude-opus-5-6`; no mismatch.
+- **Feedback-loop gap analysis:** tests, types, and mutations ran at every step.
+  The live check ran once, before the review fixes, and was not repeated after them.
+
+### Changes made
+
+1. The #1185 close comment was edited to say what the live check covered: no `lean-ctx` binary, run before the two review fixes, and `ctx_read` not shown to work.
+2. `.pi/prompts/plan-issue.md`, `.pi/prompts/tdd-plan.md`, and `.pi/prompts/build-plan.md`: each load list names the `shell-traps` skill.

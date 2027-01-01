@@ -47,6 +47,7 @@ Before investigating the issue, load skills relevant to the change:
 - Load the `reproduction` skill before building a repro, spike, or probe whose result will become design input — it governs where the input comes from and what the control proves.
 - Load the `clarification-gates` skill before the `Decide` step's `ask_user` call.
 - Load the `delegation` skill before dispatching `Explore` or the Tidy-First assessor, and before reading what they return.
+- Load the `shell-traps` skill before the first bash call with a pipeline, loop, heredoc, or scratch directory.
 
 ## Gather context
 
