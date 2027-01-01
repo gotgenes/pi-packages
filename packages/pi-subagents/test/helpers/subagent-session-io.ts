@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { AgentConfigLookup } from "#src/config/agent-types";
 import type { ChildLifecyclePublisher } from "#src/lifecycle/child-lifecycle";
+import type { ParentTools } from "#src/lifecycle/create-subagent-session";
 import type { AssemblerIO } from "#src/session/session-config";
 import type { AgentConfig, PromptInheritance, ShellExec } from "#src/types";
 import { createMockSession } from "#test/helpers/mock-session";
@@ -89,7 +90,7 @@ export function createSubagentSessionDeps(overrides?: {
 	registry?: AgentConfigLookup;
 	lifecycle?: ReturnType<typeof createChildLifecycleMock>;
 	resolvePromptInheritance?: (provider: string | undefined) => PromptInheritance;
-	listParentToolNames?: () => readonly string[];
+	parentTools?: ParentTools;
 }) {
 	return {
 		io: overrides?.io ?? createSubagentSessionIO(),
@@ -99,8 +100,9 @@ export function createSubagentSessionDeps(overrides?: {
 		resolvePromptInheritance:
 			overrides?.resolvePromptInheritance ??
 			vi.fn((_provider: string | undefined): PromptInheritance => "full"),
-		listParentToolNames:
-			overrides?.listParentToolNames ?? vi.fn((): readonly string[] => []),
+		parentTools: overrides?.parentTools ?? {
+			registeredNames: vi.fn((): readonly string[] => []),
+		},
 	};
 }
 

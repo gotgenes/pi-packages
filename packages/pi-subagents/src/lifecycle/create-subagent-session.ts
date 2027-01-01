@@ -151,6 +151,12 @@ export interface SessionFactoryIO {
  */
 export type SubagentSessionIO = EnvironmentIO & SessionFactoryIO;
 
+/** The parent session's tools, read when a child is created. */
+export interface ParentTools {
+  /** Every registered tool, active or not. An agent's `mcp__<server>__*` patterns expand against them. */
+  registeredNames(): readonly string[];
+}
+
 /**
  * Dependencies injected at construction time — the IO boundary plus the two
  * static domain deps (exec, registry) every creation needs.
@@ -169,11 +175,7 @@ export interface SubagentSessionDeps {
    * reaches it in.
    */
   resolvePromptInheritance: (provider: string | undefined) => PromptInheritance;
-  /**
-   * Names of the tools the parent session has registered, read when a child is
-   * created. An agent's `mcp__<server>__*` tool patterns expand against them.
-   */
-  listParentToolNames: () => readonly string[];
+  parentTools: ParentTools;
 }
 
 /** Per-spawn parameters — the fields that vary per child session. */
@@ -255,7 +257,7 @@ export async function createSubagentSession(
 
   const { toolNames, unmatchedPatterns } = expandMcpToolPatterns(
     cfg.toolNames,
-    deps.listParentToolNames(),
+    deps.parentTools.registeredNames(),
   );
   for (const pattern of unmatchedPatterns) {
     debugNote(`agent ${type}: tools pattern ${pattern} matched no tool the parent has`);

@@ -554,12 +554,12 @@ describe("createSubagentSession — Pi built-in extensions", () => {
 describe("createSubagentSession — MCP tool patterns", () => {
   const PARENT_TOOLS = ["read", "mcp__github__a", "mcp__github__b", "mcp__gitlab__c"];
 
-  function depsDeclaring(toolNames: string[], parentTools: string[]) {
+  function depsDeclaring(toolNames: string[], registered: string[]) {
     return createSubagentSessionDeps({
       io,
       exec,
       registry: createAgentLookup({ toolNames }),
-      listParentToolNames: () => parentTools,
+      parentTools: { registeredNames: () => registered },
     });
   }
 

@@ -509,7 +509,7 @@ describe("composition root: parent tool list", () => {
     // An MCP server connects in the background, so its tools register after load.
     vi.mocked(pi.getAllTools).mockReturnValue([{ name: "read" }, { name: "mcp__github__get_issue" }]);
 
-    expect(deps.listParentToolNames()).toEqual(["read", "mcp__github__get_issue"]);
+    expect(deps.parentTools.registeredNames()).toEqual(["read", "mcp__github__get_issue"]);
   });
 });
 
