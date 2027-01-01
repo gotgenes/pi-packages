@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
-import { agentKey, BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
+import { agentKey } from "#src/config/agent-types";
 import { isLockableField, type LockDeclaration } from "#src/config/invocation-config";
 import { parseThinkingLevel, thinkingLevelError } from "#src/config/thinking-level";
 import { debugLog } from "#src/debug";
@@ -96,7 +96,7 @@ function parseAgentFile(name: string, content: string, source: AgentSource): Age
     name,
     displayName: str(fm.display_name),
     description: str(fm.description) ?? name,
-    toolNames: listField(fm.tools, BUILTIN_TOOL_NAMES),
+    toolNames: listField(fm.tools),
     model: str(fm.model),
     thinking: thinkingLevel(fm.thinking, name),
     maxTurns: nonNegativeInt(fm.max_turns),
@@ -149,7 +149,7 @@ function isMapping(frontmatter: unknown): boolean {
 }
 
 // ---- Field parsers ----
-// All follow the same convention: omitted → default, "none"/empty → nothing, value → exact.
+// All follow the same convention: omitted → undefined, "none"/empty → nothing, value → exact.
 
 /** Extract a string or undefined. */
 function str(val: unknown): string | undefined {
@@ -216,10 +216,10 @@ function parseListField(val: unknown): string[] | undefined {
 }
 
 /**
- * Parse a list field with defaults.
- * omitted → defaults; "none"/empty → []; otherwise → listed items.
+ * Parse a list field, keeping one its author left out distinct from an empty one.
+ * omitted → undefined; "none"/empty → []; otherwise → listed items.
  */
-function listField(val: unknown, defaults: string[]): string[] {
-  if (val === undefined || val === null) return defaults;
+function listField(val: unknown): string[] | undefined {
+  if (val === undefined || val === null) return undefined;
   return parseListField(val) ?? [];
 }

@@ -16,7 +16,7 @@ export const DEFAULT_AGENTS: Map<string, AgentConfig> = new Map([
       displayName: "Agent",
       description: "General-purpose agent for complex, multi-step tasks",
       toolGuideline: "- Use general-purpose for complex tasks that need file editing.",
-      // toolNames omitted — means "all available tools" (resolved at lookup time)
+      // toolNames omitted — the registry supplies the built-in tools at lookup.
       // inheritContext / runInBackground omitted — strategy fields, callers decide per-call.
       // No built-in declares `locked`: Explore's haiku is a cost default, not a
       // correctness one, so a caller that knows better may override it (#829).

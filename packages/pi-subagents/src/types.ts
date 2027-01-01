@@ -75,7 +75,7 @@ export interface AgentLoadProblem {
 
 /** Unified agent configuration — used for both default and user-defined agents. */
 export interface AgentConfig extends AgentIdentity, AgentPromptConfig {
-  /** The agent's tool allowlist. Entries name built-in or extension-registered tools; omitted means every built-in. */
+  /** The agent's tool allowlist. Entries name built-in or extension-registered tools; omitted when its author named none, and the registry supplies the built-ins. */
   toolNames?: string[];
   model?: string;
   thinking?: ThinkingLevel;

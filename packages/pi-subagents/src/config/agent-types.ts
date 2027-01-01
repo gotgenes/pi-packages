@@ -113,7 +113,6 @@ export class AgentTypeRegistry implements AgentConfigLookup {
       name: type,
       displayName: "Agent",
       description: "General-purpose agent for complex, multi-step tasks",
-      toolNames: BUILTIN_TOOL_NAMES,
       systemPrompt: "",
       promptMode: "append",
     };
@@ -136,5 +135,5 @@ export function loadFailure(config: AgentConfig): string | undefined {
   return `Agent type "${config.name}" is unavailable: ${problem.path} could not be loaded: ${problem.reason}`;
 }
 
-/** All known built-in tool names. */
+/** The tools an agent gets when it names none. */
 export const BUILTIN_TOOL_NAMES: string[] = ["read", "bash", "edit", "write", "grep", "find", "ls"];
