@@ -228,7 +228,7 @@ describe("AgentTypeRegistry", () => {
       expect(registry.spawnRefusal(name)).toBe(
         `Agent type "${name}" is unavailable: /agents/${name}.md could not be loaded: the reason`,
       );
-      expect(registry.getToolNamesForType(name)).toEqual([]);
+      expect(registry.getToolNamesForType(name, ["read", "bash"])).toEqual([]);
     });
 
     it("lists one failure per agent, and none for a disabled or healthy one", () => {
@@ -249,15 +249,17 @@ describe("AgentTypeRegistry", () => {
   });
 
   describe("getToolNamesForType", () => {
+    const PARENT_TOOLS = ["read", "bash", "edit", "write"];
+
     it("returns all built-in tools for general-purpose", () => {
       const registry = makeRegistry();
-      const names = registry.getToolNamesForType("general-purpose");
+      const names = registry.getToolNamesForType("general-purpose", PARENT_TOOLS);
       expect(names).toEqual(BUILTIN_TOOL_NAMES);
     });
 
     it("returns restricted tools for Explore", () => {
       const registry = makeRegistry();
-      const names = registry.getToolNamesForType("Explore");
+      const names = registry.getToolNamesForType("Explore", PARENT_TOOLS);
       expect(names).toEqual(["read", "bash", "grep", "find", "ls"]);
     });
 
@@ -265,12 +267,12 @@ describe("AgentTypeRegistry", () => {
       const registry = makeRegistry(
         new Map([["auditor", makeAgentConfig({ name: "auditor", toolNames: ["read", "grep"] })]])
       );
-      expect(registry.getToolNamesForType("auditor")).toEqual(["read", "grep"]);
+      expect(registry.getToolNamesForType("auditor", PARENT_TOOLS)).toEqual(["read", "grep"]);
     });
 
     it("returns BUILTIN_TOOL_NAMES for unknown type", () => {
       const registry = makeRegistry();
-      const names = registry.getToolNamesForType("nonexistent");
+      const names = registry.getToolNamesForType("nonexistent", PARENT_TOOLS);
       expect(names).toEqual(BUILTIN_TOOL_NAMES);
     });
 
@@ -278,14 +280,14 @@ describe("AgentTypeRegistry", () => {
       const registry = makeRegistry(
         new Map([["silent", makeAgentConfig({ name: "silent", toolNames: [] })]])
       );
-      expect(registry.getToolNamesForType("silent")).toEqual([]);
+      expect(registry.getToolNamesForType("silent", PARENT_TOOLS)).toEqual([]);
     });
 
     it("returns the built-ins for a user agent that declared no tools key", () => {
       const registry = makeRegistry(
         new Map([["unrestricted", makeAgentConfig({ name: "unrestricted", toolNames: undefined })]])
       );
-      expect(registry.getToolNamesForType("unrestricted")).toEqual(BUILTIN_TOOL_NAMES);
+      expect(registry.getToolNamesForType("unrestricted", PARENT_TOOLS)).toEqual(BUILTIN_TOOL_NAMES);
     });
 
     it("returns a disabled agent's own list rather than the built-ins", () => {
@@ -294,7 +296,64 @@ describe("AgentTypeRegistry", () => {
           ["retired", makeAgentConfig({ name: "retired", toolNames: ["read"], enabled: false })],
         ])
       );
-      expect(registry.getToolNamesForType("retired")).toEqual(["read"]);
+      expect(registry.getToolNamesForType("retired", PARENT_TOOLS)).toEqual(["read"]);
+    });
+
+    describe("when the parent uses powershell and not bash", () => {
+      const POWERSHELL_PARENT = ["read", "powershell", "edit", "write"];
+      const ALL_WITH_POWERSHELL = ["read", "powershell", "edit", "write", "grep", "find", "ls"];
+
+      it.for([
+        ["general-purpose", ALL_WITH_POWERSHELL],
+        ["Explore", ["read", "powershell", "grep", "find", "ls"]],
+        ["Plan", ["read", "powershell", "grep", "find", "ls"]],
+        ["nonexistent", ALL_WITH_POWERSHELL],
+      ] as const)("gives %s powershell in bash's place", ([type, expected]) => {
+        expect(makeRegistry().getToolNamesForType(type, POWERSHELL_PARENT)).toEqual(expected);
+      });
+
+      it("gives powershell to a user agent that declared no tools key", () => {
+        const registry = makeRegistry(
+          new Map([["unrestricted", makeAgentConfig({ name: "unrestricted", toolNames: undefined })]])
+        );
+        expect(registry.getToolNamesForType("unrestricted", POWERSHELL_PARENT)).toEqual(ALL_WITH_POWERSHELL);
+      });
+
+      it.for(["auditor", "Explore"])("keeps the bash that %s's own file names", (name) => {
+        const registry = makeRegistry(
+          new Map([[name, makeAgentConfig({ name, toolNames: ["read", "bash"] })]])
+        );
+        expect(registry.getToolNamesForType(name, POWERSHELL_PARENT)).toEqual(["read", "bash"]);
+      });
+
+      it("still gives bash to a later child of a parent that uses it", () => {
+        const registry = makeRegistry();
+        registry.getToolNamesForType("Explore", POWERSHELL_PARENT);
+        registry.getToolNamesForType("general-purpose", POWERSHELL_PARENT);
+
+        expect(registry.getToolNamesForType("Plan", PARENT_TOOLS)).toEqual(["read", "bash", "grep", "find", "ls"]);
+        expect(registry.getToolNamesForType("general-purpose", PARENT_TOOLS)).toEqual([
+          "read", "bash", "edit", "write", "grep", "find", "ls",
+        ]);
+      });
+    });
+
+    it.for([
+      ["both shells", ["read", "bash", "powershell"]],
+      ["neither shell", ["read", "edit"]],
+    ] as const)("keeps bash when the parent uses %s", ([, parentActiveTools]) => {
+      expect(makeRegistry().getToolNamesForType("Explore", parentActiveTools)).toEqual([
+        "read", "bash", "grep", "find", "ls",
+      ]);
+    });
+  });
+
+  describe("the read-only defaults' prompts", () => {
+    it.for(["Explore", "Plan"])("name no particular shell in %s", (type) => {
+      const { systemPrompt } = makeRegistry().resolveAgentConfig(type);
+
+      expect(systemPrompt).toContain("Use the shell ONLY for read-only operations");
+      expect(systemPrompt).not.toMatch(/\bbash\b/i);
     });
   });
 

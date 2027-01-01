@@ -96,6 +96,7 @@ function makePi() {
       sendMessage: vi.fn(),
       exec: vi.fn(),
       getAllTools: vi.fn((): { name: string }[] => []),
+      getActiveTools: vi.fn((): string[] => []),
     } as any,
     tools,
     handlers,
@@ -487,8 +488,9 @@ describe("composition root: prompt-inheritance wiring", () => {
   });
 });
 
-describe("composition root: parent tool list", () => {
-  it("reads the parent's registered tools when a child asks, not when the extension loads", async () => {
+describe("composition root: the parent's tools", () => {
+  /** Spawn one child, and return the parent's API with the tool lists the root handed the factory. */
+  async function spawnChild() {
     vi.mocked(createSubagentSession).mockClear();
     vi.mocked(createSubagentSession).mockResolvedValue(
       toSubagentSession(createSubagentSessionStub(createMockSession(), "/sessions/child.jsonl")),
@@ -504,12 +506,28 @@ describe("composition root: parent tool list", () => {
       undefined,
       ctx,
     );
-    const [, deps] = vi.mocked(createSubagentSession).mock.calls[0];
+    const [, { parentTools }] = vi.mocked(createSubagentSession).mock.calls[0];
+    return { pi, parentTools };
+  }
+
+  it("reads the registered tools when a child asks, not when the extension loads", async () => {
+    const { pi, parentTools } = await spawnChild();
 
     // An MCP server connects in the background, so its tools register after load.
     vi.mocked(pi.getAllTools).mockReturnValue([{ name: "read" }, { name: "mcp__github__get_issue" }]);
 
-    expect(deps.parentTools.registeredNames()).toEqual(["read", "mcp__github__get_issue"]);
+    expect(parentTools.registeredNames()).toEqual(["read", "mcp__github__get_issue"]);
+  });
+
+  it("reads the active tools when a child asks, not the registered ones", async () => {
+    const { pi, parentTools } = await spawnChild();
+    vi.mocked(pi.getAllTools).mockReturnValue([{ name: "bash" }, { name: "powershell" }]);
+
+    vi.mocked(pi.getActiveTools).mockReturnValue(["bash"]);
+    expect(parentTools.activeNames()).toEqual(["bash"]);
+
+    vi.mocked(pi.getActiveTools).mockReturnValue(["powershell"]);
+    expect(parentTools.activeNames()).toEqual(["powershell"]);
   });
 });
 

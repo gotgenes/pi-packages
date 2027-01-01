@@ -37,6 +37,7 @@ const mockRegistry = {
 const ctx: AssemblerContext = {
   cwd: "/tmp",
   parentSystemPrompt: "parent prompt",
+  parentActiveTools: ["read", "powershell"],
   modelRegistry: mockRegistry,
 };
 
@@ -69,6 +70,12 @@ describe("assembleSessionConfig — default agent shape", () => {
     expect(result.toolNames).toEqual(["read"]);
     expect(result.model).toBeUndefined();
     expect(result.thinkingLevel).toBeUndefined();
+  });
+
+  it("resolves the agent's tools against the parent's active ones", () => {
+    assembleSessionConfig("Explore", ctx, {}, mockEnv, mockAgentLookup, mockIO);
+
+    expect(mockGetToolNamesForType).toHaveBeenCalledWith("Explore", ["read", "powershell"]);
   });
 
   it("uses options.cwd as effectiveCwd when provided", () => {

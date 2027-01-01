@@ -17,7 +17,7 @@ import type { AgentConfig } from "#src/types";
  */
 export interface AgentConfigLookup {
   resolveAgentConfig(type: string): AgentConfig;
-  getToolNamesForType(type: string): string[];
+  getToolNamesForType(type: string, parentActiveTools: readonly string[]): string[];
 }
 
 // ── AgentTypeRegistry class ──────────────────────────────────────────────────
@@ -98,9 +98,14 @@ export class AgentTypeRegistry implements AgentConfigLookup {
    * An agent that declares no `tools:` key gets the built-ins; one that declares
    * `tools: none` gets nothing. Resolution goes through `resolveAgentConfig` so
    * the two cannot disagree about which config a type names.
+   *
+   * A list this package supplies follows the parent's choice of shell. One an
+   * agent's author wrote is returned as written.
    */
-  getToolNamesForType(type: string): string[] {
-    return this.resolveAgentConfig(type).toolNames ?? [...BUILTIN_TOOL_NAMES];
+  getToolNamesForType(type: string, parentActiveTools: readonly string[]): string[] {
+    const { toolNames, isDefault } = this.resolveAgentConfig(type);
+    if (toolNames === undefined) return withParentShell(BUILTIN_TOOL_NAMES, parentActiveTools);
+    return isDefault === true ? withParentShell(toolNames, parentActiveTools) : [...toolNames];
   }
 
   /** Resolve agent config with guaranteed non-null return. Falls back: unknown → general-purpose → absolute fallback. */
@@ -121,6 +126,12 @@ export class AgentTypeRegistry implements AgentConfigLookup {
   private find(type: string): AgentConfig | undefined {
     return this.agents.get(agentKey(type));
   }
+}
+
+/** A copy of `toolNames` with `powershell` in place of `bash`, when that is the parent's only shell of the two. */
+function withParentShell(toolNames: readonly string[], parentActiveTools: readonly string[]): string[] {
+  const usesPowershell = parentActiveTools.includes("powershell") && !parentActiveTools.includes("bash");
+  return toolNames.map((name) => (usesPowershell && name === "bash" ? "powershell" : name));
 }
 
 /** The key an agent is filed under: names that differ only in case are one agent. */

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 import { AgentTypeRegistry } from "#src/config/agent-types";
 import type { AgentConfig } from "#src/types";
 import {
+  describeActivity,
   formatRunDuration,
   formatSessionTokens,
   getDisplayName,
@@ -110,6 +111,12 @@ describe("modelLabel", () => {
 
   it("is undefined while the model is unknown", () => {
     expect(modelLabel(undefined)).toBeUndefined();
+  });
+});
+
+describe("describeActivity", () => {
+  it.for(["bash", "powershell"])("describes a running %s call as running a command", (toolName) => {
+    expect(describeActivity(new Map([["call-1", toolName]]))).toBe("running command…");
   });
 });
 

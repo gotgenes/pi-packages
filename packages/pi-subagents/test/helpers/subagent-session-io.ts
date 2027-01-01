@@ -69,7 +69,9 @@ export function createAgentLookup(configOverrides?: Partial<AgentConfig>) {
 	const config: AgentConfig = { ...DEFAULT_AGENT_CONFIG, ...configOverrides };
 	return {
 		resolveAgentConfig: vi.fn((_type: string): AgentConfig => config),
-		getToolNamesForType: vi.fn((_type: string): string[] => config.toolNames ?? ["read"]),
+		getToolNamesForType: vi.fn(
+			(_type: string, _parentActiveTools: readonly string[]): string[] => config.toolNames ?? ["read"],
+		),
 	};
 }
 
@@ -102,6 +104,7 @@ export function createSubagentSessionDeps(overrides?: {
 			vi.fn((_provider: string | undefined): PromptInheritance => "full"),
 		parentTools: overrides?.parentTools ?? {
 			registeredNames: vi.fn((): readonly string[] => []),
+			activeNames: vi.fn((): readonly string[] => []),
 		},
 	};
 }

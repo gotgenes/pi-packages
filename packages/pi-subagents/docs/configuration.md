@@ -13,6 +13,8 @@ For the tools, commands, events, and service API, see the [README](../README.md)
 | `Explore`         | read, bash, grep, find, ls | haiku (falls back to inherit) | `replace`              | Fast codebase exploration (read-only); inherits the parent prompt as a base                      |
 | `Plan`            | read, bash, grep, find, ls | inherit                       | `replace`              | Software architect for implementation planning (read-only); inherits the parent prompt as a base |
 
+When your session uses Pi's `powershell` tool and not `bash`, all three get `powershell` in place of `bash`.
+
 The `general-purpose` agent is a **parent twin** — it receives the parent's inherited identity and nothing of its own, so it follows the same rules the parent does.
 Explore and Plan use `replace` mode: the parent prompt is the cacheable base and their specialist read-only instructions are appended last, giving them the final say.
 
@@ -148,7 +150,7 @@ All fields are optional — sensible defaults for everything.
 | ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `description`       | filename       | Agent description shown in tool listings                                                                                                                                                                                                      |
 | `display_name`      | —              | Display name for UI (e.g. widget, agent list)                                                                                                                                                                                                 |
-| `tools`             | all 7          | The agent's complete tool allowlist — built-in or extension-registered names. `none` for no tools. See [Tool selection](#tool-selection)                                                                                                      |
+| `tools`             | 7 built-ins    | The agent's complete tool allowlist — built-in or extension-registered names. `none` for no tools. See [Tool selection](#tool-selection)                                                                                                      |
 | `model`             | inherit parent | Model — `provider/modelId` or fuzzy name (`"haiku"`, `"sonnet"`)                                                                                                                                                                              |
 | `thinking`          | inherit        | off, minimal, low, medium, high, xhigh, max. An unrecognized value is dropped, and the agent inherits the parent's level                                                                                                                      |
 | `max_turns`         | unlimited      | Turn ceiling: the harness stops the agent after this many turns (minimum 2). `0` or omit for unlimited                                                                                                                                        |
@@ -179,7 +181,7 @@ If the file is only a prompt, and the `---` is a rule at its top, remove the rul
 Two mistakes cannot be told from a file that is meant that way, so the agent loads:
 
 - A file with any other text before its first `---` has no frontmatter.
-  The whole file is the agent's prompt, and the agent gets every default, including all seven built-in tools.
+  The whole file is the agent's prompt, and the agent gets every default, including the seven built-in tools an agent with no `tools` line gets.
 - The first line that is only `---` closes the block.
   Fields below it are prompt text, so a `tools:` line there restricts nothing.
 
@@ -234,7 +236,7 @@ A lock binds the `subagent` tool only.
 `tools` is the agent's **complete allowlist** of capability tools, not a filter over the built-ins.
 No tool that touches the filesystem, the shell, or the network reaches a child unless the agent names it — whoever registered it.
 
-Entries may name built-in tools (`read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`) or tools registered by any extension:
+Entries may name built-in tools (`read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, `ls`) or tools registered by any extension:
 
 ```yaml
 ---
@@ -274,7 +276,10 @@ tools:                       # YAML block sequence
 tools: none                  # no tools at all
 ```
 
-Omitting `tools` entirely gives the agent all seven built-ins and no extension tools.
+Omitting `tools` entirely gives the agent seven built-ins and no extension tools: `read`, `bash`, `edit`, `write`, `grep`, `find`, and `ls`.
+When your session uses `powershell` and not `bash`, the agent gets `powershell` in place of `bash`, as the [default agents](#default-agent-types) do.
+A `tools` line is never changed, so an agent that names `bash` is given `bash` on every host.
+With `@gotgenes/pi-permission-system` installed, a `permission:` rule for `bash` does not apply to `powershell`; allow, ask, or deny that tool by its own name.
 
 Two other settings interact with this list:
 

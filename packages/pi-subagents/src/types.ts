@@ -88,7 +88,7 @@ export interface AgentConfig extends AgentIdentity, AgentPromptConfig {
   locked?: LockDeclaration;
   /** One-line usage guideline for the subagent tool's Guidelines: block. Omitted — no guideline line. */
   toolGuideline?: string;
-  /** true = this is an embedded default agent (informational) */
+  /** true = this is an embedded default agent, whose tool list follows the parent's shell */
   isDefault?: boolean;
   /** false = agent is hidden from the registry */
   enabled?: boolean;

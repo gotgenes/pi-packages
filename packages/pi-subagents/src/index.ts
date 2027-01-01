@@ -192,6 +192,7 @@ export default function (pi: ExtensionAPI) {
     // background, so its tools register after this extension loads.
     parentTools: {
       registeredNames: () => pi.getAllTools().map((tool) => tool.name),
+      activeNames: () => pi.getActiveTools(),
     },
   };
 

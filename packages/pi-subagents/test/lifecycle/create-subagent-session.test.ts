@@ -551,6 +551,28 @@ describe("createSubagentSession — Pi built-in extensions", () => {
   });
 });
 
+describe("createSubagentSession — the parent's shell", () => {
+  it("resolves the agent's tools against the parent's active tools, not its registered ones", async () => {
+    arrangeFactory();
+    const registry = createAgentLookup();
+
+    await createSubagentSession(
+      { snapshot: STUB_SNAPSHOT, type: "Explore" },
+      createSubagentSessionDeps({
+        io,
+        exec,
+        registry,
+        parentTools: {
+          registeredNames: () => ["read", "bash", "powershell"],
+          activeNames: () => ["read", "powershell"],
+        },
+      }),
+    );
+
+    expect(registry.getToolNamesForType).toHaveBeenCalledWith("Explore", ["read", "powershell"]);
+  });
+});
+
 describe("createSubagentSession — MCP tool patterns", () => {
   const PARENT_TOOLS = ["read", "mcp__github__a", "mcp__github__b", "mcp__gitlab__c"];
 
@@ -559,7 +581,7 @@ describe("createSubagentSession — MCP tool patterns", () => {
       io,
       exec,
       registry: createAgentLookup({ toolNames }),
-      parentTools: { registeredNames: () => registered },
+      parentTools: { registeredNames: () => registered, activeNames: () => [] },
     });
   }
 

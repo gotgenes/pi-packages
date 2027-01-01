@@ -69,6 +69,8 @@ export interface AssemblerContext {
    * Absent resolves every child to `"full"`.
    */
   resolvePromptInheritance?: (provider: string | undefined) => PromptInheritance;
+  /** Names of the tools the parent can use now, which decide the shell a default tool list names. */
+  parentActiveTools: readonly string[];
   /** Parent's current model instance (fallback when agent config has no model). */
   parentModel?: Model<any>;
   /** Model registry for resolving config.model strings. */
@@ -98,7 +100,7 @@ export interface SessionConfig {
   effectiveCwd: string;
   /** Fully-assembled system prompt string (ready for `systemPromptOverride`). */
   systemPrompt: string;
-  /** Built-in tool name allowlist for this agent type. */
+  /** Tool name allowlist for this agent type. */
   toolNames: string[];
   /**
    * Resolved model instance (undefined → use parent model as passed to SDK).
@@ -179,7 +181,7 @@ export function assembleSessionConfig(
 
   const effectiveCwd = options.cwd ?? ctx.cwd;
 
-  const toolNames = registry.getToolNamesForType(type);
+  const toolNames = registry.getToolNamesForType(type, ctx.parentActiveTools);
 
   // Model resolution: explicit option > config model string > parent model.
   // Resolved before the prompt because the child's provider is what selects a

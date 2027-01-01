@@ -155,6 +155,8 @@ export type SubagentSessionIO = EnvironmentIO & SessionFactoryIO;
 export interface ParentTools {
   /** Every registered tool, active or not. An agent's `mcp__<server>__*` patterns expand against them. */
   registeredNames(): readonly string[];
+  /** The tools the parent can use now. Pi registers `powershell` in sessions that do not use it. */
+  activeNames(): readonly string[];
 }
 
 /**
@@ -241,6 +243,7 @@ export async function createSubagentSession(
       cwd: snapshot.cwd,
       parentSystemPrompt: snapshot.systemPrompt,
       parentPortablePrompt: snapshot.portablePrompt,
+      parentActiveTools: deps.parentTools.activeNames(),
       parentModel: snapshot.model,
       modelRegistry: snapshot.modelRegistry,
       resolvePromptInheritance: deps.resolvePromptInheritance,

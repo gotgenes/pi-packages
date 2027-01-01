@@ -82,7 +82,7 @@ describe("createAgentLookup", () => {
 
 	it("getToolNamesForType returns ['read'] by default", () => {
 		const lookup = createAgentLookup();
-		expect(lookup.getToolNamesForType("Explore")).toEqual(["read"]);
+		expect(lookup.getToolNamesForType("Explore", [])).toEqual(["read"]);
 	});
 
 	it("accepts a partial config override", () => {
