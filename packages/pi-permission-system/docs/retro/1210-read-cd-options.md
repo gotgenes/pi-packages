@@ -46,3 +46,17 @@ The package suite went from 7,957 to 7,985 tests.
 - Pre-completion reviewer: PASS, with no warnings.
   It compared old and new code with real bash over its own sweeps and found no `cd` that succeeds in bash 5.3 and now resolves to a wrong directory.
 - The reviewer noted one gap that predates this change and has no entry in `docs/known-limits.md`: `cd {fd}</dev/null -x /etc` takes `{fd}` as the directory.
+
+## Stage: Sync (worktree) (2027-01-01T20:09:30Z)
+
+### Session summary
+
+Root `pnpm run lint` and `pnpm fallow dead-code` pass.
+The plan's marker is `**Release:** ship independently`, and the package to release is `pi-permission-system`.
+
+**Peer session transcript:** `/Users/chris/.pi/agent/sessions/--Users-chris-development-pi-pi-packages-worktrees-issue-1210--/2026-12-31T23-21-54-742Z_01a2ce68-f530-7248-9189-99d2660cc524.jsonl` — read with `read_session_file({ path: "<path>" })` for message-level verification at land/retro time.
+
+### Observations
+
+- No follow-up issue was filed.
+  The `{fd}</dev/null` gap in the stage above was reported to the operator and left as it is.
