@@ -13,7 +13,6 @@ vi.mock("node:fs", async () => {
   return { ...mocked, default: mocked };
 });
 
-import { BUILTIN_TOOL_NAMES } from "#src/config/agent-types";
 import { loadCustomAgents } from "#src/config/custom-agents";
 
 /**
@@ -62,7 +61,7 @@ test("no agent file loads without the tools line it holds", () => {
 
   const loaded = [...loadCustomAgents("/project").values()].filter((agent) => agent.loadProblem === undefined);
   const lostTools = loaded
-    .filter((agent) => agent.toolNames?.length === BUILTIN_TOOL_NAMES.length)
+    .filter((agent) => agent.toolNames?.length !== 1)
     .map((agent) => files.get(`${agent.name}.md`));
 
   expect(lostTools).toEqual([]);
