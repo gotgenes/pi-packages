@@ -240,7 +240,7 @@ classDiagram
         +spawnRefusal(type): string | undefined
         +loadFailures(): string[]
         +reload()
-        +getToolNamesForType(type): string[]
+        +getToolNamesForType(type, parentActiveTools): string[]
     }
 
     class ParentSnapshot {
@@ -381,6 +381,7 @@ src/
 │   ├── prompts.ts                  system prompt building; inherits the parent prompt's identity, cutting the session-resolved tail (ADR 0006) and dropping Pi's `<tools>`/`<rules>` sections on the section-shaped prompt (ADR 0011) — and the project-context block too for a child running in its own directory (ADR 0010) — or its portable parts alone for a re-homing provider (ADR 0009)
 │   ├── project-context.ts          Pi's `<project_context>` block, rendered in Pi's section shape; the loader a child whose adopted identity describes another directory resolves its own with (ADR 0010)
 │   ├── ask-parent-tool.ts          child-facing ask_parent: records the child's question, tells it to end its turn
+│   ├── blind-write.ts              the rule and message that refuse an agent able to write files but not read them
 │   ├── builtin-extensions.ts       selects the Pi built-ins (codemode, tool-search, MCP) a child's allowlist calls for
 │   ├── mcp-tool-patterns.ts        expands `mcp__…*` allowlist entries against the parent's registered tool names
 │   ├── notify-parent-tool.ts       child-facing notify_parent: one-way mid-run update, capped at 2000 characters
@@ -395,7 +396,7 @@ src/
 │
 ├── lifecycle/                      agent execution and state tracking
 │   ├── subagent-manager.ts         collection manager + observer wiring + session-retention sweep (consumption-aware; an unanswered question holds the safety cap); the resume choke point, refusing from the record's own predicate and reporting a discriminated outcome, so every front door declines the same resumes; a door that returns before the resumed run ends starts one synchronously, and each resume's caller decides whether its outcome is claimed; admits a background resume through the limiter like a background spawn, while a foreground one starts at once
-│   ├── create-subagent-session.ts  assembly factory: MCP pattern expansion, Pi built-in selection, session creation, spawn-tool denylist, core child-tool install, binding
+│   ├── create-subagent-session.ts  assembly factory: MCP pattern expansion, Pi built-in selection, session creation, spawn-tool denylist, core child-tool install, binding, refusal of a child left able to write but not read
 │   ├── subagent-session.ts         born-complete child session: one turn loop for every run (the first carries the parent context and announces completion), steer, shutdown-then-dispose teardown
 │   ├── turn-limits.ts              turn-budget policy: TurnBudget, the TurnBudgetTracker that decides warnings and stops, resolveTurnLimits (a session's limits, resolved at creation), normalizeMaxTurns (minimum 2)
 │   ├── subagent.ts                 owns full execution lifecycle (run, resume, abort, steer, wait-until-settled); a teardown with no result text to carry its addendum records it as a notice and announces one produced after delivery; answers why a resume would be refused (resumeRefusal, including a live run and a resume still queued for a slot), which the resume choke point and every result carrier read rather than re-deriving; reports a resume's start as well as its end; holds its current run and reads its outcome through it, starting each resume as a new run that marks the one it replaces, born queued and started when its scheduler admits it (a run stopped while it waits never starts); wait-until-settled hands back the run the wait began on
@@ -514,7 +515,7 @@ They declare this package as an optional peer dependency and use dynamic import 
 
 ### Child tool selection
 
-A child's **capability** tool set is exactly its agent type's `tools:` list, which `createSubagentSession` hands to the SDK as the session's tool allowlist.
+A child's **capability** tool set is exactly its agent type's tool list, which `createSubagentSession` hands to the SDK as the session's tool allowlist.
 Pi applies that allowlist _before_ it builds the session's tool registry, so an extension loaded in the child registers its tools successfully and they are then filtered out unless the agent named them.
 Naming an extension tool in `tools:` is therefore the supported way to give a child access to it, and the documented one ([Configuration](../configuration.md#tool-selection)).
 
@@ -522,11 +523,20 @@ The core does not widen that on the agent's behalf, and no settings key may name
 Inheriting every extension tool a child registers would hand a read-only agent whatever write-capable tools the parent's extensions happen to publish — a capability decision that belongs to whoever writes the agent file, expressed per agent, not a default.
 Tool _restriction_ beyond that stays with `@gotgenes/pi-permission-system`, per [ADR-0002].
 
+The list is the agent file's `tools:` line as written, or one this package supplies: a default agent's, or the built-ins for a file with no `tools:` line.
+A supplied list follows the parent's choice of shell: `AgentTypeRegistry` puts `powershell` in place of `bash` when the parent's active tools include `powershell` and not `bash`.
+The parent's _active_ tools decide, because Pi registers `powershell` in sessions that do not use it.
+
+An extension may turn a listed tool off in the child's `session_start`, leaving a child that can write files it cannot read.
+`createSubagentSession` refuses such a child once `bindExtensions` resolves, by comparing the tools its agent asked for with those the child can reach (`blind-write.ts`).
+The refusal takes the same path as a failed bind: the child is disposed, `bound` is not published, and the run fails with a message naming the missing tools.
+It neither grants nor removes a tool, so the two rules above still hold.
+
 Pi supplies `codemode`, `tool_search`, and MCP tools through built-in extensions it hands only to its own CLI session, so `createSubagentSession` hands them to the child's loader itself, and only those the allowlist calls for (`builtin-extensions.ts`).
 They go in as `builtin: true, replaceable: true` entries under Pi's own names, so the operator's `-builtin:<name>` setting and Pi's replacement rule apply to children as they do to the parent.
 Selecting by allowlist rather than inheriting the parent's set keeps MCP, which connects every configured server when it loads, out of every child that cannot reach an MCP tool.
 
-An allowlist entry starting with `mcp__` and containing `*` is a pattern (`mcp__github__*`), expanded at child creation against the tool names the parent has registered (`mcp-tool-patterns.ts`, fed by the composition root's `listParentToolNames`).
+An allowlist entry starting with `mcp__` and containing `*` is a pattern (`mcp__github__*`), expanded at child creation against the tool names the parent has registered (`mcp-tool-patterns.ts`, fed by the composition root's `ParentTools`).
 Pi's allowlist matches names exactly and an MCP server's names exist only once it connects, so the parent's registry is the one place a whole server can be named from; the agent still writes the pattern, so this does not widen the allowlist on its behalf.
 
 The core does install its own **protocol** in every child, on its own authority and independent of the agent file: the `<active_agent>` tag, the parent-context prefix, and the `ask_parent` / `notify_parent` tools.
